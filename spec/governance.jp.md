@@ -2,7 +2,7 @@
 
 [English](governance.en.md) · [日本語](governance.jp.md)
 
-[適合性と RFC 2119](#1-適合性conformanceと規範的用語) · [バージョニングと拡張性](#2-バージョニング互換性拡張性ポリシー) · [AST Semantic Diff](#3-ast-semantic-diff-仕様) · [3-way Merge](#4-3-way-merge-仕様) · [セキュリティ](#5-セキュリティ考慮事項security-considerations) · [メディアタイプ](#6-メディアタイプ情報) · [用語集](#7-用語集glossary)
+[適合性と RFC 2119](#1-適合性conformanceと規範的用語) · [バージョニングと拡張性](#2-バージョニング互換性拡張性ポリシー) · [AST Semantic Diff](#3-ast-semantic-diff-仕様) · [3-way Merge](#4-3-way-merge-仕様) · [セキュリティ](#5-セキュリティ考慮事項security-considerations) · [表示要件](#6-表示renderer要件) · [メディアタイプ](#7-メディアタイプ情報) · [用語集](#8-用語集glossary)
 
 本書は、Jiku v1.0 の言語仕様セット（[grammar.md](./grammar.jp.md)・[lowering.md](./lowering.jp.md)・[blocks.md](./blocks.jp.md)）に対する適合性要件、互換性ポリシー、差分／マージの意味論、セキュリティ考慮事項、メディアタイプ情報、および共通語彙を定めます。
 
@@ -19,7 +19,7 @@ Jiku 仕様書群におけるキーワード **MUST**（必須）・**MUST NOT**
 | [grammar.md](./grammar.jp.md) | 第 2 節（字句と型）・第 3 節（EBNF / 先読み / 境界条件 / 正規形）・第 4 節（AST / 適合スイート形式）・第 5 節（Layer 1 診断コード） | 第 1 節（設計原則・他フォーマット比較）・第 6 節（`git diff` 連携） |
 | [lowering.md](./lowering.jp.md) | 第 1〜5 節（値変換・TBD・参照解決・メタデータ・全 38 種ブロック写像・`service` ID）・第 6 節（lint ルール）・第 7 節（マルチファイル・埋め込み言語） | — |
 | [blocks.md](./blocks.jp.md) | ブロック別スキーマ制約・診断コード（Layer 2）・不可視文字 lint 対象表 | 最初の 1 ページ・記述例・使い分け表・HTML 表示説明 |
-| [governance.md](./governance.jp.md)（本書） | 第 1〜6 節 | 第 7 節（用語集） |
+| [governance.md](./governance.jp.md)（本書） | 第 1〜7 節 | 第 8 節（用語集） |
 
 #### 参照実装への言及の扱い
 
@@ -32,7 +32,7 @@ Jiku 仕様書群におけるキーワード **MUST**（必須）・**MUST NOT**
 
 ### 1.2 準拠プロファイル
 
-実装は次の 6 プロファイル単位で準拠を宣言できます。各プロファイルの適合テストデータは `spec/conformance/` にあり、形式は [grammar.md 第 4.2 節](./grammar.jp.md#42-コンフォーマンススイート形式specconformance) に定めます。
+実装は次の 7 プロファイル単位で準拠を宣言できます。各プロファイルの適合テストデータは `spec/conformance/` にあり、形式は [grammar.md 第 4.2 節](./grammar.jp.md#42-コンフォーマンススイート形式specconformance) に定めます。
 
 1. **Layer 1 Core Parser**: [grammar.md](./grammar.jp.md) 第 2〜5 節に従い、`spec/conformance/valid.json` の全ケースをエラー 0 件で期待 AST へ解析し、`spec/conformance/invalid.json` の全ケースで期待診断（`code`・開始 `line`・開始 `col`）を報告すること（**MUST**）。
    - **エラー回復**: 不正入力時に行末スキップ等で後続の診断を続けて報告することは **MAY**（任意）であり、`invalid.json` は期待診断以外の追加診断の併出を許容します。ただしネスト深度上限超過時を含め、未捕捉例外・スタックオーバーフローで異常終了してはなりません（**MUST NOT**）。
@@ -42,6 +42,7 @@ Jiku 仕様書群におけるキーワード **MUST**（必須）・**MUST NOT**
 4. **Layer 2 Spec Validator**: Layer 1 Core Parser に加えて [lowering.md](./lowering.jp.md) の全変換・スキーマ・不変条件検証および `spec/conformance/layer2-valid.json` / `layer2-invalid.json` を満たし、`allowTbd: false` 時に未決 `?` を `JIKU_UNRESOLVED_TBD` で拒否すること（**MUST**）。
 5. **Layer 2 3-way Merge**: Layer 2 Spec Validator に加えて本書第 4 節に従い、`spec/conformance/merge.json` の全ケースで、マージ結果の正規形 `.jiku` と競合一覧（要素順を含む）が期待値と一致すること（**MUST**）。
 6. **Layer 2 Design Lint**: Layer 2 Spec Validator に加えて [lowering.md 第 6 節](./lowering.jp.md#6-設計品質-lint-ルール全-10-種) に従い、`spec/conformance/lint.json` の全ケースで警告の集合が期待値と一致すること（**MUST**）。警告の順序と `message` の文面は比較しません。
+7. **Renderer**: Layer 2 Spec Validator に加えて本書[第 6 節](#6-表示renderer要件)の MUST 要件をすべて満たすこと（**MUST**）。参照実装の確認テストは `test/renderer-profile.test.tsx` です。
 
 ---
 
@@ -194,7 +195,39 @@ type JikuTbdChange = {
 
 ---
 
-## 6. メディアタイプ情報
+## 6. 表示（Renderer）要件
+
+仕様ページを HTML などの表示形式へ変換する実装（レンダラー）の最低要件です。見た目・配色・レイアウト・対話操作は実装が自由に決められます。本節は、読み手が仕様を取り違えないことと、表示時に安全であることだけを定めます。
+
+### 6.1 内容の忠実性
+
+- **R-1 未決値**: 未決 `?` を含む原稿を表示する場合、未決の項目を黙って省いてはなりません（**MUST NOT**）。原稿の表示を拒否するか、未決の項目ごとにパスとメモを読み手に見える形で示します（**MUST**）。参照実装は表示を拒否します。
+- **R-2 ブロックの網羅と順序**: `SpecDocument.blocks` のすべてのブロックを、配列の順序で、見出し（`title`）付きで表示します（**MUST**）。描画できないブロック種別でも省略せず、見出しと「表示に対応していない」旨を示します（**MUST**）。
+- **R-3 判定表の行順**: `decision_table` の行は原稿の順序で表示します（**MUST**）。`hit_policy = first` では行順が結果を左右するためです。
+
+### 6.2 リンクとアンカー
+
+- **R-4 ブロックアンカー**: 各ブロックの表示要素に、ブロック `id` と同じフラグメント識別子でたどれるアンカーを付けます（**MUST**）。`spec://KEY#block` は表示後も同じ位置を指します。
+- **R-5 要素アンカー**: `#block.item` 形式の参照先になり得る要素（画面・状態軸・項目など）にもアンカーを付けるべきです（**SHOULD**）。
+- **R-6 ページ間参照**: `spec://` 参照は、遷移できるリンクとして表示するか、参照先のページキーとアンカーを読める文字列で示します（**MUST**）。参照先が解決できない場合でも、リンク文字列を空にしてはなりません（**MUST NOT**）。
+- **R-7 外部リンク**: `http(s)://` のリンクは、新しいタブで開く場合 `rel="noopener noreferrer"` を付けるべきです（**SHOULD**）。
+- **R-8 `code://`**: リポジトリ内のパスを示す `code://` 参照を、ローカルファイルを開くリンクにしてはなりません（**MUST NOT**）。参照実装は不活性なバッジとして表示します。
+
+### 6.3 安全性
+
+- **R-9 HTML モック**: `html` ブロックは、`allow-scripts` と `allow-same-origin` を含まない `sandbox` 付きの `iframe` などに隔離し、モック内のスクリプトを実行させてはなりません（**MUST NOT**）。外部への通信を禁じる Content Security Policy を付けるべきです（**SHOULD**）。
+- **R-10 図**: Mermaid などの図の描画で、原稿由来のスクリプトや HTML ラベルを実行・解釈してはなりません（**MUST NOT**）。参照実装は Mermaid を `securityLevel: "strict"`・`htmlLabels: false` で動かします。
+- **R-11 外部リソース**: 表示時に、原稿の内容に基づいて外部の URL から画像やスクリプトを読み込んではなりません（**MUST NOT**）。画像は `assets/` 配下のファイルだけを使います（[lowering.md 第 7.1 節](./lowering.jp.md#71-プロジェクトマルチファイル解決)）。
+
+### 6.4 アクセシビリティ
+
+- **R-12 代替テキスト**: 原稿の画像は、原稿に書かれた代替テキストを `alt` などで支援技術に渡します（**MUST**）。
+- **R-13 図の代替**: 図には、図を見られない読み手のために、見出し・原稿の表形式の表示・ソースのいずれかの代替手段を用意するべきです（**SHOULD**）。
+- **R-14 色以外の手掛かり**: エラー・警告などの区別を色だけで伝えてはなりません（**SHOULD NOT**）。ラベルや記号を併用します。
+
+---
+
+## 7. メディアタイプ情報
 
 > 現時点で `text/vnd.jiku` は **IANA 未登録** です（ベンダーツリーでの仮割り当て）。以下は登録テンプレート相当の定義です。
 
@@ -210,7 +243,7 @@ type JikuTbdChange = {
 
 ---
 
-## 7. 用語集（Glossary）
+## 8. 用語集（Glossary）
 
 | 用語 | 定義 |
 | --- | --- |
