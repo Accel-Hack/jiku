@@ -1,5 +1,19 @@
-import { expect, test } from "bun:test";
-import { setBlock } from "@jiku-lang/jiku/tools/block";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import {
+  chmod,
+  link,
+  lstat,
+  mkdtemp,
+  readFile,
+  readdir,
+  rm,
+  stat,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { getBlock, removeBlock, setBlock } from "@jiku-lang/jiku/tools/block";
 
 const names = {
   sources: "text / data",
@@ -30,5 +44,72 @@ test("block editing names the caller's arguments and reports the source count", 
     setBlock(file, "example", { names, block: {}, title: "Example" }),
   ).rejects.toThrow(
     "heading は text と併せて指定してください（data ではブロックの JSON に書きます）",
+  );
+});
+
+describe("saving block edits", () => {
+  const original =
+    '[spec SAMPLE] "Sample"\n[[markdown #intro]] "Intro"\nbody = "Original"\n';
+  let dir: string;
+  let page: string;
+
+  beforeEach(async () => {
+    dir = await mkdtemp(join(tmpdir(), "jiku-block-"));
+    page = join(dir, "page.jiku");
+    await writeFile(page, original);
+  });
+  afterEach(async () => {
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  test("set and remove replace the file only after the new page is ready", async () => {
+    const beforeSet = join(dir, "before-set");
+    const beforeRemove = join(dir, "before-remove");
+    await link(page, beforeSet);
+    await setBlock(page, "note", { title: "Note", body: "New" });
+    expect(await readFile(beforeSet, "utf8")).toBe(original);
+    expect(await getBlock(page, "note")).toBe("New");
+
+    await link(page, beforeRemove);
+    await removeBlock(page, "note");
+    expect(await getBlock(beforeRemove, "note")).toBe("New");
+    await expect(getBlock(page, "note")).rejects.toThrow("note");
+    expect(await getBlock(page, "intro")).toBe("Original");
+  });
+
+  test.skipIf(process.platform === "win32")(
+    "editing a symlink keeps the link and the target's permissions",
+    async () => {
+      const alias = join(dir, "alias.jiku");
+      await symlink(page, alias);
+      await chmod(page, 0o664);
+      await setBlock(alias, "intro", { body: "Updated" });
+      expect((await lstat(alias)).isSymbolicLink()).toBe(true);
+      expect((await stat(page)).mode & 0o777).toBe(0o664);
+      expect(await getBlock(page, "intro")).toBe("Updated");
+    },
+  );
+
+  test.skipIf(process.platform === "win32")(
+    "a partial write leaves the original intact and removes the temporary file",
+    async () => {
+      // Limit only the child writer's file size. Ignore SIGXFSZ so the OS
+      // reports EFBIG and the normal cleanup path can run.
+      const child = Bun.spawnSync([
+        "sh",
+        "-c",
+        'ulimit -f 16 && trap "" XFSZ && exec "$@"',
+        "writer",
+        process.execPath,
+        "-e",
+        'const {setBlock} = await import(process.argv[1]); await setBlock(process.argv[2], "intro", {body: "x".repeat(65536)})',
+        import.meta.resolveSync("@jiku-lang/jiku/tools/block"),
+        page,
+      ]);
+      expect(child.exitCode).not.toBe(0);
+      expect(child.stderr.toString()).toMatch(/EFBIG|file too large/i);
+      expect(await readFile(page, "utf8")).toBe(original);
+      expect(await readdir(dir)).toEqual(["page.jiku"]);
+    },
   );
 });

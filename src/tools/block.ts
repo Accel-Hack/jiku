@@ -1,8 +1,10 @@
-import { writeFile } from "node:fs/promises";
+import { constants } from "node:fs";
+import { access, realpath } from "node:fs/promises";
 import { parseSpecDocument, type SpecDocument } from "@jiku-lang/jiku/document";
 import { formatSpecJiku, parseSpecJiku } from "@jiku-lang/jiku/spec-blocks";
 import { blockOutline } from "@jiku-lang/jiku/block-outline";
 
+import { writeAtomicRegularFile } from "./atomic-write";
 import { readUtf8File } from "./inputs";
 
 type Block = SpecDocument["blocks"][number];
@@ -15,9 +17,10 @@ const stripBom = (text: string) => text.replace(/^\uFEFF/, "");
  * so it never has to be copied by hand into a tool argument. The file is
  * rewritten as canonical Jiku (the same output as `fmt`).
  */
-async function readPage(file: string): Promise<SpecDocument> {
+async function readPage(file: string) {
   try {
-    return parseSpecJiku(await readUtf8File(file));
+    const target = await realpath(file);
+    return { target, page: parseSpecJiku(await readUtf8File(target)) };
   } catch (error) {
     throw new Error(
       `${file}: ${error instanceof Error ? error.message : error}`,
@@ -29,7 +32,8 @@ async function writePage(file: string, page: unknown) {
   // Re-validated as a whole page, then checked like `fmt` does.
   const jiku = formatSpecJiku(parseSpecDocument(page));
   parseSpecJiku(jiku);
-  await writeFile(file, jiku, "utf8");
+  await access(file, constants.W_OK);
+  await writeAtomicRegularFile(file, jiku);
 }
 
 function findBlock(file: string, page: SpecDocument, id: string): number {
@@ -43,7 +47,8 @@ function findBlock(file: string, page: SpecDocument, id: string): number {
 }
 
 export async function listBlocks(file: string) {
-  return blockOutline(await readPage(file));
+  const { page } = await readPage(file);
+  return blockOutline(page);
 }
 
 /** The body of a markdown block, or the block as JSON for any other type. */
@@ -52,7 +57,7 @@ export async function getBlock(
   id: string,
   options: { json?: boolean } = {},
 ): Promise<string> {
-  const page = await readPage(file);
+  const { page } = await readPage(file);
   const block = page.blocks[findBlock(file, page, id)] as Block;
   if (block.type === "markdown" && !options.json) return block.body;
   return `${JSON.stringify(block, null, 2)}\n`;
@@ -121,7 +126,7 @@ export async function setBlock(
       `${names.after} と ${names.before} は同時に指定できません。`,
     );
   }
-  const page = await readPage(file);
+  const { page, target } = await readPage(file);
   const existing = page.blocks.findIndex((block) => block.id === id);
   let next: unknown;
   if (options.jsonFile !== undefined || options.block !== undefined) {
@@ -188,7 +193,7 @@ export async function setBlock(
     }
   }
   try {
-    await writePage(file, { ...page, blocks });
+    await writePage(target, { ...page, blocks });
   } catch (error) {
     throw new Error(
       `${file}: ${error instanceof Error ? error.message : error}`,
@@ -198,10 +203,10 @@ export async function setBlock(
 }
 
 export async function removeBlock(file: string, id: string) {
-  const page = await readPage(file);
+  const { page, target } = await readPage(file);
   const index = findBlock(file, page, id);
   try {
-    await writePage(file, {
+    await writePage(target, {
       ...page,
       blocks: page.blocks.filter((_, at) => at !== index),
     });
