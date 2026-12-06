@@ -11,13 +11,14 @@ Jiku is a text format for writing specifications. You can describe a workflow in
 
 [Language specification](spec/grammar.en.md) · [Writing blocks](spec/blocks.en.md) · [Layer 2 conversion](spec/lowering.en.md) · [Conformance](spec/governance.en.md) · [Example catalog](examples/spec-catalog/README.en.md)
 
-```mermaid
-flowchart TD
-  ask{"Using Jiku?"}
-  ask -->|Yes| great["Great!"]
-  ask -->|Not yet| install["Try Jiku."]
-  install -->|Installed| great
-```
+<p align="center">
+  <a href="examples/hello-jiku.en.jiku">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="assets/adoption-dark.en.svg">
+      <img src="assets/adoption.en.svg" width="312" alt="Using Jiku? Yes → Great! Not yet → Try Jiku. → Installed → Great!">
+    </picture>
+  </a>
+</p>
 
 ## Why Jiku?
 
