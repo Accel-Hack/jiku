@@ -9,7 +9,7 @@
 
 Jiku is a text format for writing specifications. You can describe a workflow in prose, record its approval rules in a decision table, and draw its state transitions from the same `.jiku` file. Render the file as HTML to share the specification with someone who needs to read the diagrams.
 
-[Language specification](spec/grammar.en.md) · [Writing blocks](spec/blocks.en.md) · [Layer 2 conversion](spec/lowering.en.md) · [Conformance](spec/governance.en.md) · [Example catalog](examples/spec-catalog/README.en.md)
+[Language specification](spec/grammar.en.md) · [Writing blocks](spec/blocks.en.md) · [Layer 2 conversion](spec/lowering.en.md) · [References](spec/references.en.md) · [Conformance](spec/governance.en.md) · [Example catalog](examples/spec-catalog/README.en.md)
 
 <p align="center">
   <a href="examples/hello-jiku.en.jiku">
@@ -32,7 +32,7 @@ A reviewer can read the new rule in a Git diff. Someone checking the approval wo
 
 - **Explain a rule alongside its rationale.** Write the background in Markdown, list conditions and outcomes in a decision table, and use arrows for changes of state.
 - **Keep links through edits.** A block has a stable ID such as `#states`. It keeps its incoming links when you change its heading or move it. The diff tool can identify both edits.
-- **Review a draft.** Mark a pending decision with a note such as `? "Confirm the resubmission deadline"`. Format the source and lint related pages together to find unresolved values and broken references. [References and unresolved values](spec/lowering.en.md)
+- **Review a draft.** Mark a pending decision with a note such as `? "Confirm the resubmission deadline"`. Format the source and lint related pages together to find unresolved values and broken references. [References and unresolved values](spec/references.en.md)
 
 ### Choosing a format
 

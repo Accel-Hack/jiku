@@ -14,6 +14,7 @@
   <a href="spec/grammar.jp.md">言語仕様</a> ·
   <a href="spec/blocks.jp.md">ブロックの書き方</a> ·
   <a href="spec/lowering.jp.md">Layer 2 変換仕様</a> ·
+  <a href="spec/references.jp.md">参照と名前解決</a> ·
   <a href="spec/governance.jp.md">適合性・運用仕様</a> ·
   <a href="examples/spec-catalog/README.jp.md">作例集</a>
 </p>

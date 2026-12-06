@@ -52,3 +52,56 @@ test("each spec entry page lists the headings of its Japanese edition", async ()
     expect(existsSync(resolve(specDir, `${name}.en.md`))).toBe(true);
   }
 });
+
+// GitHub-compatible heading slugs, so links between spec documents stay valid.
+function anchorsOf(path: string): Set<string> {
+  const anchors = new Set<string>();
+  const seen = new Map<string, number>();
+  let fence = false;
+  for (const line of readFileSync(path, "utf8").split("\n")) {
+    if (/^\s*(`{3,}|~{3,})/.test(line)) fence = !fence;
+    if (fence) continue;
+    for (const m of line.matchAll(/<a name="([^"]+)"/g)) anchors.add(m[1]!);
+    const heading = /^#{1,6}\s+(.*)$/.exec(line)?.[1];
+    if (heading === undefined) continue;
+    const base = heading
+      .trim()
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}\p{M} _-]/gu, "")
+      .replace(/ /g, "-");
+    const count = seen.get(base) ?? 0;
+    seen.set(base, count + 1);
+    anchors.add(count === 0 ? base : `${base}-${count}`);
+  }
+  return anchors;
+}
+
+test("relative links between spec documents point to existing files and headings", () => {
+  const root = resolve(import.meta.dir, "..");
+  const documents = [
+    "README.md",
+    "README.en.md",
+    "README.jp.md",
+    ...specFiles.map((file) => `spec/${file}`),
+  ];
+  const hits: string[] = [];
+  for (const doc of documents) {
+    const dir = resolve(root, doc, "..");
+    proseLines(doc.startsWith("spec/") ? doc.slice(5) : `../${doc}`).forEach(({ line, text }) => {
+      for (const m of text.matchAll(/\]\(([^)\s]+)\)/g)) {
+        const target = m[1]!;
+        if (/^[a-z]+:/i.test(target)) continue;
+        const [file, fragment] = target.split("#") as [string, string | undefined];
+        const path = file ? resolve(dir, file) : resolve(root, doc);
+        if (!existsSync(path)) {
+          hits.push(`${doc}:${line}: missing ${target}`);
+          continue;
+        }
+        if (fragment && path.endsWith(".md") && !anchorsOf(path).has(decodeURIComponent(fragment))) {
+          hits.push(`${doc}:${line}: missing anchor ${target}`);
+        }
+      }
+    });
+  }
+  expect(hits).toEqual([]);
+});

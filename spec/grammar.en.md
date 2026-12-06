@@ -1,6 +1,6 @@
 # Jiku v1.0 syntax
 
-[English](grammar.en.md) · [日本語](grammar.jp.md) · [Block guide](blocks.en.md) · [Layer 2](lowering.en.md) · [Conformance](governance.en.md)
+[English](grammar.en.md) · [日本語](grammar.jp.md) · [Block guide](blocks.en.md) · [Layer 2](lowering.en.md) · [References](references.en.md) · [Conformance](governance.en.md)
 
 One UTF-8 `.jiku` file represents one page. Its media type is `text/vnd.jiku` and its document version is `version = 1`. Canonical files use LF. A specification page accepts up to 1,000,000 UTF-16 code units of input.
 
@@ -41,7 +41,7 @@ TOML works well for configuration files such as `Cargo.toml` and `pyproject.toml
 | Number | Finite IEEE 754 number, including negatives, fractions, and exponents. Leading zeros such as `01` and `-01` are invalid. |
 | Boolean and null | Lowercase `true`, `false`, `null`. Words such as `yes` and `off` are symbols. |
 | Symbol | Starts with an ASCII letter or underscore. May include digits, hyphens, underscores, and dotted qualifiers. The hyphen starting an arrow ends the identifier. Layer 2 string fields accept symbols, so `body = on` gives the string `"on"`. |
-| Reference | `&` immediately followed by a letter or underscore. Spec keys resolve to `spec://`, `code:` to `code://`, and `asset:` to filenames in asset fields. HTTP(S) URLs retain their value. See [reference serialization](lowering.en.md#reference-literals). |
+| Reference | `&` immediately followed by a letter or underscore. Spec keys resolve to `spec://`, `code:` to `code://`, and `asset:` to filenames in asset fields. HTTP(S) URLs retain their value. The [references specification](references.en.md#2-writing-references-and-resolving-them-to-uris) is authoritative for resolution. |
 | TBD | `?` or `? "Check with SRE"`. Draft validation collects unresolved values. Strict validation reports their locations. |
 | List and tuple | `[a, b]` and `(50, 78, 30, 8)`. Multiline lists accept a trailing comma. Tuples can encode coordinates and hotspots. |
 | Object | `{ k = v, a.b = v }`. Preserve entry order. Allow multiline form, trailing comma, dotted paths, and quoted keys such as `"application/json"`. |

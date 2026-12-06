@@ -11,7 +11,8 @@ The terms **MUST**, **MUST NOT**, **SHOULD**, **SHOULD NOT**, and **MAY** have t
 | Document | Normative material | Informative material |
 | --- | --- | --- |
 | [Grammar](grammar.en.md) | Sections 2–5, including lexical rules, lookahead, limits, canonical formatting, AST, fixtures, and diagnostics | Design principles and Git integration |
-| [Lowering](lowering.en.md) | Sections 1–7, including all block mappings, lint rules, and multifile resolution | — |
+| [Lowering](lowering.en.md) | Sections 1–7, including all block mappings, lint rules, input files, and embedded languages | — |
+| [References](references.en.md) | Sections 1–7: reference syntax, resolution, and projects | — |
 | [Blocks](blocks.en.md) | Schema constraints, Layer 2 diagnostics, and invisible-character checks | Tutorials, examples, block selection, and HTML presentation |
 | This document | Sections 1–7 | Section 8 |
 
@@ -166,7 +167,7 @@ These are the minimum requirements for an implementation that turns a spec page 
 
 - **R-9 HTML mockups.** An `html` block MUST be isolated, for example in an `iframe` whose `sandbox` lacks `allow-scripts` and `allow-same-origin`; scripts in the mockup MUST NOT run. A Content Security Policy that blocks outbound requests SHOULD be applied.
 - **R-10 Diagrams.** Drawing Mermaid or other diagrams MUST NOT execute or interpret scripts or HTML labels from the source. The reference implementation runs Mermaid with `securityLevel: "strict"` and `htmlLabels: false`.
-- **R-11 External resources.** Display MUST NOT load images or scripts from external URLs based on the source. Images come only from files under `assets/` ([lowering section 7](lowering.en.md#7-multiple-files-and-embedded-languages)).
+- **R-11 External resources.** Display MUST NOT load images or scripts from external URLs based on the source. Images come only from files under `assets/` ([lowering section 7](references.en.md#5-https-uris-and-assets)).
 
 ### 6.4 Accessibility
 
