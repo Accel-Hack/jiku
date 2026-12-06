@@ -4,7 +4,6 @@ import type {
   JikuPipeRowStatement,
   JikuPipeSeparatorStatement,
   JikuPropertyEntry,
-  JikuRowStatement,
   JikuSectionNode,
   JikuStatement,
 } from "../../../core/types";
@@ -53,7 +52,7 @@ import {
 } from "./workflows";
 
 function convertRowStmt(
-  stmt: JikuRowStatement | JikuPipeRowStatement,
+  stmt: JikuPipeRowStatement,
   ctx: JikuConvertContext,
   path: string,
 ): unknown[] {
@@ -100,24 +99,20 @@ function jikuToTable(
   ctx: JikuConvertContext,
   basePath: string,
 ): Record<string, unknown> {
-  const allowed = new Set<JikuStatement["kind"]>([
-    "row",
-    "pipe_row",
-    "pipe_sep",
-  ]);
+  const allowed = new Set<JikuStatement["kind"]>(["pipe_row", "pipe_sep"]);
   const obj = buildBaseBlockObject(node, ctx, basePath, allowed);
-  if (obj.rows !== undefined && !Array.isArray(obj.rows)) {
+  for (const key of ["columns", "rows"] as const) {
+    if (obj[key] === undefined) continue;
     addConvertError(
       ctx,
-      "JIKU_INVALID_TYPE",
-      "table ブロックの rows は配列で指定してください。",
-      `${basePath}.rows`,
-      ctx.spanMap.get(`${basePath}.rows`) ?? node.span,
+      "JIKU_TABLE_PROPERTY",
+      `table ブロックの ${key} はプロパティではなくパイプ表（| "列" | と | --- |）で記述してください。`,
+      `${basePath}.${key}`,
+      ctx.spanMap.get(`${basePath}.${key}`) ?? node.span,
     );
+    delete obj[key];
   }
-  const rows: unknown[][] = Array.isArray(obj.rows)
-    ? [...(obj.rows as unknown[][])]
-    : [];
+  const rows: unknown[][] = [];
 
   const sepIndices: number[] = [];
   for (const [idx, stmt] of node.statements.entries()) {
@@ -138,7 +133,18 @@ function jikuToTable(
   }
 
   const sepIdx = sepIndices[0];
-  if (sepIdx !== undefined) {
+  if (sepIdx === undefined) {
+    const firstPipe = node.statements.find((s) => s.kind === "pipe_row");
+    addConvertError(
+      ctx,
+      firstPipe ? "JIKU_TABLE_MISSING_SEP" : "JIKU_TABLE_MISSING_HEADER",
+      firstPipe
+        ? "パイプ表の見出し行の直後に区切り行（| --- | ... |）を記述してください。"
+        : "table ブロックには見出し行（| \"列\" |）と区切り行（| --- |）を記述してください。",
+      `${basePath}.columns`,
+      firstPipe?.span ?? node.span,
+    );
+  } else {
     const sep = node.statements[sepIdx] as JikuPipeSeparatorStatement;
     if (sep.rightCount !== undefined) {
       addConvertError(
@@ -149,23 +155,11 @@ function jikuToTable(
         sep.span,
       );
     }
-    if (obj.columns !== undefined) {
-      addConvertError(
-        ctx,
-        "JIKU_TABLE_DUPLICATE_HEADER",
-        "columns プロパティとパイプ表の見出し行を同時に指定できません。",
-        `${basePath}.columns`,
-        sep.span,
-      );
-    }
-    const preRows: Array<JikuRowStatement | JikuPipeRowStatement> = [];
-    for (const stmt of node.statements.slice(0, sepIdx)) {
-      if (stmt.kind === "pipe_row" || stmt.kind === "row") {
-        preRows.push(stmt);
-      }
-    }
-    const firstPreRow = preRows[0];
-    if (!firstPreRow) {
+    const preRows = node.statements
+      .slice(0, sepIdx)
+      .filter((stmt): stmt is JikuPipeRowStatement => stmt.kind === "pipe_row");
+    const header = preRows[0];
+    if (!header) {
       addConvertError(
         ctx,
         "JIKU_TABLE_MISSING_HEADER",
@@ -173,7 +167,7 @@ function jikuToTable(
         basePath,
         sep.span,
       );
-    } else if (preRows.length > 1 || firstPreRow.kind !== "pipe_row") {
+    } else if (preRows.length > 1) {
       addConvertError(
         ctx,
         "JIKU_TABLE_HEADER_ROWS",
@@ -181,89 +175,35 @@ function jikuToTable(
         basePath,
         preRows.at(-1)?.span,
       );
-    } else {
-      const header = firstPreRow;
-      if (validateTablePipeRow(header, ctx, `${basePath}.columns`)) {
-        if (sep.leftCount !== header.cells.length) {
-          addConvertError(
-            ctx,
-            "JIKU_TABLE_SEP_MISMATCH",
-            `パイプ区切り行の列数（${sep.leftCount}）が見出し列数（${header.cells.length}）と一致しません。`,
-            `${basePath}.columns`,
-            sep.span,
-          );
-        }
-        obj.columns = convertRowStmt(header, ctx, `${basePath}.columns`);
+    } else if (validateTablePipeRow(header, ctx, `${basePath}.columns`)) {
+      if (sep.leftCount !== header.cells.length) {
+        addConvertError(
+          ctx,
+          "JIKU_TABLE_SEP_MISMATCH",
+          `パイプ区切り行の列数（${sep.leftCount}）が見出し列数（${header.cells.length}）と一致しません。`,
+          `${basePath}.columns`,
+          sep.span,
+        );
       }
+      obj.columns = convertRowStmt(header, ctx, `${basePath}.columns`);
     }
     for (const stmt of node.statements.slice(sepIdx + 1)) {
-      if (stmt.kind === "row") {
-        rows.push(convertRowStmt(stmt, ctx, `${basePath}.rows.${rows.length}`));
-      } else if (stmt.kind === "pipe_row") {
-        const rowPath = `${basePath}.rows.${rows.length}`;
-        if (validateTablePipeRow(stmt, ctx, rowPath)) {
-          rows.push(convertRowStmt(stmt, ctx, rowPath));
-        }
-      }
-    }
-  } else {
-    const hasPipeRow = node.statements.some((s) => s.kind === "pipe_row");
-    if (hasPipeRow && obj.columns === undefined) {
-      const firstPipe = node.statements.find((s) => s.kind === "pipe_row");
-      addConvertError(
-        ctx,
-        "JIKU_TABLE_MISSING_SEP",
-        "パイプ表の見出し行の直後に区切り行（| --- | ... |）を記述するか、columns = [...] を指定してください。",
-        `${basePath}.columns`,
-        firstPipe?.span,
-      );
-    } else {
-      for (const stmt of node.statements) {
-        if (stmt.kind === "row") {
-          rows.push(
-            convertRowStmt(stmt, ctx, `${basePath}.rows.${rows.length}`),
-          );
-        } else if (stmt.kind === "pipe_row") {
-          const rowPath = `${basePath}.rows.${rows.length}`;
-          if (validateTablePipeRow(stmt, ctx, rowPath)) {
-            rows.push(convertRowStmt(stmt, ctx, rowPath));
-          }
-        }
+      if (stmt.kind !== "pipe_row") continue;
+      const rowPath = `${basePath}.rows.${rows.length}`;
+      if (validateTablePipeRow(stmt, ctx, rowPath)) {
+        rows.push(convertRowStmt(stmt, ctx, rowPath));
       }
     }
   }
 
   for (const sec of node.sections) {
-    if (sec.kind === "rows") {
-      for (const stmt of sec.statements) {
-        if (stmt.kind === "row") {
-          rows.push(
-            convertRowStmt(stmt, ctx, `${basePath}.rows.${rows.length}`),
-          );
-        } else if (stmt.kind === "pipe_row") {
-          const rowPath = `${basePath}.rows.${rows.length}`;
-          if (validateTablePipeRow(stmt, ctx, rowPath)) {
-            rows.push(convertRowStmt(stmt, ctx, rowPath));
-          }
-        } else {
-          addConvertError(
-            ctx,
-            "JIKU_UNEXPECTED_STATEMENT",
-            "[rows] 内ではパイプ行（| ... |）または row [...] 文のみ記述できます。",
-            basePath,
-            stmt.span,
-          );
-        }
-      }
-    } else {
-      addConvertError(
-        ctx,
-        "JIKU_UNKNOWN_SECTION",
-        `table ブロックでは未対応のセクション [${sec.kind ?? ""}] です。`,
-        basePath,
-        sec.span,
-      );
-    }
+    addConvertError(
+      ctx,
+      "JIKU_UNKNOWN_SECTION",
+      `table ブロックでは未対応のセクション [${sec.kind ?? ""}] です。`,
+      basePath,
+      sec.span,
+    );
   }
   obj.rows = rows;
   return obj;
@@ -503,7 +443,7 @@ function jikuToApiOperation(
 
   for (const sec of node.sections) {
     const kind = sec.kind ?? "";
-    if (kind === "param" || kind === "parameter") {
+    if (kind === "param") {
       const pPath = `${basePath}.parameters.${parameters.length}`;
       const param: Record<string, unknown> = {};
       if (sec.key !== undefined) param.name = sec.key;
@@ -839,7 +779,7 @@ export function jikuBlockToJs(
     case "links":
       return jikuToItemListBlock(node, ctx, basePath, {
         listField: "items",
-        sectionKinds: ["link", "item"],
+        sectionKinds: ["link"],
         titleField: "title",
       });
     case "image":
@@ -862,13 +802,13 @@ export function jikuBlockToJs(
     case "open_questions":
       return jikuToItemListBlock(node, ctx, basePath, {
         listField: "items",
-        sectionKinds: ["question", "item"],
+        sectionKinds: ["question"],
         titleField: "question",
       });
     case "glossary_items":
       return jikuToItemListBlock(node, ctx, basePath, {
         listField: "items",
-        sectionKinds: ["term", "item"],
+        sectionKinds: ["term"],
         idField: "id",
         titleField: "term",
       });
@@ -899,7 +839,7 @@ export function jikuBlockToJs(
     case "config_definitions":
       return jikuToItemListBlock(node, ctx, basePath, {
         listField: "items",
-        sectionKinds: ["config", "item"],
+        sectionKinds: ["config"],
         keyField: "key",
       });
     case "compare":
@@ -913,7 +853,7 @@ export function jikuBlockToJs(
     case "requirements":
       return jikuToItemListBlock(node, ctx, basePath, {
         listField: "items",
-        sectionKinds: ["req", "item"],
+        sectionKinds: ["req"],
         idField: "id",
       });
     case "impact_analysis":

@@ -47,7 +47,7 @@ TOML works well for configuration files such as `Cargo.toml` and `pyproject.toml
 | Object | `{ k = v, a.b = v }`. Preserve entry order. Allow multiline form, trailing comma, dotted paths, and quoted keys such as `"application/json"`. |
 | Pipe row | Use typed inline values, including TBDs and references. Strings may contain pipes, `//`, `---`, or `=>` without table-specific escaping. Raw fences cannot be direct cells. A separator cell is three or more hyphens. |
 
-`col`, `index`, `fk`, `state`, `crud`, `perm`, `journey`, and `row` are soft keywords. Each can still name a property or start a dotted key. Section 3 specifies the lookahead.
+`col`, `index`, `fk`, `state`, `crud`, `perm`, and `journey` are soft keywords. Each can still name a property or start a dotted key. Section 3 specifies the lookahead.
 
 ## 3. Core Layer 1 grammar
 
@@ -58,7 +58,7 @@ Implementations in other languages can use the following EBNF, lookahead, bounda
 ```ebnf
 Document      := Newline* DocHeader? ( PropertyStmt ( Newline+ | EOF ) )* Block* EOF ;
 
-DocHeader     := "[" "spec" "#"? Ident "]" String InlineObject? ( Newline+ | EOF ) ;
+DocHeader     := "[" "spec" Ident "]" String InlineObject? ( Newline+ | EOF ) ;
 Block         := "[[" Ident "#" DottedIdent "]]" String InlineObject? ( Newline+ | EOF )
                  Statement* Section* ;
                  (* The two brackets of each block delimiter must be adjacent. *)
@@ -69,7 +69,6 @@ Section       := "[" ( Ident ( "#" DottedIdent | String )? | "#" DottedIdent | S
 Statement     := ( PropertyStmt
                  | EdgeStmt
                  | RelationStmt
-                 | RuleStmt
                  | ColumnStmt
                  | IndexStmt
                  | FkStmt
@@ -77,7 +76,6 @@ Statement     := ( PropertyStmt
                  | CrudStmt
                  | PermStmt
                  | JourneyStmt
-                 | RowStmt
                  | PipeRowStmt
                  | PipeSepStmt ) ( Newline+ | EOF ) ;
 
@@ -101,9 +99,6 @@ RelationStmt  := NodeRef "(" Cardinality ")" "--" "(" Cardinality ")" NodeRef
                  ":" String InlineObject? ;
 Cardinality   := (* Layer 1 accepts a nonempty token sequence between parentheses on one line. Logical data models in Layer 2 require 0..1, 1, 0..*, or 1..*. *) ;
 
-RuleStmt      := SingleLineList "=>" ( List | Value ) InlineObject? ;
-                 (* The left list must fit on one line. Adjacent opening brackets introduce a block header and take precedence. *)
-
 ColumnStmt    := "col" Ident ":" ColType ( "!" | "?" )
                  ( InlineObject String? | String InlineObject? )? ;
 ColType       := String | BareColType ;
@@ -116,7 +111,6 @@ CrudStmt      := "crud" Ident ":" ( Ident | String ) ( "," Ident ":" ( Ident | S
 PermStmt      := "perm" Ident "=" ( Ident | String ) ;
 JourneyStmt   := "journey" "#" Ident String ":" Ident ( "->" Ident )* InlineObject? ;
                  (* Layer 2 screen journeys require at least two steps. *)
-RowStmt       := "row" List ;
 
 PipeRowStmt   := "|" InlineValue ( "|" InlineValue )*
                  ( "=>" ( InlineValue ( "|" InlineValue )* )? )?
@@ -188,21 +182,20 @@ The raw fence value is `bodyLines.join("\n")`. Both `"""\n"""` and `"""\n\n"""` 
 
 After skipping blank lines, the top-level parser applies the following rules in order.
 
-1. Two adjacent opening brackets (the first end offset equals the second start offset) introduce a block. This takes precedence over a nested-list rule such as `[[1]] => [2]`.
-2. Parse a document header when a single opening bracket starts a non-rule line, the next identifier is `spec`, and no block, header, or top-level property has appeared.
-3. Otherwise an opening bracket on a non-rule line starts a child section. Before any block, report `JIKU_PARSE_STRAY_SECTION` and skip the line. This includes a repeated or misplaced document header.
+1. Two adjacent opening brackets (the first end offset equals the second start offset) introduce a block.
+2. Parse a document header when a single opening bracket starts the line, the next identifier is `spec`, and no block, header, or top-level property has appeared.
+3. Otherwise an opening bracket starts a child section. A lone opening bracket at the start of a line is always a header, never a statement. Before any block, report `JIKU_PARSE_STRAY_SECTION` and skip the line. This includes a repeated or misplaced document header.
 4. Parse other input as a statement. Before a block only properties are allowed. Otherwise report `JIKU_PARSE_TOPLEVEL_STMT`.
 
 | Priority | Condition | Result |
 | --- | --- | --- |
 | 1 | Initial pipe | Pipe row, or separator if followed by `Dash3`. An empty pipe row gives `JIKU_PARSE_PIPE_EMPTY`. |
-| 2 | `isRuleLineStart()` | For a single opening bracket, find its balancing close on the same line. If immediately followed by `=>`, parse a rule. |
-| 3 | Initial `*` | Creation edge, as in `* -> draft : "create"`. |
-| 4 | Initial identifier, no property assignment, and a keyword match below | Directive statement. |
-| 5 | `isPropertyLineStart()` | Identifier or string key, optionally dotted, followed by `=`. |
-| 6 | `isRelationLineStart()` | Identifier or string, a parenthesized count, and `--` on the same line. |
-| 7 | Initial identifier or string and `hasArrowOnLine()` | Edge. Search for `->` on the same line, stopping at `{`. |
-| 8 | Otherwise | Report `JIKU_PARSE_STATEMENT` and skip to newline or EOF. |
+| 2 | Initial `*` | Creation edge, as in `* -> draft : "create"`. |
+| 3 | Initial identifier, no property assignment, and a keyword match below | Directive statement. |
+| 4 | `isPropertyLineStart()` | Identifier or string key, optionally dotted, followed by `=`. |
+| 5 | `isRelationLineStart()` | Identifier or string, a parenthesized count, and `--` on the same line. |
+| 6 | Initial identifier or string and `hasArrowOnLine()` | Edge. Search for `->` on the same line, stopping at `{`. |
+| 7 | Otherwise | Report `JIKU_PARSE_STATEMENT` and skip to newline or EOF. |
 
 | Keyword | Lookahead from position 0 | Example |
 | --- | --- | --- |
@@ -213,7 +206,6 @@ After skipping blank lines, the top-level parser applies the following rules in 
 | `crud` | Identifier at 1 and colon at 2 | `crud a:failure -> b` enters CRUD parsing. |
 | `perm` | Identifier at 1 and equals at 2 | `perm -> next` is an edge. |
 | `journey` | Hash at 1 | `journey -> next` is an edge. |
-| `row` | Opening bracket at 1 | `row -> next` is an edge. |
 
 ### 3.4 Encoding, numbers, positions, and limits
 
@@ -239,8 +231,8 @@ Both formatters are deterministic and idempotent. `format(parse(format(doc))) ==
 3. **Scalars.** Format numbers using ECMAScript `Number::toString`. Write lowercase booleans and null. Write keys, node tokens, and permission levels bare only if they match `^[A-Za-z_][A-Za-z0-9_-]*$` and differ from `true`, `false`, and `null`. Otherwise use JSON quoting. `true = 1` becomes `"true" = 1`.
 4. **Strings.** Use JSON quoting and escaping for single-line strings. Write ordinary non-ASCII text as UTF-8. In ordinary properties use raw fences for multiline strings or `raw: true`, except when the value contains CR. Then use JSON quoting. For an empty raw string use `"""\n"""` with an optional language hint. Use one more quote than the longest body line of three or more quotes (ignore trailing spaces and tabs), with a minimum fence of three. String elements of lists, objects, tuples, and cells always use inline JSON quoting.
 5. **Containers.** Simple inline values are numbers, booleans, null, symbols, refs, TBDs, and strings of at most 48 UTF-16 units without LF. Write tuples inline. Write an empty list as `[]`. Use one-line lists in inline context, for up to eight simple non-string values, or for up to four simple values if the rendered list including brackets fits 72 units. Otherwise use two-space indentation, one item per line, and a trailing comma. Write empty objects as `{}`. Inline objects and attached attributes use `{ k = v, ... }`. Omit empty attributes. Multiline objects have two-space indentation, one entry per line, and trailing commas. Preserve entry order.
-6. **Directives.** Drop the optional hash from `[spec #KEY]`. Output `?` or `? "note"`. Omit a missing or `success` exit on a join and JSON-quote edge and relation labels. Insert a space before a nested first list in a rule (`[ [1], 2] => [3]`) and bracket even a single outcome. JSON-quote CRUD operations that cannot be bare identifiers. Format columns as `col <name> : <type><!|?> [attrs] [description]`. Write the type bare only if nonempty, trimmed, matching `/^[A-Za-z0-9_.,()[\] -]+$/`, with balanced parentheses and brackets, and with no lexer errors.
-7. **Tables.** Always emit tables and decision tables in pipe form, with one space around each separator and arrow, no column alignment, three hyphens per separator cell, and each row on one line. An implicit outcome column uses `| "Condition" => |` and `| --- => --- |`. An explicit heading uses `| "Condition" => "Outcome" |`. Continue accepting legacy `columns` and `row`, `conditions` and rules, and `[rows]` and `[rules]` sections as input.
+6. **Directives.** Output `?` or `? "note"`. Omit a missing or `success` exit on a join and JSON-quote edge and relation labels. JSON-quote CRUD operations that cannot be bare identifiers. Format columns as `col <name> : <type><!|?> [attrs] [description]`. Write the type bare only if nonempty, trimmed, matching `/^[A-Za-z0-9_.,()[\] -]+$/`, with balanced parentheses and brackets, and with no lexer errors.
+7. **Tables.** Always emit tables and decision tables in pipe form, with one space around each separator and arrow, no column alignment, three hyphens per separator cell, and each row on one line. An implicit outcome column uses `| "Condition" => |` and `| --- => --- |`. An explicit heading uses `| "Condition" => "Outcome" |`.
 
 ## 4. AST and conformance fixtures
 
@@ -285,7 +277,6 @@ Value node kinds are `string` (value and optional raw flag and language), `numbe
 | `property` | `key: string[]`, `value` |
 | `edge` | `from`, `to`, optional `label` and `attrs`. Endpoints may be nodes, wildcards, refs, or joins with `op` equal to `all` or `any` and `items` holding IDs and optional exits. Even `a:failure -> b` uses a one-item `all` join for its source. |
 | `relation` | `from`, `fromCount`, `to`, `toCount`, `label`, optional `attrs` |
-| `rule` | `conditions` and `outcomes` as value arrays, optional `attrs` |
 | `column` | `name`, `dataType`, `nullable`, optional `description` and `attrs` |
 | `index` | `name`, optional `columns` or `expression`, optional `attrs` |
 | `fk` | `columns`, `targetTable`, `targetColumns`, optional `attrs` |
@@ -293,7 +284,6 @@ Value node kinds are `string` (value and optional raw flag and language), `numbe
 | `crud` | `entries` with `resource` and `operations` |
 | `perm` | `role`, `level` |
 | `journey` | `id`, `title`, `steps`, optional `attrs` |
-| `row` | `cells` |
 | `pipe_row` | `cells`, optional `outcomes` and `attrs`. Only an arrow defines outcomes, including `[]` after an empty right side. |
 | `pipe_sep` | `leftCount`, optional `rightCount`. Only an arrow defines the right count, including zero. |
 
@@ -331,7 +321,7 @@ A `JikuDiagnostic` has `code`, `severity` (`error`, `warning`, or `info`), `mess
 | --- | --- |
 | Headers, blocks, sections, and trailing tokens | `JIKU_PARSE_SPEC_KEY`, `JIKU_PARSE_HEADER_CLOSE`, `JIKU_PARSE_SPEC_TITLE`, `JIKU_PARSE_BLOCK_TYPE`, `JIKU_PARSE_BLOCK_ID`, `JIKU_PARSE_BLOCK_CLOSE`, `JIKU_PARSE_BLOCK_TITLE`, `JIKU_PARSE_SECTION_EMPTY`, `JIKU_PARSE_SECTION_CLOSE`, `JIKU_PARSE_STRAY_SECTION`, `JIKU_PARSE_TOPLEVEL_STMT`, `JIKU_PARSE_STATEMENT`, `JIKU_PARSE_TRAILING_TOKENS` |
 | Keys, values, containers, and nesting depth | `JIKU_PARSE_IDENT`, `JIKU_PARSE_KEY`, `JIKU_PARSE_KEY_SEGMENT`, `JIKU_PARSE_PROP_EQ`, `JIKU_PARSE_NUMBER`, `JIKU_PARSE_VALUE`, `JIKU_PARSE_LIST_OPEN`, `JIKU_PARSE_LIST_SEP`, `JIKU_PARSE_LIST_CLOSE`, `JIKU_PARSE_OBJECT_OPEN`, `JIKU_PARSE_OBJECT_EQ`, `JIKU_PARSE_OBJECT_SEP`, `JIKU_PARSE_OBJECT_CLOSE`, `JIKU_PARSE_TUPLE_OPEN`, `JIKU_PARSE_TUPLE_SEP`, `JIKU_PARSE_TUPLE_CLOSE`, `JIKU_PARSE_MAX_DEPTH` |
-| Transitions, relations, rules, and journeys | `JIKU_PARSE_EDGE_NODE`, `JIKU_PARSE_EDGE_EXIT`, `JIKU_PARSE_JOIN_MIXED`, `JIKU_PARSE_EDGE_ARROW`, `JIKU_PARSE_EDGE_TO`, `JIKU_PARSE_EDGE_LABEL`, `JIKU_PARSE_CARDINALITY`, `JIKU_PARSE_REL_LPAREN`, `JIKU_PARSE_REL_RPAREN`, `JIKU_PARSE_REL_DASH`, `JIKU_PARSE_REL_TO`, `JIKU_PARSE_REL_COLON`, `JIKU_PARSE_REL_LABEL`, `JIKU_PARSE_RULE_ARROW`, `JIKU_PARSE_JOURNEY_HASH`, `JIKU_PARSE_JOURNEY_ID`, `JIKU_PARSE_JOURNEY_TITLE`, `JIKU_PARSE_JOURNEY_COLON`, `JIKU_PARSE_JOURNEY_STEP` |
+| Transitions, relations, rules, and journeys | `JIKU_PARSE_EDGE_NODE`, `JIKU_PARSE_EDGE_EXIT`, `JIKU_PARSE_JOIN_MIXED`, `JIKU_PARSE_EDGE_ARROW`, `JIKU_PARSE_EDGE_TO`, `JIKU_PARSE_EDGE_LABEL`, `JIKU_PARSE_CARDINALITY`, `JIKU_PARSE_REL_LPAREN`, `JIKU_PARSE_REL_RPAREN`, `JIKU_PARSE_REL_DASH`, `JIKU_PARSE_REL_TO`, `JIKU_PARSE_REL_COLON`, `JIKU_PARSE_REL_LABEL`, `JIKU_PARSE_JOURNEY_HASH`, `JIKU_PARSE_JOURNEY_ID`, `JIKU_PARSE_JOURNEY_TITLE`, `JIKU_PARSE_JOURNEY_COLON`, `JIKU_PARSE_JOURNEY_STEP` |
 | ER, state, CRUD, and permission directives | `JIKU_PARSE_COL_NAME`, `JIKU_PARSE_COL_COLON`, `JIKU_PARSE_COL_TYPE`, `JIKU_PARSE_COL_NULLABLE`, `JIKU_PARSE_GROUP_OPEN`, `JIKU_PARSE_GROUP_IDENT`, `JIKU_PARSE_GROUP_SEP`, `JIKU_PARSE_GROUP_CLOSE`, `JIKU_PARSE_INDEX_NAME`, `JIKU_PARSE_INDEX_EXPR`, `JIKU_PARSE_INDEX_BODY`, `JIKU_PARSE_FK_ARROW`, `JIKU_PARSE_FK_TARGET`, `JIKU_PARSE_STATE_NAME`, `JIKU_PARSE_STATE_DESC`, `JIKU_PARSE_CRUD_RESOURCE`, `JIKU_PARSE_CRUD_COLON`, `JIKU_PARSE_CRUD_OPS`, `JIKU_PARSE_CRUD_EMPTY`, `JIKU_PARSE_PERM_ROLE`, `JIKU_PARSE_PERM_EQ`, `JIKU_PARSE_PERM_LEVEL` |
 | Pipe rows and separators | `JIKU_PARSE_PIPE_EMPTY`, `JIKU_PARSE_PIPE_SEP_CELL`, `JIKU_PARSE_PIPE_ARROW_DUP`, `JIKU_PARSE_PIPE_TRAILING`, `JIKU_PARSE_PIPE_CLOSE` |
 

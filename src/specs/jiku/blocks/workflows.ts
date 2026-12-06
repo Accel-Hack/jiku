@@ -6,7 +6,6 @@ import type {
   JikuPipeRowStatement,
   JikuPipeSeparatorStatement,
   JikuPropertyEntry,
-  JikuRuleStatement,
   JikuSectionNode,
   JikuSpan,
   JikuStatement,
@@ -665,21 +664,6 @@ function parseRuleLike(
   return out;
 }
 
-function parseRuleStmt(
-  stmt: JikuRuleStatement,
-  ctx: JikuConvertContext,
-  path: string,
-): Record<string, unknown> {
-  return parseRuleLike(
-    stmt.conditions,
-    stmt.outcomes,
-    stmt.attrs,
-    stmt.span,
-    ctx,
-    path,
-  );
-}
-
 function parsePipeRuleStmt(
   stmt: JikuPipeRowStatement,
   ctx: JikuConvertContext,
@@ -725,24 +709,20 @@ export function jikuToDecisionTable(
   ctx: JikuConvertContext,
   basePath: string,
 ): Record<string, unknown> {
-  const allowed = new Set<JikuStatement["kind"]>([
-    "rule",
-    "pipe_row",
-    "pipe_sep",
-  ]);
+  const allowed = new Set<JikuStatement["kind"]>(["pipe_row", "pipe_sep"]);
   const obj = buildBaseBlockObject(node, ctx, basePath, allowed);
-  if (obj.rules !== undefined && !Array.isArray(obj.rules)) {
+  for (const key of ["conditions", "outcome_columns", "rules"] as const) {
+    if (obj[key] === undefined) continue;
     addConvertError(
       ctx,
-      "JIKU_INVALID_TYPE",
-      "decision_table ブロックの rules は配列で指定してください。",
-      `${basePath}.rules`,
-      ctx.spanMap.get(`${basePath}.rules`) ?? node.span,
+      "JIKU_DECISION_PROPERTY",
+      `decision_table ブロックの ${key} はプロパティではなくパイプ判定表（| "条件" => "結果" | と | --- => --- |）で記述してください。`,
+      `${basePath}.${key}`,
+      ctx.spanMap.get(`${basePath}.${key}`) ?? node.span,
     );
+    delete obj[key];
   }
-  const rules: Record<string, unknown>[] = Array.isArray(obj.rules)
-    ? [...(obj.rules as Record<string, unknown>[])]
-    : [];
+  const rules: Record<string, unknown>[] = [];
 
   const sepIndices: number[] = [];
   for (const [idx, stmt] of node.statements.entries()) {
@@ -763,27 +743,24 @@ export function jikuToDecisionTable(
   }
 
   const sepIdx = sepIndices[0];
-  if (sepIdx !== undefined) {
+  if (sepIdx === undefined) {
+    const firstPipe = node.statements.find((s) => s.kind === "pipe_row");
+    addConvertError(
+      ctx,
+      firstPipe ? "JIKU_DECISION_MISSING_SEP" : "JIKU_DECISION_MISSING_HEADER",
+      firstPipe
+        ? "decision_table のパイプ見出し行の直後に区切り行（| --- => --- |）を記述してください。"
+        : "decision_table ブロックには見出し行（| \"条件\" => \"結果\" |）と区切り行（| --- => --- |）を記述してください。",
+      `${basePath}.conditions`,
+      firstPipe?.span ?? node.span,
+    );
+  } else {
     const sep = node.statements[sepIdx] as JikuPipeSeparatorStatement;
-    if (obj.conditions !== undefined || obj.outcome_columns !== undefined) {
-      addConvertError(
-        ctx,
-        "JIKU_DECISION_DUPLICATE_HEADER",
-        "conditions / outcome_columns プロパティとパイプ見出し行を同時に指定できません。",
-        obj.conditions !== undefined
-          ? `${basePath}.conditions`
-          : `${basePath}.outcome_columns`,
-        sep.span,
-      );
-    }
-    const preRows: Array<JikuRuleStatement | JikuPipeRowStatement> = [];
-    for (const stmt of node.statements.slice(0, sepIdx)) {
-      if (stmt.kind === "pipe_row" || stmt.kind === "rule") {
-        preRows.push(stmt);
-      }
-    }
-    const firstPreRow = preRows[0];
-    if (!firstPreRow) {
+    const preRows = node.statements
+      .slice(0, sepIdx)
+      .filter((stmt): stmt is JikuPipeRowStatement => stmt.kind === "pipe_row");
+    const header = preRows[0];
+    if (!header) {
       addConvertError(
         ctx,
         "JIKU_DECISION_MISSING_HEADER",
@@ -791,7 +768,7 @@ export function jikuToDecisionTable(
         basePath,
         sep.span,
       );
-    } else if (preRows.length > 1 || firstPreRow.kind !== "pipe_row") {
+    } else if (preRows.length > 1) {
       addConvertError(
         ctx,
         "JIKU_DECISION_HEADER_ROWS",
@@ -800,7 +777,6 @@ export function jikuToDecisionTable(
         preRows.at(-1)?.span,
       );
     } else {
-      const header = firstPreRow;
       if (header.attrs) {
         addConvertError(
           ctx,
@@ -854,81 +830,24 @@ export function jikuToDecisionTable(
       }
     }
     for (const stmt of node.statements.slice(sepIdx + 1)) {
-      if (stmt.kind === "rule") {
-        rules.push(
-          parseRuleStmt(stmt, ctx, `${basePath}.rules.${rules.length}`),
-        );
-      } else if (stmt.kind === "pipe_row") {
-        const parsed = parsePipeRuleStmt(
-          stmt,
-          ctx,
-          `${basePath}.rules.${rules.length}`,
-        );
-        if (parsed) rules.push(parsed);
-      }
-    }
-  } else {
-    const hasPipeRow = node.statements.some((s) => s.kind === "pipe_row");
-    if (hasPipeRow && obj.conditions === undefined) {
-      const firstPipe = node.statements.find((s) => s.kind === "pipe_row");
-      addConvertError(
+      if (stmt.kind !== "pipe_row") continue;
+      const parsed = parsePipeRuleStmt(
+        stmt,
         ctx,
-        "JIKU_DECISION_MISSING_SEP",
-        "decision_table のパイプ見出し行の直後に区切り行（| --- => --- |）を記述するか、conditions = [...] を指定してください。",
-        `${basePath}.conditions`,
-        firstPipe?.span,
+        `${basePath}.rules.${rules.length}`,
       );
-    } else {
-      for (const stmt of node.statements) {
-        if (stmt.kind === "rule") {
-          rules.push(
-            parseRuleStmt(stmt, ctx, `${basePath}.rules.${rules.length}`),
-          );
-        } else if (stmt.kind === "pipe_row") {
-          const parsed = parsePipeRuleStmt(
-            stmt,
-            ctx,
-            `${basePath}.rules.${rules.length}`,
-          );
-          if (parsed) rules.push(parsed);
-        }
-      }
+      if (parsed) rules.push(parsed);
     }
   }
 
   for (const sec of node.sections) {
-    if (sec.kind === "rules") {
-      for (const stmt of sec.statements) {
-        if (stmt.kind === "rule") {
-          rules.push(
-            parseRuleStmt(stmt, ctx, `${basePath}.rules.${rules.length}`),
-          );
-        } else if (stmt.kind === "pipe_row") {
-          const parsed = parsePipeRuleStmt(
-            stmt,
-            ctx,
-            `${basePath}.rules.${rules.length}`,
-          );
-          if (parsed) rules.push(parsed);
-        } else {
-          addConvertError(
-            ctx,
-            "JIKU_UNEXPECTED_STATEMENT",
-            "[rules] 内ではパイプ判定ルール（| ... => ... |）または [...] => [...] 文のみ記述できます。",
-            basePath,
-            stmt.span,
-          );
-        }
-      }
-    } else {
-      addConvertError(
-        ctx,
-        "JIKU_UNKNOWN_SECTION",
-        `decision_table ブロックでは未対応のセクション [${sec.kind ?? ""}] です。`,
-        basePath,
-        sec.span,
-      );
-    }
+    addConvertError(
+      ctx,
+      "JIKU_UNKNOWN_SECTION",
+      `decision_table ブロックでは未対応のセクション [${sec.kind ?? ""}] です。`,
+      basePath,
+      sec.span,
+    );
   }
 
   obj.rules = rules;
@@ -1020,7 +939,7 @@ export function jikuToArchitecture(
 
   const hasEnvs =
     obj.mode === "environments" ||
-    node.sections.some((s) => s.kind === "env" || s.kind === "environment");
+    node.sections.some((s) => s.kind === "env");
   if (obj.mode === undefined) {
     obj.mode = hasEnvs ? "environments" : "logical";
   }
@@ -1048,7 +967,7 @@ export function jikuToArchitecture(
 
     for (const sec of node.sections) {
       const kind = sec.kind ?? "";
-      if (kind === "env" || kind === "environment") {
+      if (kind === "env") {
         const ePath = `${basePath}.environments.${environments.length}`;
         const env: Record<string, unknown> = {};
         if (sec.title !== undefined) env.title = sec.title;

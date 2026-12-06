@@ -797,76 +797,52 @@ describe("Jiku pipe-table syntax for table and decision_table", () => {
     }
   });
 
-  test("keeps full backwards input compatibility for legacy row/rule syntax and mixed section forms", () => {
-    const legacy = `[spec LEGACY-PIPE] "旧記法互換検証"
-version = 1
-
-[[table #t_legacy]] "旧 table"
-columns = ["項目", "値"]
-row ["A", "1"]
-row ["B", "2"]
-
-[[table #t_mixed]] "columns + パイプ行 + [rows]"
-columns = ["項目", "値"]
-| "A" | "1" |
-
-[rows]
-| "B" | "2" |
-row ["C", "3"]
-
-[[decision_table #dt_legacy]] "旧 decision_table"
-conditions = ["条件1", "条件2"]
-outcome_columns = ["結果1"]
-["はい", "一致"] => ["許可"] { reason = "一致" }
-
-[[decision_table #dt_plain_header]] "見出し => 省略パイプ + [rules]"
-| "条件1" | "条件2" |
-| --- | --- |
-| "はい" | "一致" => "許可" |
-
-[rules]
-| "いいえ" | "任意" => "拒否" |
-["不明", "任意"] => ["保留"]
-`;
-
-    const doc = parseSpecJiku(legacy);
-    expect(doc.blocks).toHaveLength(4);
-    const tLegacy = doc.blocks[0];
-    const tMixed = doc.blocks[1];
-    const dtLegacy = doc.blocks[2];
-    const dtPlain = doc.blocks[3];
-
-    if (tLegacy?.type === "table") {
-      expect(tLegacy.columns).toEqual(["項目", "値"]);
-      expect(tLegacy.rows).toEqual([
-        ["A", "1"],
-        ["B", "2"],
-      ]);
+  test("rejects removed legacy table syntax with specific diagnostics", () => {
+    const cases: Array<{ name: string; src: string; code: string }> = [
+      {
+        name: "table columns/rows properties",
+        src: `[spec L1] "L"\n[[table #t]] "T"\ncolumns = ["項目"]\nrows = [["A"]]\n`,
+        code: "JIKU_TABLE_PROPERTY",
+      },
+      {
+        name: "row statement",
+        src: `[spec L2] "L"\n[[table #t]] "T"\n| "項目" |\n| --- |\nrow ["A"]\n`,
+        code: "JIKU_PARSE_STATEMENT",
+      },
+      {
+        name: "[rows] section",
+        src: `[spec L3] "L"\n[[table #t]] "T"\n| "項目" |\n| --- |\n\n[rows]\n| "A" |\n`,
+        code: "JIKU_UNKNOWN_SECTION",
+      },
+      {
+        name: "decision_table conditions/outcome_columns properties",
+        src: `[spec L4] "L"\n[[decision_table #d]] "D"\nconditions = ["C"]\noutcome_columns = ["O"]\n`,
+        code: "JIKU_DECISION_PROPERTY",
+      },
+      {
+        name: "bracket rule statement",
+        src: `[spec L5] "L"\n[[decision_table #d]] "D"\n| "C" => "O" |\n| --- => --- |\n["a"] => ["b"]\n`,
+        code: "JIKU_PARSE_TRAILING_TOKENS",
+      },
+      {
+        name: "[rules] section",
+        src: `[spec L6] "L"\n[[decision_table #d]] "D"\n| "C" => "O" |\n| --- => --- |\n\n[rules]\n| "a" => "b" |\n`,
+        code: "JIKU_UNKNOWN_SECTION",
+      },
+      {
+        name: "[spec #KEY] header",
+        src: `[spec #L7] "L"\n[[markdown #m]] "M"\nbody = "x"\n`,
+        code: "JIKU_PARSE_SPEC_KEY",
+      },
+    ];
+    for (const c of cases) {
+      const res = validateSpecJiku(c.src);
+      expect(res.valid, `case ${c.name} should be invalid`).toBe(false);
+      expect(
+        res.diagnostics.map((d) => d.code),
+        `case ${c.name}`,
+      ).toContain(c.code);
     }
-    if (tMixed?.type === "table") {
-      expect(tMixed.rows).toEqual([
-        ["A", "1"],
-        ["B", "2"],
-        ["C", "3"],
-      ]);
-    }
-    if (dtLegacy?.type === "decision_table") {
-      expect(dtLegacy.outcome_columns).toEqual(["結果1"]);
-      expect(dtLegacy.rules).toEqual([
-        { values: ["はい", "一致"], outcomes: ["許可"], reason: "一致" },
-      ]);
-    }
-    if (dtPlain?.type === "decision_table") {
-      expect(dtPlain.conditions).toEqual(["条件1", "条件2"]);
-      expect(dtPlain.outcome_columns).toBeUndefined();
-      expect(dtPlain.rules).toHaveLength(3);
-    }
-
-    // Formatting legacy input produces canonical pipe syntax that parses identically
-    const canonical = formatSpecJiku(doc);
-    expect(canonical).not.toContain("row [");
-    expect(canonical).not.toContain("] => [");
-    expect(parseSpecJiku(canonical)).toEqual(doc);
   });
 
   test("reports specific JIKU_TABLE_* and JIKU_DECISION_* diagnostics for invalid pipe tables", () => {
@@ -897,11 +873,6 @@ outcome_columns = ["結果1"]
         code: "JIKU_TABLE_DUPLICATE_SEP",
       },
       {
-        name: "table duplicate header (columns + pipe header)",
-        src: `[spec T5] "T"\n[[table #t]] "T"\ncolumns = ["A", "B"]\n| "A" | "B" |\n| --- | --- |\n`,
-        code: "JIKU_TABLE_DUPLICATE_HEADER",
-      },
-      {
         name: "table missing header before sep",
         src: `[spec T6] "T"\n[[table #t]] "T"\n| --- | --- |\n| "1" | "2" |\n`,
         code: "JIKU_TABLE_MISSING_HEADER",
@@ -922,11 +893,6 @@ outcome_columns = ["結果1"]
         code: "JIKU_TABLE_MISSING_SEP",
       },
       {
-        name: "table non-array rows property",
-        src: `[spec T10] "T"\n[[table #t]] "T"\ncolumns = ["A"]\nrows = "invalid"\n`,
-        code: "JIKU_INVALID_TYPE",
-      },
-      {
         name: "decision_table rule without =>",
         src: `[spec D1] "D"\n[[decision_table #d]] "D"\n| "C1" => "O1" |\n| --- => --- |\n| "a" | "b" |\n`,
         code: "JIKU_DECISION_PIPE_ARROW",
@@ -935,11 +901,6 @@ outcome_columns = ["結果1"]
         name: "decision_table duplicate sep",
         src: `[spec D2] "D"\n[[decision_table #d]] "D"\n| "C1" => "O1" |\n| --- => --- |\n| --- => --- |\n| "a" => "b" |\n`,
         code: "JIKU_DECISION_DUPLICATE_SEP",
-      },
-      {
-        name: "decision_table duplicate header",
-        src: `[spec D3] "D"\n[[decision_table #d]] "D"\nconditions = ["C1"]\n| "C1" => "O1" |\n| --- => --- |\n| "a" => "b" |\n`,
-        code: "JIKU_DECISION_DUPLICATE_HEADER",
       },
       {
         name: "decision_table missing header",
@@ -981,11 +942,6 @@ outcome_columns = ["結果1"]
         src: `[spec D11] "D"\n[[decision_table #d]] "D"\n| "C1" => "O1" |\n| "a" => "x" |\n`,
         code: "JIKU_DECISION_MISSING_SEP",
       },
-      {
-        name: "decision_table non-array rules property",
-        src: `[spec D12] "D"\n[[decision_table #d]] "D"\nconditions = ["C1"]\nrules = "invalid"\n`,
-        code: "JIKU_INVALID_TYPE",
-      },
     ];
 
     for (const c of cases) {
@@ -997,7 +953,7 @@ outcome_columns = ["結果1"]
       ).toBe(true);
     }
 
-    // Additional targeted edge cases: conflicting attrs, __proto__ safety, section pipe_sep, legacy pre-sep rows, header errors, outcome_columns path, and cell spans
+    // Additional targeted edge cases: conflicting attrs, __proto__ safety, and cell spans
     const conflictRule = validateSpecJiku(
       `[spec DC1] "D"\n[[decision_table #d]] "D"\n| "C1" => "O1" |\n| --- => --- |\n| "a" => "b" | { values = ["evil"] }\n`,
     );
@@ -1011,51 +967,6 @@ outcome_columns = ["結果1"]
     );
     expect(protoRule.valid).toBe(false);
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
-
-    const sepInRows = validateSpecJiku(
-      `[spec TS1] "T"\n[[table #t]] "T"\ncolumns = ["A"]\n[rows]\n| --- |\n`,
-    );
-    expect(
-      sepInRows.diagnostics.some((d) => d.code === "JIKU_UNEXPECTED_STATEMENT"),
-    ).toBe(true);
-
-    const sepInRules = validateSpecJiku(
-      `[spec DS1] "D"\n[[decision_table #d]] "D"\nconditions = ["C1"]\n[rules]\n| --- => --- |\n`,
-    );
-    expect(
-      sepInRules.diagnostics.some(
-        (d) => d.code === "JIKU_UNEXPECTED_STATEMENT",
-      ),
-    ).toBe(true);
-
-    const legacyPreSepTable = validateSpecJiku(
-      `[spec TH1] "T"\n[[table #t]] "T"\nrow ["A", "B"]\n| --- | --- |\n`,
-    );
-    expect(
-      legacyPreSepTable.diagnostics.some(
-        (d) => d.code === "JIKU_TABLE_HEADER_ROWS",
-      ),
-    ).toBe(true);
-
-    const legacyPreSepDecision = validateSpecJiku(
-      `[spec DH1] "D"\n[[decision_table #d]] "D"\n["C1"] => ["O1"]\n| --- => --- |\n`,
-    );
-    expect(
-      legacyPreSepDecision.diagnostics.some(
-        (d) => d.code === "JIKU_DECISION_HEADER_ROWS",
-      ),
-    ).toBe(true);
-
-    const outcomeOnlyDup = validateSpecJiku(
-      `[spec DO1] "D"\n[[decision_table #d]] "D"\noutcome_columns = ["O1"]\n| "C1" => "O1" |\n| --- => --- |\n| "a" => "b" |\n`,
-    );
-    expect(
-      outcomeOnlyDup.diagnostics.some(
-        (d) =>
-          d.code === "JIKU_DECISION_DUPLICATE_HEADER" &&
-          d.path === "blocks.0.outcome_columns",
-      ),
-    ).toBe(true);
 
     const nonStringCell = validateSpecJiku(
       `[spec CS1] "T"\n[[table #t]] "T"\n| "A" | 123 |\n| --- | --- |\n| "x" | "y" |\n`,

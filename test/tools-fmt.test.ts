@@ -19,10 +19,10 @@ test("formatSpecs rejects an empty directory and excludes non-.jiku files", asyn
   await expect(formatSpecs(dir)).rejects.toThrow(".jiku ファイルがありません");
 });
 
-test("formatSpecs formats legacy tables and BOM/CRLF inputs to canonical LF pipe syntax and is idempotent under --check", async () => {
+test("formatSpecs formats unaligned pipe tables and BOM/CRLF inputs to canonical LF pipe syntax and is idempotent under --check", async () => {
   const file = join(dir, "REQ.jiku");
   const unformattedSource =
-    '\ufeff[spec REQ] "要件"\r\n[[table #roles]] "ロール"\r\ncolumns = ["立場", "権限"]\r\nrow ["Admin", "承認可"]\r\n';
+    '\ufeff[spec REQ] "要件"\r\n[[table #roles]] "ロール"\r\n|"立場"|"権限"|\r\n|-----|----|\r\n|  "Admin"  |"承認可"|\r\n';
   await writeFile(file, unformattedSource, "utf8");
 
   // --check reports unformatted without mutating the file

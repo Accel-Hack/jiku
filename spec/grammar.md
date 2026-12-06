@@ -14,7 +14,7 @@
 - <a name="33-文の曖昧さ解消と先読み優先順位"></a>[3.3 文の曖昧さ解消と先読み優先順位](grammar.jp.md#33-文の曖昧さ解消と先読み優先順位)
 - <a name="トップレベルparseの判定順"></a>[トップレベル（parse）の判定順](grammar.jp.md#トップレベルparseの判定順)
 - <a name="ステートメントparsestatementの判定順"></a>[ステートメント（parseStatement）の判定順](grammar.jp.md#ステートメントparsestatementの判定順)
-- <a name="ソフトキーワード-8-種の先読み条件"></a>[ソフトキーワード 8 種の先読み条件](grammar.jp.md#ソフトキーワード-8-種の先読み条件)
+- <a name="ソフトキーワード-7-種の先読み条件"></a>[ソフトキーワード 7 種の先読み条件](grammar.jp.md#ソフトキーワード-7-種の先読み条件)
 - <a name="34-unicode数値制御文字位置単位実装上限"></a>[3.4 Unicode・数値・制御文字・位置単位・実装上限](grammar.jp.md#34-unicode数値制御文字位置単位実装上限)
 - <a name="35-正規形規約canonical-formatting-rules"></a>[3.5 正規形規約（Canonical Formatting Rules）](grammar.jp.md#35-正規形規約canonical-formatting-rules)
 - <a name="4-ast-データモデルとコンフォーマンススイート"></a>[4. AST データモデルとコンフォーマンススイート](grammar.jp.md#4-ast-データモデルとコンフォーマンススイート)

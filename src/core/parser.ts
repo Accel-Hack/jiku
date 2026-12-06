@@ -23,8 +23,6 @@ import type {
   JikuPropertyEntry,
   JikuPropertyStatement,
   JikuRelationStatement,
-  JikuRowStatement,
-  JikuRuleStatement,
   JikuSectionNode,
   JikuSpan,
   JikuStatement,
@@ -133,22 +131,6 @@ class JikuParser {
       second.kind === kind &&
       first.span.end.offset === second.span.start.offset
     );
-  }
-
-  private isRuleLineStart(): boolean {
-    if (!this.at("lbracket") || this.isAdjacentDouble("lbracket")) return false;
-    let depth = 0;
-    for (let d = 0; ; d += 1) {
-      const tok = this.peek(d);
-      if (tok.kind === "eof" || tok.kind === "newline") return false;
-      if (tok.kind === "lbracket") depth += 1;
-      else if (tok.kind === "rbracket") {
-        depth -= 1;
-        if (depth === 0) {
-          return this.peek(d + 1).kind === "fat_arrow";
-        }
-      }
-    }
   }
 
   private isPropertyLineStart(): boolean {
@@ -557,14 +539,7 @@ class JikuParser {
     const open = this.advance(); // [
     this.advance(); // "spec"
     let keyTok: JikuToken | null = null;
-    if (this.at("hash")) {
-      this.advance();
-      keyTok = this.expect(
-        "ident",
-        "JIKU_PARSE_SPEC_KEY",
-        "[spec ...] には仕様キーを指定してください。",
-      );
-    } else if (this.at("ident")) {
+    if (this.at("ident")) {
       keyTok = this.advance();
     } else {
       this.addError(
@@ -1001,59 +976,6 @@ class JikuParser {
       from,
       to,
       ...(label !== undefined ? { label } : {}),
-      ...(attrs ? { attrs } : {}),
-      span: spanOf(startSpan, endSpan),
-    };
-  }
-
-  private parseRule(): JikuRuleStatement | null {
-    const startSpan = this.peek().span;
-    const condList = this.parseList();
-    if (condList?.kind !== "list") {
-      this.skipToNextLine();
-      return null;
-    }
-    if (
-      !this.expect(
-        "fat_arrow",
-        "JIKU_PARSE_RULE_ARROW",
-        "判定ルール演算子 => を指定してください。",
-      )
-    ) {
-      this.skipToNextLine();
-      return null;
-    }
-    let outcomes: JikuValue[];
-    let endSpan: JikuSpan;
-    if (this.at("lbracket")) {
-      const outList = this.parseList();
-      if (outList?.kind !== "list") {
-        this.skipToNextLine();
-        return null;
-      }
-      outcomes = outList.items;
-      endSpan = outList.span ?? startSpan;
-    } else {
-      const single = this.parseValue();
-      if (!single) {
-        this.skipToNextLine();
-        return null;
-      }
-      outcomes = [single];
-      endSpan = single.span ?? startSpan;
-    }
-
-    let attrs: JikuObjectValue | undefined;
-    if (this.at("lbrace")) {
-      attrs = this.parseInlineObject() ?? undefined;
-      if (attrs?.span) endSpan = attrs.span;
-    }
-
-    this.expectLineEnd();
-    return {
-      kind: "rule",
-      conditions: condList.items,
-      outcomes,
       ...(attrs ? { attrs } : {}),
       span: spanOf(startSpan, endSpan),
     };
@@ -1550,21 +1472,6 @@ class JikuParser {
     };
   }
 
-  private parseRow(): JikuRowStatement | null {
-    const kw = this.advance(); // "row"
-    const list = this.parseList();
-    if (list?.kind !== "list") {
-      this.skipToNextLine();
-      return null;
-    }
-    this.expectLineEnd();
-    return {
-      kind: "row",
-      cells: list.items,
-      span: list.span ? spanOf(kw.span, list.span) : kw.span,
-    };
-  }
-
   private parsePipeSeparator(
     open: JikuToken,
   ): JikuPipeSeparatorStatement | null {
@@ -1808,11 +1715,6 @@ class JikuParser {
       return this.parsePipeLine();
     }
 
-    // Decision table rule: [cond1, cond2] => [out1]
-    if (this.isRuleLineStart()) {
-      return this.parseRule();
-    }
-
     // Wildcard edge: * -> state : "event"
     if (tok.kind === "star") {
       return this.parseEdge();
@@ -1857,11 +1759,6 @@ class JikuParser {
         case "journey":
           if (this.at("hash", 1)) {
             return this.parseJourney();
-          }
-          break;
-        case "row":
-          if (this.at("lbracket", 1)) {
-            return this.parseRow();
           }
           break;
       }
@@ -1920,7 +1817,6 @@ class JikuParser {
       // Document header: [spec KEY] "Title"
       if (
         this.at("lbracket") &&
-        !this.isRuleLineStart() &&
         this.at("ident", 1) &&
         this.peek(1).value === "spec" &&
         currentBlock === null &&
@@ -1933,7 +1829,7 @@ class JikuParser {
       }
 
       // Section header inside a block: [kind #id | "key"] "Title"
-      if (this.at("lbracket") && !this.isRuleLineStart()) {
+      if (this.at("lbracket")) {
         if (!currentBlock) {
           this.addError(
             "JIKU_PARSE_STRAY_SECTION",

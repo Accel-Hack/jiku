@@ -28,8 +28,6 @@ export {
   type JikuPropertyStatement,
   type JikuRefValue,
   type JikuRelationStatement,
-  type JikuRowStatement,
-  type JikuRuleStatement,
   type JikuSectionDiff,
   type JikuSectionNode,
   type JikuSemanticDiff,

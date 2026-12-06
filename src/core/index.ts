@@ -49,8 +49,6 @@ export type {
   JikuPropertyStatement,
   JikuRefValue,
   JikuRelationStatement,
-  JikuRowStatement,
-  JikuRuleStatement,
   JikuSectionNode,
   JikuSpan,
   JikuStatement,

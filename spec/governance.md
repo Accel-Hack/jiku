@@ -9,7 +9,7 @@
 - <a name="12-準拠プロファイル"></a>[1.2 準拠プロファイル](governance.jp.md#12-準拠プロファイル)
 - <a name="2-バージョニング互換性拡張性ポリシー"></a>[2. バージョニング・互換性・拡張性ポリシー](governance.jp.md#2-バージョニング互換性拡張性ポリシー)
 - <a name="21-3-つのバージョン番号の関係"></a>[2.1 3 つのバージョン番号の関係](governance.jp.md#21-3-つのバージョン番号の関係)
-- <a name="22-入力互換レガシー記法の扱い"></a>[2.2 入力互換（レガシー）記法の扱い](governance.jp.md#22-入力互換レガシー記法の扱い)
+- <a name="22-記法は-1-通り"></a>[2.2 記法は 1 通り](governance.jp.md#22-記法は-1-通り)
 - <a name="23-拡張性カスタムブロック未知属性"></a>[2.3 拡張性（カスタムブロック・未知属性）](governance.jp.md#23-拡張性カスタムブロック未知属性)
 - <a name="3-ast-semantic-diff-仕様"></a>[3. AST Semantic Diff 仕様](governance.jp.md#3-ast-semantic-diff-仕様)
 - <a name="4-3-way-merge-仕様"></a>[4. 3-way Merge 仕様](governance.jp.md#4-3-way-merge-仕様)
