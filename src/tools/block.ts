@@ -1,5 +1,5 @@
-import { lstat, open, readlink, realpath } from "node:fs/promises";
-import { basename, dirname, isAbsolute, join, sep } from "node:path";
+import { lstat, open, readlink, stat } from "node:fs/promises";
+import { basename, dirname, isAbsolute, sep } from "node:path";
 import { parseSpecDocument, type SpecDocument } from "@jiku-lang/jiku/document";
 import { formatSpecJiku, parseSpecJiku } from "@jiku-lang/jiku/spec-blocks";
 import { blockOutline } from "@jiku-lang/jiku/block-outline";
@@ -18,12 +18,13 @@ async function blockFileTarget(file: string) {
   let path = file;
   const visited = new Set<string>();
   while ((await lstat(path)).isSymbolicLink()) {
-    const parent = await realpath(dirname(path));
-    const link = join(parent, basename(path));
-    if (visited.has(link))
+    const parent = dirname(path);
+    const directory = await stat(parent, { bigint: true });
+    const entry = `${directory.dev}:${directory.ino}:${basename(path)}`;
+    if (visited.has(entry))
       throw new Error("シンボリックリンクが循環しています。");
-    visited.add(link);
-    const next = await readlink(link);
+    visited.add(entry);
+    const next = await readlink(path);
     // Keep .. in the link value: a preceding component may itself be a symlink.
     path = isAbsolute(next) ? next : `${parent}${sep}${next}`;
   }

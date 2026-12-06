@@ -3,6 +3,7 @@ import {
   chmod,
   link,
   lstat,
+  mkdir,
   mkdtemp,
   readFile,
   readdir,
@@ -93,6 +94,25 @@ describe("saving block edits", () => {
       expect(await readFile(originalLink, "utf8")).toBe(original);
       expect((await stat(page)).mode & 0o777).toBe(0o664);
       expect(await getBlock(page, "intro")).toBe("Updated");
+    },
+  );
+
+  test.skipIf(process.platform === "win32")(
+    "a relative symlink with .. writes beside the resolved target",
+    async () => {
+      const inner = join(dir, "target", "inner");
+      const pages = join(dir, "target", "pages");
+      await mkdir(inner, { recursive: true });
+      await mkdir(pages);
+      const target = join(pages, "page.jiku");
+      await writeFile(target, original);
+      await symlink(inner, join(dir, "jump"));
+      const alias = join(dir, "alias.jiku");
+      await symlink("jump/../pages/page.jiku", alias);
+
+      await setBlock(alias, "intro", { body: "Updated" });
+      expect(await getBlock(target, "intro")).toBe("Updated");
+      expect(await readdir(pages)).toEqual(["page.jiku"]);
     },
   );
 
