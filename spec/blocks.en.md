@@ -334,7 +334,7 @@ A diagnostic contains `code`, `severity`, `message`, and optional `path` and `sp
 
 | Layer 2 condition | Codes |
 | --- | --- |
-| Document bounds, missing header, depth, unresolved values, schema errors and informational hints | `JIKU_MAX_LENGTH`, `JIKU_MISSING_HEADER`, `JIKU_MAX_DEPTH`, `JIKU_UNRESOLVED_TBD`, `JIKU_SCHEMA_INVALID`, `JIKU_SCHEMA_HINT` |
+| Document bounds, missing header, depth, unresolved values, schema errors, informational hints, and extension-block warnings | `JIKU_MAX_LENGTH`, `JIKU_MISSING_HEADER`, `JIKU_MAX_DEPTH`, `JIKU_UNRESOLVED_TBD`, `JIKU_SCHEMA_INVALID`, `JIKU_SCHEMA_HINT`, `JIKU_EXTENSION_BLOCK` |
 | Duplicate or conflicting keys, bad types, incompatible modes, unexpected structures, response statuses and hotspot tuples | `JIKU_DUPLICATE_KEY`, `JIKU_PATH_CONFLICT`, `JIKU_CONFLICTING_ATTR`, `JIKU_INVALID_TYPE`, `JIKU_MODE_MISMATCH`, `JIKU_UNEXPECTED_STATEMENT`, `JIKU_UNEXPECTED_SECTION`, `JIKU_UNKNOWN_SECTION`, `JIKU_RESPONSE_STATUS`, `JIKU_HOTSPOT_TUPLE` |
 | Child section without its required parent | `JIKU_ORPHAN_CASE`, `JIKU_ORPHAN_HEADER`, `JIKU_ORPHAN_ALERT`, `JIKU_ORPHAN_REPORT_FIELD`, `JIKU_ORPHAN_MOCK_ACTION`, `JIKU_ORPHAN_JOB_STEP`, `JIKU_ORPHAN_ENV_NODE`, `JIKU_ORPHAN_ENV_CONN` |
 | Invalid edge source, destination, or event | `JIKU_STATE_EDGE_FROM`, `JIKU_STATE_EDGE_TO`, `JIKU_STATE_EDGE_EVENT`, `JIKU_SCREEN_EDGE_FROM`, `JIKU_SCREEN_EDGE_TO`, `JIKU_JOB_TRIGGER_FROM`, `JIKU_JOB_TRIGGER_TO`, `JIKU_ARCH_EDGE`, `JIKU_SWIMLANE_EDGE`, `JIKU_DATAFLOW_EDGE` |

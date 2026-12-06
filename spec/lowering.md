@@ -16,6 +16,7 @@
 - <a name="42-単一リスト型ブロック12-種jikutoitemlistblock"></a>[4.2 単一リスト型ブロック（12 種、jikuToItemListBlock）](lowering.jp.md#42-単一リスト型ブロック12-種jikutoitemlistblock)
 - <a name="43-階層マップ専用構造ブロック10-種"></a>[4.3 階層・マップ・専用構造ブロック（10 種）](lowering.jp.md#43-階層マップ専用構造ブロック10-種)
 - <a name="44-図表マトリクス判定表ブロック10-種"></a>[4.4 図表・マトリクス・判定表ブロック（10 種）](lowering.jp.md#44-図表マトリクス判定表ブロック10-種)
+- <a name="45-拡張ブロックx-"></a>[4.5 拡張ブロック（x-）](lowering.jp.md#45-拡張ブロックx-)
 - <a name="5-組み込み-service-id-一覧全-60-種"></a>[5. 組み込み service ID 一覧（全 60 種）](lowering.jp.md#5-組み込み-service-id-一覧全-60-種)
 - <a name="6-設計品質-lint-ルール全-10-種"></a>[6. 設計品質 lint ルール（全 10 種）](lowering.jp.md#6-設計品質-lint-ルール全-10-種)
 - <a name="7-入力ファイルと埋め込み言語サブセット"></a>[7. 入力ファイルと埋め込み言語サブセット](lowering.jp.md#7-入力ファイルと埋め込み言語サブセット)

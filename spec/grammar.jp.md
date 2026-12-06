@@ -76,7 +76,7 @@ Core Layer 1 は外部依存ゼロの汎用構文であり、他言語でのパ�
 Document      := Newline* DocHeader? ( PropertyStmt ( Newline+ | EOF ) )* Block* EOF ;
 
 DocHeader     := "[" "spec" Ident "]" String InlineObject? ( Newline+ | EOF ) ;
-Block         := "[[" Ident "#" DottedIdent "]]" String InlineObject? ( Newline+ | EOF )
+Block         := "[[" DottedIdent "#" DottedIdent "]]" String InlineObject? ( Newline+ | EOF )
                  Statement* Section* ;
                  (* "[[" と "]]" は空白を挟まない隣接 2 文字の "[" / "]" でなければならない *)
 Section       := "[" ( Ident ( "#" DottedIdent | String )? | "#" DottedIdent | String ) "]"

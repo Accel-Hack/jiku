@@ -1,6 +1,7 @@
 import * as v from "valibot";
 import {
   type Block,
+  type SpecBlock,
   describeSpecDocumentValidationIssues,
   documentSchema,
   maxSpecJikuLength,
@@ -268,7 +269,7 @@ export function formatSpecJiku(doc: SpecDocument): string {
   return source;
 }
 
-export function formatBlockJiku(block: Block): string {
+export function formatBlockJiku(block: SpecBlock): string {
   return formatJikuBlockNode(blockToJikuNode(block));
 }
 

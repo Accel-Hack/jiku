@@ -61,6 +61,16 @@ A future change of notation will switch with a major release (`v2.0`) instead of
 
 Layer 1 MUST accept arbitrary block types, sections, and property keys, allowing domain-specific languages on top of the core. Layer 2 MUST validate every object as closed (no undeclared keys) and reject unknown block types, sections, and properties with `JIKU_SCHEMA_INVALID`, `JIKU_UNKNOWN_SECTION`, or `JIKU_UNEXPECTED_SECTION`.
 
+### Extension blocks (`x-`)
+
+A block outside the standard set can use a type name starting with `x-`, optionally namespaced by organization or project with dots (for example `[[x-acme.gantt #plan]]`). The type name MUST match `^x-[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)*$`.
+
+- Layer 2 does not validate an extension block's content. It keeps attributes as `properties` and child sections as `sections` in the JSON ([lowering, extension blocks](lowering.en.md#extension-blocks-x-)). It MUST report one `JIKU_EXTENSION_BLOCK` warning per extension block.
+- An extension block may contain only property statements and sections with a kind (`[kind ...]`). Any other statement gives `JIKU_UNEXPECTED_STATEMENT`, and a section without a kind gives `JIKU_UNEXPECTED_SECTION`.
+- Values in an extension block are not references or assets. They are excluded from reference existence checks, impact analysis, lint, and element-level merge (merge treats the whole block as one unit for conflicts).
+- A renderer MUST NOT omit an extension block ([section 6](#6-renderer-requirements) R-2). Without a dedicated view it shows the heading and the content as written.
+- Avoiding namespace collisions is the author's responsibility. An extension block that becomes widely used is promoted to a standard block through the revision process.
+
 ## 3. AST semantic diff
 
 The diff computes a deterministic `JikuSemanticDiff` from the before and after ASTs. Reference implementation: `diffJikuAst` / `diffSpecJiku`.

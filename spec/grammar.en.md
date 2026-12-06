@@ -59,7 +59,7 @@ Implementations in other languages can use the following EBNF, lookahead, bounda
 Document      := Newline* DocHeader? ( PropertyStmt ( Newline+ | EOF ) )* Block* EOF ;
 
 DocHeader     := "[" "spec" Ident "]" String InlineObject? ( Newline+ | EOF ) ;
-Block         := "[[" Ident "#" DottedIdent "]]" String InlineObject? ( Newline+ | EOF )
+Block         := "[[" DottedIdent "#" DottedIdent "]]" String InlineObject? ( Newline+ | EOF )
                  Statement* Section* ;
                  (* The two brackets of each block delimiter must be adjacent. *)
 Section       := "[" ( Ident ( "#" DottedIdent | String )? | "#" DottedIdent | String ) "]"

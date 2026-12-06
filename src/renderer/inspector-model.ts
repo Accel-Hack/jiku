@@ -1,4 +1,10 @@
-import type { Block, BlockOf, SpecDocument } from "@jiku-lang/jiku/document";
+import {
+  type Block,
+  type BlockOf,
+  isExtensionBlock,
+  type SpecBlock,
+  type SpecDocument,
+} from "@jiku-lang/jiku/document";
 import { parseSpecReference } from "@jiku-lang/jiku/spec-link";
 import {
   cloudServiceCatalog,
@@ -1146,7 +1152,7 @@ function blockSummaryText(block: Block): string {
 
 function buildBlockPeekItem(
   specKey: string,
-  block: Block,
+  block: SpecBlock,
   resolveLink: ResolveInspectorHref,
 ): InspectorItem {
   const fields: InspectorField[] = [
@@ -1195,7 +1201,7 @@ function buildBlockPeekItem(
     kind: block.type,
     title: block.title,
     subtitle: `${specKey}#${block.id}`,
-    summary: blockSummaryText(block),
+    summary: isExtensionBlock(block) ? "" : blockSummaryText(block),
     fields,
     tables: tables.length ? tables : undefined,
     links: links.length ? links : undefined,

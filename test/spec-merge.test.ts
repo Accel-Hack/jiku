@@ -1256,7 +1256,7 @@ describe("@jiku-lang/jiku/merge: all 24 structured block variants", () => {
       );
       expect(merged.conflicts).toEqual([]);
       expect(specDocumentIssues(merged.result)).toEqual([]);
-      tc.assertMerged(merged.result.blocks[0]!);
+      tc.assertMerged(merged.result.blocks[0] as Block);
 
       if (tc.conflictProposal && tc.conflictCurrent && tc.expectedDetail) {
         const conflicted = mergeSpecDocuments(

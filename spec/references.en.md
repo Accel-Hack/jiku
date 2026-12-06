@@ -77,6 +77,7 @@ Line     = a safe integer of at least 1, without leading zeros
 - General reference properties (`links.items[].href` and each block's `ref`, `*_ref`, and `*_refs`) accept `spec://`, `code://`, and `http(s)://`.
 - Properties that relate specifications to each other accept only `spec://` (MUST): `origin`, `target`, and `via` of `impact_analysis`, and `decision_record.superseded_by`.
 - Links in Markdown bodies may also use `spec://` and follow the same resolution rules.
+- Values in extension blocks (`x-`) are not references ([lowering, extension blocks](lowering.en.md#extension-blocks-x-)).
 
 ## 7. Projects and resolution rules
 

@@ -1,6 +1,6 @@
 import { findInvisibleCharacters, formatInvisibleCharacterHit } from "../text";
 import { addDirectedEdge, stronglyConnectedComponents } from "./directed-graph";
-import type { Block, SpecDocument } from "./document";
+import type { Block, SpecBlock, SpecDocument } from "./document";
 
 export type SpecLintRule =
   | "unused_group"
@@ -26,7 +26,7 @@ export type SpecLintWarning = {
   rule: SpecLintRule;
   blockId: string;
   blockTitle: string;
-  blockType: Block["type"];
+  blockType: SpecBlock["type"];
   targetId?: string;
   /** `invisible_character` only: `U+XXXX` notation of the detected character. */
   codePoint?: string;
@@ -170,7 +170,7 @@ function checkStateGraphDeadlocks(
 
 function checkInvisibleCharacters(
   out: SpecLintWarning[],
-  block: Pick<Block, "id" | "title" | "type">,
+  block: Pick<SpecBlock, "id" | "title" | "type">,
   value: unknown,
   path: string,
 ) {

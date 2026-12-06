@@ -344,6 +344,24 @@
       "expectedCodes": [
         "JIKU_UNKNOWN_SECTION"
       ]
+    },
+    {
+      "id": "l2-extension-uppercase",
+      "description": "Extension types must be lowercase after x-.",
+      "allowTbd": false,
+      "input": "[spec EXT-2] \"拡張\"\n[[x-Acme #a]] \"A\"\n",
+      "expectedCodes": [
+        "JIKU_SCHEMA_INVALID"
+      ]
+    },
+    {
+      "id": "l2-extension-statement",
+      "description": "Extension blocks accept property statements only.",
+      "allowTbd": false,
+      "input": "[spec EXT-3] \"拡張\"\n[[x-flow #a]] \"A\"\na -> b\n",
+      "expectedCodes": [
+        "JIKU_UNEXPECTED_STATEMENT"
+      ]
     }
   ]
 }

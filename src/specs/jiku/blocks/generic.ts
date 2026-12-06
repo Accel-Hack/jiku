@@ -1,4 +1,9 @@
-import type { Block } from "../../document";
+import {
+  type Block,
+  isExtensionBlock,
+  isExtensionBlockType,
+  type SpecBlock,
+} from "../../document";
 import type {
   JikuBlockNode,
   JikuPipeRowStatement,
@@ -8,6 +13,7 @@ import type {
   JikuStatement,
 } from "../../../core/types";
 import { jikuToDataModel, dataModelToJiku } from "./data-model";
+import { extensionBlockToJiku, jikuToExtensionBlock } from "./extension";
 import {
   type JikuConvertContext,
   addConvertError,
@@ -753,6 +759,9 @@ export function jikuBlockToJs(
   blockIndex: number,
 ): Record<string, unknown> {
   const basePath = `blocks.${blockIndex}`;
+  if (isExtensionBlockType(node.type)) {
+    return jikuToExtensionBlock(node, ctx, basePath);
+  }
   switch (node.type) {
     case "state_transitions":
       return jikuToStateTransitions(node, ctx, basePath);
@@ -905,7 +914,8 @@ function emitMediaContent(
   }
 }
 
-export function blockToJikuNode(block: Block): JikuBlockNode {
+export function blockToJikuNode(block: SpecBlock): JikuBlockNode {
+  if (isExtensionBlock(block)) return extensionBlockToJiku(block);
   switch (block.type) {
     case "state_transitions":
       return stateTransitionsToJiku(block);

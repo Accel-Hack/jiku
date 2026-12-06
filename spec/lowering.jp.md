@@ -149,6 +149,19 @@ Layer 2 変換（`validateSpecJiku` / `parseSpecJiku`）は、次の手順で実
 
 > 計 `6 + 12 + 10 + 10 = 38` 種（[document.schema.json](./document.schema.json) の `blocks` 要素の定義と一致）。
 
+### 4.5 拡張ブロック（`x-`）
+
+種別名が `x-` で始まるブロック（[governance.md 第 2.3 節](./governance.jp.md#23-拡張性カスタムブロック未知属性)）は、次の規則で写します。
+
+| `.jiku` | `SpecDocument` |
+| --- | --- |
+| ブロックのヘッダ属性とプロパティ文 | `properties`（ドットパスはネストしたオブジェクトに展開。値は JSON 値） |
+| `[kind #id \| "key"] "title"` とその下のプロパティ文 | `sections[]` の `{ kind, id?, key?, title?, properties? }`（記載順） |
+
+- 参照リテラル `&...` は[参照の解決規則](./references.jp.md#2-原稿での書き方と-uri-への解決)どおり文字列に解決しますが、参照としては記録しません。正規出力では JSON 文字列で書きます。
+- `properties`・`sections` が空の場合はキーを省略します。
+- 正規出力では、属性をヘッダではなくプロパティ文として書きます。
+
 ---
 
 ## 5. 組み込み `service` ID 一覧（全 60 種）

@@ -119,6 +119,19 @@ Append items built from sections to any existing array property. Unknown section
 | `swimlane` | Accept `[step #id] "title"`, edges in steps, `[handoffs]`, and block-level edges. Edge label maps to `deliverable`. | `from`, `to` |
 | `data_flow` | Infer `mapping` with mappings and no stages or flows, otherwise `pipeline`. Pipeline accepts `[stage #id]`, edges within stages, `[flows]`, and block-level edges with label mapped to `title`. `[mapping]` appends to `mappings`. Mode conflicts give `JIKU_MODE_MISMATCH`. | `from`, `to` |
 
+### Extension blocks (`x-`)
+
+A block whose type starts with `x-` ([conformance, extension blocks](governance.en.md#extension-blocks-x-)) maps as follows.
+
+| `.jiku` | `SpecDocument` |
+| --- | --- |
+| Header attributes and property statements of the block | `properties` (dotted paths expand to nested objects; values are JSON values) |
+| `[kind #id \| "key"] "title"` and the property statements under it | `{ kind, id?, key?, title?, properties? }` in `sections[]`, in source order |
+
+- Reference literals `&...` resolve to strings by the [reference resolution rules](references.en.md#2-writing-references-and-resolving-them-to-uris) but are not recorded as references. Canonical output writes them as JSON strings.
+- Omit `properties` and `sections` when empty.
+- Canonical output writes attributes as property statements, not in the header.
+
 ## 5. Built-in service IDs
 
 Use these IDs on architecture nodes and jobs.
