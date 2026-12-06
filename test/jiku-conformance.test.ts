@@ -6,8 +6,31 @@ import {
   formatJikuCore,
   parseJikuCore,
 } from "@jiku-lang/jiku/core";
+import { documentJsonSchema } from "@jiku-lang/jiku/document-json-schema";
+import { formatSpecJiku, validateSpecJiku } from "@jiku-lang/jiku/spec-blocks";
 
-const FIXTURES_DIR = resolve(import.meta.dir, "../spec/conformance");
+const SPEC_DIR = resolve(import.meta.dir, "../spec");
+const FIXTURES_DIR = resolve(SPEC_DIR, "conformance");
+const CORE_DIR = resolve(import.meta.dir, "../src/core");
+
+// Codes emitted only behind lookahead guards in src/core/parser.ts that always hold via parseStatement().
+const DEFENSIVE_LAYER1_CODES = new Set([
+  "JIKU_PARSE_COL_COLON",
+  "JIKU_PARSE_COL_NAME",
+  "JIKU_PARSE_CRUD_EMPTY",
+  "JIKU_PARSE_INDEX_NAME",
+  "JIKU_PARSE_JOURNEY_HASH",
+  "JIKU_PARSE_LIST_OPEN",
+  "JIKU_PARSE_OBJECT_OPEN",
+  "JIKU_PARSE_PERM_EQ",
+  "JIKU_PARSE_PERM_ROLE",
+  "JIKU_PARSE_PROP_EQ",
+  "JIKU_PARSE_REL_DASH",
+  "JIKU_PARSE_RULE_ARROW",
+  "JIKU_PARSE_STATE_DESC",
+  "JIKU_PARSE_STATE_NAME",
+  "JIKU_PARSE_TUPLE_OPEN",
+]);
 
 type ValidSectionExpectation = {
   kind?: string;
@@ -218,4 +241,123 @@ describe("Jiku v1.0 language-agnostic conformance suite: diff", () => {
       );
     });
   }
+});
+
+describe("Jiku v1.0 Layer 1 diagnostic coverage and cross-language positions", () => {
+  const suite = loadJson<{
+    specVersion: string;
+    cases: InvalidFixtureCase[];
+  }>("invalid.json");
+
+  test("covers every reachable JIKU_LEX_* and JIKU_PARSE_* code", () => {
+    const coreSource =
+      readFileSync(join(CORE_DIR, "lexer.ts"), "utf8") +
+      readFileSync(join(CORE_DIR, "parser.ts"), "utf8");
+    const allCodes = new Set(
+      [...coreSource.matchAll(/"(JIKU_(?:LEX|PARSE)_[A-Z0-9_]+)"/g)].map(
+        (m) => m[1]!,
+      ),
+    );
+    const testedCodes = new Set(
+      suite.cases.flatMap((c) => c.expectedDiagnostics.map((d) => d.code)),
+    );
+    const missing = [...allCodes]
+      .filter((c) => !testedCodes.has(c) && !DEFENSIVE_LAYER1_CODES.has(c))
+      .sort();
+    expect(missing).toEqual([]);
+    const staleDefensive = [...DEFENSIVE_LAYER1_CODES]
+      .filter((c) => !allCodes.has(c) || testedCodes.has(c))
+      .sort();
+    expect(staleDefensive).toEqual([]);
+  });
+
+  test("keeps text before expected error columns strictly ASCII for unit neutrality", () => {
+    for (const c of suite.cases) {
+      const lines = c.input.replaceAll("\r\n", "\n").replaceAll("\r", "\n").split("\n");
+      for (const expected of c.expectedDiagnostics) {
+        const lineText = lines[expected.line - 1] ?? "";
+        const prefix = lineText.slice(0, expected.col - 1);
+        expect(
+          /^[\x00-\x7f]*$/.test(prefix),
+          `${c.id} line ${expected.line} col ${expected.col} has non-ASCII prefix: ${JSON.stringify(prefix)}`,
+        ).toBe(true);
+      }
+    }
+  });
+});
+
+type Layer2ValidFixtureCase = {
+  id: string;
+  description: string;
+  input: string;
+  allowTbd: boolean;
+  expectedTbdPaths?: string[];
+  expectedDocument: Record<string, unknown>;
+};
+
+type Layer2InvalidFixtureCase = {
+  id: string;
+  description: string;
+  input: string;
+  allowTbd: boolean;
+  expectedCodes: string[];
+};
+
+describe("Jiku v1.0 language-agnostic conformance suite: layer2-valid", () => {
+  const suite = loadJson<{
+    specVersion: string;
+    cases: Layer2ValidFixtureCase[];
+  }>("layer2-valid.json");
+
+  test("declares specVersion 1.0", () => {
+    expect(suite.specVersion).toBe("1.0");
+  });
+
+  for (const c of suite.cases) {
+    test(`${c.id}: ${c.description}`, () => {
+      const res = validateSpecJiku(c.input, { allowTbd: c.allowTbd });
+      expect(res.valid).toBe(true);
+      expect(res.document).toEqual(c.expectedDocument as never);
+      if (c.expectedTbdPaths) {
+        expect(res.tbdItems.map((t) => t.path)).toEqual(c.expectedTbdPaths);
+      }
+      if (!c.allowTbd && res.document) {
+        const roundTripped = validateSpecJiku(formatSpecJiku(res.document), {
+          allowTbd: false,
+        });
+        expect(roundTripped.valid).toBe(true);
+        expect(roundTripped.document).toEqual(res.document);
+      }
+    });
+  }
+});
+
+describe("Jiku v1.0 language-agnostic conformance suite: layer2-invalid", () => {
+  const suite = loadJson<{
+    specVersion: string;
+    cases: Layer2InvalidFixtureCase[];
+  }>("layer2-invalid.json");
+
+  test("declares specVersion 1.0", () => {
+    expect(suite.specVersion).toBe("1.0");
+  });
+
+  for (const c of suite.cases) {
+    test(`${c.id}: ${c.description}`, () => {
+      const res = validateSpecJiku(c.input, { allowTbd: c.allowTbd });
+      expect(res.valid).toBe(false);
+      const actualCodes = new Set(res.diagnostics.map((d) => d.code));
+      for (const code of c.expectedCodes) {
+        expect(
+          actualCodes.has(code),
+          `expected ${code}, got ${JSON.stringify([...actualCodes])}`,
+        ).toBe(true);
+      }
+    });
+  }
+});
+
+test("spec/document.schema.json matches generated documentJsonSchema", () => {
+  const onDisk = readFileSync(join(SPEC_DIR, "document.schema.json"), "utf8");
+  expect(onDisk).toBe(`${JSON.stringify(documentJsonSchema, null, 2)}\n`);
 });

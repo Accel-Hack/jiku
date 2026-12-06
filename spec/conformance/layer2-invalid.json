@@ -1,0 +1,286 @@
+{
+  "specVersion": "1.0",
+  "suite": "jiku-layer2-invalid",
+  "description": "Language-agnostic Jiku v1.0 Layer 2 validation, orphan section, edge, pipe table, allowTbd, and security constraint diagnostic fixtures.",
+  "cases": [
+    {
+      "id": "l2-missing-header",
+      "description": "Document without [spec KEY] header.",
+      "allowTbd": false,
+      "input": "[[markdown #m]] \"M\"\nbody = \"hi\"\n",
+      "expectedCodes": [
+        "JIKU_MISSING_HEADER"
+      ]
+    },
+    {
+      "id": "l2-unresolved-tbd",
+      "description": "Unresolved TBD in strict mode (allowTbd: false).",
+      "allowTbd": false,
+      "input": "[spec I1] \"T\"\n[[open_questions #q]] \"Q\"\n[question] \"Q?\"\nstatus = open\ninterim = ? \"later\"\n",
+      "expectedCodes": [
+        "JIKU_UNRESOLVED_TBD"
+      ]
+    },
+    {
+      "id": "l2-allow-tbd-required",
+      "description": "TBD in required field still fails schema validation when allowTbd: true because the property is omitted.",
+      "allowTbd": true,
+      "input": "[spec I2] \"T\"\n[[markdown #m]] \"M\"\nbody = ? \"todo\"\n",
+      "expectedCodes": [
+        "JIKU_SCHEMA_INVALID"
+      ]
+    },
+    {
+      "id": "l2-allow-tbd-table-cell",
+      "description": "TBD inside table cell shrinks row length under allowTbd: true, failing schema validation.",
+      "allowTbd": true,
+      "input": "[spec I3] \"T\"\n[[table #t]] \"T\"\n| \"A\" | \"B\" |\n| --- | --- |\n| \"1\" | ? |\n",
+      "expectedCodes": [
+        "JIKU_SCHEMA_INVALID"
+      ]
+    },
+    {
+      "id": "l2-duplicate-key",
+      "description": "Duplicate property key in same block.",
+      "allowTbd": false,
+      "input": "[spec I4] \"T\"\n[[markdown #m]] \"M\"\nbody = \"a\"\nbody = \"b\"\n",
+      "expectedCodes": [
+        "JIKU_DUPLICATE_KEY"
+      ]
+    },
+    {
+      "id": "l2-path-conflict",
+      "description": "Dotted property conflicts with existing scalar value.",
+      "allowTbd": false,
+      "input": "[spec I5] \"T\"\n[[markdown #m]] \"M\"\ndisplay = \"x\"\ndisplay.menu_group = \"g\"\n",
+      "expectedCodes": [
+        "JIKU_PATH_CONFLICT"
+      ]
+    },
+    {
+      "id": "l2-conflicting-attr",
+      "description": "Protected structural attribute repeated in trailing inline object.",
+      "allowTbd": false,
+      "input": "[spec I6] \"T\"\n[[data_model #d]] \"D\"\n[table #t]\npk = [id]\ncol id : uuid! { name = \"other\" }\n",
+      "expectedCodes": [
+        "JIKU_CONFLICTING_ATTR"
+      ]
+    },
+    {
+      "id": "l2-invalid-type",
+      "description": "Non-array value assigned to table rows.",
+      "allowTbd": false,
+      "input": "[spec I7] \"T\"\n[[table #t]] \"T\"\ncolumns = [\"A\"]\nrows = \"bad\"\n",
+      "expectedCodes": [
+        "JIKU_INVALID_TYPE"
+      ]
+    },
+    {
+      "id": "l2-mode-mismatch",
+      "description": "Logical [entity] used inside physical data_model.",
+      "allowTbd": false,
+      "input": "[spec I8] \"T\"\n[[data_model #d]] \"D\"\nmode = physical\n[entity #e] \"E\"\n",
+      "expectedCodes": [
+        "JIKU_MODE_MISMATCH"
+      ]
+    },
+    {
+      "id": "l2-unexpected-statement",
+      "description": "Edge statement inside markdown block.",
+      "allowTbd": false,
+      "input": "[spec I9] \"T\"\n[[markdown #m]] \"M\"\nbody = \"ok\"\na -> b\n",
+      "expectedCodes": [
+        "JIKU_UNEXPECTED_STATEMENT"
+      ]
+    },
+    {
+      "id": "l2-unexpected-section",
+      "description": "Child section inside markdown block.",
+      "allowTbd": false,
+      "input": "[spec I10] \"T\"\n[[markdown #m]] \"M\"\nbody = \"ok\"\n[item] \"x\"\n",
+      "expectedCodes": [
+        "JIKU_UNEXPECTED_SECTION"
+      ]
+    },
+    {
+      "id": "l2-unknown-section",
+      "description": "Unsupported section kind inside links block.",
+      "allowTbd": false,
+      "input": "[spec I11] \"T\"\n[[links #l]] \"L\"\n[unknown] \"x\"\n",
+      "expectedCodes": [
+        "JIKU_UNKNOWN_SECTION"
+      ]
+    },
+    {
+      "id": "l2-response-status",
+      "description": "api_operation [response] missing status key.",
+      "allowTbd": false,
+      "input": "[spec I12] \"T\"\n[[api_operation #a]] \"A\"\nmethod = GET\npath = \"/x\"\n[response] \"OK\"\n",
+      "expectedCodes": [
+        "JIKU_RESPONSE_STATUS"
+      ]
+    },
+    {
+      "id": "l2-hotspot-tuple",
+      "description": "screen_flow hotspot tuple with invalid arity (3).",
+      "allowTbd": false,
+      "input": "[spec I13] \"T\"\n[[screen_flow #s]] \"S\"\n[screen #a] \"A\"\n[screen #b] \"B\"\n[transitions]\na -> b : \"go\" { hotspot = (1, 2, 3) }\n",
+      "expectedCodes": [
+        "JIKU_HOTSPOT_TUPLE"
+      ]
+    },
+    {
+      "id": "l2-orphan-case",
+      "description": "[case] declared before any [scenario].",
+      "allowTbd": false,
+      "input": "[spec I14] \"T\"\n[[acceptance_criteria #ac]] \"AC\"\n[case #c1]\nexpected = \"ok\"\n",
+      "expectedCodes": [
+        "JIKU_ORPHAN_CASE"
+      ]
+    },
+    {
+      "id": "l2-orphan-header",
+      "description": "[header] declared before any [response].",
+      "allowTbd": false,
+      "input": "[spec I15] \"T\"\n[[api_operation #a]] \"A\"\nmethod = GET\npath = \"/x\"\n[header \"X-Test\"]\ntype = string\n",
+      "expectedCodes": [
+        "JIKU_ORPHAN_HEADER"
+      ]
+    },
+    {
+      "id": "l2-orphan-alert",
+      "description": "[alert] declared before any [target].",
+      "allowTbd": false,
+      "input": "[spec I16] \"T\"\n[[slo_targets #s]] \"S\"\n[alert]\nmetric = \"m\"\n",
+      "expectedCodes": [
+        "JIKU_ORPHAN_ALERT"
+      ]
+    },
+    {
+      "id": "l2-orphan-report-field",
+      "description": "[field] declared before any [section] in report_layout.",
+      "allowTbd": false,
+      "input": "[spec I17] \"T\"\n[[report_layout #r]] \"R\"\n[field #f1] \"F\"\nsource = \"x\"\n",
+      "expectedCodes": [
+        "JIKU_ORPHAN_REPORT_FIELD"
+      ]
+    },
+    {
+      "id": "l2-orphan-mock-action",
+      "description": "[mock_action] declared before any [screen].",
+      "allowTbd": false,
+      "input": "[spec I18] \"T\"\n[[screen_flow #s]] \"S\"\n[mock_action] \"Click\"\ngoto = a\n",
+      "expectedCodes": [
+        "JIKU_ORPHAN_MOCK_ACTION"
+      ]
+    },
+    {
+      "id": "l2-orphan-job-step",
+      "description": "[step] declared without matching parent [job].",
+      "allowTbd": false,
+      "input": "[spec I19] \"T\"\n[[job_flow #j]] \"J\"\n[step #missing.s1] \"Step\"\n",
+      "expectedCodes": [
+        "JIKU_ORPHAN_JOB_STEP"
+      ]
+    },
+    {
+      "id": "l2-orphan-env-node",
+      "description": "[node] declared before any [env] in environments mode.",
+      "allowTbd": false,
+      "input": "[spec I20] \"T\"\n[[architecture #a]] \"A\"\nmode = environments\n[node #n1] \"N\"\n",
+      "expectedCodes": [
+        "JIKU_ORPHAN_ENV_NODE"
+      ]
+    },
+    {
+      "id": "l2-orphan-env-conn",
+      "description": "[connections] declared before any [env] in environments mode.",
+      "allowTbd": false,
+      "input": "[spec I21] \"T\"\n[[architecture #a]] \"A\"\nmode = environments\n[connections]\na -> b : \"HTTPS\"\n",
+      "expectedCodes": [
+        "JIKU_ORPHAN_ENV_CONN"
+      ]
+    },
+    {
+      "id": "l2-state-edge-event",
+      "description": "state_transitions edge missing event label.",
+      "allowTbd": false,
+      "input": "[spec I22] \"T\"\n[[state_transitions #s]] \"S\"\na -> b\n",
+      "expectedCodes": [
+        "JIKU_STATE_EDGE_EVENT"
+      ]
+    },
+    {
+      "id": "l2-table-pipe-arrow",
+      "description": "=> operator forbidden in table block pipe row.",
+      "allowTbd": false,
+      "input": "[spec I23] \"T\"\n[[table #t]] \"T\"\n| \"A\" => \"B\" |\n| --- => --- |\n",
+      "expectedCodes": [
+        "JIKU_TABLE_PIPE_ARROW"
+      ]
+    },
+    {
+      "id": "l2-table-pipe-attrs",
+      "description": "Trailing attributes forbidden in table block pipe row.",
+      "allowTbd": false,
+      "input": "[spec I24] \"T\"\n[[table #t]] \"T\"\n| \"A\" |\n| --- |\n| \"1\" | { note = \"x\" }\n",
+      "expectedCodes": [
+        "JIKU_TABLE_PIPE_ATTRS"
+      ]
+    },
+    {
+      "id": "l2-decision-pipe-arrow",
+      "description": "decision_table pipe row missing => separator.",
+      "allowTbd": false,
+      "input": "[spec I25] \"T\"\n[[decision_table #d]] \"D\"\n| \"C\" => \"O\" |\n| --- => --- |\n| \"1\" | \"2\" |\n",
+      "expectedCodes": [
+        "JIKU_DECISION_PIPE_ARROW"
+      ]
+    },
+    {
+      "id": "l2-security-proto",
+      "description": "__proto__ key rejected safely by strictObject without polluting prototypes.",
+      "allowTbd": false,
+      "input": "[spec I26] \"T\"\n[[markdown #m]] \"M\"\nbody = \"ok\"\n__proto__ = \"bad\"\n",
+      "expectedCodes": [
+        "JIKU_SCHEMA_INVALID"
+      ]
+    },
+    {
+      "id": "l2-security-html-meta",
+      "description": "html block rejects <meta> tag.",
+      "allowTbd": false,
+      "input": "[spec I27] \"T\"\n[[html #h]] \"H\"\nsource = \"<meta http-equiv=refresh content=0>\"\n",
+      "expectedCodes": [
+        "JIKU_SCHEMA_INVALID"
+      ]
+    },
+    {
+      "id": "l2-split-view-nested",
+      "description": "split_view forbids referencing another split_view block.",
+      "allowTbd": false,
+      "input": "[spec I28] \"T\"\n[[markdown #m]] \"M\"\nbody = \"ok\"\n[[split_view #s1]] \"S1\"\nleft = m\nright = m\n[[split_view #s2]] \"S2\"\nleft = s1\nright = m\n",
+      "expectedCodes": [
+        "JIKU_SCHEMA_INVALID"
+      ]
+    },
+    {
+      "id": "l2-security-code-traversal",
+      "description": "code:// reference rejects .. traversal.",
+      "allowTbd": false,
+      "input": "[spec I29] \"T\"\n[[links #l]] \"L\"\n[link] \"Bad\"\nhref = &code:../secret.ts\n",
+      "expectedCodes": [
+        "JIKU_SCHEMA_INVALID"
+      ]
+    },
+    {
+      "id": "l2-security-code-encoded-traversal",
+      "description": "code:// reference rejects percent-encoded %2e traversal.",
+      "allowTbd": false,
+      "input": "[spec I30] \"T\"\n[[links #l]] \"L\"\n[link] \"Bad\"\nhref = &code:src/%2e%2e/secret.ts\n",
+      "expectedCodes": [
+        "JIKU_SCHEMA_INVALID"
+      ]
+    }
+  ]
+}
