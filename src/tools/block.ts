@@ -1,5 +1,4 @@
-import { constants } from "node:fs";
-import { access, lstat, readlink, realpath } from "node:fs/promises";
+import { lstat, open, readlink, realpath } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, sep } from "node:path";
 import { parseSpecDocument, type SpecDocument } from "@jiku-lang/jiku/document";
 import { formatSpecJiku, parseSpecJiku } from "@jiku-lang/jiku/spec-blocks";
@@ -51,7 +50,9 @@ async function writePage(file: string, page: unknown) {
   // Re-validated as a whole page, then checked like `fmt` does.
   const jiku = formatSpecJiku(parseSpecDocument(page));
   parseSpecJiku(jiku);
-  await access(file, constants.W_OK);
+  // Check write permission on the original file, including Windows ACLs.
+  const original = await open(file, "r+");
+  await original.close();
   await writeAtomicRegularFile(file, jiku);
 }
 
