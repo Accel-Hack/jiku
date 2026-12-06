@@ -1,0 +1,184 @@
+{
+  "specVersion": "1.0",
+  "suite": "jiku-core-invalid",
+  "description": "Language-agnostic Jiku v1.0 Core Layer 1 lexical and syntax error diagnostic conformance fixtures with exact 1-based line and column positions.",
+  "cases": [
+    {
+      "id": "lex-fence-header",
+      "description": "Extra characters after language hint on raw fence opening line.",
+      "input": "[spec L1] \"T\"\n[[markdown #m]] \"M\"\nbody = \"\"\"markdown extra\nhello\n\"\"\"\n",
+      "expectedDiagnostics": [
+        { "code": "JIKU_LEX_FENCE_HEADER", "line": 3, "col": 8 }
+      ]
+    },
+    {
+      "id": "lex-unterminated-fence",
+      "description": "Raw fence never closed before EOF.",
+      "input": "[spec L2] \"T\"\n[[markdown #m]] \"M\"\nbody = \"\"\"markdown\nhello\n",
+      "expectedDiagnostics": [
+        { "code": "JIKU_LEX_UNTERMINATED_FENCE", "line": 3, "col": 8 }
+      ]
+    },
+    {
+      "id": "lex-unterminated-escape",
+      "description": "Backslash at end of line inside string literal.",
+      "input": "[spec L3] \"T\"\n[[markdown #m]] \"M\"\nbody = \"abc\\\n",
+      "expectedDiagnostics": [
+        { "code": "JIKU_LEX_UNTERMINATED_ESCAPE", "line": 3, "col": 12 },
+        { "code": "JIKU_LEX_UNTERMINATED_STRING", "line": 3, "col": 8 }
+      ]
+    },
+    {
+      "id": "lex-invalid-unicode",
+      "description": "Unicode escape with fewer than 4 hex digits.",
+      "input": "[spec L4] \"T\"\n[[markdown #m]] \"M\"\nbody = \"\\u12Z4\"\n",
+      "expectedDiagnostics": [
+        { "code": "JIKU_LEX_INVALID_UNICODE", "line": 3, "col": 9 }
+      ]
+    },
+    {
+      "id": "lex-invalid-escape",
+      "description": "Unsupported escape sequence inside string literal.",
+      "input": "[spec L5] \"T\"\n[[markdown #m]] \"M\"\nbody = \"\\q\"\n",
+      "expectedDiagnostics": [
+        { "code": "JIKU_LEX_INVALID_ESCAPE", "line": 3, "col": 9 }
+      ]
+    },
+    {
+      "id": "lex-unterminated-string",
+      "description": "Single-line string missing closing quote before newline.",
+      "input": "[spec L6] \"T\"\n[[markdown #m]] \"M\"\nbody = \"hello\n",
+      "expectedDiagnostics": [
+        { "code": "JIKU_LEX_UNTERMINATED_STRING", "line": 3, "col": 8 }
+      ]
+    },
+    {
+      "id": "lex-unexpected-char",
+      "description": "Unrecognized character outside string literal.",
+      "input": "[spec L7] \"T\"\n[[markdown #m]] \"M\"\nbody = @\n",
+      "expectedDiagnostics": [
+        { "code": "JIKU_LEX_UNEXPECTED_CHAR", "line": 3, "col": 8 }
+      ]
+    },
+    {
+      "id": "lex-control-char",
+      "description": "Unescaped ASCII control character (raw tab) inside single-line string literal.",
+      "input": "[spec L8] \"T\"\n[[markdown #m]] \"M\"\nbody = \"a\tb\"\n",
+      "expectedDiagnostics": [
+        { "code": "JIKU_LEX_CONTROL_CHAR", "line": 3, "col": 10 }
+      ]
+    },
+    {
+      "id": "lex-leading-zero",
+      "description": "Leading zero in numeric literal.",
+      "input": "[spec L9] \"T\"\n[[custom #c]] \"C\"\ncount = 01\n",
+      "expectedDiagnostics": [
+        { "code": "JIKU_LEX_LEADING_ZERO", "line": 3, "col": 9 }
+      ]
+    },
+    {
+      "id": "parse-missing-spec-title",
+      "description": "Document header missing quoted title string.",
+      "input": "[spec P1]\n",
+      "expectedDiagnostics": [
+        { "code": "JIKU_PARSE_SPEC_TITLE", "line": 1, "col": 10 }
+      ]
+    },
+    {
+      "id": "parse-missing-block-id",
+      "description": "Block header missing #id.",
+      "input": "[spec P2] \"T\"\n[[markdown]] \"M\"\n",
+      "expectedDiagnostics": [
+        { "code": "JIKU_PARSE_BLOCK_ID", "line": 2, "col": 11 }
+      ]
+    },
+    {
+      "id": "parse-empty-section",
+      "description": "Empty section bracket [].",
+      "input": "[spec P3] \"T\"\n[[markdown #m]] \"M\"\n[]\n",
+      "expectedDiagnostics": [
+        { "code": "JIKU_PARSE_SECTION_EMPTY", "line": 3, "col": 1 }
+      ]
+    },
+    {
+      "id": "parse-stray-section",
+      "description": "Section declared before any block.",
+      "input": "[spec P4] \"T\"\n[step #s1] \"orphan\"\n",
+      "expectedDiagnostics": [
+        { "code": "JIKU_PARSE_STRAY_SECTION", "line": 2, "col": 1 }
+      ]
+    },
+    {
+      "id": "parse-toplevel-non-property",
+      "description": "Non-property statement at document top level before any block.",
+      "input": "[spec P5] \"T\"\na -> b : \"bad\"\n",
+      "expectedDiagnostics": [
+        { "code": "JIKU_PARSE_TOPLEVEL_STMT", "line": 2, "col": 1 }
+      ]
+    },
+    {
+      "id": "parse-join-mixed",
+      "description": "Mixing & and | join operators in a single edge source.",
+      "input": "[spec P6] \"T\"\n[[job_flow #jf]] \"JF\"\n[triggers]\na & b | c -> d\n",
+      "expectedDiagnostics": [
+        { "code": "JIKU_PARSE_JOIN_MIXED", "line": 4, "col": 7 }
+      ]
+    },
+    {
+      "id": "parse-empty-cardinality",
+      "description": "Empty ER relation cardinality inside parentheses.",
+      "input": "[spec P7] \"T\"\n[[data_model #dm]] \"DM\"\n[relations]\na () -- (1) b : \"bad\"\n",
+      "expectedDiagnostics": [
+        { "code": "JIKU_PARSE_CARDINALITY", "line": 4, "col": 4 }
+      ]
+    },
+    {
+      "id": "parse-col-missing-nullable",
+      "description": "Column statement missing ! or ? nullability marker.",
+      "input": "[spec P8] \"T\"\n[[data_model #dm]] \"DM\"\n[table #t]\ncol id : uuid\n",
+      "expectedDiagnostics": [
+        { "code": "JIKU_PARSE_COL_NULLABLE", "line": 4, "col": 1 }
+      ]
+    },
+    {
+      "id": "parse-pipe-empty",
+      "description": "Empty pipe row with no cells.",
+      "input": "[spec P9] \"T\"\n[[table #t]] \"T\"\n| |\n",
+      "expectedDiagnostics": [
+        { "code": "JIKU_PARSE_PIPE_EMPTY", "line": 3, "col": 1 }
+      ]
+    },
+    {
+      "id": "parse-pipe-unclosed",
+      "description": "Pipe row missing closing pipe token.",
+      "input": "[spec P10] \"T\"\n[[table #t]] \"T\"\n| \"A\" | \"B\"\n",
+      "expectedDiagnostics": [
+        { "code": "JIKU_PARSE_PIPE_CLOSE", "line": 3, "col": 12 }
+      ]
+    },
+    {
+      "id": "parse-pipe-arrow-dup",
+      "description": "Duplicate => operator inside a single pipe row.",
+      "input": "[spec P11] \"T\"\n[[decision_table #d]] \"D\"\n| \"A\" => \"B\" => \"C\" |\n",
+      "expectedDiagnostics": [
+        { "code": "JIKU_PARSE_PIPE_ARROW_DUP", "line": 3, "col": 14 }
+      ]
+    },
+    {
+      "id": "parse-pipe-sep-cell",
+      "description": "Non-dash3 cell inside a pipe separator line.",
+      "input": "[spec P12] \"T\"\n[[table #t]] \"T\"\n| --- | -- |\n",
+      "expectedDiagnostics": [
+        { "code": "JIKU_PARSE_PIPE_SEP_CELL", "line": 3, "col": 9 }
+      ]
+    },
+    {
+      "id": "parse-pipe-trailing",
+      "description": "Non-object trailing tokens after => |.",
+      "input": "[spec P13] \"T\"\n[[decision_table #d]] \"D\"\n| \"A\" => | extra\n",
+      "expectedDiagnostics": [
+        { "code": "JIKU_PARSE_PIPE_TRAILING", "line": 3, "col": 12 }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,366 @@
+{
+  "specVersion": "1.0",
+  "suite": "jiku-core-valid",
+  "description": "Language-agnostic Jiku v1.0 Core Layer 1 valid syntax and canonical formatting conformance fixtures.",
+  "cases": [
+    {
+      "id": "01-header-and-primitives",
+      "description": "Document header, comments, BOM/CRLF normalization, JSON string escapes, numbers, booleans, null, symbols, lists, tuples, and objects.",
+      "input": "\ufeff// Leading comment\r\n[spec #CORE-001] \"プリミティブ検証\"\r\nversion = 1\r\ndoc_status = active\r\n\r\n[[custom #vals]] \"基本値\"\nescaped = \"quote:\\\" slash:\\\\ tab:\\t uni:\\u3042\"\nmultiline_in_list = [\"line1\\nline2\"]\nnums = [0, -42, 3.14, 1.5e-2]\r\nflags = [true, false, null]\r\nsym = aws.stepfunctions\r\ncoord = (10, 20, 30, 40)\r\nmeta = {\r\n  a.b = \"nested\",\r\n  \"application/json\" = true,\r\n}\r\n",
+      "canonical": "[spec CORE-001] \"プリミティブ検証\"\nversion = 1\ndoc_status = active\n\n[[custom #vals]] \"基本値\"\nescaped = \"quote:\\\" slash:\\\\ tab:\\t uni:あ\"\nmultiline_in_list = [\n  \"line1\\nline2\",\n]\nnums = [0, -42, 3.14, 0.015]\nflags = [true, false, null]\nsym = aws.stepfunctions\ncoord = (10, 20, 30, 40)\nmeta = {\n  a.b = \"nested\",\n  \"application/json\" = true,\n}\n",
+      "expected": {
+        "header": { "specKey": "CORE-001", "title": "プリミティブ検証" },
+        "propertyKeys": ["version", "doc_status"],
+        "blocks": [
+          {
+            "type": "custom",
+            "id": "vals",
+            "title": "基本値",
+            "statementKinds": [
+              "property",
+              "property",
+              "property",
+              "property",
+              "property",
+              "property",
+              "property"
+            ],
+            "sections": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "02-raw-fence-and-nesting",
+      "description": "Raw fenced strings with language hints, 4-quote fence escaping a standalone triple-quote line, and preserved trailing newlines.",
+      "input": "[spec CORE-002] \"生テキストフェンス\"\nversion = 1\n\n[[code_tabs #samples]] \"コード\"\n\n[tab] \"Jiku\"\nlanguage = jiku\ncode = \"\"\"\"jiku\nbody = \"\"\"markdown\ninner text\n\"\"\"\n\n\"\"\"\"\n",
+      "canonical": "[spec CORE-002] \"生テキストフェンス\"\nversion = 1\n\n[[code_tabs #samples]] \"コード\"\n\n[tab] \"Jiku\"\nlanguage = jiku\ncode = \"\"\"\"jiku\nbody = \"\"\"markdown\ninner text\n\"\"\"\n\n\"\"\"\"\n",
+      "expected": {
+        "header": { "specKey": "CORE-002", "title": "生テキストフェンス" },
+        "propertyKeys": ["version"],
+        "blocks": [
+          {
+            "type": "code_tabs",
+            "id": "samples",
+            "title": "コード",
+            "statementKinds": [],
+            "sections": [
+              {
+                "kind": "tab",
+                "title": "Jiku",
+                "statementKinds": ["property", "property"]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "03-refs-and-tbds",
+      "description": "Typed reference literals (&SPEC, &code:, &asset:) and TBD literals (? and ? \"note\").",
+      "input": "[spec CORE-003] \"参照と未決\"\nversion = 1\n\n[[custom #refs]] \"リンクと未決\"\nspec_ref = &REV-001#permissions\ncode_ref = &code:packages/schema/src/index.ts#L10\nasset_ref = &asset:checkout.png\nbare_tbd = ?\nnoted_tbd = ? \"SREと確認中\"\n",
+      "canonical": "[spec CORE-003] \"参照と未決\"\nversion = 1\n\n[[custom #refs]] \"リンクと未決\"\nspec_ref = &REV-001#permissions\ncode_ref = &code:packages/schema/src/index.ts#L10\nasset_ref = &asset:checkout.png\nbare_tbd = ?\nnoted_tbd = ? \"SREと確認中\"\n",
+      "expected": {
+        "header": { "specKey": "CORE-003", "title": "参照と未決" },
+        "propertyKeys": ["version"],
+        "blocks": [
+          {
+            "type": "custom",
+            "id": "refs",
+            "title": "リンクと未決",
+            "statementKinds": [
+              "property",
+              "property",
+              "property",
+              "property",
+              "property"
+            ],
+            "sections": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "04-soft-keywords",
+      "description": "Context-sensitive soft keywords used as property names and dotted paths without colliding with directive statements.",
+      "input": "[spec CORE-004] \"ソフトキーワード\"\nversion = 1\n\n[[custom #soft]] \"属性名非衝突\"\ncol = \"c\"\nindex.name = \"idx\"\nfk = \"f\"\nstate = \"open\"\ncrud = \"CRU\"\nperm = \"allow\"\njourney = \"main\"\nrow = [1, 2]\n",
+      "canonical": "[spec CORE-004] \"ソフトキーワード\"\nversion = 1\n\n[[custom #soft]] \"属性名非衝突\"\ncol = \"c\"\nindex.name = \"idx\"\nfk = \"f\"\nstate = \"open\"\ncrud = \"CRU\"\nperm = \"allow\"\njourney = \"main\"\nrow = [1, 2]\n",
+      "expected": {
+        "header": { "specKey": "CORE-004", "title": "ソフトキーワード" },
+        "propertyKeys": ["version"],
+        "blocks": [
+          {
+            "type": "custom",
+            "id": "soft",
+            "title": "属性名非衝突",
+            "statementKinds": [
+              "property",
+              "property",
+              "property",
+              "property",
+              "property",
+              "property",
+              "property",
+              "property"
+            ],
+            "sections": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "05-transitions-and-joins",
+      "description": "State declarations, wildcard/node/ref/AND-join/OR-join edge statements, compact arrows, and journey statements.",
+      "input": "[spec CORE-005] \"遷移と合流\"\nversion = 1\n\n[[state_transitions #st]] \"状態\"\nstate draft \"下書き\"\n* -> draft : \"作成\"\ndraft->done : \"完了\" { guard = \"承認済\", ref = &SPEC-1#rule }\ndone -> &ERR-001#EXPIRED : \"期限切れ\"\n\n[[job_flow #jf]] \"ジョブ\"\n[triggers]\nextract & verify -> load\nextract:failure | verify:failure -> dlq\n\n[[screen_flow #sf]] \"画面\"\n[journeys]\njourney #happy \"正常ルート\" : cart -> confirm -> done\n",
+      "canonical": "[spec CORE-005] \"遷移と合流\"\nversion = 1\n\n[[state_transitions #st]] \"状態\"\nstate draft \"下書き\"\n* -> draft : \"作成\"\ndraft -> done : \"完了\" { guard = \"承認済\", ref = &SPEC-1#rule }\ndone -> &ERR-001#EXPIRED : \"期限切れ\"\n\n[[job_flow #jf]] \"ジョブ\"\n\n[triggers]\nextract & verify -> load\nextract:failure | verify:failure -> dlq\n\n[[screen_flow #sf]] \"画面\"\n\n[journeys]\njourney #happy \"正常ルート\" : cart -> confirm -> done\n",
+      "expected": {
+        "header": { "specKey": "CORE-005", "title": "遷移と合流" },
+        "propertyKeys": ["version"],
+        "blocks": [
+          {
+            "type": "state_transitions",
+            "id": "st",
+            "title": "状態",
+            "statementKinds": ["state", "edge", "edge", "edge"],
+            "sections": []
+          },
+          {
+            "type": "job_flow",
+            "id": "jf",
+            "title": "ジョブ",
+            "statementKinds": [],
+            "sections": [
+              {
+                "kind": "triggers",
+                "statementKinds": ["edge", "edge"]
+              }
+            ]
+          },
+          {
+            "type": "screen_flow",
+            "id": "sf",
+            "title": "画面",
+            "statementKinds": [],
+            "sections": [
+              {
+                "kind": "journeys",
+                "statementKinds": ["journey"]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "06-data-model-directives",
+      "description": "Physical ER col/index/fk statements and logical ER cardinality relation statements.",
+      "input": "[spec CORE-006] \"ER構文\"\nversion = 1\n\n[[data_model #phys]] \"物理\"\nmode = physical\n\n[table #orders]\npk = [tenant_id, id]\ncol tenant_id : uuid! \"テナントID\"\ncol total : numeric(12, 2)! { check = \"total >= 0\" } \"合計\"\ncol deleted_at : timestamptz? \"削除日時\"\nindex idx_orders (tenant_id, total) { where = \"deleted_at IS NULL\" }\nindex idx_orders_expr expr \"lower(id::text)\"\nfk (tenant_id) -> tenants(id) { on_delete = RESTRICT }\n\n[[data_model #log]] \"論理\"\nmode = logical\n\n[relations]\ntenant (1) -- (0..*) order : \"所有する\"\n",
+      "canonical": "[spec CORE-006] \"ER構文\"\nversion = 1\n\n[[data_model #phys]] \"物理\"\nmode = physical\n\n[table #orders]\npk = [tenant_id, id]\ncol tenant_id : uuid! \"テナントID\"\ncol total : numeric(12, 2)! { check = \"total >= 0\" } \"合計\"\ncol deleted_at : timestamptz? \"削除日時\"\nindex idx_orders (tenant_id, total) { where = \"deleted_at IS NULL\" }\nindex idx_orders_expr expr \"lower(id::text)\"\nfk (tenant_id) -> tenants(id) { on_delete = RESTRICT }\n\n[[data_model #log]] \"論理\"\nmode = logical\n\n[relations]\ntenant (1) -- (0..*) order : \"所有する\"\n",
+      "expected": {
+        "header": { "specKey": "CORE-006", "title": "ER構文" },
+        "propertyKeys": ["version"],
+        "blocks": [
+          {
+            "type": "data_model",
+            "id": "phys",
+            "title": "物理",
+            "statementKinds": ["property"],
+            "sections": [
+              {
+                "kind": "table",
+                "id": "orders",
+                "statementKinds": [
+                  "property",
+                  "column",
+                  "column",
+                  "column",
+                  "index",
+                  "index",
+                  "fk"
+                ]
+              }
+            ]
+          },
+          {
+            "type": "data_model",
+            "id": "log",
+            "title": "論理",
+            "statementKinds": ["property"],
+            "sections": [
+              {
+                "kind": "relations",
+                "statementKinds": ["relation"]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "07-matrix-directives",
+      "description": "CRUD and permission matrix directive statements.",
+      "input": "[spec CORE-007] \"マトリクス構文\"\nversion = 1\n\n[[crud_matrix #cm]] \"CRUD\"\n[function #create] \"登録\"\ncrud tenants : R, orders : C\n\n[[permission_matrix #pm]] \"権限\"\n[action] \"承認\"\nperm viewer = deny\nperm admin = allow\n",
+      "canonical": "[spec CORE-007] \"マトリクス構文\"\nversion = 1\n\n[[crud_matrix #cm]] \"CRUD\"\n\n[function #create] \"登録\"\ncrud tenants : R, orders : C\n\n[[permission_matrix #pm]] \"権限\"\n\n[action] \"承認\"\nperm viewer = deny\nperm admin = allow\n",
+      "expected": {
+        "header": { "specKey": "CORE-007", "title": "マトリクス構文" },
+        "propertyKeys": ["version"],
+        "blocks": [
+          {
+            "type": "crud_matrix",
+            "id": "cm",
+            "title": "CRUD",
+            "statementKinds": [],
+            "sections": [
+              {
+                "kind": "function",
+                "id": "create",
+                "title": "登録",
+                "statementKinds": ["crud"]
+              }
+            ]
+          },
+          {
+            "type": "permission_matrix",
+            "id": "pm",
+            "title": "権限",
+            "statementKinds": [],
+            "sections": [
+              {
+                "kind": "action",
+                "title": "承認",
+                "statementKinds": ["perm", "perm"]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "08-pipe-table-basic",
+      "description": "Pipe-table header, variable dash separator canonicalized to ---, quoted cell values containing |, //, ---, adjacent &REF before |, and 0-row table.",
+      "input": "[spec CORE-008] \"パイプ表\"\nversion = 1\n\n[[table #roles]] \"権限\"\n| \"担当者\" | \"説明\" | // comment\n| ------ | ---- |\n| \"Viewer | Guest\" | \"http://example.com // note\" |\n| \"Admin\" | \"---\" |\n| \"Guest\" | &SPEC-1#rule|\n\n[[table #empty]] \"空表\"\n| \"A\" | \"B\" |\n| --- | --- |\n",
+      "canonical": "[spec CORE-008] \"パイプ表\"\nversion = 1\n\n[[table #roles]] \"権限\"\n| \"担当者\" | \"説明\" |\n| --- | --- |\n| \"Viewer | Guest\" | \"http://example.com // note\" |\n| \"Admin\" | \"---\" |\n| \"Guest\" | &SPEC-1#rule |\n\n[[table #empty]] \"空表\"\n| \"A\" | \"B\" |\n| --- | --- |\n",
+      "expected": {
+        "header": { "specKey": "CORE-008", "title": "パイプ表" },
+        "propertyKeys": ["version"],
+        "blocks": [
+          {
+            "type": "table",
+            "id": "roles",
+            "title": "権限",
+            "statementKinds": [
+              "pipe_row",
+              "pipe_sep",
+              "pipe_row",
+              "pipe_row",
+              "pipe_row"
+            ],
+            "sections": []
+          },
+          {
+            "type": "table",
+            "id": "empty",
+            "title": "空表",
+            "statementKinds": ["pipe_row", "pipe_sep"],
+            "sections": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "09-pipe-decision-table",
+      "description": "Pipe decision table with omitted outcome header (=> |), multi-outcome header, trailing attrs, and mid-row inline object cell disambiguation.",
+      "input": "[spec CORE-009] \"パイプ判定表\"\nversion = 1\n\n[[decision_table #dt1]] \"単一結果\"\n| \"有効期限\" | \"宛先\" => |\n| --- | --- => --- |\n| \"期限内\" | \"一致\" => \"許可\" |\n| \"期限切れ\" | \"任意\" => \"拒否\" | { reason = \"期限超過\" }\n\n[[decision_table #dt2]] \"複数結果とオブジェクトセル\"\n| \"区分\" | \"入力\" => \"結果1\" | \"結果2\" |\n| --- | --- => --- | --- |\n| \"A\" | { k = 1 } => { ok = true } | \"通知\" | { reason = \"中間オブジェクトセル判別\" }\n",
+      "canonical": "[spec CORE-009] \"パイプ判定表\"\nversion = 1\n\n[[decision_table #dt1]] \"単一結果\"\n| \"有効期限\" | \"宛先\" => |\n| --- | --- => --- |\n| \"期限内\" | \"一致\" => \"許可\" |\n| \"期限切れ\" | \"任意\" => \"拒否\" | { reason = \"期限超過\" }\n\n[[decision_table #dt2]] \"複数結果とオブジェクトセル\"\n| \"区分\" | \"入力\" => \"結果1\" | \"結果2\" |\n| --- | --- => --- | --- |\n| \"A\" | { k = 1 } => { ok = true } | \"通知\" | { reason = \"中間オブジェクトセル判別\" }\n",
+      "expected": {
+        "header": { "specKey": "CORE-009", "title": "パイプ判定表" },
+        "propertyKeys": ["version"],
+        "blocks": [
+          {
+            "type": "decision_table",
+            "id": "dt1",
+            "title": "単一結果",
+            "statementKinds": ["pipe_row", "pipe_sep", "pipe_row", "pipe_row"],
+            "sections": []
+          },
+          {
+            "type": "decision_table",
+            "id": "dt2",
+            "title": "複数結果とオブジェクトセル",
+            "statementKinds": ["pipe_row", "pipe_sep", "pipe_row"],
+            "sections": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "10-legacy-row-and-rule",
+      "description": "Legacy row [...] and [...] => [...] statements remain valid Core Layer 1 statements.",
+      "input": "[spec CORE-010] \"旧行・ルール構文\"\nversion = 1\n\n[[table #t]] \"旧表\"\ncolumns = [\"A\", \"B\"]\nrow [\"1\", \"2\"]\n\n[[decision_table #d]] \"旧判定\"\nconditions = [\"C\"]\n[\"yes\"] => [\"ok\"] { reason = \"一致\" }\n",
+      "canonical": "[spec CORE-010] \"旧行・ルール構文\"\nversion = 1\n\n[[table #t]] \"旧表\"\ncolumns = [\"A\", \"B\"]\nrow [\"1\", \"2\"]\n\n[[decision_table #d]] \"旧判定\"\nconditions = [\"C\"]\n[\"yes\"] => [\"ok\"] { reason = \"一致\" }\n",
+      "expected": {
+        "header": { "specKey": "CORE-010", "title": "旧行・ルール構文" },
+        "propertyKeys": ["version"],
+        "blocks": [
+          {
+            "type": "table",
+            "id": "t",
+            "title": "旧表",
+            "statementKinds": ["property", "row"],
+            "sections": []
+          },
+          {
+            "type": "decision_table",
+            "id": "d",
+            "title": "旧判定",
+            "statementKinds": ["property", "rule"],
+            "sections": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "11-section-variants-and-compact-grouping",
+      "description": "Section header variants ([kind #id], [kind \"key\"], [kind], [\"key\"]) and compact grouping of consecutive body-less sections of the same kind.",
+      "input": "[spec CORE-011] \"セクション形式\"\nversion = 1\n\n[[api_operation #op]] \"注文作成\"\n\n[param \"tenant_id\"] \"テナント\"\n[param \"order_id\"] \"注文\"\n\n[response \"201\"] \"作成成功\"\ncontent_type = \"application/json\"\n\n[\"extra\"] \"キーのみセクション\" { note = \"inline\" }\n",
+      "canonical": "[spec CORE-011] \"セクション形式\"\nversion = 1\n\n[[api_operation #op]] \"注文作成\"\n\n[param \"tenant_id\"] \"テナント\"\n[param \"order_id\"] \"注文\"\n\n[response \"201\"] \"作成成功\"\ncontent_type = \"application/json\"\n\n[\"extra\"] \"キーのみセクション\" { note = \"inline\" }\n",
+      "expected": {
+        "header": { "specKey": "CORE-011", "title": "セクション形式" },
+        "propertyKeys": ["version"],
+        "blocks": [
+          {
+            "type": "api_operation",
+            "id": "op",
+            "title": "注文作成",
+            "statementKinds": [],
+            "sections": [
+              {
+                "kind": "param",
+                "key": "tenant_id",
+                "title": "テナント",
+                "statementKinds": []
+              },
+              {
+                "kind": "param",
+                "key": "order_id",
+                "title": "注文",
+                "statementKinds": []
+              },
+              {
+                "kind": "response",
+                "key": "201",
+                "title": "作成成功",
+                "statementKinds": ["property"]
+              },
+              {
+                "key": "extra",
+                "title": "キーのみセクション",
+                "statementKinds": []
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
