@@ -15,12 +15,12 @@ type RecordLayout = BlockOf<"record_layout">;
 type DataMapping = Extract<BlockOf<"data_flow">, { mode: "mapping" }>;
 type Requirements = BlockOf<"requirements">;
 
-export type JobSimNodeState = {
+type JobSimNodeState = {
   status: "ran" | "skipped";
   exit?: string;
 };
 
-export type JobSimGateState = {
+type JobSimGateState = {
   fired: boolean;
   satisfiedCount: number;
   totalCount: number;
@@ -90,7 +90,7 @@ export function evaluateJobFlow(
   return { jobStates, gateStates };
 }
 
-export type DeploymentNodeDiffKind = "same" | "added" | "scaled" | "moved";
+type DeploymentNodeDiffKind = "same" | "added" | "scaled" | "moved";
 
 export type DeploymentDiffResult = {
   baseName: string;

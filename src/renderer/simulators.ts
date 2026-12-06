@@ -11,7 +11,7 @@ type TransitionRequires = {
   flags?: Record<string, boolean>;
 };
 
-export type StateMachineTransitionEdge = {
+type StateMachineTransitionEdge = {
   from: string | null;
   to: string;
   event: string;

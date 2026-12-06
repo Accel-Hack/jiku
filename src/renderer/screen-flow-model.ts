@@ -123,7 +123,7 @@ export type ScreenFlowClientMockAction = {
   y?: number;
 };
 
-export type ScreenFlowClientHotspot = {
+type ScreenFlowClientHotspot = {
   x: number;
   y: number;
   width?: number;

@@ -1,5 +1,5 @@
 export type FlowDirection = "TD" | "TB" | "BT" | "LR" | "RL";
-export type FlowNodeShape =
+type FlowNodeShape =
   | "rect"
   | "rounded"
   | "stadium"

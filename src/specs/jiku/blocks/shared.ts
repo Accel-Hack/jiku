@@ -67,7 +67,7 @@ export function addConvertError(
   });
 }
 
-export function isValidRefLiteralBody(body: string): boolean {
+function isValidRefLiteralBody(body: string): boolean {
   const first = body[0];
   if (!first) return false;
   const startsIdent =
@@ -479,7 +479,7 @@ export function buildBaseBlockObject(
   return obj;
 }
 
-export function emitDisplayProperties(
+function emitDisplayProperties(
   display: Record<string, unknown> | undefined,
   out: JikuStatement[],
 ): void {
