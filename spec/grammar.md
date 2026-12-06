@@ -8,7 +8,7 @@
 
 仕様書には「散文（背景・手順）」「構造データ（DB・API・表・判定表）」「関係（状態遷移・画面遷移・ジョブ依存・CRUD）」の 3 種が混在します。Jiku は次の 6 原則で既存フォーマットの弱点を解消します。
 
-1. **Zero-Indent Flat Framing（インデント 0 構造）**: ページ `[spec KEY]`・ブロック `[[type #id]]`・子要素 `[kind #id]` をすべて列 0 で宣言し、深いネストもドットパス（`display.menu_group`）とドット ID（`[step #job_id.step_id]`）でフラットに記述する。移動や再編で空白ノイズ diff が出ない。
+1. **Zero-Indent Flat Framing（インデント 0 構造）**: ページ `[spec KEY]`・ブロック `[[type #id]]`・子要素 `[kind #id]` をすべて正規形では列 0 で宣言し（通常の行では入力時の行頭空白を許容、生テキストフェンス閉じ行のみ列 0 必須）、深いネストもドットパス（`display.menu_group`）とドット ID（`[step #job_id.step_id]`）でフラットに記述する。移動や再編で空白ノイズ diff が出ない。
 2. **Identity-First（不変 ID ファースト）**: ブロックと主要エンティティに不変 ID（`#id`）を第一級構文として持たせ、改題や並べ替えでも参照リンクとレビューコメントが切れず、AST 差分で「改題」「順序移動」「値変更」を正確に識別できる。
 3. **1 Fact Per Line（1 変更 = 1 行 diff）**: カラム・外部キー・状態遷移・ジョブ合流・CRUD 操作・パイプ表の行を 1 事実 1 行で記述し、スペース縦揃えを禁止する。複数行リスト・オブジェクトは末尾カンマを正規形として必須にする。
 4. **仕様書専用の 4 つの第一級リテラル**: 生テキストフェンス（`"""lang ... """`）、型付き参照（`&SPEC#id` / `&code:...` / `&asset:...`）、未決マーカー（`? "確認事項"`）、関係演算子（`->` / `--` / `=>` / `&` / `|`）。
@@ -76,6 +76,7 @@ Document      := Newline* DocHeader? PropertyStmt* Block* EOF ;
 DocHeader     := "[" "spec" "#"? Ident "]" String InlineObject? ( Newline+ | EOF ) ;
 Block         := "[[" Ident "#" DottedIdent "]]" String InlineObject? ( Newline+ | EOF )
                  Statement* Section* ;
+                 (* "[[" と "]]" は空白を挟まない隣接 2 文字の "[" / "]" でなければならない *)
 Section       := "[" ( Ident ( "#" DottedIdent | String )? | "#" DottedIdent | String ) "]"
                  String? InlineObject? ( Newline+ | EOF )
                  Statement* ;
@@ -99,7 +100,8 @@ PropertyStmt  := KeyPath "=" Value ;
 KeyPath       := KeySegment ( "." KeySegment )* ;
 KeySegment    := Ident | String ;
 DottedIdent   := Ident ( "." Ident )* ;
-IdentList     := Ident ( "," Ident )* ;
+IdentGroup    := "(" ( Ident ( "," Ident )* ","? )? ")" ;
+                 (* 単一行のみ。括弧内で改行を読み飛ばさない。Layer 2 では index / fk に 1 列以上を必須とする *)
 
 EdgeStmt      := EdgeFrom "->" EdgeTo ( ":" ( String | Ident ) )? InlineObject? ;
 EdgeFrom      := "*" | JoinExpr | NodeRef ;
@@ -112,20 +114,23 @@ NodeRef       := Ident | String ;
 
 RelationStmt  := NodeRef "(" Cardinality ")" "--" "(" Cardinality ")" NodeRef
                  ":" String InlineObject? ;
-Cardinality   := (* Layer 1: "(" と ")" の間の空でないトークン列。
+Cardinality   := (* Layer 1: "(" と ")" の間の空でないトークン列（同一行内）。
                     Layer 2 の論理 data_model では "0..1" | "1" | "0..*" | "1..*" に制約 *) ;
 
-RuleStmt      := List "=>" ( List | Value ) InlineObject? ;
+RuleStmt      := SingleLineList "=>" ( List | Value ) InlineObject? ;
+                 (* 左辺のリストは改行を跨げず、隣接 "[[" で始めることもできない（Block ヘッダが優先） *)
 
 ColumnStmt    := "col" Ident ":" ColType ( "!" | "?" )
                  ( InlineObject String? | String InlineObject? )? ;
 ColType       := String | BareColType ;
-BareColType   := (* ":" 直後から "!" または "?" 直前までの生テキスト（括弧・カンマ・空白を含む SQL 型等） *) ;
+BareColType   := (* ":" 直後からトップレベル（"()" / "[]" のネスト深度 0）の "!" または "?" 直前までの
+                    ソーススライス（前後空白除去）。通常の字句解析器を通過するため、字句規則外の文字
+                    （<, >, ;, @, /, ' 等）や "//" を含む型は String（"..."）でクォートする必要がある *) ;
 
-IndexStmt     := "index" Ident ( "(" IdentList ")" | "expr" String ) InlineObject? ;
-FkStmt        := "fk" "(" IdentList ")" "->" Ident "(" IdentList ")" InlineObject? ;
+IndexStmt     := "index" Ident ( IdentGroup | "expr" String ) InlineObject? ;
+FkStmt        := "fk" IdentGroup "->" Ident IdentGroup InlineObject? ;
 StateStmt     := "state" NodeRef String InlineObject? ;
-CrudStmt      := "crud" Ident ":" ( Ident | String ) ( "," Ident ":" ( Ident | String ) )* ;
+CrudStmt      := "crud" Ident ":" ( Ident | String ) ( "," Ident ":" ( Ident | String ) )* ","? ;
 PermStmt      := "perm" Ident "=" ( Ident | String ) ;
 JourneyStmt   := "journey" "#" Ident String ":" Ident ( "->" Ident )* InlineObject? ;
                  (* Layer 2 の screen_flow では 2 ステップ以上を必須とする *)
@@ -141,6 +146,8 @@ PipeSepStmt   := "|" Dash3 ( "|" Dash3 )*
 Value         := RawFence | InlineValue ;
 InlineValue   := String | Number | Boolean | Null | Tbd | RefLiteral
                | DottedIdent | List | Tuple | InlineObject ;
+                 (* true / false / null は直後に "." が続かない場合のみ Boolean / Null と解釈する。
+                    例: true.foo は symbol("true.foo")、true = 1 は KeySegment("true") として受理する *)
 InlineObject  := "{" Newline*
                  ( KeyPath "=" Value ( Newline* "," Newline* KeyPath "=" Value )* ( Newline* "," )? )?
                  Newline* "}" ;
@@ -154,14 +161,14 @@ Tbd           := "?" String? ;
 ```
 
 > **パイプ行末尾属性 `{ ... }` とインラインオブジェクトセル `| { ... } |` の判別規則**:
-> パイプ行で `|` の直後に `{` が現れた場合、直後のインラインオブジェクトを先読みし、さらにその直後に `|` または `=>` が続くなら「オブジェクト型のセル値」、それ以外（改行・コメント・EOF）なら「行末の付属属性（`attrs`）」として決定論的に判別します。また、パイプ行のセル直下には `RawFence` を置けず `InlineValue` のみを許可します（改行を含むセル文字列は `\n` エスケープで記述し、正規出力では全セルをインライン 1 行へ正規化します）。
+> パイプ行で `|` の直後に `{` が現れた場合、直後のインラインオブジェクトを先読みし、さらにその直後に `|` または `=>` が続くなら「オブジェクト型のセル値」、それ以外（改行・コメント・EOF）なら「行末の付属属性（`attrs`）」として決定論的に判別します。また、パイプ行のセル直下には `RawFence` を置けず `InlineValue` のみを許可します（直下に `"""` がある場合は `JIKU_PARSE_VALUE` を報告。改行を含むセル文字列は `\n` エスケープで記述し、正規出力では全セルをインライン 1 行へ正規化します）。
 
 ### 3.2 字句規則（Lexical Grammar）
 
-字句解析の前処理として、先頭の任意 UTF-8 BOM（`\uFEFF`）を除去し、`\r\n` および `\r` をすべて `\n` に正規化します。コンテナ（`[...]`・`{...}`・`(...)`）の内部では `Newline` トークンを読み飛ばします（区切りには必ず `,` を要します）。
+字句解析の前処理として、先頭の任意 UTF-8 BOM（`\uFEFF`）を除去し、`\r\n` および `\r` をすべて `\n` に正規化します。通常の行では行頭の水平空白（`" "` / `"\t"`）もトークン区切りとして読み飛ばします（インデント 0 は**正規形**および生テキストフェンスの**閉じ行**に対する要件です）。コンテナ（`[...]`・`{...}`・`(...)`）の内部では `Newline` トークンを読み飛ばします（区切りには必ず `,` を要します）。
 
 ```ebnf
-Whitespace    := ( " " | "\t" )+ ;                 (* トークン区切りとしてスキップ *)
+Whitespace    := ( " " | "\t" )+ ;                 (* トークン区切りとしてスキップ。非 ASCII 空白は対象外 *)
 Newline       := "\n" ;
 Comment       := "//" [^\n]* ;                     (* 非セマンティック・行末までスキップ *)
 
@@ -169,8 +176,8 @@ Ident         := IdentStart IdentPart* ;
 IdentStart    := [A-Za-z_] ;
 IdentPart     := [A-Za-z0-9_] | "-" (?= [^>] ) ;   (* "->" の直前でハイフンを止める *)
 
-Boolean       := "true" | "false" ;
-Null          := "null" ;
+Boolean       := "true" | "false" ;                (* 字句上は Ident。構文解析時に値位置かつ後続 "." なしで判別 *)
+Null          := "null" ;                          (* 同上 *)
 
 Number        := "-"? ( "0" | [1-9] [0-9]* ) ( "." [0-9]+ )? ( [eE] [+-]? [0-9]+ )? ;
 
@@ -183,12 +190,16 @@ RawFence      := FenceOpen FenceLang? [ \t]* "\n" FenceBody FenceClose ;
 FenceOpen     := '"""' '"'* ;                      (* N >= 3 個の連続した '"' *)
 FenceLang     := [^ \t\n]+ ;                       (* 任意の言語ヒント（markdown / mermaid / sql 等） *)
 FenceBody     := ( [^\n]* "\n" )* ;                (* 閉じフェンス行と完全一致しない行の列 *)
-FenceClose    := (* FenceOpen と同数 N 個の '"' ＋ 任意の行末空白 [ \t]* のみで構成される行 *) ;
+FenceClose    := (* 列 0 始まりで FenceOpen と同数 N 個の '"' ＋ 任意の行末空白 [ \t]* のみで構成される行 *) ;
 
 RefLiteral    := "&" IdentStart RefBodyChar* ;     (* 後ろが IdentStart でない "&" は二項 AND 演算子 *)
-RefBodyChar   := (* ASCII 制御文字・空白・","・"]"・"}"・")"・"{"・"|"・'"'・"'" 以外の任意文字 *) ;
+RefBodyChar   := [^\u0000-\u0020\u007F,\]}){|"'] ; (* C0 制御文字・SP・DEL・区切り記号以外の任意文字 *)
 
-Dash3         := "---" "-"* ;                      (* "--" は論理 ER 演算子、"---" 以上はパイプ区切りセル *)
+DotDot        := ".." ;                            (* 多重度 0..1 / 0..* / 1..* 等の 2 連続ドット *)
+Dash2         := "--" ;                            (* 論理 ER 演算子 *)
+Dash3         := "---" "-"* ;                      (* パイプ区切りセル（3 個以上の連続ハイフン） *)
+Arrow         := "->" ;
+FatArrow      := "=>" ;
 ```
 
 > **生テキストフェンスの改行・空行規則**:
