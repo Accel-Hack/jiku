@@ -82,6 +82,42 @@
         ],
         "impactedRefs": []
       }
+    },
+    {
+      "id": "ordered-decision-rows",
+      "description": "Swapping first-match rules changes the selected outcome.",
+      "before": "[spec A] \"A\"\n[[decision_table #d]] \"D\"\nhit_policy = first\n| \"condition\" => |\n| --- => --- |\n| \"true\" => \"allow\" |\n| \"true\" => \"deny\" |\n",
+      "after": "[spec A] \"A\"\n[[decision_table #d]] \"D\"\nhit_policy = first\n| \"condition\" => |\n| --- => --- |\n| \"true\" => \"deny\" |\n| \"true\" => \"allow\" |\n",
+      "expected": {
+        "headerChanged": false,
+        "blockOrderChanged": false,
+        "renamedBlocks": [],
+        "movedBlocks": [],
+        "tbdChanges": [],
+        "impactedRefs": [],
+        "statementChangesByBlock": {
+          "d": [
+            "- | \"true\" => \"allow\" |",
+            "- | \"true\" => \"deny\" |",
+            "+ | \"true\" => \"deny\" |",
+            "+ | \"true\" => \"allow\" |"
+          ]
+        }
+      }
+    },
+    {
+      "id": "document-inline-status",
+      "description": "A lifecycle change in inline header properties is a header change.",
+      "before": "[spec A] \"A\" { doc_status = draft }\n[[markdown #m]] \"M\"\nbody = \"ok\"\n",
+      "after": "[spec A] \"A\" { doc_status = active }\n[[markdown #m]] \"M\"\nbody = \"ok\"\n",
+      "expected": {
+        "headerChanged": true,
+        "blockOrderChanged": false,
+        "renamedBlocks": [],
+        "movedBlocks": [],
+        "tbdChanges": [],
+        "impactedRefs": []
+      }
     }
   ]
 }

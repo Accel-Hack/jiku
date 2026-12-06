@@ -2,6 +2,7 @@ import { formatJikuStatement, formatJikuValue } from "./formatter";
 import type {
   JikuBlockNode,
   JikuDocumentAst,
+  JikuPropertyStatement,
   JikuSectionNode,
   JikuStatement,
   JikuValue,
@@ -54,6 +55,14 @@ export type JikuSemanticDiff = {
 
 function canonicalStatements(statements: readonly JikuStatement[]): string[] {
   return statements.map(formatJikuStatement);
+}
+
+function documentProperties(ast: JikuDocumentAst): JikuPropertyStatement[] {
+  const attrs = ast.header?.attrs?.entries ?? [];
+  return [
+    ...attrs.map((entry): JikuPropertyStatement => ({ kind: "property", ...entry })),
+    ...ast.properties,
+  ];
 }
 
 function sectionIdentity(section: JikuSectionNode, index: number): string {
@@ -173,7 +182,7 @@ function collectAstTbdsAndValues(ast: JikuDocumentAst): {
     }
   };
 
-  for (const [idx, prop] of ast.properties.entries()) {
+  for (const [idx, prop] of documentProperties(ast).entries()) {
     visitStmt(prop, "document", idx);
   }
   for (const block of ast.blocks) {
@@ -277,6 +286,52 @@ function diffLineSets(
   return changes;
 }
 
+function statementLines(node: JikuSectionNode | JikuBlockNode) {
+  const other = node.attrs
+    ? [`@attrs = ${formatJikuValue(node.attrs, { inline: true })}`]
+    : [];
+  const rows: string[] = [];
+  for (const stmt of node.statements) {
+    const isRow =
+      stmt.kind === "rule" || stmt.kind === "row" ||
+      stmt.kind === "pipe_row" || stmt.kind === "pipe_sep";
+    (isRow ? rows : other).push(formatJikuStatement(stmt));
+  }
+  return { other, rows };
+}
+
+function diffStatements(
+  before: JikuSectionNode | JikuBlockNode,
+  after: JikuSectionNode | JikuBlockNode,
+): string[] {
+  const prev = statementLines(before);
+  const next = statementLines(after);
+  const changes = diffLineSets(prev.other, next.other);
+  // Rows are positional. Exclude the common prefix and suffix so a single
+  // insertion or deletion does not report every row below it as modified.
+  let start = 0;
+  let oldEnd = prev.rows.length;
+  let newEnd = next.rows.length;
+  while (start < oldEnd && start < newEnd && prev.rows[start] === next.rows[start]) {
+    start++;
+  }
+  while (oldEnd > start && newEnd > start && prev.rows[oldEnd - 1] === next.rows[newEnd - 1]) {
+    oldEnd--;
+    newEnd--;
+  }
+  for (let i = start; i < oldEnd; i++) {
+    if (oldEnd !== newEnd || prev.rows[i] !== next.rows[i]) {
+      changes.push(`- ${prev.rows[i]}`);
+    }
+  }
+  for (let i = start; i < newEnd; i++) {
+    if (oldEnd !== newEnd || prev.rows[i] !== next.rows[i]) {
+      changes.push(`+ ${next.rows[i]}`);
+    }
+  }
+  return changes;
+}
+
 function diffBlockSections(
   before: readonly JikuSectionNode[],
   after: readonly JikuSectionNode[],
@@ -322,19 +377,7 @@ function diffBlockSections(
     }
     if (!prev || !next) continue;
 
-    const prevLines = [
-      ...(prev.attrs
-        ? [`@attrs = ${formatJikuValue(prev.attrs, { inline: true })}`]
-        : []),
-      ...canonicalStatements(prev.statements),
-    ];
-    const nextLines = [
-      ...(next.attrs
-        ? [`@attrs = ${formatJikuValue(next.attrs, { inline: true })}`]
-        : []),
-      ...canonicalStatements(next.statements),
-    ];
-    const stmtDiff = diffLineSets(prevLines, nextLines);
+    const stmtDiff = diffStatements(prev, next);
     const titleChanged = prev.title !== next.title;
     if (!titleChanged && stmtDiff.length === 0) continue;
 
@@ -366,8 +409,8 @@ export function diffJikuAst(
   }
   headerChanges.push(
     ...diffLineSets(
-      canonicalStatements(before.properties),
-      canonicalStatements(after.properties),
+      canonicalStatements(documentProperties(before)),
+      canonicalStatements(documentProperties(after)),
     ),
   );
 
@@ -420,19 +463,7 @@ export function diffJikuAst(
 
     if (!prev || !next) continue;
 
-    const prevLines = [
-      ...(prev.block.attrs
-        ? [`@attrs = ${formatJikuValue(prev.block.attrs, { inline: true })}`]
-        : []),
-      ...canonicalStatements(prev.block.statements),
-    ];
-    const nextLines = [
-      ...(next.block.attrs
-        ? [`@attrs = ${formatJikuValue(next.block.attrs, { inline: true })}`]
-        : []),
-      ...canonicalStatements(next.block.statements),
-    ];
-    const statementChanges = diffLineSets(prevLines, nextLines);
+    const statementChanges = diffStatements(prev.block, next.block);
     const sectionChanges = diffBlockSections(
       prev.block.sections,
       next.block.sections,

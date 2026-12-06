@@ -92,7 +92,7 @@ function isSimpleInlineValue(val: JikuValue): boolean {
     case "tbd":
       return true;
     case "string":
-      return !val.raw && !val.value.includes("\n") && val.value.length <= 48;
+      return !val.value.includes("\n") && val.value.length <= 48;
     default:
       return false;
   }
@@ -226,7 +226,9 @@ function formatRelationStatement(stmt: JikuRelationStatement): string {
 }
 
 function formatRuleStatement(stmt: JikuRuleStatement): string {
-  const conds = `[${stmt.conditions.map((c) => formatJikuValue(c, { inline: true })).join(", ")}]`;
+  // Adjacent opening brackets at the start of a line introduce a block header.
+  const open = stmt.conditions[0]?.kind === "list" ? "[ " : "[";
+  const conds = `${open}${stmt.conditions.map((c) => formatJikuValue(c, { inline: true })).join(", ")}]`;
   const outs = `[${stmt.outcomes.map((o) => formatJikuValue(o, { inline: true })).join(", ")}]`;
   let out = `${conds} => ${outs}`;
   if (stmt.attrs && stmt.attrs.entries.length > 0) {
@@ -349,7 +351,7 @@ export function formatJikuStatement(stmt: JikuStatement): string {
     case "state":
       return formatStateStatement(stmt);
     case "crud":
-      return `crud ${stmt.entries.map((e) => `${e.resource} : ${e.operations}`).join(", ")}`;
+      return `crud ${stmt.entries.map((e) => `${e.resource} : ${formatNodeToken(e.operations)}`).join(", ")}`;
     case "perm":
       return `perm ${stmt.role} = ${formatNodeToken(stmt.level)}`;
     case "journey":

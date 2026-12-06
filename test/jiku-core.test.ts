@@ -623,3 +623,18 @@ version = 1
     });
   });
 });
+
+test("diff preserves order inside legacy rule sections and treats header properties consistently", () => {
+  const rule = (value: string) => `["condition"] => ["${value}"]`;
+  const oldRules = [rule("allow"), rule("deny"), rule("allow")];
+  const newRules = [rule("deny"), rule("allow"), rule("allow")];
+  const page = (metadata: string, rules: string[]) =>
+    parseJikuCore(`[spec A] "A"${metadata}\n[[decision_table #d]] "D"\n[rules]\n${rules.join("\n")}\n`).ast;
+  const result = diffJikuAst(page(" { description = ? }", oldRules), page('\ndescription = "ok"', newRules));
+  expect(result.headerChanges).toEqual(["- description = ?", '+ description = "ok"']);
+  expect(result.tbdChanges).toMatchObject([{ path: "document.description", action: "resolved" }]);
+  expect(result.blockChanges[0]?.sectionChanges[0]?.statementChanges).toEqual([
+    `- ${rule("allow")}`, `- ${rule("deny")}`, `+ ${rule("deny")}`, `+ ${rule("allow")}`,
+  ]);
+  expect(diffJikuAst(page(" { description = ? }", []), page("\ndescription = ?", [])).headerChanged).toBe(false);
+});

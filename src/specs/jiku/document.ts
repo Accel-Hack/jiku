@@ -90,7 +90,8 @@ export function validateSpecJiku(
   const ctx = createConvertContext(options?.allowTbd ?? false);
   ctx.diagnostics.push(...parsed.diagnostics);
 
-  const rawDoc: Record<string, unknown> = {};
+  // Reserve the array built from block declarations before applying page properties.
+  const rawDoc: Record<string, unknown> = { blocks: [] };
   recordSpan(ctx, "document", parsed.ast.header?.span ?? parsed.ast.span);
 
   if (!parsed.ast.header) {
@@ -260,7 +261,11 @@ export function specDocumentToJikuAst(doc: SpecDocument): JikuDocumentAst {
 }
 
 export function formatSpecJiku(doc: SpecDocument): string {
-  return formatJikuCore(specDocumentToJikuAst(doc));
+  const source = formatJikuCore(specDocumentToJikuAst(doc));
+  if (source.length > maxSpecJikuLength) {
+    throw new Error("正規形の Jiku が 100 万文字を超えています。");
+  }
+  return source;
 }
 
 export function formatBlockJiku(block: Block): string {

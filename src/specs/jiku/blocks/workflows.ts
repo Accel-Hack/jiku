@@ -67,17 +67,28 @@ function parseJobTriggerEdge(
     return null;
   }
   const attrs = parseInlineAttrsRecord(stmt.attrs, ctx, path);
-  let match: string;
+  const hasExplicitMatch = Object.hasOwn(attrs, "match");
+  let match = hasExplicitMatch ? attrs.match : "all";
   let after: Array<{ job: string; exit: string }>;
 
   if (stmt.from.kind === "join") {
-    match = typeof attrs.match === "string" ? attrs.match : stmt.from.op;
+    if (stmt.from.items.length > 1) {
+      if (hasExplicitMatch && match !== stmt.from.op) {
+        addConvertError(
+          ctx,
+          "JIKU_CONFLICTING_ATTR",
+          `合流演算子と match が矛盾しています。この合流には match = ${stmt.from.op} を指定してください。`,
+          `${path}.match`,
+          ctx.spanMap.get(`${path}.match`) ?? stmt.attrs?.span,
+        );
+      }
+      match = stmt.from.op;
+    }
     after = stmt.from.items.map((item) => ({
       job: item.id,
       exit: item.exit ?? "success",
     }));
   } else if (stmt.from.kind === "node") {
-    match = typeof attrs.match === "string" ? attrs.match : "all";
     after = [{ job: stmt.from.value, exit: "success" }];
   } else {
     addConvertError(

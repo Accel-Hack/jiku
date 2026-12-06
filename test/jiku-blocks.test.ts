@@ -1129,3 +1129,15 @@ outcome_columns = ["結果1"]
     expect(sepStmt?.kind).toBe("pipe_sep");
   });
 });
+
+test("job joins keep matching attributes and single-job exit conditions", () => {
+  const jobs = '[spec J] "J"\n[[job_flow #jobs]] "Jobs"\n' +
+    '[job #a] "A"\n[job #b] "B"\n[job #target] "Target"\n[triggers]\n';
+  for (const [condition, match] of [
+    ["a & b", "all"], ["a | b", "any"], ["a", "any"], ["a:failure", "any"],
+  ] as const) {
+    const doc = parseSpecJiku(jobs + `${condition} -> target { match = ${match} }\n`);
+    expect(doc.blocks[0]).toMatchObject({ triggers: [{ match }] });
+    expect(parseSpecJiku(formatSpecJiku(doc))).toEqual(doc);
+  }
+});

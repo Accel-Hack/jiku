@@ -20,3 +20,8 @@ rquickjs = "0.15"
 [profile.release]
 lto = "thin"
 strip = true
+
+# Keep QuickJS interpreter frames small enough to reach Jiku's 64-level
+# diagnostic in debug builds as well (notably on x86_64 macOS).
+[profile.dev.package.rquickjs-sys]
+opt-level = 1

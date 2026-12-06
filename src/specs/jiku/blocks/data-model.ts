@@ -372,6 +372,11 @@ export function dataModelToJiku(block: DataModelBlock): JikuBlockNode {
           items: tbl.primary_key.map(encodeSymbolOrString),
         }),
       );
+      for (const key of ["indexes", "foreign_keys"] as const) {
+        if (tbl[key]?.length === 0) {
+          stmts.push(prop(key, { kind: "list", items: [] }));
+        }
+      }
       for (const col of tbl.columns) {
         const colEntries: JikuPropertyEntry[] = [];
         if (col.default !== undefined) {
