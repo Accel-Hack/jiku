@@ -1,0 +1,34 @@
+:root {
+  font-size: 100%;
+  --text-size-small: 87.5%;
+  --text-size-large: 112.5%;
+  --text-caption: 0.75rem;
+  --text-ui: 0.8125rem;
+  --text-body: 0.875rem;
+  --text-subheading: 1rem;
+  --text-heading: 1.25rem;
+  --text-title: 1.5rem;
+  --text-field: var(--text-body);
+  --field-gap: 0.25rem;
+  --field-padding-block: 0.3125rem;
+  --field-padding-inline: 0.625rem;
+}
+
+:root[data-text-size="small"] {
+  font-size: var(--text-size-small);
+}
+:root[data-text-size="large"] {
+  font-size: var(--text-size-large);
+}
+@media (max-width: 800px) {
+  :root {
+    --text-field: max(16px, 1rem);
+  }
+}
+@media print {
+  :root {
+    font-size: 10pt;
+    --text-size-small: 9pt;
+    --text-size-large: 11.5pt;
+  }
+}

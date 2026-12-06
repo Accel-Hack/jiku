@@ -1,0 +1,146 @@
+.ui-icon {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+
+:where([data-ui-button]) {
+  background: white;
+  border: 1px solid var(--theme-border-strong, #aabbb1);
+  border-radius: 6px;
+  color: inherit;
+  font: inherit;
+  padding: 0.3em 0.65em;
+  cursor: pointer;
+}
+:where([data-ui-input]) {
+  font: inherit;
+  color: inherit;
+  accent-color: var(--theme-accent, #18563f);
+}
+:where([data-ui-button][data-with-icon]:not([hidden])) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35em;
+}
+:where([data-ui-button][data-icon-only]:not([hidden])),
+:where(a[data-icon-only]:not([hidden])) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+:where([data-with-icon]) > .ui-icon {
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.13em;
+  margin-inline-end: 0.3em;
+}
+:where([data-ui-button][data-with-icon]) > .ui-icon,
+:where([data-icon-only]) > .ui-icon {
+  vertical-align: 0;
+  margin-inline-end: 0;
+}
+/* Borderless ghost icon-only action button for tables and list rows */
+[data-ui-button].icon-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  min-height: 32px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--theme-text-muted, #53675d);
+  line-height: 1;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
+}
+[data-ui-button].icon-action-btn > .ui-icon {
+  width: 17px;
+  height: 17px;
+  display: block;
+  margin: 0;
+}
+[data-ui-button].icon-action-btn:hover:not(:disabled),
+[data-ui-button].icon-action-btn:focus-visible:not(:disabled) {
+  background: var(--theme-surface-tinted, #edf3ed);
+  color: var(--theme-ink-strong, #142c22);
+}
+[data-ui-button].icon-action-btn[data-tone="danger"] {
+  color: #8c352f;
+}
+[data-ui-button].icon-action-btn[data-tone="danger"]:hover:not(:disabled),
+[data-ui-button].icon-action-btn[data-tone="danger"]:focus-visible:not(
+  :disabled
+) {
+  background: #fbeeea;
+  color: #7a2620;
+}
+@media (max-width: 800px) {
+  [data-ui-button].icon-action-btn {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+:where([data-ui-button], [data-ui-input], a, summary):focus-visible {
+  outline: 2px solid var(--theme-focus, #33785a);
+  outline-offset: 2px;
+}
+
+[data-ui-input]:is([type="checkbox"], [type="radio"]):not([role="switch"]) {
+  appearance: none;
+  display: inline-grid;
+  place-content: center;
+  inline-size: 1.15em;
+  block-size: 1.15em;
+  flex: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--theme-border-strong, #87998f);
+  border-radius: var(--control-radius, 3px);
+  background: white;
+  vertical-align: -0.17em;
+}
+[data-ui-input][type="radio"] {
+  --control-radius: 50%;
+}
+[data-ui-input]:is([type="checkbox"], [type="radio"]):not(
+  [role="switch"]
+):checked {
+  border-color: var(--theme-accent, #18563f);
+  background: var(--theme-accent, #18563f);
+}
+[data-ui-input][type="checkbox"]:not([role="switch"]):checked::after {
+  content: "";
+  width: 0.5em;
+  height: 0.26em;
+  border: solid white;
+  border-width: 0 0 2px 2px;
+  transform: translateY(-0.08em) rotate(-45deg);
+}
+[data-ui-input][type="radio"]:checked::after {
+  content: "";
+  width: 0.45em;
+  height: 0.45em;
+  background: white;
+  border-radius: 50%;
+}
+@media (forced-colors: active) {
+  [data-ui-input]:is([type="checkbox"], [type="radio"]):not([role="switch"]) {
+    appearance: auto;
+  }
+}

@@ -1,0 +1,61 @@
+import type { SpecDocument } from "@jiku-lang/jiku/document";
+import { glossaryAnchor } from "@jiku-lang/jiku/glossary-text";
+import { formatSpecReference, itemTargets } from "@jiku-lang/jiku/spec-link";
+
+export function localTargetNames(spec: SpecDocument) {
+  const names = new Map<string, string>();
+  names.set(formatSpecReference(spec.spec_key), spec.title);
+  for (const block of spec.blocks) {
+    names.set(formatSpecReference(spec.spec_key, block.id), block.title);
+    for (const item of itemTargets(block))
+      names.set(
+        formatSpecReference(spec.spec_key, `${block.id}.${item.id}`),
+        item.label,
+      );
+  }
+  return names;
+}
+export function readerHints(spec: SpecDocument) {
+  const hints = new Map<string, string>();
+  for (const block of spec.blocks) {
+    if (block.type === "glossary_items") {
+      for (const item of block.items) {
+        if (item.id)
+          hints.set(`#${glossaryAnchor(block.id, item.id)}`, item.definition);
+      }
+    }
+  }
+  return hints;
+}
+export function groupMenuBlocks(blocks: SpecDocument["blocks"]) {
+  const groups = new Map<
+    string | undefined,
+    { id: string; title: string; number: number }[]
+  >();
+  if (!Array.isArray(blocks)) return groups;
+  for (const [index, block] of blocks.entries()) {
+    const raw =
+      block && typeof block === "object"
+        ? (block as Record<string, unknown>)
+        : null;
+    const blockId =
+      typeof raw?.id === "string" && raw.id.trim()
+        ? raw.id
+        : `legacy-block-${index}`;
+    const blockTitle =
+      typeof raw?.title === "string" && raw.title.trim()
+        ? raw.title
+        : "（タイトル未設定）";
+    const display =
+      raw?.display && typeof raw.display === "object"
+        ? (raw.display as Record<string, unknown>)
+        : null;
+    const groupKey =
+      typeof display?.menu_group === "string" ? display.menu_group : undefined;
+    const item = { id: blockId, title: blockTitle, number: index + 1 };
+    const group = groups.get(groupKey);
+    if (group) group.push(item);
+    else groups.set(groupKey, [item]);
+  }
+  return groups;
+}
