@@ -1304,9 +1304,9 @@ const documentEntries = {
 
 export const documentSchema = v.pipe(
   v.strictObject(documentEntries),
-  v.title("ADeT X 仕様スキーマ (v1)"),
+  v.title("Jiku 仕様スキーマ (v1)"),
   v.description(
-    "ADeT X の仕様書1ページを定義するスキーマ（version: 1、38 種のコアブロック。Jiku .jiku および JSON 表現で共通）。",
+    "Jiku の仕様書1ページを定義するスキーマ（version: 1、38 種のコアブロック。Jiku .jiku および JSON 表現で共通）。",
   ),
 );
 export type SpecDocument = v.InferOutput<typeof documentSchema>;
@@ -1507,7 +1507,7 @@ export function describeSpecDocumentValidationIssues(
 
   const hintLine =
     hintedBlockTypes.size > 0
-      ? `ヒント: ブロック定義の詳細は get_spec_schema({ block_types: [${[...hintedBlockTypes].map((t) => `"${t}"`).join(", ")}] }) で確認できます。`
+      ? `ヒント: ブロック定義の詳細は spec/blocks.md または filterDocumentJsonSchema([${[...hintedBlockTypes].map((t) => `"${t}"`).join(", ")}]) で確認できます。`
       : undefined;
   return { entries, hintLine };
 }
