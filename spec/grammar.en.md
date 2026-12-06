@@ -186,7 +186,7 @@ The raw fence value is `bodyLines.join("\n")`. Both `"""\n"""` and `"""\n\n"""` 
 
 ### 3.3 Lookahead and precedence
 
-After skipping blank lines, the top-level parser applies the following rules in order. [Reference parser](../src/core/parser.ts)
+After skipping blank lines, the top-level parser applies the following rules in order.
 
 1. Two adjacent opening brackets (the first end offset equals the second start offset) introduce a block. This takes precedence over a nested-list rule such as `[[1]] => [2]`.
 2. Parse a document header when a single opening bracket starts a non-rule line, the next identifier is `spec`, and no block, header, or top-level property has appeared.
@@ -244,7 +244,7 @@ Both formatters are deterministic and idempotent. `format(parse(format(doc))) ==
 
 ## 4. AST and conformance fixtures
 
-`parseJikuCore` returns `{ ast: JikuDocumentAst, diagnostics: JikuDiagnostic[] }`. [Core types](../src/core/types.ts)
+The Layer 1 parser returns `{ ast: JikuDocumentAst, diagnostics: JikuDiagnostic[] }` (reference implementation: `parseJikuCore`).
 
 ```ts
 type JikuPosition = { line: number; col: number; offset: number };

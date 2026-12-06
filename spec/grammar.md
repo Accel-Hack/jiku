@@ -18,7 +18,7 @@
 - <a name="34-unicode数値制御文字位置単位実装上限"></a>[3.4 Unicode・数値・制御文字・位置単位・実装上限](grammar.jp.md#34-unicode数値制御文字位置単位実装上限)
 - <a name="35-正規形規約canonical-formatting-rules"></a>[3.5 正規形規約（Canonical Formatting Rules）](grammar.jp.md#35-正規形規約canonical-formatting-rules)
 - <a name="4-ast-データモデルとコンフォーマンススイート"></a>[4. AST データモデルとコンフォーマンススイート](grammar.jp.md#4-ast-データモデルとコンフォーマンススイート)
-- <a name="41-layer-1-ast-構造srccoretypests"></a>[4.1 Layer 1 AST 構造（src/core/types.ts）](grammar.jp.md#41-layer-1-ast-構造srccoretypests)
+- <a name="41-layer-1-ast-構造"></a>[4.1 Layer 1 AST 構造](grammar.jp.md#41-layer-1-ast-構造)
 - <a name="42-コンフォーマンススイート形式specconformance"></a>[4.2 コンフォーマンススイート形式（spec/conformance/）](grammar.jp.md#42-コンフォーマンススイート形式specconformance)
 - <a name="5-診断コードcore-layer-1"></a>[5. 診断コード（Core Layer 1）](grammar.jp.md#5-診断コードcore-layer-1)
 - <a name="51-字句解析エラーjiku_lex_"></a>[5.1 字句解析エラー（JIKU_LEX_*）](grammar.jp.md#51-字句解析エラーjiku_lex_)

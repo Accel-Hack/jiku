@@ -16,6 +16,7 @@
   "include": [
     "src",
     "test",
-    "native/test"
+    "native/test",
+    "scripts"
   ]
 }
