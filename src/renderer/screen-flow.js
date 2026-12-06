@@ -1,5 +1,5 @@
 // Both the hosted reader and the standalone HTML upgrade the same static map.
-if (!customElements.get("adetx-screen-flow")) {
+if (!customElements.get("jiku-screen-flow")) {
   const SVG_NS = "http://www.w3.org/2000/svg";
   const ZOOM_STEPS = [0.15, 0.25, 0.35, 0.5, 0.65, 0.8, 1, 1.2, 1.4];
   const TONE_LABELS = {
@@ -108,7 +108,7 @@ if (!customElements.get("adetx-screen-flow")) {
   }
 
   customElements.define(
-    "adetx-screen-flow",
+    "jiku-screen-flow",
     class extends HTMLElement {
       instanceId = ++flowInstanceSeq;
       currentView = "interactive";
@@ -191,7 +191,7 @@ if (!customElements.get("adetx-screen-flow")) {
         window.addEventListener("afterprint", this.handlePrintChange);
         window.addEventListener("hashchange", this.syncSelection);
         window.addEventListener("popstate", this.syncSelection);
-        document.addEventListener("adetx:screen-flow-goto", this.handleGoto);
+        document.addEventListener("jiku:screen-flow-goto", this.handleGoto);
         document.addEventListener("click", this.handleDocumentClick);
         this.addEventListener("click", this.handleClick);
         this.addEventListener("change", this.handleChange);
@@ -219,7 +219,7 @@ if (!customElements.get("adetx-screen-flow")) {
         window.removeEventListener("afterprint", this.handlePrintChange);
         window.removeEventListener("hashchange", this.syncSelection);
         window.removeEventListener("popstate", this.syncSelection);
-        document.removeEventListener("adetx:screen-flow-goto", this.handleGoto);
+        document.removeEventListener("jiku:screen-flow-goto", this.handleGoto);
         document.removeEventListener("click", this.handleDocumentClick);
         this.removeEventListener("click", this.handleClick);
         this.removeEventListener("change", this.handleChange);
@@ -373,7 +373,7 @@ if (!customElements.get("adetx-screen-flow")) {
         const targetHash = `#${anchorId}`;
         if (location.hash === targetHash) return;
         const selections = {};
-        for (const map of document.querySelectorAll("adetx-screen-flow")) {
+        for (const map of document.querySelectorAll("jiku-screen-flow")) {
           const active =
             map.querySelector("[aria-current=step]")?.id ||
             (map.selectedScreenId && map.anchorIdForScreen
@@ -424,7 +424,7 @@ if (!customElements.get("adetx-screen-flow")) {
         }
         if (
           options.openDrawer ||
-          (options.syncDrawer && globalThis.__adetxInspector?.isOpen?.())
+          (options.syncDrawer && globalThis.__jikuInspector?.isOpen?.())
         ) {
           this.openScreenDrawer(screenId, Boolean(options.pushDrawer));
         }
@@ -433,15 +433,15 @@ if (!customElements.get("adetx-screen-flow")) {
 
       openScreenDrawer(screenId, push = false) {
         const item = this.flowData?.inspector?.nodes?.[screenId];
-        if (item && globalThis.__adetxInspector?.openItem) {
-          globalThis.__adetxInspector.openItem(item, { push });
+        if (item && globalThis.__jikuInspector?.openItem) {
+          globalThis.__jikuInspector.openItem(item, { push });
         }
       }
 
       openAreaEdgeDrawer(edgeKey) {
         const item = this.flowData?.areaEdgeInspectors?.[edgeKey];
-        if (item && globalThis.__adetxInspector?.openItem) {
-          globalThis.__adetxInspector.openItem(item, { push: false });
+        if (item && globalThis.__jikuInspector?.openItem) {
+          globalThis.__jikuInspector.openItem(item, { push: false });
         }
       }
 
@@ -826,7 +826,7 @@ if (!customElements.get("adetx-screen-flow")) {
           stage.append(graph);
           viewport.replaceChildren(stage);
           viewport.dispatchEvent(
-            new CustomEvent("adetx:sync-role-lens", { bubbles: true }),
+            new CustomEvent("jiku:sync-role-lens", { bubbles: true }),
           );
           return;
         }
@@ -888,7 +888,7 @@ if (!customElements.get("adetx-screen-flow")) {
         stage.append(graph);
         viewport.replaceChildren(stage);
         viewport.dispatchEvent(
-          new CustomEvent("adetx:sync-role-lens", { bubbles: true }),
+          new CustomEvent("jiku:sync-role-lens", { bubbles: true }),
         );
       }
 
@@ -2382,8 +2382,8 @@ if (!customElements.get("adetx-screen-flow")) {
         if (node) {
           const screenId = node.dataset.screen;
           const item = this.flowData?.inspector?.nodes?.[screenId];
-          if (item && globalThis.__adetxInspector?.showHoverCard) {
-            globalThis.__adetxInspector.showHoverCard(
+          if (item && globalThis.__jikuInspector?.showHoverCard) {
+            globalThis.__jikuInspector.showHoverCard(
               node,
               item,
               "クリックで右ドロワーに詳細表示",
@@ -2412,7 +2412,7 @@ if (!customElements.get("adetx-screen-flow")) {
         if (node && this.contains(node)) {
           const next = event.relatedTarget;
           if (next instanceof Element && node.contains(next)) return;
-          globalThis.__adetxInspector?.hideHoverCard?.();
+          globalThis.__jikuInspector?.hideHoverCard?.();
           return;
         }
         const areaCard = event.target.closest("[data-overview-area]");
@@ -2808,7 +2808,7 @@ if (!customElements.get("adetx-screen-flow")) {
           pushHistory: true,
           focus: true,
           openDrawer: true,
-          pushDrawer: Boolean(globalThis.__adetxInspector?.isOpen?.()),
+          pushDrawer: Boolean(globalThis.__jikuInspector?.isOpen?.()),
         });
       };
 

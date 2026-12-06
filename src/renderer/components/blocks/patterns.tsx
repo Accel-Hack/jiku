@@ -121,7 +121,7 @@ export function PermissionMatrixBlock({
   );
   const hasRoleDesc = block.roles.some((role) => role.description);
   return createElement(
-    "adetx-permission-matrix",
+    "jiku-permission-matrix",
     {
       key: JSON.stringify([scope, block]),
       className: "permission-matrix",
@@ -356,7 +356,7 @@ export function ConfigDefinitionsBlock({
   const diffCount = matrix.rows.filter((r) => r.differsAcrossEnvs).length;
 
   return createElement(
-    "adetx-config-definitions",
+    "jiku-config-definitions",
     { className: "config-definitions-explorer" },
     <>
       <script
@@ -627,7 +627,7 @@ export function ChecklistBlock({
     return candidate;
   });
   return createElement(
-    "adetx-checklist",
+    "jiku-checklist",
     {
       key: JSON.stringify([scope, block]),
       className: "checklist",
@@ -786,7 +786,7 @@ export function CompareBlock({
   const mode = compareModes[block.mode];
   const supportsScorecard = block.mode === "side_by_side";
   return createElement(
-    "adetx-compare",
+    "jiku-compare",
     {
       className: "compare-container",
       "data-compare-mode": block.mode,
@@ -849,7 +849,7 @@ export function CodeTabsBlock({
   const hasMultipleTabs = block.tabs.length > 1;
   const prefix = scopedBlockPrefix(block.id, scope);
   return createElement(
-    "adetx-code-tabs",
+    "jiku-code-tabs",
     {
       key: JSON.stringify([scope, block]),
       className: "code-tabs",

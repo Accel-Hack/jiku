@@ -161,7 +161,7 @@ export function DataModelBlock({
       ] as const);
 
   return createElement(
-    "adetx-data-model",
+    "jiku-data-model",
     {
       className: "data-model-explorer",
       "data-default-view": defaultView,
@@ -687,7 +687,7 @@ export function ApiOperationBlock({
   const responseEntries = Object.entries(block.responses);
   const curlSnippet = generateApiCurl(block);
   return createElement(
-    "adetx-api-operation",
+    "jiku-api-operation",
     {
       className: "api-contract",
       "data-api-auth": block.authentication ?? "",

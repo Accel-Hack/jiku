@@ -9,8 +9,8 @@
   ) {
     return;
   }
-  if (window.__adetxDocumentLensesBound) return;
-  window.__adetxDocumentLensesBound = true;
+  if (window.__jikuDocumentLensesBound) return;
+  window.__jikuDocumentLensesBound = true;
 
   const LENS_NOTES = {
     pm: "PM・企画レンズ: 全体フロー・要件・判断を強調し、低レベルなスキーマ／設定詳細を控えめに表示します。",
@@ -182,7 +182,7 @@
       : [];
 
     // 1. Sync permission_matrix blocks in the document
-    for (const pm of docRoot.querySelectorAll("adetx-permission-matrix")) {
+    for (const pm of docRoot.querySelectorAll("jiku-permission-matrix")) {
       const buttons = [...pm.querySelectorAll("button[data-role-filter]")];
       let targetBtn = null;
       if (!roleId) {
@@ -240,7 +240,7 @@
 
     // 4. Highlight api_operation blocks with data-api-auth
     for (const api of docRoot.querySelectorAll(
-      "adetx-api-operation[data-api-auth]",
+      "jiku-api-operation[data-api-auth]",
     )) {
       if (!roleId) {
         api.removeAttribute("data-role-lens-match");
@@ -552,7 +552,7 @@
     }
   });
 
-  document.addEventListener("adetx:sync-role-lens", (event) => {
+  document.addEventListener("jiku:sync-role-lens", (event) => {
     const target = event.target instanceof Element ? event.target : null;
     if (!target) return;
     const docRoot = target.closest(".spec-document") || document.body;

@@ -380,7 +380,7 @@ export function RunbookBlock({
     scopedAnchorId("runbook", block.id, stepId, scope);
   const variables = extractRunbookVariables(block.steps);
   return createElement(
-    "adetx-runbook",
+    "jiku-runbook",
     {
       key: JSON.stringify([scope, block]),
       className: "runbook",
@@ -557,7 +557,7 @@ export function UseCaseBlock({
     scopedAnchorId("uc", block.id, itemId, scope);
   const defaultView = block.display?.view ?? "timeline";
   return createElement(
-    "adetx-use-case",
+    "jiku-use-case",
     {
       className: "use-case",
       "data-default-view": defaultView,
@@ -799,7 +799,7 @@ export function SloTargetsBlock({
     parseSloErrorBudget(t.objective, t.measurement),
   );
   return createElement(
-    "adetx-slo-targets",
+    "jiku-slo-targets",
     { className: "slo-explorer" },
     <>
       <script

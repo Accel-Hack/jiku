@@ -1,4 +1,10 @@
-import { type BlockOf, sanitizeHtmlMockSource } from "@jiku-lang/jiku/document";
+import {
+  type BlockOf,
+  defaultDiagramTonePrefix,
+  diagramTonePrefixMaxLength,
+  diagramTonePrefixPattern,
+  sanitizeHtmlMockSource,
+} from "@jiku-lang/jiku/document";
 import { parseSpecReference } from "@jiku-lang/jiku/spec-link";
 import { Button, Link } from "@jiku-lang/jiku/ui";
 import { renderMermaidSourceToSvgTemplate } from "../../diagram-renderer";
@@ -99,14 +105,23 @@ export function DiagramBlock({
   svgTemplate,
   inspector,
   resolveLink,
+  tonePrefix,
 }: {
   block: BlockOf<"diagram">;
   generatedLabels?: boolean;
   svgTemplate?: string;
   inspector?: DiagramInspectorPayload;
   resolveLink?: ResolveLink;
+  tonePrefix?: string;
 }) {
   const diagramStyle = useDiagramStyle();
+  const rawTonePrefix = block.display?.tone_prefix ?? tonePrefix;
+  const resolvedTonePrefix =
+    rawTonePrefix &&
+    rawTonePrefix.length <= diagramTonePrefixMaxLength &&
+    diagramTonePrefixPattern.test(rawTonePrefix)
+      ? rawTonePrefix
+      : undefined;
   const resolvedSvgTemplate =
     svgTemplate !== undefined
       ? svgTemplate
@@ -122,10 +137,12 @@ export function DiagramBlock({
         diagramStyle,
         block.source,
         block.description ?? block.title,
+        resolvedTonePrefix ?? defaultDiagramTonePrefix,
       ])}
       className="diagram"
       data-diagram-style={diagramStyle}
       data-diagram-kind={block.source.trimStart().split(/\s+/, 1)[0]}
+      data-tone-prefix={resolvedTonePrefix}
     >
       <section className="diagram-canvas" aria-label={block.title}>
         <pre

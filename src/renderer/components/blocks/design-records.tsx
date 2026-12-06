@@ -54,7 +54,7 @@ function RequirementsBlock({
   const ribbonSvg = buildRequirementsRibbonSvg(block);
 
   return createElement(
-    "adetx-requirements",
+    "jiku-requirements",
     {
       className: "requirements-explorer",
       "data-default-view": defaultView,
@@ -222,7 +222,7 @@ function CrudMatrixBlock({
     }
   }
   return createElement(
-    "adetx-crud-matrix",
+    "jiku-crud-matrix",
     { className: "crud-matrix-explorer" },
     <>
       <script
@@ -319,7 +319,7 @@ function RecordLayoutBlock({ block }: { block: BlockOf<"record_layout"> }) {
   const unitLabel =
     block.format === "fixed" ? (block.unit === "bytes" ? "B" : "文字") : "列";
   return createElement(
-    "adetx-record-layout",
+    "jiku-record-layout",
     { className: "record-layout-explorer" },
     <>
       <p>
@@ -428,7 +428,7 @@ function DataMappingBlock({
   const defaultView = block.display?.view ?? "flow";
   const flowSvg = buildMappingFlowSvg(block);
   return createElement(
-    "adetx-data-mapping",
+    "jiku-data-mapping",
     {
       className: "data-mapping-explorer",
       "data-default-view": defaultView,
@@ -512,7 +512,7 @@ function ReportLayoutBlock({
   const numbers = new Map(fields.map((f, i) => [f.id, i + 1]));
   const csvPreview = buildReportCsvPreview(block);
   return createElement(
-    "adetx-report-layout",
+    "jiku-report-layout",
     { className: "report-layout-explorer" },
     <>
       <div

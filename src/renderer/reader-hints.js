@@ -2,8 +2,8 @@
 (() => {
   const TOOLTIP_GAP_PX = 4;
   const TOOLTIP_CLOSE_DELAY_MS = 200;
-  if (window.__adetxReaderHintsBound) return;
-  window.__adetxReaderHintsBound = true;
+  if (window.__jikuReaderHintsBound) return;
+  window.__jikuReaderHintsBound = true;
   let anchor;
   let activeRectIndex = 0;
   let bubble;
@@ -122,7 +122,7 @@
     const kind = hintKind(link);
     bubble = document.createElement("span");
     bubble.className = "reader-hint";
-    bubble.id = "adetx:reader-hint";
+    bubble.id = "jiku:reader-hint";
     bubble.dataset.hintKind = kind;
     bubble.setAttribute("role", "tooltip");
     bubble.append(...buildBubbleContent(link, kind));

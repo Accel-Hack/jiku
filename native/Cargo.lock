@@ -3,7 +3,7 @@
 version = 4
 
 [[package]]
-name = "adetx-lint"
+name = "jiku-lint"
 version = "0.1.0"
 dependencies = [
  "blake3",

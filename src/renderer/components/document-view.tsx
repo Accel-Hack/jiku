@@ -70,6 +70,7 @@ import { DocumentLensBar } from "./document-lens-bar";
 export interface DocumentResources {
   logoSource?: string;
   brandName?: string;
+  diagramTonePrefix?: string;
   imageSource: (asset: string) => string;
   linkTarget: (href: string) => string;
 }
@@ -106,9 +107,9 @@ function LegacyBlockFallback({
       </p>
       <p className="legacy-block-fallback-body">
         現行の仕様書スキーマ（version:
-        1）に一致しないため、安全にプレースホルダー表示しています。MCP の{" "}
-        <code>patch_spec</code> または <code>add_change</code>{" "}
-        で現行ブロック形式へ更新してください。
+        1）に一致しないため、安全にプレースホルダー表示しています。
+        <code>@jiku-lang/jiku/patch</code>{" "}
+        または対応ツールで現行ブロック形式へ更新してください。
       </p>
       {issues.length > 0 && (
         <ul className="legacy-block-fallback-issues">
@@ -391,7 +392,13 @@ export function BlockContent({
     case "glossary_items":
       return <GlossaryBlock block={block} scope={scope} />;
     case "diagram":
-      return <DiagramBlock block={block} resolveLink={resources.linkTarget} />;
+      return (
+        <DiagramBlock
+          block={block}
+          resolveLink={resources.linkTarget}
+          tonePrefix={resources.diagramTonePrefix}
+        />
+      );
     case "image":
       return (
         <ImageBlock

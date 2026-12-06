@@ -30,7 +30,7 @@ fn main() {
             out.join("lint-inputs.json").display()
         ))
         .status()
-        .expect("install the Bun version in package.json to build adetx-lint");
+        .expect("install the Bun version in package.json to build jiku-lint");
     assert!(
         status.success(),
         "run bun install --frozen-lockfile at the repository root"

@@ -381,7 +381,7 @@ export function DecisionTable({ block }: { block: BlockOf<"decision_table"> }) {
     gaps,
   };
   return createElement(
-    "adetx-decision-table",
+    "jiku-decision-table",
     { className: "decision-table" },
     <>
       <script
@@ -519,7 +519,7 @@ export function StateTransitions({
     (block.flags ?? []).map((flag) => [flag.id, flag.title]),
   );
   return createElement(
-    "adetx-state-simulator",
+    "jiku-state-simulator",
     {
       className: "state-transitions",
       "data-default-view": defaultView,

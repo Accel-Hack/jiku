@@ -1238,14 +1238,14 @@
 }
 
 @scope (.spec-document) {
-  adetx-screen-flow {
+  jiku-screen-flow {
     display: block;
     border: 1px solid var(--line);
     border-radius: 8px;
     overflow: visible;
     container-type: inline-size;
   }
-  adetx-screen-flow > .flow-toolbar {
+  jiku-screen-flow > .flow-toolbar {
     border-radius: 7px 7px 0 0;
   }
   .flow-legend {
@@ -1985,10 +1985,10 @@
 }
 
 @scope (.spec-document) {
-  adetx-runbook,
-  adetx-checklist,
-  adetx-permission-matrix,
-  adetx-code-tabs {
+  jiku-runbook,
+  jiku-checklist,
+  jiku-permission-matrix,
+  jiku-code-tabs {
     display: block;
   }
   .state-transitions {
@@ -2232,10 +2232,10 @@
     border-color: var(--ink);
     color: #fff;
   }
-  adetx-code-tabs[data-tabs-active="true"] .code-tab-panel[hidden] {
+  jiku-code-tabs[data-tabs-active="true"] .code-tab-panel[hidden] {
     display: none;
   }
-  adetx-code-tabs[data-tabs-active="true"] .code-tab-header h3 {
+  jiku-code-tabs[data-tabs-active="true"] .code-tab-header h3 {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -2268,10 +2268,10 @@
     .permission-matrix tr[hidden] {
       display: table-row !important;
     }
-    adetx-code-tabs[data-tabs-active="true"] .code-tab-panel[hidden] {
+    jiku-code-tabs[data-tabs-active="true"] .code-tab-panel[hidden] {
       display: block !important;
     }
-    adetx-code-tabs[data-tabs-active="true"] .code-tab-header h3 {
+    jiku-code-tabs[data-tabs-active="true"] .code-tab-header h3 {
       position: static;
       width: auto;
       height: auto;
@@ -2715,7 +2715,7 @@
       break-after: avoid;
       page-break-after: avoid;
     }
-    adetx-screen-flow {
+    jiku-screen-flow {
       border-color: #bbb;
       overflow: visible;
       container-type: normal;
@@ -2734,8 +2734,8 @@
       print-color-adjust: exact;
       -webkit-print-color-adjust: exact;
     }
-    adetx-screen-flow .flow-matrix-view,
-    adetx-screen-flow .flow-matrix-view[hidden] {
+    jiku-screen-flow .flow-matrix-view,
+    jiku-screen-flow .flow-matrix-view[hidden] {
       display: block !important;
       padding: 8pt 10pt;
       border-top: 0.75pt solid #ccc;
@@ -3248,12 +3248,12 @@
     stroke-width: 3 !important;
     stroke-dasharray: 8 4 !important;
     opacity: 1 !important;
-    animation: adetx-flow-dash 0.7s linear infinite;
+    animation: jiku-flow-dash 0.7s linear infinite;
   }
   .flow-node.flow-journey-active {
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent);
   }
-  @keyframes adetx-flow-dash {
+  @keyframes jiku-flow-dash {
     to {
       stroke-dashoffset: -12;
     }
@@ -3317,25 +3317,25 @@
     .html-mock-actions {
       display: none !important;
     }
-    adetx-screen-flow[data-has-areas="true"] .flow-viewport,
-    adetx-screen-flow[data-has-areas="true"] .flow-legend {
+    jiku-screen-flow[data-has-areas="true"] .flow-viewport,
+    jiku-screen-flow[data-has-areas="true"] .flow-legend {
       display: none !important;
     }
-    adetx-screen-flow[data-has-areas="false"] .flow-viewport[hidden],
-    adetx-screen-flow[data-has-areas="false"] .flow-legend[hidden],
-    adetx-screen-flow[data-has-areas="true"] .flow-overview-view,
-    adetx-screen-flow[data-has-areas="true"] .flow-overview-view[hidden] {
+    jiku-screen-flow[data-has-areas="false"] .flow-viewport[hidden],
+    jiku-screen-flow[data-has-areas="false"] .flow-legend[hidden],
+    jiku-screen-flow[data-has-areas="true"] .flow-overview-view,
+    jiku-screen-flow[data-has-areas="true"] .flow-overview-view[hidden] {
       display: block !important;
     }
-    adetx-screen-flow[data-has-areas="true"] .flow-overview-view {
+    jiku-screen-flow[data-has-areas="true"] .flow-overview-view {
       break-inside: avoid;
       page-break-inside: avoid;
     }
-    adetx-screen-flow[data-has-areas="true"] .flow-overview-viewport {
+    jiku-screen-flow[data-has-areas="true"] .flow-overview-viewport {
       overflow: visible;
       background: white;
     }
-    adetx-screen-flow .flow-matrix-view tr[hidden] {
+    jiku-screen-flow .flow-matrix-view tr[hidden] {
       display: table-row !important;
     }
     .flow-overview-edge[data-hidden-by-filter="true"],
@@ -3349,9 +3349,9 @@
     }
   }
 
-  adetx-data-model,
-  adetx-logical-er,
-  adetx-crud-matrix {
+  jiku-data-model,
+  jiku-logical-er,
+  jiku-crud-matrix {
     display: block;
   }
   .er-toolbar {
@@ -3518,29 +3518,29 @@
     .crud-pair-btn {
       display: none !important;
     }
-    adetx-data-model [data-er-panel="diagram"][hidden],
-    adetx-data-model [data-er-panel="tables"][hidden] {
+    jiku-data-model [data-er-panel="diagram"][hidden],
+    jiku-data-model [data-er-panel="tables"][hidden] {
       display: block !important;
     }
-    adetx-data-model [data-er-table-card][hidden] {
+    jiku-data-model [data-er-table-card][hidden] {
       display: block !important;
     }
-    adetx-data-model [data-er-panel="ddl"],
-    adetx-data-model [data-er-panel="types"] {
+    jiku-data-model [data-er-panel="ddl"],
+    jiku-data-model [data-er-panel="types"] {
       display: none !important;
     }
-    adetx-crud-matrix tr[hidden] {
+    jiku-crud-matrix tr[hidden] {
       display: table-row !important;
     }
   }
 
-  adetx-system-structure,
-  adetx-swimlane,
-  adetx-job-flow,
-  adetx-deployment,
-  adetx-record-layout,
-  adetx-data-mapping,
-  adetx-requirements {
+  jiku-system-structure,
+  jiku-swimlane,
+  jiku-job-flow,
+  jiku-deployment,
+  jiku-record-layout,
+  jiku-data-mapping,
+  jiku-requirements {
     display: block;
   }
   .diagram svg.diagram-svg .sys-step-dim {
@@ -3760,26 +3760,26 @@
     .req-toolbar {
       display: none !important;
     }
-    adetx-deployment .deployment-env-panel[hidden],
-    adetx-job-flow [data-job-panel="diagram"][hidden],
-    adetx-job-flow [data-job-panel="table"][hidden],
-    adetx-data-mapping [data-mapping-panel="table"][hidden],
-    adetx-requirements [data-req-panel="table"][hidden] {
+    jiku-deployment .deployment-env-panel[hidden],
+    jiku-job-flow [data-job-panel="diagram"][hidden],
+    jiku-job-flow [data-job-panel="table"][hidden],
+    jiku-data-mapping [data-mapping-panel="table"][hidden],
+    jiku-requirements [data-req-panel="table"][hidden] {
       display: block !important;
     }
-    adetx-system-structure tr[hidden],
-    adetx-deployment tr[hidden],
-    adetx-job-flow tr[hidden],
-    adetx-requirements tr[hidden] {
+    jiku-system-structure tr[hidden],
+    jiku-deployment tr[hidden],
+    jiku-job-flow tr[hidden],
+    jiku-requirements tr[hidden] {
       display: table-row !important;
     }
   }
 
-  adetx-state-simulator,
-  adetx-decision-table,
-  adetx-acceptance-cases,
-  adetx-api-operation,
-  adetx-use-case {
+  jiku-state-simulator,
+  jiku-decision-table,
+  jiku-acceptance-cases,
+  jiku-api-operation,
+  jiku-use-case {
     display: block;
   }
   .state-sim-panel {
@@ -3992,14 +3992,14 @@
     margin: 0;
     font-size: 0.82rem;
   }
-  adetx-decision-table tr[data-dt-match="active"] > td {
+  jiku-decision-table tr[data-dt-match="active"] > td {
     background: #e2f2e8 !important;
     font-weight: 600;
   }
-  adetx-decision-table tr[data-dt-match="matched"] > td {
+  jiku-decision-table tr[data-dt-match="matched"] > td {
     background: #fbf5df !important;
   }
-  adetx-decision-table tr[data-dt-match="dim"] > td {
+  jiku-decision-table tr[data-dt-match="dim"] > td {
     opacity: 0.42;
   }
 
@@ -4040,7 +4040,7 @@
     border: 1px solid var(--line);
     overflow-wrap: anywhere;
   }
-  adetx-acceptance-cases tr[data-ac-case-row] {
+  jiku-acceptance-cases tr[data-ac-case-row] {
     cursor: pointer;
   }
 
@@ -4233,10 +4233,10 @@
     .uc-timeline {
       display: none !important;
     }
-    adetx-state-simulator [data-state-diagram-part][hidden],
-    adetx-state-simulator [data-state-table-part][hidden],
-    adetx-api-operation .contract-response[hidden],
-    adetx-use-case [data-uc-panel="table"][hidden] {
+    jiku-state-simulator [data-state-diagram-part][hidden],
+    jiku-state-simulator [data-state-table-part][hidden],
+    jiku-api-operation .contract-response[hidden],
+    jiku-use-case [data-uc-panel="table"][hidden] {
       display: block !important;
     }
   }
@@ -4363,7 +4363,7 @@
   tr[data-role-lens-match="hit"] > td {
     background: var(--theme-surface-selected, #e2eee4) !important;
   }
-  adetx-api-operation[data-role-lens-match="hit"] {
+  jiku-api-operation[data-role-lens-match="hit"] {
     outline: 2px solid var(--accent);
     outline-offset: 6px;
     border-radius: 6px;
@@ -4444,14 +4444,14 @@
     font-weight: 650;
     color: var(--quiet);
   }
-  adetx-permission-matrix [data-role-col][data-compare-highlight="true"],
-  adetx-permission-matrix [data-role-cell][data-compare-highlight="true"] {
+  jiku-permission-matrix [data-role-col][data-compare-highlight="true"],
+  jiku-permission-matrix [data-role-cell][data-compare-highlight="true"] {
     background: color-mix(in srgb, var(--accent) 8%, transparent);
   }
-  adetx-permission-matrix tr[data-perm-diff="true"] > th {
+  jiku-permission-matrix tr[data-perm-diff="true"] > th {
     border-inline-start: 3px solid var(--accent);
   }
-  adetx-field-playground {
+  jiku-field-playground {
     display: block;
   }
   .field-pg-toolbar:not(:has([data-field-pg-toggle][aria-expanded="true"])),
@@ -4576,11 +4576,11 @@
   }
 
   /* PR 3/5: SLO budget simulator, Config env matrix & .env, ADR lifecycle, Compare scorecard, QA pills, Report CSV */
-  adetx-slo-targets,
-  adetx-config-definitions,
-  adetx-compare,
-  adetx-acceptance-qa,
-  adetx-report-layout {
+  jiku-slo-targets,
+  jiku-config-definitions,
+  jiku-compare,
+  jiku-acceptance-qa,
+  jiku-report-layout {
     display: block;
   }
 
@@ -4885,14 +4885,14 @@
     .report-csv-panel {
       display: none !important;
     }
-    adetx-config-definitions [data-config-panel="list"][hidden],
-    adetx-report-layout [data-report-panel="sheet"][hidden] {
+    jiku-config-definitions [data-config-panel="list"][hidden],
+    jiku-report-layout [data-report-panel="sheet"][hidden] {
       display: block !important;
     }
   }
 
   /* PR 4/5: Data Flow, Data Lineage, Batch 24h Timeline, Event Topology, Scrollytelling, Sequence Step Player */
-  adetx-data-flow {
+  jiku-data-flow {
     display: block;
   }
   .df-entity-meta {
@@ -5215,8 +5215,8 @@
     .seq-player-bar {
       display: none !important;
     }
-    adetx-data-flow [data-df-panel="diagram"][hidden],
-    adetx-data-flow [data-df-panel="table"][hidden] {
+    jiku-data-flow [data-df-panel="diagram"][hidden],
+    jiku-data-flow [data-df-panel="table"][hidden] {
       display: block !important;
     }
     .uc-tl-step.is-story-dim,

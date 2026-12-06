@@ -19,7 +19,7 @@ export type SpecSoftWarnings = {
 
 /**
  * Non-blocking diagnostics of one validated page. The CLI `lint`,
- * `validate_spec_jiku`, `add_change` and `patch_spec` all report this result so
+ * `validateSpecJiku` and `lintSpecs` report this result so
  * that a page produces the same warnings wherever it is checked.
  */
 export function collectSpecSoftWarnings(

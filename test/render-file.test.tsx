@@ -40,3 +40,117 @@ test("rejects a custom shell without the HTML document boundary", async () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("supports customizable diagram tone prefix via renderFile option and display.tone_prefix", async () => {
+  const { writeFileSync } = await import("node:fs");
+  const { formatSpecJiku, parseSpecJiku } = await import(
+    "@jiku-lang/jiku/spec-blocks"
+  );
+  const dir = mkdtempSync(join(tmpdir(), "jiku-render-tone-"));
+  try {
+    const input = join(dir, "TONE.jiku");
+    const source = `[spec TONE] "Tone Prefix"
+version = 1
+
+[[diagram #inherited]] "Inherited"
+source = """mermaid
+flowchart LR
+  A --> B
+  class A acme-warning
+"""
+
+[[diagram #overridden]] "Overridden"
+display.tone_prefix = custom_ui
+source = """mermaid
+flowchart LR
+  A --> B
+  class A custom_ui-info
+"""
+
+[[diagram #reset_default]] "Reset to default"
+display.tone_prefix = jiku
+source = """mermaid
+flowchart LR
+  A --> B
+  class A jiku-success
+"""
+`;
+    const parsed = parseSpecJiku(source);
+    expect(formatSpecJiku(parsed)).toBe(source);
+
+    writeFileSync(input, source, "utf8");
+    const outHtml = join(dir, "TONE.html");
+    await renderFile(input, outHtml, { diagramTonePrefix: "acme" });
+    const html = readFileSync(outHtml, "utf8");
+    expect(html).toContain('data-tone-prefix="acme"');
+    expect(html).toContain('data-tone-prefix="custom_ui"');
+    expect(html).toContain('data-tone-prefix="jiku"');
+    expect(html.match(/data-tone-prefix="/g)).toHaveLength(3);
+
+    // Default render without diagramTonePrefix omits data-tone-prefix on diagrams without display.tone_prefix
+    const defaultHtml = join(dir, "DEFAULT.html");
+    await renderFile(input, defaultHtml);
+    const defaultMarkup = readFileSync(defaultHtml, "utf8");
+    expect(defaultMarkup.match(/data-tone-prefix="/g)).toHaveLength(2);
+    expect(defaultMarkup).not.toContain('data-tone-prefix="acme"');
+    expect(defaultMarkup).toContain('data-tone-prefix="custom_ui"');
+    expect(defaultMarkup).toContain('data-tone-prefix="jiku"');
+
+    // Invalid prefixes are rejected by both renderFile and parseSpecJiku
+    await expect(
+      renderFile(input, join(dir, "BAD.html"), { diagramTonePrefix: "1bad" }),
+    ).rejects.toThrow("diagramTonePrefix");
+    await expect(
+      renderFile(input, join(dir, "BAD2.html"), {
+        diagramTonePrefix: "a".repeat(33),
+      }),
+    ).rejects.toThrow("diagramTonePrefix");
+    expect(() =>
+      parseSpecJiku(source.replace("custom_ui", "123-invalid")),
+    ).toThrow();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("diagrams.js generates tone themeCSS with default jiku, CSS custom property, and explicit prefix override", async () => {
+  await import("@jiku-lang/jiku/renderer/diagrams.js");
+  const theme = (
+    globalThis as unknown as {
+      __jikuDiagramTheme: {
+        readDiagramPalette: (
+          styles: { fontFamily: string; getPropertyValue: (name: string) => string },
+          tonePrefix?: string,
+        ) => { tonePrefix: string };
+        buildDiagramThemeCss: (palette: unknown, tonePrefix?: string) => string;
+      };
+    }
+  ).__jikuDiagramTheme;
+
+  const makeStyles = (vars: Record<string, string>) => ({
+    fontFamily: "sans-serif",
+    getPropertyValue: (name: string) => vars[name] ?? "",
+  });
+
+  const defaultPalette = theme.readDiagramPalette(makeStyles({}));
+  expect(defaultPalette.tonePrefix).toBe("jiku");
+  expect(theme.buildDiagramThemeCss(defaultPalette)).toContain(".jiku-warning");
+
+  const cssPalette = theme.readDiagramPalette(
+    makeStyles({ "--diagram-tone-prefix": '"brand-x"' }),
+  );
+  expect(cssPalette.tonePrefix).toBe("brand-x");
+  expect(theme.buildDiagramThemeCss(cssPalette)).toContain(".brand-x-warning");
+
+  const explicitPalette = theme.readDiagramPalette(
+    makeStyles({ "--diagram-tone-prefix": "brand-x" }),
+    "jiku",
+  );
+  expect(explicitPalette.tonePrefix).toBe("jiku");
+  expect(theme.buildDiagramThemeCss(explicitPalette)).toContain(".jiku-info");
+
+  const invalidPalette = theme.readDiagramPalette(
+    makeStyles({ "--diagram-tone-prefix": "bad;color:red" }),
+  );
+  expect(invalidPalette.tonePrefix).toBe("jiku");
+});

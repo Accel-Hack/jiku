@@ -13,9 +13,9 @@ pub struct Cache {
 
 impl Cache {
     pub fn open() -> Option<Self> {
-        let dir = env::var_os("ADETX_LINT_CACHE_DIR")
+        let dir = env::var_os("JIKU_LINT_CACHE_DIR")
             .map(PathBuf::from)
-            .or_else(|| dirs::cache_dir().map(|dir| dir.join("adetx-lint")))?;
+            .or_else(|| dirs::cache_dir().map(|dir| dir.join("jiku-lint")))?;
         fs::create_dir_all(&dir).ok()?;
         Some(Self { dir })
     }

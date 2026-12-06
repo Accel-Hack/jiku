@@ -137,7 +137,7 @@ hit_policy = first
 - **人向け見出し・ラベルは `title`、物理／技術識別子は `name`**: 画面・ノード・シナリオ・項目・ロール・タブ・セクション等の表示名はすべて `title` に統一し、SQL テーブル名／列名・HTTP パラメータ名・レコードフィールド名・状態名等の技術識別子のみ `name` を使う。
 - **複数モードを持つブロックは明示判別子（`mode` / `format`）**: `architecture`（`mode: logical | environments`）・`data_model`（`mode: physical | logical`）・`data_flow`（`mode: pipeline | mapping`）・`state_transitions`（`mode: single | multi`）・`record_layout`（`format: fixed | delimited`）の 5 ブロックは判別子による厳格な判別共用体（`v.variant`）で検証する。
 - **大規模グルーピング規約の統一**: `screen_flow`・`data_model`（`mode: physical`）・`job_flow` はすべて `groups` + 要素側 `group`（`groups` 定義済み ID のみ厳格許可）で統一し、`screen_flow`・`data_model`（`mode: physical`）では共通要素の折り畳み用に `scope`（`local`［既定］ / `shared`）も指定できる。
-- **表示設定の分離**: データ本体と切り離し、各ブロックの `display`（`menu_group`・`view`・`ratio`・`link_by`）に集約する。
+- **表示設定の分離**: データ本体と切り離し、各ブロックの `display`（`menu_group`・`view`・`ratio`・`link_by`・`tone_prefix`）に集約する。
 
 
 | type | 指定する内容 | HTML での読み方 |
@@ -147,7 +147,7 @@ hit_policy = first
 | `callout` | `tone` に `info`・`warning`・`danger`、`body` に Markdown（`![代替文](asset:...)` 可） | 補足・注意・重要を文字と色で識別する。 |
 | `screen_flow` | `screens` に画面（任意の `group`・`scope`［`local`・`shared`］・`path`・`kind`［`page`・`modal`・`drawer`・`dialog`］・`summary`・`roles`・`ref`・`progress`・画面キャプチャ `asset`・宣言的 `mock_actions`［`title`・`goto`］）、`transitions` に遷移元と遷移先（同一ブロック `to` または外部参照 `to_ref`・任意の `to_title`）・条件（任意の `action`・`tone`・`trigger`・`hotspot`［`x`・`y`・任意の `width`・`height`・`title`］）、任意の `groups`・`initial`・`journeys`・`display.view`（`overview`・`interactive`・`focus`・`matrix`） | グループマップ（抽象型）・グループ内／全グループマップ（ズーム対応）・紙芝居フォーカス・一覧表を切り替えられ、画面検索・共通ハブ絞込・ドロワー詳細・代表ジャーニー再生・モック操作で追跡できる。 |
 | `split_view` | 同一ページ内の `left`・`right` ブロック ID（`split_view` 自体のネスト不可）、任意の `description`・`display.ratio`（`equal`・`wide_left`・`wide_right`）・`display.link_by`（`annotation_number`・`field_id`・`none`） | 2 つのブロック（例: 注釈付き画像と画面項目定義）を左右 2 ペインで並べて表示し、番号や項目 ID で双方向に照合する。 |
-| `diagram` | `source` に Mermaid のフロー（`flowchart` / `graph`）・シーケンス・ER・ガント図（最大 20,000 文字、ディレクティブ `%%{` 禁止）。任意の `description`・`nodes`・`edges`（ノード／エッジ単位の `summary`・`badge`・`status`・`ref`・`details`） | 組み込み SVG レンダラーでインライン SVG として描画し、各ノード／エッジの識別子と補足メタデータをホバー・ドロワーで閲覧できる。構文エラー時は元の記法を表示する。 |
+| `diagram` | `source` に Mermaid のフロー（`flowchart` / `graph`）・シーケンス・ER・ガント図（最大 20,000 文字、ディレクティブ `%%{` 禁止）。任意の `description`・`display.tone_prefix`（既定 `jiku`、最大 32 文字）・`nodes`・`edges`（ノード／エッジ単位の `summary`・`badge`・`status`・`ref`・`details`） | 組み込み SVG レンダラーでインライン SVG として描画し、各ノード／エッジの識別子と補足メタデータをホバー・ドロワーで閲覧できる。構文エラー時は元の記法を表示する。 |
 | `links` | 1 件以上の `items`。各項目に `title`・`href`、任意の `description` | 外部の HTTP(S) 資料、`spec://ページキー`（任意の `#ブロックID`・`#ブロックID.項目ID`・`#ブロックID.テーブル.列` 付き）、または `code://相対パス` のコード参照を一覧にする。 |
 | `image` | `asset` に PNG・JPEG・WebP・SVG のファイル名（最大 128 文字）、`alt` に代替文。任意の `caption`・`annotations`（1〜200 件、一意な 1 以上の整数 `number`・0〜100 の `x`/`y`・`title`・`spec://` / `http(s)://` / `code://` 参照の `ref`） | 図版とキャプション。CLI は入力 Jiku の隣の `assets/` から読み込み、HTML に埋め込む。 |
 | `html` | `source` に画面モックの HTML（`<meta>`・`<base>` タグ禁止）、任意の `description` | スクリプト実行権限を持たない sandbox 付き iframe に描画する。インライン CSS と埋め込み画像を使用できる。 |
@@ -170,7 +170,7 @@ hit_policy = first
 bun run render:spec examples/invitations.jiku INV-001.html --show-source
 ```
 
-図のノード・矢印・文字には仕様書と共通の配色と書体を使い、テーマ変更に連動して自動で再描画する。各図の下部バーから「ダーク表示」で図単体のライト／ダーク表示を切り替えられ、印刷時は常にライト配色へ自動で戻る。ノードに色を付けたい場合は固定色（`style` の直書き）ではなく組み込みレンダラーのテーマ適応クラス（互換プレフィックス `adetx-`）`adetx-info`・`adetx-success`・`adetx-warning`・`adetx-danger`・`adetx-muted`・`adetx-accent`（例: `class A adetx-warning`）を使うとライト・ダーク双方で可読な配色に切り替わる。横長の図は本文の幅に合わせて全体を表示する。「原寸表示」を押すと同じ場所で拡大し、図の内側を横スクロールしてラベルを読める。単体 HTML には描画に使う Mermaid も含まれるため、オフラインで開ける。HTML モックは隔離したフレームで表示し、モック内の JavaScript は実行しない。
+図のノード・矢印・文字には仕様書と共通の配色と書体を使い、テーマ変更に連動して自動で再描画する。各図の下部バーから「ダーク表示」で図単体のライト／ダーク表示を切り替えられ、印刷時は常にライト配色へ自動で戻る。ノードに色を付けたい場合は固定色（`style` の直書き）ではなくテーマ適応クラス `jiku-info`・`jiku-success`・`jiku-warning`・`jiku-danger`・`jiku-muted`・`jiku-accent`（例: `class A jiku-warning`）を使うとライト・ダーク双方で可読な配色に切り替わる。クラス接頭辞は、優先順に ① `diagram` ブロックの `display.tone_prefix`（例: `display.tone_prefix = acme`［`"acme"` も可］→ `acme-warning`、英字始まりの英数字・ハイフン・下線、最大 32 文字）、② レンダラー側の `DocumentResources.diagramTonePrefix` / `renderFile` の `diagramTonePrefix` / CLI `--tone-prefix <prefix>`、③ CSS カスタムプロパティ `--diagram-tone-prefix`、④ 既定値 `jiku` でカスタマイズでき、配色自体は `--diagram-tone-<tone>-{bg,border,ink}` で上書きできる。横長の図は本文の幅に合わせて全体を表示する。「原寸表示」を押すと同じ場所で拡大し、図の内側を横スクロールしてラベルを読める。単体 HTML には描画に使う Mermaid も含まれるため、オフラインで開ける。HTML モックは隔離したフレームで表示し、モック内の JavaScript は実行しない。
 
 ### 判定・状態遷移・開閉
 

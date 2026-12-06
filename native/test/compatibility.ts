@@ -19,7 +19,7 @@ const cache = join(dir, "cache");
 const options = {
   cwd: dir,
   encoding: "utf8",
-  env: { ...process.env, PATH: "", ADETX_LINT_CACHE_DIR: cache },
+  env: { ...process.env, PATH: "", JIKU_LINT_CACHE_DIR: cache },
 } as const;
 
 async function compare(paths: string[], flags: string[] = []) {

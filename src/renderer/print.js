@@ -1,8 +1,8 @@
 // Shared by the SPA and standalone offline HTML export.
 // Expands collapsed <details> blocks inside spec sections for printing and restores them afterwards.
 (() => {
-  if (globalThis.__adetxPrintBound) return;
-  globalThis.__adetxPrintBound = true;
+  if (globalThis.__jikuPrintBound) return;
+  globalThis.__jikuPrintBound = true;
 
   /** @type {Map<HTMLDetailsElement, { wasOpen: boolean; name: string | null }>} */
   const saved = new Map();
