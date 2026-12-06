@@ -93,3 +93,20 @@ export function isExtendedReference(href: string): boolean {
     parseCodeReference(href) !== undefined
   );
 }
+
+/** Generated block IDs are cut to this length. */
+const maxGeneratedIdLength = 100;
+/** Shorter slugs ("手順 A" -> "a") say nothing about the section. */
+const minGeneratedIdLength = 3;
+
+/** A block ID derived from a heading, or null when the heading gives no usable ID. */
+export function blockIdFromHeading(text: string): string | null {
+  const slug = text
+    .toLowerCase()
+    .replaceAll(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  const bounded = slug.slice(0, maxGeneratedIdLength).replace(/-+$/, "");
+  return bounded.length >= minGeneratedIdLength && specKeyPattern.test(bounded)
+    ? bounded
+    : null;
+}

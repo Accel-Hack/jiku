@@ -1,0 +1,29 @@
+# 参照実装の構成
+
+[English](ARCHITECTURE.en.md) · [日本語](ARCHITECTURE.jp.md)
+
+参照実装（`src/`）は、次の層に分かれています。各層は、表の「依存してよい層」だけを import します。この規則と循環 import がないことは、`test/code-health.test.ts` が検査します。
+
+| 層 | 場所 | 役割 | 依存してよい層 |
+| --- | --- | --- | --- |
+| core | `src/core/` | Layer 1。字句解析・構文解析・正規形・意味論的差分・コメント | なし |
+| leaf | `src/text.ts`, `src/diagram-style.ts` | 層を問わず使う小さな補助 | なし |
+| domain | `src/specs/`（adapter を除く） | ページのモデル（`SpecDocument`）、スキーマ、lint、参照、マージ、パッチ | leaf |
+| adapter | `src/specs/jiku/`, `src/specs/importers/`, `src/specs/importers.ts`, `src/specs/markdown.ts` | モデルと外部形式（`.jiku`、Markdown、OpenAPI、SQL DDL）の変換 | domain, core, leaf |
+| tools | `src/tools/` | 整形・検査・変換などのツール（[spec/tooling.jp.md](spec/tooling.jp.md)） | adapter, domain, core, leaf |
+| ui | `src/ui/` | 汎用の UI 部品 | なし |
+| renderer | `src/renderer/` | HTML 表示 | domain, adapter, ui, leaf |
+| app | `src/render.tsx` | 表示の CLI | すべて |
+
+## 定義を 1 か所に置く
+
+同じ知識を複数の場所に書かず、1 つの定義から導きます。主なものは次のとおりです。
+
+- ページメタデータの一覧と扱い: `pageMetadataFields`（`src/specs/document.ts`）
+- 文書の版: `specDocumentVersion`（同上）
+- 静的 JSON Schema: valibot のスキーマから生成（`spec/document.schema.json` は生成物）
+- 仕様書との一致: 診断コード・メタデータの順序・適合テストの版を `test/spec-docs.test.ts` が照合
+
+## 未使用コード
+
+`tsconfig.json` の `noUnusedLocals` / `noUnusedParameters` と、`test/code-health.test.ts` の検査（内部モジュールは他から使われる名前だけを export する）で、未使用のコードを残しません。

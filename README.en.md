@@ -100,7 +100,7 @@ The [authoring catalog](examples/authoring-catalog.jiku) shows all 38 block type
 
 ## Development
 
-Install dependencies at the repository root, then run the type checker and tests.
+Install dependencies at the repository root, then run the type checker and tests. [ARCHITECTURE.en.md](ARCHITECTURE.en.md) describes the layers of the reference implementation and their dependency rules.
 
 ```sh
 bun run typecheck

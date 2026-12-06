@@ -115,7 +115,7 @@ console.log(page.blocks[0]?.id); // adoption
 
 ## 開発
 
-リポジトリのルートで依存をインストールしたあと、型検査とテストを実行します。
+リポジトリのルートで依存をインストールしたあと、型検査とテストを実行します。参照実装の層と依存の規則は [ARCHITECTURE.jp.md](ARCHITECTURE.jp.md) にあります。
 
 ```sh
 bun run typecheck

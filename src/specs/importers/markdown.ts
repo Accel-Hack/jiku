@@ -5,7 +5,7 @@ import {
   specAssetMaxFilenameLength,
 } from "../markdown-images";
 import { parseSpecMarkdown } from "../markdown-parser";
-import { specKeyPattern } from "../spec-uri";
+import { blockIdFromHeading, specKeyPattern } from "../spec-uri";
 import {
   assertImportSourceLength,
   buildPageMetadata,
@@ -41,8 +41,6 @@ type Edit = { start: number; end: number; text: string };
 const introBlockId = "intro";
 const introBlockTitle = "概要";
 const emptyBodyPlaceholder = "（本文なし）";
-const maxBlockIdLength = 100;
-const minGeneratedIdLength = 3;
 const maxBlockTitleLength = 200;
 const schemePattern = /^[A-Za-z][A-Za-z0-9+.-]*:/;
 
@@ -67,17 +65,6 @@ function headingAnchor(text: string): string {
     .replaceAll(" ", "-");
 }
 
-export function blockIdFromHeading(text: string): string | null {
-  const slug = text
-    .toLowerCase()
-    .replaceAll(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-  const bounded = slug.slice(0, maxBlockIdLength).replace(/-+$/, "");
-  // One or two characters ("手順 A" -> "a") say nothing about the section.
-  return bounded.length >= minGeneratedIdLength && specKeyPattern.test(bounded)
-    ? bounded
-    : null;
-}
 
 function blockTitle(text: string): string {
   return text.replaceAll(/\s+/g, " ").trim().slice(0, maxBlockTitleLength);

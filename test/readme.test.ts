@@ -11,3 +11,11 @@ for (const directory of [".", "examples/spec-catalog", "native"]) {
     expect(entry).toBe(english);
   });
 }
+
+test("ARCHITECTURE.md matches the English edition", async () => {
+  const root = join(import.meta.dir, "..");
+  const [entry, english] = await Promise.all(
+    ["ARCHITECTURE.md", "ARCHITECTURE.en.md"].map((file) => readFile(join(root, file), "utf8")),
+  );
+  expect(entry).toBe(english);
+});

@@ -9,9 +9,8 @@ import {
   type SpecDocument,
 } from "./document";
 import { availableBlocksHint } from "./block-outline";
-import { blockIdFromHeading } from "./importers/markdown";
 import { parseSpecMarkdown } from "./markdown-parser";
-import { specKeyPattern } from "./spec-uri";
+import { blockIdFromHeading, specKeyPattern } from "./spec-uri";
 
 export type SpecBlockPatchOp =
   | {
