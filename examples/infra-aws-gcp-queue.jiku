@@ -1,0 +1,345 @@
+[spec CLOUD-INFRA-QUEUE] "クラウドインフラ・非同期キュー構成（AWS / GCP）"
+version = 1
+description = "AWS・GCP の組み込みサービスアイコンと、同期・非同期キュー・イベント・DLQ の通信種別、および環境別配置差分（VPC・サブネット入れ子・AZ・スペック）を表現するサンプル仕様書です。"
+
+[[callout #guide]] "この仕様書で見られる機能"
+tone = info
+body = """markdown
+1. **組み込みクラウドサービスアイコン**: `service: aws.*` / `gcp.*` / `generic.*` を指定するだけで、オフライン HTML でも鮮明に表示されるベクターアイコン付きカードが自動描画されます（独自図柄は `asset:` で画像添付も可能）。
+2. **非同期キュー・イベント・DLQ の可視化**: `kind: queue | topic | dlq` と `delivery: sync | async | event | dlq` により、同期呼び出し・SQS/Cloud Tasks 経由の非同期処理・SNS/Pub/Sub イベント・異常時 DLQ 退避を線種とフィルタで区別できます。
+3. **処理順序再生と環境差分**: ツールバーから通信種別フィルタ・処理順序ステップ再生・Staging ⇔ Production 構成差分強調を切り替えられます。
+"""
+
+[[architecture #aws-order-queue]] "AWS 注文処理・非同期キューアーキテクチャ"
+mode = logical
+
+[node #web_cdn] "CloudFront CDN"
+kind = gateway
+service = aws.cloudfront
+zone = "エッジ・入口"
+responsibility = "静的アセット配信と WAF 経由の API ルーティング"
+
+[node #api_gw] "Order API Gateway"
+kind = gateway
+service = aws.apigw
+zone = "エッジ・入口"
+responsibility = "JWT 検証・レート制限・リクエストルーティング"
+
+[node #order_svc] "注文受付サービス"
+kind = compute
+service = aws.ecs
+zone = "AWS VPC / アプリ層"
+responsibility = "注文登録・トランザクション制御・冪等キー検証"
+
+[node #order_db] "注文データベース"
+kind = database
+service = aws.aurora
+zone = "AWS VPC / データ層"
+responsibility = "注文・明細・ステータス履歴の ACID 永続化"
+
+[node #order_topic] "注文イベント Topic"
+kind = topic
+service = aws.sns
+zone = "非同期メッセージング層"
+responsibility = "注文確定イベントのファンアウト配信"
+
+[node #billing_queue] "決済処理キュー"
+kind = queue
+service = aws.sqs
+zone = "非同期メッセージング層"
+responsibility = "決済ワーカー向け FIFO バッファリング（最大 5 回再試行）"
+
+[node #shipping_queue] "出荷連携キュー"
+kind = queue
+service = aws.sqs
+zone = "非同期メッセージング層"
+responsibility = "倉庫 WMS 連携の負荷平準化キュー"
+
+[node #billing_worker] "決済ワーカー"
+kind = worker
+service = aws.lambda
+zone = "AWS VPC / ワーカー層"
+responsibility = "外部決済ゲートウェイ実行と結果反映"
+
+[node #shipping_worker] "出荷連携ワーカー"
+kind = worker
+service = aws.ecs
+zone = "AWS VPC / ワーカー層"
+responsibility = "出荷指示データ生成と WMS 送信"
+
+[node #billing_dlq] "決済失敗 DLQ"
+kind = dlq
+service = generic.dlq
+zone = "異常退避・監視"
+responsibility = "5 回リトライ超過メッセージの退避・アラート起票"
+
+[node #audit_bucket] "監査ログアーカイブ"
+kind = storage
+service = aws.s3
+zone = "AWS VPC / データ層"
+responsibility = "決済証跡・注文イベントの長期保管（7 年）"
+
+[node #ops_monitor] "CloudWatch 監視"
+kind = service
+service = aws.cloudwatch
+zone = "異常退避・監視"
+responsibility = "DLQ 滞留数・キュー遅延アラート発報"
+
+[connections]
+web_cdn -> api_gw : "HTTPS 転送" { transport = sync, order = 1 }
+api_gw -> order_svc : "注文作成 API" { transport = sync, order = 2 }
+order_svc -> order_db : "注文トランザクション書込" { transport = sync, order = 3 }
+order_svc -> order_topic : "OrderCreated 発行" { transport = event, order = 4 }
+order_topic -> billing_queue : "決済サブスクリプション配信" { transport = event, order = 5 }
+order_topic -> shipping_queue : "出荷サブスクリプション配信" { transport = event, order = 6 }
+billing_queue -> billing_worker : "決済メッセージ取得" { transport = async, order = 7 }
+shipping_queue -> shipping_worker : "出荷指示メッセージ取得" { transport = async, order = 8 }
+billing_worker -> audit_bucket : "決済証跡 JSON 保存" { transport = async, order = 9 }
+billing_queue -> billing_dlq : "最大再試行超過時に退避" { transport = dlq, order = 10 }
+billing_dlq -> ops_monitor : "DLQ 滞留アラート通知" { transport = dlq, order = 11 }
+
+[[architecture #gcp-analytics-pipeline]] "GCP リアルタイム収集・分析キュー構成"
+mode = logical
+
+[node #gcp_lb] "Global Load Balancer"
+kind = gateway
+service = gcp.lb
+zone = "GCP エッジ"
+responsibility = "行動ログ・Webhook の HTTPS 終端"
+
+[node #ingest_run] "イベント取込 API"
+kind = compute
+service = gcp.cloudrun
+zone = "GCP Cloud Run"
+responsibility = "スキーマ検証・匿名化・Pub/Sub 発行"
+
+[node #raw_pubsub] "Raw イベント Pub/Sub"
+kind = topic
+service = gcp.pubsub
+zone = "GCP メッセージング"
+responsibility = "高スループット行動イベントのバッファリング"
+
+[node #enrich_tasks] "補完タスクキュー"
+kind = queue
+service = gcp.tasks
+zone = "GCP メッセージング"
+responsibility = "外部マスタ照会を伴うレート制御タスク実行"
+
+[node #worker_run] "集計ワーカー"
+kind = worker
+service = gcp.cloudrun
+zone = "GCP Cloud Run"
+responsibility = "セッション集計・特徴量生成"
+
+[node #raw_gcs] "Raw データレイク"
+kind = storage
+service = gcp.gcs
+zone = "GCP 分析ストレージ"
+responsibility = "原本 NDJSON の日次パーティション保存"
+
+[node #dw_bq] "分析 DWH (BigQuery)"
+kind = database
+service = gcp.bigquery
+zone = "GCP 分析ストレージ"
+responsibility = "KPI 集計・BI ダッシュボード向けクエリ基盤"
+
+[node #cache_redis] "リアルタイム集計キャッシュ"
+kind = cache
+service = gcp.memorystore
+zone = "GCP 分析ストレージ"
+responsibility = "直近 15 分のリアルタイム指標キャッシュ"
+
+[node #gcp_dlq] "異常ペイロード DLQ"
+kind = dlq
+service = generic.dlq
+zone = "異常退避"
+responsibility = "パース不能メッセージの隔離と再投入待機"
+
+[connections]
+gcp_lb -> ingest_run : "イベント受信" { transport = sync, order = 1 }
+ingest_run -> raw_pubsub : "非同期イベント発行" { transport = event, order = 2 }
+raw_pubsub -> raw_gcs : "原本アーカイブ書込" { transport = async, order = 3 }
+raw_pubsub -> enrich_tasks : "補完タスク登録" { transport = async, order = 4 }
+enrich_tasks -> worker_run : "レート制御ディスパッチ" { transport = async, order = 5 }
+worker_run -> dw_bq : "ストリーミングインサート" { transport = async, order = 6 }
+worker_run -> cache_redis : "リアルタイム指標更新" { transport = sync, order = 7 }
+raw_pubsub -> gcp_dlq : "デッドレタートピック転送" { transport = dlq, order = 8 }
+
+[[architecture #aws-deployment]] "AWS 環境別配置構成（Staging / Production）"
+mode = environments
+
+[env] "Staging"
+
+[node #vpc] "AWS VPC (10.10.0.0/16)"
+service = aws.vpc
+zone = "ap-northeast-1"
+
+[node #pub_sub] "Public Subnet"
+parent = vpc
+kind = network
+zone = "ap-northeast-1a"
+
+[node #app_sub] "Private App Subnet"
+parent = vpc
+kind = network
+zone = "ap-northeast-1a"
+
+[node #data_sub] "Private Data Subnet"
+parent = vpc
+kind = network
+zone = "ap-northeast-1a"
+
+[node #alb] "Application Load Balancer"
+parent = pub_sub
+kind = gateway
+service = aws.alb
+zone = "ap-northeast-1a"
+spec = "Single-AZ"
+instances = 1
+
+[node #order_ecs] "Order ECS Service"
+parent = app_sub
+kind = compute
+service = aws.ecs
+zone = "ap-northeast-1a"
+spec = "0.5 vCPU / 1 GB"
+instances = 2
+ref = &CLOUD-INFRA-QUEUE#aws-order-queue.order_svc
+
+[node #worker_ecs] "Worker ECS Service"
+parent = app_sub
+kind = worker
+service = aws.ecs
+zone = "ap-northeast-1a"
+spec = "0.5 vCPU / 1 GB"
+instances = 1
+ref = &CLOUD-INFRA-QUEUE#aws-order-queue.shipping_worker
+
+[node #sqs_order] "Order SQS FIFO"
+kind = queue
+service = aws.sqs
+spec = "Standard Retention 4d"
+ref = &CLOUD-INFRA-QUEUE#aws-order-queue.billing_queue
+
+[node #sqs_dlq] "Order DLQ"
+kind = dlq
+service = generic.dlq
+spec = "Retention 14d"
+ref = &CLOUD-INFRA-QUEUE#aws-order-queue.billing_dlq
+
+[node #aurora_db] "Aurora PostgreSQL"
+parent = data_sub
+kind = database
+service = aws.aurora
+zone = "ap-northeast-1a"
+spec = "db.t4g.medium"
+instances = 1
+ref = &CLOUD-INFRA-QUEUE#aws-order-queue.order_db
+
+[node #redis_cache] "ElastiCache Redis"
+parent = data_sub
+kind = cache
+service = aws.elasticache
+zone = "ap-northeast-1a"
+spec = "cache.t4g.micro"
+instances = 1
+
+[connections]
+alb -> order_ecs : "HTTP" { port = "8080", transport = sync }
+order_ecs -> aurora_db : "PostgreSQL" { port = "5432", transport = sync }
+order_ecs -> redis_cache : "Redis TLS" { port = "6379", transport = sync }
+order_ecs -> sqs_order : "HTTPS / AWS SDK" { port = "443", transport = async }
+sqs_order -> worker_ecs : "Long Polling" { port = "443", transport = async }
+sqs_order -> sqs_dlq : "Redrive Policy" { transport = dlq }
+worker_ecs -> aurora_db : "PostgreSQL" { port = "5432", transport = sync }
+
+[env] "Production"
+
+[node #vpc] "AWS VPC (10.20.0.0/16)"
+service = aws.vpc
+zone = "ap-northeast-1 (3 AZ)"
+
+[node #pub_sub] "Public Subnets (Multi-AZ)"
+parent = vpc
+kind = network
+zone = "1a / 1c / 1d"
+
+[node #app_sub] "Private App Subnets (Multi-AZ)"
+parent = vpc
+kind = network
+zone = "1a / 1c / 1d"
+
+[node #data_sub] "Private Data Subnets (Multi-AZ)"
+parent = vpc
+kind = network
+zone = "1a / 1c / 1d"
+
+[node #cf_waf] "CloudFront + WAF"
+kind = gateway
+service = aws.waf
+spec = "Edge Managed Rules"
+
+[node #alb] "Application Load Balancer"
+parent = pub_sub
+kind = gateway
+service = aws.alb
+zone = "1a / 1c / 1d"
+spec = "Multi-AZ Cross-Zone"
+instances = 3
+
+[node #order_ecs] "Order ECS Service"
+parent = app_sub
+kind = compute
+service = aws.ecs
+zone = "1a / 1c / 1d"
+spec = "2 vCPU / 4 GB"
+instances = 6
+ref = &CLOUD-INFRA-QUEUE#aws-order-queue.order_svc
+
+[node #worker_ecs] "Worker ECS Service"
+parent = app_sub
+kind = worker
+service = aws.ecs
+zone = "1a / 1c / 1d"
+spec = "2 vCPU / 4 GB"
+instances = 4
+ref = &CLOUD-INFRA-QUEUE#aws-order-queue.shipping_worker
+
+[node #sqs_order] "Order SQS FIFO"
+kind = queue
+service = aws.sqs
+spec = "High-Throughput FIFO / KMS"
+ref = &CLOUD-INFRA-QUEUE#aws-order-queue.billing_queue
+
+[node #sqs_dlq] "Order DLQ"
+kind = dlq
+service = generic.dlq
+spec = "Retention 14d + PagerDuty"
+ref = &CLOUD-INFRA-QUEUE#aws-order-queue.billing_dlq
+
+[node #aurora_db] "Aurora PostgreSQL Cluster"
+parent = data_sub
+kind = database
+service = aws.aurora
+zone = "1a / 1c / 1d"
+spec = "db.r6g.xlarge (1W + 2R)"
+instances = 3
+ref = &CLOUD-INFRA-QUEUE#aws-order-queue.order_db
+
+[node #redis_cache] "ElastiCache Redis Replication"
+parent = data_sub
+kind = cache
+service = aws.elasticache
+zone = "1a / 1c"
+spec = "cache.r6g.large Multi-AZ"
+instances = 2
+
+[connections]
+cf_waf -> alb : "HTTPS" { port = "443", transport = sync }
+alb -> order_ecs : "HTTP" { port = "8080", transport = sync }
+order_ecs -> aurora_db : "PostgreSQL TLS" { port = "5432", transport = sync }
+order_ecs -> redis_cache : "Redis TLS" { port = "6379", transport = sync }
+order_ecs -> sqs_order : "HTTPS / AWS SDK" { port = "443", transport = async }
+sqs_order -> worker_ecs : "Long Polling" { port = "443", transport = async }
+sqs_order -> sqs_dlq : "Redrive Policy" { transport = dlq }
+worker_ecs -> aurora_db : "PostgreSQL TLS" { port = "5432", transport = sync }

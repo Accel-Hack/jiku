@@ -1,0 +1,133 @@
+[spec API-001] "経費申請の承認 API"
+version = 1
+description = "架空の経費精算システムの記入例。認証、パス、JSON Schema、応答例とエラーの対処を確認する。"
+
+[[api_operation #request]] "経費申請を承認する"
+method = POST
+path = "/expenses/{id}/approve"
+authentication = "ログイン済みの割当担当者。申請者本人による承認は不可。"
+
+[param "id"] { in = path, type = "string (UUID)", required = true, description = "承認対象の経費申請 UUID", example = "a0d43052-324c-4e93-b21a-71add2d932c8" }
+
+[request_body] "画面で最後に確認した版を指定する。パスの id は申請 UUID。"
+required = true
+content."application/json".schema = {
+  type = "object",
+  required = ["expected_version"],
+  properties = {
+    expected_version = {
+      type = "integer",
+      minimum = 1,
+    },
+  },
+}
+content."application/json".example = {
+  expected_version = 3,
+}
+
+[response "200"] "承認を確定"
+content."application/json".schema = {
+  type = "object",
+  required = ["id", "status", "version", "approval"],
+  properties = {
+    id = {
+      type = "string",
+      format = "uuid",
+    },
+    status = {
+      type = "string",
+      enum = ["approved"],
+    },
+    version = {
+      type = "integer",
+    },
+    approval = {
+      type = "object",
+      required = ["at", "by"],
+      properties = {
+        at = {
+          type = "string",
+          format = "date-time",
+        },
+        by = {
+          type = "string",
+          format = "uuid",
+        },
+      },
+    },
+  },
+}
+content."application/json".example = {
+  id = "a0d43052-324c-4e93-b21a-71add2d932c8",
+  status = "approved",
+  version = 4,
+  approval = {
+    at = "2026-04-08T01:00:00Z",
+    by = "9e206803-0193-4bc2-8f76-fb97dc892a4d",
+  },
+}
+
+[response "403"] "承認権限なし"
+error_ref = &ERR-001#EXP_FORBIDDEN
+content."application/json".schema = {
+  type = "object",
+  properties = {
+    code = {
+      type = "string",
+    },
+  },
+}
+content."application/json".example = {
+  code = "EXP_FORBIDDEN",
+}
+
+[response "409"] "版または状態が不一致"
+error_ref = &ERR-001#EXP_CONFLICT
+content."application/json".schema = {
+  type = "object",
+  properties = {
+    code = {
+      type = "string",
+    },
+  },
+}
+content."application/json".example = {
+  code = "EXP_CONFLICT",
+}
+
+[[code_tabs #examples]] "呼び出し例"
+
+[tab] "curl"
+language = bash
+caption = "ログイン済みの割当担当者のセッションで送信する"
+code = """bash
+curl -X POST https://api.example.test/expenses/a0d43052-324c-4e93-b21a-71add2d932c8/approve \
+  -H 'Content-Type: application/json' \
+  -d '{"expected_version": 3}'
+
+"""
+
+[tab] "TypeScript"
+language = ts
+caption = "409 が返った場合は最新の申請を再取得して確認する"
+code = """ts
+const response = await fetch(
+  "/expenses/a0d43052-324c-4e93-b21a-71add2d932c8/approve",
+  {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ expected_version: 3 }),
+  },
+);
+
+"""
+
+[[links #related]] "関連する仕様"
+
+[link] "条件付き更新の対象カラム" { href = &DB-001#approval-write }
+[link] "権限判定" { href = &RULE-001#approval }
+[link] "呼び出し元の画面" { href = &UI-001#actions }
+
+[[links #catalog]] "仕様書カタログ"
+
+[link] "12種類の仕様書一覧" { href = &CATALOG }

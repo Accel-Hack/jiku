@@ -1,0 +1,44 @@
+[spec DB-001] "経費申請と通知キューのデータ定義"
+version = 1
+description = "架空の経費精算システムの記入例。外部キーから ER 図を生成し、同じ定義でカラム・主キー・索引を確認する。"
+
+[[data_model #model]] "経費申請と通知キュー"
+mode = physical
+
+[table #expense]
+pk = [id]
+col id : UUID! "申請ID"
+col status : enum! "draft / submitted / approved / returned"
+col version : integer! "初期値1。状態や内容の変更ごとに1加算"
+col applicant_id : UUID! "申請者"
+col approver_id : UUID! "割り当てられた承認担当者。申請者本人は割当不可"
+col amount_yen : integer! "正の整数・円"
+col reason : text! "申請理由"
+col return_reason : text? "担当者が差し戻すときに理由を記録し、申請者が確認する。再提出時に NULL に戻す"
+col submitted_at : timestamp? "直近の提出日時（UTC）"
+col approved_by : UUID? "実際の承認者"
+col approved_at : timestamp? "承認日時（UTC）"
+index expense_waiting (status, submitted_at)
+
+[table #reminder]
+pk = [expense_id, reminder_date]
+col expense_id : UUID! "通知する申請"
+col reminder_date : date! "Asia/Tokyo の業務日"
+col event_id : UUID! "再配送でも同じイベントID"
+col delivery_state : enum! "pending / sent / skipped / failed"
+index reminder_event (event_id) { unique = true }
+fk (expense_id) -> expense(id)
+
+[[markdown #approval-write]] "承認時の更新範囲"
+body = """markdown
+現在の権限、status、version が一致した場合だけ、status・version・approved_by・approved_at をひとつの更新で確定する。競合時は更新しない。
+"""
+
+[[links #related]] "関連する仕様"
+
+[link] "承認 API の応答" { href = &API-001#request }
+[link] "複合主キーを使う再実行" { href = &JOB-001#retry }
+
+[[links #catalog]] "仕様書カタログ"
+
+[link] "12種類の仕様書一覧" { href = &CATALOG }

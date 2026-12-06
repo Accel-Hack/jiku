@@ -1,0 +1,150 @@
+[spec INV-001] "メンバー招待の仕様"
+version = 1
+description = "招待リンクを開いた人が参加できる条件と、そのとき画面に表示する内容を確認します。"
+
+[[markdown #invite-guide]] "招待を開いたとき"
+display.menu_group = "招待のルール"
+body = """markdown
+招待を受けた[閲覧者](#term:invite-terms:viewer)は、宛先と同じメールアドレスでログインして参加します。
+[参加の判定表](spec://INV-001#invite-decisions)で、有効期限と宛先ごとの結果を確認できます。
+
+"""
+
+[[decision_table #invite-decisions]] "参加の判定表"
+display.menu_group = "招待のルール"
+| "有効期限" | "ログイン中の宛先" => |
+| --- | --- => --- |
+| "期限内" | "一致" => "参加を許可" |
+| "期限内" | "不一致" => "アカウントの切り替えを案内" |
+| "期限切れ" | "任意" => "再発行を案内" |
+
+[[state_transitions #invite-states]] "招待の状態遷移"
+display.menu_group = "招待のルール"
+mode = single
+initial = "招待中"
+terminal = ["参加済み", "期限切れ"]
+"招待中" -> "参加済み" : "宛先本人が承諾"
+"招待中" -> "期限切れ" : "有効期限を経過"
+
+[[disclosure #invite-note]] "メールアドレスの確認"
+display.menu_group = "操作と用語"
+
+[item] "宛先が違うときの案内を開く" { open = false }
+body = "招待先のメールアドレスでログインし直してください。"
+
+[[disclosure #invite-faq]] "招待に関する質問"
+display.menu_group = "操作と用語"
+
+[item] "期限が切れたらどうする？"
+body = "管理者に招待の再発行を依頼します。"
+
+[item] "参加後に何ができる？"
+body = "付与されたロールによって異なります。[閲覧者](#term:invite-terms:viewer)はプロジェクトの仕様書を読めます。"
+
+[[glossary_items #invite-terms]] "招待で使う用語"
+display.menu_group = "操作と用語"
+
+[term #viewer] "閲覧者"
+definition = "プロジェクトの仕様書を読む権限を持つメンバー。"
+aliases = ["Viewer"]
+
+[[diagram #schedule]] "リリース計画（ガントチャート）"
+display.menu_group = "設計と受け入れ"
+description = "設計、実装、受け入れ確認を順に進める。"
+source = """mermaid
+gantt
+  dateFormat YYYY-MM-DD
+  axisFormat %m/%d
+  tickInterval 1day
+  todayMarker off
+  section メンバー招待
+  仕様設計       :design, 2026-12-01, 2d
+  画面とAPIの実装 :build, after design, 3d
+  受け入れ確認    :verify, after build, 2d
+
+"""
+
+[[html #invite-screen]] "招待画面のモック"
+display.menu_group = "設計と受け入れ"
+description = "閲覧者を招待する入力例。"
+source = """html
+<style>
+  body { margin:16px; color:#183e35; font:15px/1.5 system-ui }
+  label { display:grid; grid-template-columns:7em minmax(0,1fr); align-items:center; gap:6px; margin-bottom:8px; font-weight:600 }
+  input,select,button { font:inherit; border-radius:5px; padding:7px 10px }
+  input,select { border:1px solid #8ca79b; width:100%; box-sizing:border-box; min-width:0 }
+  button { margin-top:12px; border:0; color:white; background:#18563f }
+</style>
+<label>招待先メールアドレス<input type="email" value="reader@example.test"></label>
+<label>参加時のロール<select><option value="viewer" selected>閲覧者</option><option value="editor">編集者</option></select></label>
+<button type="button">招待リンクを発行</button>
+
+"""
+
+[[diagram #invite-flow]] "招待の判定フロー"
+display.menu_group = "設計と受け入れ"
+source = """mermaid
+flowchart TD
+  A[招待を開く] --> B{有効期限内か}
+  B -->|はい| C[参加を確認]
+  B -->|いいえ| D[再発行を依頼]
+
+"""
+
+[[diagram #invite-sequence]] "参加時のシーケンス図"
+display.menu_group = "設計と受け入れ"
+source = """mermaid
+sequenceDiagram
+  actor U as 利用者
+  participant W as Web画面
+  participant A as API
+  U->>W: 参加する
+  W->>A: 招待を承諾
+  A-->>W: プロジェクトID
+  W-->>U: プロジェクト詳細を表示
+
+"""
+
+[[diagram #invite-entities]] "プロジェクトと招待の ER 図"
+display.menu_group = "設計と受け入れ"
+source = """mermaid
+erDiagram
+  PROJECT ||--o{ INVITATION : issues
+  PROJECT {
+    string id PK
+    string name
+  }
+  INVITATION {
+    string id PK
+    string project_id FK
+    string email
+  }
+
+"""
+
+[[field_definitions #invite-fields]] "招待フォームの項目"
+display.menu_group = "設計と受け入れ"
+
+[field] "メールアドレス"
+type = "email"
+required = true
+constraint = "メール形式、254文字以内"
+error = "メールアドレスを確認してください"
+
+[field] "参加時のロール"
+type = "enum"
+required = true
+constraint = "閲覧者または編集者"
+
+[[acceptance_criteria #invite-criteria]] "受け入れ条件"
+display.menu_group = "設計と受け入れ"
+
+[scenario] "宛先本人が参加できる"
+given = "有効な招待があり、宛先のアカウントでログイン済み"
+when = "「参加する」を押す"
+then = "プロジェクト詳細に自分のロールが表示される"
+
+[scenario] "期限切れの招待"
+given = "招待の有効期限を過ぎている"
+when = "招待リンクを開く"
+then = "参加できない理由が表示される"

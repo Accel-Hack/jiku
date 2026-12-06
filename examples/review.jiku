@@ -1,0 +1,70 @@
+[spec REV-001] "仕様レビューの進め方"
+version = 1
+description = "下書きの共有から承認まで。誰が、どの時点で、何を確かめるかをまとめます。"
+
+[[markdown #overview]] "レビューを始める"
+body = """markdown
+Editor が仕様を **Draft** として共有したら、レビュアーは各セクションに指摘を残します。レビューの対象はページ内の不変 ID で指定します。
+
+1. 対象セクションを開き、想定する動作を読む。
+2. 受け入れ条件と異なる箇所にコメントする。
+3. 修正後の本文を確認し、Admin が承認する。
+
+"""
+
+[[table #permissions]] "担当者と操作"
+caption = "所属プロジェクト内での権限"
+| "担当者" | "レビューで行うこと" | "承認" |
+| --- | --- | --- |
+| "Viewer" | "閲覧とコメント投稿" | "不可" |
+| "Editor" | "下書きの作成と修正" | "不可" |
+| "Admin" | "修正内容の確認と承認" | "可" |
+
+[[callout #warning]] "警告が出たとき"
+tone = warning
+body = "WARN の理由を確認してください。内容を確認した Admin だけが警告を上書きできます。"
+
+[[diagram #process]] "指摘が解決するまで"
+description = "レビューコメントを起点とする修正の流れ"
+source = """mermaid
+flowchart LR
+  A[指摘を投稿] --> B[本文を修正]
+  B --> C[再検査]
+  C --> D[指摘を解決]
+
+"""
+
+[[open_questions #questions]] "未決事項"
+
+[question] "承認後に本文を更新した場合の通知先は誰か。"
+status = open
+owner = "プロダクト担当"
+
+[question] "警告の確認はどのロールが担当するか。"
+status = resolved
+owner = "開発担当"
+
+[[glossary_items #words]] "共通の用語"
+
+[term] "Draft"
+definition = "保存済みで、管理者の承認を待っている仕様。"
+aliases = ["下書き"]
+avoid = ["仮承認"]
+
+[[image #sample]] "指摘の表示例"
+asset = &asset:review-comment.png
+alt = "レビュー担当者が「承認できるロールを明記してください」と指摘したコメント"
+caption = "セクションの不変 ID に結びつけたレビューコメントの例"
+
+[[html #mock]] "承認欄のモック"
+description = "管理者が承認前に確認する項目"
+source = """html
+<style>body{margin:22px;color:#153c39;font:15px system-ui}fieldset{border:1px solid #9bb6ae;border-radius:8px;padding:16px}label{display:block;margin:8px}</style>
+<fieldset><legend>承認前の確認</legend><label><input type="checkbox"> 指摘がすべて解決している</label><label><input type="checkbox"> 本文と権限表が一致している</label></fieldset>
+
+"""
+
+[[links #related]] "関連資料"
+
+[link] "担当者と操作" { href = &REV-001#permissions, description = "この仕様の権限表" }
+[link] "Mermaid の図記法" { href = "https://mermaid.js.org/intro/", description = "図を更新するときのリファレンス" }

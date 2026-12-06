@@ -1,0 +1,33 @@
+[spec INV-FLOW] "メンバー招待の画面遷移"
+version = 1
+description = "画面を選ぶと前後の画面と条件を確認できます。プレビューの「参加する」から参加完了までたどれます。"
+
+[[screen_flow #invite-map]] "招待リンクから参加まで"
+initial = confirm
+
+[screen #invite] "招待リンク受付"
+preview.heading = "招待を確認しています"
+preview.body = "有効期限とログイン中のメールアドレスを確認します。"
+
+[screen #confirm] "参加確認"
+preview.heading = "プロジェクトへの招待"
+preview.body = "閲覧者としてプロジェクトに参加します。"
+
+[screen #account] "アカウント切り替え"
+preview.heading = "アカウントを確認してください"
+preview.body = "招待先のメールアドレスでログインし直してください。"
+
+[screen #expired] "期限切れの案内"
+preview.heading = "この招待は期限切れです"
+preview.body = "管理者に招待リンクの再発行を依頼してください。"
+
+[screen #joined] "参加完了"
+preview.heading = "プロジェクトに参加しました"
+preview.body = "プロジェクトの仕様書を閲覧できます。"
+
+[transitions]
+invite -> confirm : "期限内・宛先が一致"
+invite -> account : "期限内・宛先が不一致"
+invite -> expired : "期限切れ"
+account -> confirm : "宛先本人で再ログイン・期限内" { action = "宛先のアカウントでログイン" }
+confirm -> joined : "「参加する」を押す" { action = "参加する" }

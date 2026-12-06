@@ -1,0 +1,118 @@
+[spec PAT-001] "横断コンポーネント見本"
+version = 1
+description = "権限マトリクス、設計判断記録、設定定義、確認リスト、対比、切替コードの6種類を1ページで確認します。"
+
+[[permission_matrix #rbac]] "ロール別の操作権限"
+display.menu_group = "権限と判断"
+
+[role #viewer] "閲覧者" { description = "仕様書の閲覧とコメント投稿を担当" }
+[role #editor] "編集者" { description = "ブランチの作成と変更コミットを担当" }
+[role #admin] "管理者" { description = "仕様承認とメンバー管理を担当" }
+
+[action] "公開済みの仕様書を閲覧する"
+resource = "仕様書"
+perm viewer = allow
+perm editor = allow
+perm admin = allow
+
+[action] "ブランチに案を保存する"
+resource = "仕様書"
+perm viewer = deny
+perm editor = allow
+perm admin = allow
+
+[action] "レビュー待ちの仕様書を承認・公開する"
+resource = "仕様書"
+perm viewer = deny
+perm editor = deny
+perm admin = conditional
+condition = "対象プロジェクトのワークスペース管理者かつ表示中の版が最新であること"
+ref = &PAT-001#adr-approval
+
+[[decision_record #adr-approval]] "ブランチ単位の一括承認を採用する"
+display.menu_group = "権限と判断"
+status = accepted
+date = "2026-04-01"
+context = "複数ページにまたがる仕様変更をページ単位で個別に公開すると、ページ間の spec:// 参照が一時的に不整合になる。"
+decision = "ブランチに複数ページの案をまとめ、承認時に参照整合性を検証したうえで一括公開する。"
+consequences = ["承認時に全変更ページの参照チェックを1トランザクションで検証する", "公開衝突時は最新版の再確認が必要になる"]
+
+[alternative] "ページ単位の即時公開"
+pros = "実装が単純で1ページ修正の手数が少ない"
+cons = "参照先ブロックの追加・削除を同時に整合させられない"
+reason = "仕様間リンクの破綻を防ぐ要件を満たせないため見送り"
+
+[[config_definitions #runtime-config]] "実行時の環境変数と機能フラグ"
+display.menu_group = "設定と確認"
+
+[config "BETTER_AUTH_SECRET"]
+kind = env
+type = "string"
+required = true
+secret = true
+restart_required = true
+description = "セッション署名に使う秘密鍵"
+impact = "ローテーションすると既存セッションが無効になる"
+
+[config "AUDIT_LOG_RETENTION_DAYS"]
+kind = setting
+type = "integer"
+required = false
+default = "90"
+description = "監査ログの保持日数"
+impact = "次回の定期クリーンアップバッチから反映"
+
+[config "ENABLE_STRICT_REF_CHECK"]
+kind = flag
+type = "boolean"
+required = false
+default = "true"
+description = "承認時の参照整合性チェックを有効にする"
+
+[[checklist #release-check]] "公開前の確認リスト"
+display.menu_group = "設定と確認"
+
+[item #verify-rbac] "権限マトリクスと API の認可条件が一致している" { category = "認可", required = true, evidence = "権限テストの実行結果", ref = &PAT-001#rbac }
+[item #verify-secrets] "secret 指定の環境変数に既定値が埋め込まれていない" { category = "セキュリティ", required = true, evidence = "設定定義とデプロイ設定の照合", ref = &PAT-001#runtime-config }
+[item #verify-notes] "変更前後の移行案内を確認した" { category = "ドキュメント", required = false, ref = &PAT-001#migration-diff }
+
+[[compare #migration-diff]] "競合検知の方式比較（変更前と変更後）"
+display.menu_group = "比較とコード"
+mode = before_after
+
+[left] "変更前（後勝ち上書き）"
+body = """markdown
+表示中の版番号を送らずに保存していたため、他の担当者の更新を上書きする恐れがあった。
+
+"""
+
+[right] "変更後（版番号を照合）"
+body = """markdown
+`expected_version` が一致しない場合は保存を拒否する。[設計判断](spec://PAT-001#adr-approval)と[呼び出し例](spec://PAT-001#api-examples)を参照。
+
+"""
+
+[[code_tabs #api-examples]] "承認 API の呼び出し例"
+display.menu_group = "比較とコード"
+
+[tab] "curl"
+language = bash
+caption = "認証済みセッション Cookie を付与して実行する"
+code = """bash
+curl -X POST https://api.example.test/expenses/a0d43052/approve \
+  -H 'Content-Type: application/json' \
+  -d '{"expected_version": 3}'
+
+"""
+
+[tab] "TypeScript"
+language = ts
+caption = "409 応答時は最新の申請を取得して再確認する"
+code = """ts
+const res = await fetch("/expenses/a0d43052/approve", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ expected_version: 3 }),
+});
+
+"""

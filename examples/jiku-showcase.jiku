@@ -1,0 +1,243 @@
+// Jiku (.jiku) ショーケース：基本ブロックから遷移図・ER図・ジョブフロー図・CRUD表まで
+[spec JIKU-SHOWCASE] "受注・決済ドメイン仕様書（Jiku 見本）"
+version = 1
+type = spec
+doc_status = active
+description = "基本の散文・表に加え、多軸状態遷移図・画面遷移図・物理/論理 ER 図・ジョブフロー図・CRUD 表を Jiku (.jiku) で記述した実例です。"
+
+[[markdown #overview]] "この仕様書の構成"
+display.menu_group = "概要"
+body = """markdown
+このページは **Jiku（`.jiku`）** で記述された仕様書の見本です。
+すべてのブロックとエンティティが不変 ID を持ち、インデント 0 のフラット構造で記述されているため、Git 差分（`git diff`）や PR レビューで変更箇所を最小行で追跡できます。
+
+- [注文と決済の多軸状態遷移](spec://JIKU-SHOWCASE#order_states)
+- [購入画面遷移](spec://JIKU-SHOWCASE#checkout_flow)
+- [基幹物理 ER 図](spec://JIKU-SHOWCASE#physical_er) / [論理 ER 図](spec://JIKU-SHOWCASE#logical_er)
+- [夜間集計ジョブフロー](spec://JIKU-SHOWCASE#nightly_jobs)
+- [機能 × データ CRUD 表](spec://JIKU-SHOWCASE#order_crud)
+"""
+
+[[table #roles_summary]] "登場するロールと責務"
+display.menu_group = "概要"
+caption = "各ロールの担当範囲"
+| "ロール" | "主な操作" | "承認権限" |
+| --- | --- | --- |
+| "購入者" | "カート操作・注文確定・キャンセル申請" | "不可" |
+| "運用担当" | "夜間バッチ監視・DLQ 再処理" | "不可" |
+| "管理者" | "返金承認・仕様変更の正式版承認" | "可" |
+
+[[state_transitions #order_states]] "注文と決済の多軸状態遷移"
+display.menu_group = "遷移図"
+display.view = simulator
+mode = multi
+
+[flag #fraud_checked] "不正検知済み"
+default = false
+set_when = "与信スコア審査を通過したとき"
+clear_when = "注文内容が変更されたとき"
+
+[axis #order] "注文ステータス"
+initial = draft
+terminal = [completed, cancelled]
+state draft "カートから作成された下書き注文"
+state confirmed "決済与信および在庫引当が完了した注文"
+state completed "配送および売上確定が完了した注文"
+state cancelled "キャンセル済みの注文"
+* -> draft : "注文作成" { guard = "カートに1件以上の商品がある" }
+draft -> confirmed : "注文確定" { guard = "在庫引当に成功", requires.flags.fraud_checked = true }
+confirmed -> completed : "配送完了" { requires.axes.payment = [captured] }
+confirmed -> cancelled : "キャンセル" { guard = "出荷指示前である" }
+
+[axis #payment] "決済ステータス"
+initial = unauthorized
+terminal = [refunded, voided]
+state unauthorized "与信未取得"
+state authorized "与信枠を確保済み"
+state captured "売上確定済み"
+state refunded "返金完了"
+state voided "与信取消済み"
+unauthorized -> authorized : "与信確保"
+authorized -> captured : "売上確定" { requires.axes.order = [confirmed] }
+authorized -> voided : "与信取消" { requires.axes.order = [cancelled] }
+captured -> refunded : "返金処理"
+
+[[screen_flow #checkout_flow]] "購入画面遷移"
+display.menu_group = "遷移図"
+display.view = interactive
+initial = cart
+
+[group #shop] "購入フロー" { description = "カート確認から注文完了まで" }
+[group #recovery] "エラー・復帰" { description = "タイムアウトや在庫不足時の案内" }
+
+[screen #cart] "カート確認"
+group = shop
+kind = page
+path = "/cart"
+preview.heading = "ショッピングカート"
+preview.body = "選択した商品の数量と合計金額を確認し、購入手続きへ進みます。"
+
+[screen #confirm] "注文内容の最終確認"
+group = shop
+kind = page
+path = "/checkout/confirm"
+preview.heading = "ご注文の確認"
+preview.body = "配送先と決済手段を確認し、「注文を確定する」を押します。"
+
+[screen #done] "注文完了"
+group = shop
+scope = shared
+kind = page
+path = "/checkout/complete"
+preview.heading = "ご注文を受け付けました"
+preview.body = "注文番号と配送予定日を表示します。"
+
+[screen #timeout] "セッション期限切れ"
+group = recovery
+kind = dialog
+preview.heading = "手続きの有効期限が切れました"
+preview.body = "カート画面へ戻り、再度手続きを行ってください。"
+
+[transitions]
+cart -> confirm : "購入手続きへ進む" { action = "レジへ進む", trigger = ui }
+confirm -> done : "在庫引当・与信成功" { action = "注文を確定する", trigger = ui }
+confirm -> timeout : "確認画面のまま 15 分経過" { trigger = timer, tone = error }
+timeout -> cart : "カートへ戻る" { action = "カートへ戻る", trigger = ui, tone = secondary }
+
+[journeys]
+journey #happy_checkout "正常購入ルート" : cart -> confirm -> done
+journey #timeout_retry "タイムアウト復帰ルート" : cart -> confirm -> timeout -> cart
+
+[[data_model #physical_er]] "基幹物理 ER 図"
+display.menu_group = "ER図"
+display.view = diagram
+mode = physical
+
+[group #core] "共通マスタ" { description = "テナント・会員の基盤テーブル" }
+[group #order] "受注・決済" { description = "注文と決済トランザクション" }
+
+[table #tenants] { group = core, scope = shared }
+description = "契約テナントマスタ"
+pk = [id]
+col id : uuid! "テナント ID"
+col code : varchar(64)! "テナント識別コード"
+col created_at : timestamptz! { default = "CURRENT_TIMESTAMP" } "作成日時"
+index idx_tenants_code (code) { unique = true }
+
+[table #orders] { group = order }
+description = "受注ヘッダ"
+pk = [tenant_id, id]
+col tenant_id : uuid! "テナント ID"
+col id : uuid! "注文 ID"
+col status : varchar(32)! { default = "'draft'", enum = ["draft", "confirmed", "completed", "cancelled"] } "注文ステータス"
+col total_amount : numeric(12, 2)! { check = "total_amount >= 0" } "合計金額"
+col confirmed_at : timestamptz? "確定日時"
+col created_at : timestamptz! { default = "CURRENT_TIMESTAMP" } "作成日時"
+index idx_orders_status (tenant_id, status) { where = "confirmed_at IS NOT NULL" }
+fk (tenant_id) -> tenants(id) { on_delete = RESTRICT, on_update = CASCADE }
+
+[table #payments] { group = order }
+description = "決済トランザクション"
+pk = [tenant_id, id]
+col tenant_id : uuid! "テナント ID"
+col id : uuid! "決済 ID"
+col order_id : uuid! "対象注文 ID"
+col status : varchar(32)! { enum = ["unauthorized", "authorized", "captured", "refunded", "voided"] } "決済ステータス"
+col amount : numeric(12, 2)! { check = "amount > 0" } "決済金額"
+col updated_at : timestamptz! { default = "CURRENT_TIMESTAMP" } "更新日時"
+fk (tenant_id, order_id) -> orders(tenant_id, id) { on_delete = RESTRICT, on_update = CASCADE }
+
+[[data_model #logical_er]] "業務エンティティ論理 ER 図"
+display.menu_group = "ER図"
+mode = logical
+
+[entity #tenant] "テナント" { ref = &JIKU-SHOWCASE#physical_er.tenants }
+[entity #order] "注文" { ref = &JIKU-SHOWCASE#physical_er.orders }
+[entity #payment] "決済" { ref = &JIKU-SHOWCASE#physical_er.payments }
+
+[relations]
+tenant (1) -- (0..*) order : "受注を管理する"
+order (1) -- (1..*) payment : "決済トランザクションを持つ"
+
+[[job_flow #nightly_jobs]] "夜間売上集計・異常系 DLQ ジョブフロー"
+display.menu_group = "ジョブフロー・CRUD"
+display.view = timeline
+
+[group #collect] "01. 抽出・突合フェーズ" { schedule = "毎日 01:00–01:45" }
+[group #report] "02. 集計・配信フェーズ" { schedule = "毎日 01:45–02:30" }
+[group #dlq] "03. 異常系・DLQ 監視" { schedule = "異常時起動" }
+
+[job #extract_orders] "確定注文データ抽出"
+group = collect
+kind = batch
+service = aws.ecs
+timezone = "Asia/Tokyo"
+start_time = "01:00"
+duration_min = 20
+cron = "0 1 * * *"
+sla = "01:30"
+idempotency = "業務日とテナント ID をキーに日次ファイルを上書き生成する"
+
+[step #extract_orders.dump] "対象日の確定注文を抽出"
+inputs = "orders テーブル"
+outputs = "S3 日次受注ファイル"
+commit_unit = "テナント単位"
+restart_key = "業務日・テナントID"
+exit_codes = ["0 成功", "8 抽出エラー"]
+
+[job #extract_payments] "売上確定明細抽出"
+group = collect
+kind = batch
+service = aws.ecs
+start_time = "01:05"
+duration_min = 20
+cron = "5 1 * * *"
+sla = "01:35"
+
+[job #reconcile_sales] "受注・決済金額突合"
+group = report
+kind = batch
+service = aws.stepfunctions
+start_time = "01:40"
+duration_min = 25
+sla = "02:15"
+
+[job #dispatch_digest] "日次売上サマリー配信"
+group = report
+kind = batch
+service = aws.lambda
+start_time = "02:10"
+duration_min = 15
+sla = "02:30"
+
+[job #sales_dlq] "夜間バッチ失敗 DLQ"
+group = dlq
+kind = dlq
+service = generic.dlq
+schedule = "常時監視"
+
+[triggers]
+extract_orders & extract_payments -> reconcile_sales
+reconcile_sales -> dispatch_digest
+extract_orders:failure | extract_payments:failure | reconcile_sales:failure -> sales_dlq
+
+[[crud_matrix #order_crud]] "機能とデータの CRUD 表"
+display.menu_group = "ジョブフロー・CRUD"
+
+[resource #tenants] "テナント" { ref = &JIKU-SHOWCASE#physical_er.tenants }
+[resource #orders] "受注ヘッダ" { ref = &JIKU-SHOWCASE#physical_er.orders }
+[resource #payments] "決済トランザクション" { ref = &JIKU-SHOWCASE#physical_er.payments }
+
+[function #create_order] "注文作成・確定" { ref = &JIKU-SHOWCASE#checkout_flow }
+crud tenants : R
+crud orders : CRU
+crud payments : C
+
+[function #capture_payment] "売上確定・返金" { ref = &JIKU-SHOWCASE#order_states }
+crud orders : RU
+crud payments : RU
+
+[function #nightly_reconcile] "夜間売上突合バッチ" { ref = &JIKU-SHOWCASE#nightly_jobs }
+crud tenants : R
+crud orders : R
+crud payments : R

@@ -1,0 +1,48 @@
+[spec WF-001] "経費申請から承認まで"
+version = 1
+description = "架空の経費精算システムの記入例。担当者と状態の引き継ぎを確認する。"
+
+[[diagram #workflow]] "担当者間の引き継ぎ"
+source = """mermaid
+flowchart LR
+ subgraph 申請者
+ A[下書きを作成] --> B[申請する]
+ D[内容を修正] --> B
+ end
+ subgraph 承認担当者
+ C{内容を確認}
+ E[承認する]
+ end
+ B --> C
+ C -->|不備あり・理由を記録| D
+ C -->|適切| E
+"""
+
+[[disclosure #handoffs]] "担当者別の作業と引き渡し"
+
+[item] "申請者"
+body = "下書きを作成し、金額と理由を入力して提出する。差し戻された場合は理由を確認し、修正して再提出する。"
+
+[item] "承認担当者"
+body = "割り当てられた申請を確認し、承認または理由を付けて差し戻す。担当者の条件は[承認権限](spec://RULE-001#approval)を参照。"
+
+[item] "運用担当者"
+body = "通知登録の失敗時に[復旧手順](spec://OPS-001#replay)を実行する。承認の判断には関与しない。"
+
+[[state_transitions #states]] "業務上の状態"
+mode = single
+initial = "下書き"
+terminal = ["承認済み"]
+"下書き" -> "申請中" : "申請者が提出"
+"申請中" -> "承認済み" : "担当者が承認" { guard = "割当担当者かつ本人以外", ref = &RULE-001#approval }
+"申請中" -> "差し戻し" : "担当者が理由を付けて差し戻す"
+"差し戻し" -> "申請中" : "申請者が修正して再提出"
+
+[[links #related]] "関連する仕様"
+
+[link] "担当者が承認する手順" { href = &UC-001#steps }
+[link] "申請中の案件をリマインドする条件" { href = &JOB-001#execution }
+
+[[links #catalog]] "仕様書カタログ"
+
+[link] "12種類の仕様書一覧" { href = &CATALOG }

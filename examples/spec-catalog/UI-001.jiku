@@ -1,0 +1,58 @@
+[spec UI-001] "経費申請の承認詳細画面"
+version = 1
+description = "架空の経費精算システムの記入例。表示項目と権限・状態ごとの操作を確認する。"
+
+[[screen_flow #preview]] "承認操作の画面プレビュー"
+initial = detail
+
+[screen #detail] "申請詳細"
+preview.heading = "交通費　2,400 円"
+preview.body = "訪問先への往復交通費。対象の申請を確認して承認します。"
+
+[screen #done] "承認完了"
+preview.heading = "承認しました"
+preview.body = "承認者と承認日時が記録されました。"
+
+[screen #stale] "再確認"
+preview.heading = "申請が更新されています"
+preview.body = "最新の内容を読み直してください。"
+
+[transitions]
+detail -> done : "権限・状態・版が一致" { action = "承認する" }
+detail -> stale : "表示後に版が変わった" { action = "競合時の表示を見る" }
+stale -> detail : "最新の申請を取得" { action = "再読込" }
+
+[[field_definitions #fields]] "表示項目"
+
+[field] "申請金額"
+type = "整数・円"
+required = true
+constraint = "読み取り専用、3桁区切り"
+ref = &DB-001#model
+
+[field] "申請理由"
+type = "文字列"
+required = true
+constraint = "読み取り専用、改行を保持"
+ref = &DB-001#model
+
+[[decision_table #actions]] "「承認する」の表示条件"
+| "閲覧者" | "申請状態" => |
+| --- | --- => --- |
+| "割当担当者" | "申請中" => "ボタンを表示し、承認できる" |
+| "割当担当者" | "承認済み" => "承認者と承認日時を表示" |
+| "申請者本人" | "申請中" => "申請状況を表示。承認操作は提供しない" |
+
+[[callout #failure]] "表示後に申請が変更されたとき"
+tone = info
+body = "申請内容は再取得できる。変更後の金額・理由を読み直してから、改めて承認する。"
+
+[[links #related]] "関連する仕様"
+
+[link] "承認ボタンが呼ぶ API" { href = &API-001#request }
+[link] "エラーの表示文言" { href = &ERR-001#EXP_CONFLICT }
+[link] "表示・実行に使う権限ルール" { href = &RULE-001#approval }
+
+[[links #catalog]] "仕様書カタログ"
+
+[link] "12種類の仕様書一覧" { href = &CATALOG }

@@ -1,0 +1,470 @@
+[spec NIGHTLY-BATCH-56] "夜間基幹バッチ・非同期キュー統合ジョブフロー（6 フェーズ・56 ジョブ）"
+version = 1
+description = "6 フェーズ・56 ジョブ（バッチ・SQS キュー・ワーカー・イベント・DLQ）の依存関係と夜間実行スケジュール（00:00〜04:30 SLA）を収めた大規模 job_flow サンプルです。フェーズマップ・ジョブスケジュール（タイムライン）・フェーズ別 DAG・紙芝居・障害シミュレーターを切り替えられます。"
+
+[[callout #guide]] "56 ジョブの見方ガイド"
+tone = info
+body = """markdown
+1. **フェーズマップ（既定表示）**: 6 フェーズ間のジョブ連携本数と異常系（DLQ）経路を俯瞰します。カードをクリックするとフェーズ別依存フローへズームインします。
+2. **スケジュール（タイムライン）**: `start_time` / `duration_min` / `cron` / `sla` から生成された夜間ガントチャートで、並列ピーク帯や 04:30 SLA 期限との余裕度を確認できます（稼働ウィンドウ ⇔ 24 時間切替対応）。
+3. **障害シミュレーター**: 上部の「障害シミュレーター」を ON にして任意ジョブを「失敗」に切り替えると、後続スキップや DLQ 発火がフェーズマップ・タイムライン・依存フロー・紙芝居へリアルタイム波及します。
+"""
+
+[[job_flow #nightly-pipeline]] "夜間バッチ・キュー処理パイプライン（56 ジョブ）"
+display.view = overview
+
+[group #ingest] "01. 外部取込・ステージング" { description = "POS・EC・決済・倉庫データの日次取込とスキーマ検証", schedule = "毎日 00:00–00:55" }
+[group #validate] "02. クレンジング・突合" { description = "重複排除・マスタ照合・異常レコード隔離", schedule = "毎日 00:50–01:40" }
+[group #aggregate] "03. 売上・在庫・KPI 集計" { description = "DWH 集計マート更新と機械学習特徴量生成", schedule = "毎日 01:30–02:45" }
+[group #billing] "04. 請求・精算・会計連動" { description = "請求書確定・決済キャプチャ・会計仕訳出力", schedule = "毎日 02:30–03:35" }
+[group #notify] "05. 配信・通知・外部連携" { description = "請求書メール・BI 更新・取引先 SFTP 連携", schedule = "毎日 03:15–04:15" }
+[group #dlq_ops] "06. 非同期キュー・DLQ リトライ" { description = "SQS / Pub/Sub バッファと失敗時 DLQ 復旧パイプライン", schedule = "常時稼働 / 異常時起動" }
+
+[job #ing_pos_sftp] "POS 売上ファイル取得"
+group = ingest
+kind = batch
+service = aws.s3
+start_time = "00:00"
+duration_min = 18
+cron = "0 0 * * *"
+sla = "00:25"
+
+[job #ing_ec_cdc] "EC 受注 CDC スナップショット"
+group = ingest
+kind = batch
+service = aws.aurora
+start_time = "00:00"
+duration_min = 22
+cron = "0 0 * * *"
+
+[job #ing_pay_gw] "決済 GW 精算明細取得"
+group = ingest
+kind = batch
+service = aws.lambda
+start_time = "00:05"
+duration_min = 20
+cron = "5 0 * * *"
+
+[job #ing_wms_stock] "倉庫 WMS 在庫スナップショット"
+group = ingest
+kind = batch
+service = aws.s3
+start_time = "00:05"
+duration_min = 24
+cron = "5 0 * * *"
+
+[job #ing_crm_sync] "CRM 取引先マスタ同期"
+group = ingest
+kind = batch
+service = aws.ecs
+start_time = "00:10"
+duration_min = 16
+cron = "10 0 * * *"
+
+[job #ing_fx_rates] "為替レート API 取込"
+group = ingest
+kind = batch
+service = aws.lambda
+start_time = "00:10"
+duration_min = 10
+cron = "10 0 * * *"
+
+[job #ing_carrier_log] "配送業者追跡ログ取込"
+group = ingest
+kind = batch
+service = aws.s3
+start_time = "00:15"
+duration_min = 20
+cron = "15 0 * * *"
+
+[job #ing_support_dump] "チケット応対ログ抽出"
+group = ingest
+kind = batch
+service = gcp.gcs
+start_time = "00:15"
+duration_min = 15
+cron = "15 0 * * *"
+
+[job #ing_stage_load] "ステージング層一括ロード"
+group = ingest
+kind = batch
+service = aws.ecs
+start_time = "00:30"
+duration_min = 22
+sla = "01:00"
+
+[job #ing_ready_event] "取込完了イベント発行"
+group = ingest
+kind = event
+service = aws.eventbridge
+start_time = "00:52"
+duration_min = 5
+
+[job #val_schema_chk] "スキーマ・必須列チェック"
+group = validate
+kind = batch
+service = aws.ecs
+start_time = "00:55"
+duration_min = 15
+
+[job #val_dedup_orders] "受注重複・冪等キー排除"
+group = validate
+kind = batch
+service = aws.ecs
+start_time = "01:00"
+duration_min = 18
+
+[job #val_master_ref] "SKU・テナント整合性検証"
+group = validate
+kind = batch
+service = aws.ecs
+start_time = "01:05"
+duration_min = 16
+
+[job #val_pay_match] "受注⇔決済金額突合"
+group = validate
+kind = batch
+service = aws.ecs
+start_time = "01:10"
+duration_min = 22
+sla = "01:45"
+
+[job #val_stock_diff] "理論在庫⇔実在庫差異検査"
+group = validate
+kind = batch
+service = aws.ecs
+start_time = "01:10"
+duration_min = 20
+
+[job #val_tax_check] "消費税・軽減税率検算"
+group = validate
+kind = batch
+service = aws.lambda
+start_time = "01:15"
+duration_min = 14
+
+[job #val_pii_mask] "分析用 PII マスキング"
+group = validate
+kind = batch
+service = aws.kms
+start_time = "01:20"
+duration_min = 15
+
+[job #val_quarantine] "不整合レコード隔離出力"
+group = validate
+kind = worker
+service = aws.lambda
+start_time = "01:25"
+duration_min = 10
+
+[job #val_gate_ok] "品質ゲート承認バッチ"
+group = validate
+kind = batch
+service = aws.stepfunctions
+start_time = "01:35"
+duration_min = 8
+sla = "01:50"
+
+[job #agg_daily_sales] "日次売上サマリ集計"
+group = aggregate
+kind = batch
+service = gcp.bigquery
+start_time = "01:45"
+duration_min = 28
+
+[job #agg_sku_margin] "SKU 別粗利・原価集計"
+group = aggregate
+kind = batch
+service = gcp.bigquery
+start_time = "01:45"
+duration_min = 25
+
+[job #agg_inventory_kpi] "倉庫別在庫回転率集計"
+group = aggregate
+kind = batch
+service = gcp.bigquery
+start_time = "01:50"
+duration_min = 22
+
+[job #agg_ltv_cohort] "取引先 LTV・コホート集計"
+group = aggregate
+kind = batch
+service = gcp.bigquery
+start_time = "01:55"
+duration_min = 30
+
+[job #agg_funnel_drop] "カート離脱ファネル集計"
+group = aggregate
+kind = batch
+service = gcp.bigquery
+start_time = "02:00"
+duration_min = 20
+
+[job #agg_support_sla] "サポート SLA 達成率集計"
+group = aggregate
+kind = batch
+service = gcp.bigquery
+start_time = "02:00"
+duration_min = 18
+
+[job #agg_ml_features] "需要予測 ML 特徴量生成"
+group = aggregate
+kind = batch
+service = gcp.dataflow
+start_time = "02:15"
+duration_min = 28
+
+[job #agg_anomaly_det] "売上異常値・不正検知"
+group = aggregate
+kind = batch
+service = aws.lambda
+start_time = "02:15"
+duration_min = 15
+
+[job #agg_mart_publish] "経営ダッシュボードマート公開"
+group = aggregate
+kind = batch
+service = gcp.bigquery
+start_time = "02:35"
+duration_min = 12
+sla = "03:00"
+
+[job #agg_cache_warm] "BI キャッシュ事前ウォーミング"
+group = aggregate
+kind = worker
+service = aws.elasticache
+start_time = "02:45"
+duration_min = 10
+
+[job #bil_closing_cut] "日次・締め日売上確定"
+group = billing
+kind = batch
+service = aws.ecs
+start_time = "02:30"
+duration_min = 20
+
+[job #bil_capture_pay] "カード売上キャプチャ一括実行"
+group = billing
+kind = batch
+service = aws.ecs
+start_time = "02:40"
+duration_min = 22
+
+[job #bil_credit_recalc] "取引先与信残高再計算"
+group = billing
+kind = batch
+service = aws.ecs
+start_time = "02:45"
+duration_min = 18
+
+[job #bil_invoice_gen] "請求書データ生成バッチ"
+group = billing
+kind = batch
+service = aws.ecs
+start_time = "02:55"
+duration_min = 24
+
+[job #bil_pdf_render] "請求書 PDF 並列レンダリング"
+group = billing
+kind = worker
+service = aws.lambda
+start_time = "03:05"
+duration_min = 20
+
+[job #bil_refund_exec] "返金・クレジットノート処理"
+group = billing
+kind = batch
+service = aws.ecs
+start_time = "03:05"
+duration_min = 15
+
+[job #bil_alloc_auto] "銀行入金自動消込バッチ"
+group = billing
+kind = batch
+service = aws.ecs
+start_time = "03:10"
+duration_min = 22
+
+[job #bil_journal_exp] "会計仕訳 CSV 生成"
+group = billing
+kind = batch
+service = aws.s3
+start_time = "03:20"
+duration_min = 14
+
+[job #bil_erp_push] "基幹 ERP 仕訳連携送信"
+group = billing
+kind = batch
+service = aws.ecs
+start_time = "03:30"
+duration_min = 12
+sla = "03:50"
+
+[job #bil_audit_seal] "電子帳簿タイムスタンプ付与"
+group = billing
+kind = batch
+service = aws.kms
+start_time = "03:35"
+duration_min = 10
+
+[job #ntf_inv_mail] "請求書発行通知メール配信"
+group = notify
+kind = worker
+service = aws.lambda
+start_time = "03:30"
+duration_min = 18
+
+[job #ntf_exec_digest] "経営日次サマリ Slack 通知"
+group = notify
+kind = worker
+service = aws.lambda
+start_time = "03:40"
+duration_min = 8
+
+[job #ntf_stock_alert] "欠品・発注点アラート配信"
+group = notify
+kind = worker
+service = aws.sns
+start_time = "03:40"
+duration_min = 10
+
+[job #ntf_partner_sftp] "取引先向け受注・出荷実績 SFTP"
+group = notify
+kind = batch
+service = aws.ecs
+start_time = "03:45"
+duration_min = 18
+
+[job #ntf_wms_plan] "翌日ピッキング計画 WMS 送信"
+group = notify
+kind = batch
+service = aws.ecs
+start_time = "03:50"
+duration_min = 15
+
+[job #ntf_bi_refresh] "Looker / BI データセット更新"
+group = notify
+kind = batch
+service = gcp.cloudrun
+start_time = "03:50"
+duration_min = 14
+
+[job #ntf_search_idx] "商品検索インデックス再構築"
+group = notify
+kind = batch
+service = aws.ecs
+start_time = "03:55"
+duration_min = 16
+
+[job #ntf_cleanup_tmp] "一時ステージング領域パージ"
+group = notify
+kind = batch
+service = aws.s3
+start_time = "04:05"
+duration_min = 10
+
+[job #ntf_daily_done] "夜間バッチ完了宣言・メトリクス記録"
+group = notify
+kind = event
+service = aws.cloudwatch
+start_time = "04:12"
+duration_min = 6
+sla = "04:30"
+
+[job #q_ingest_retry] "取込リトライ SQS キュー"
+group = dlq_ops
+kind = queue
+service = aws.sqs
+schedule = "常時稼働（最大3回再試行）"
+
+[job #q_billing_async] "請求 PDF 生成非同期キュー"
+group = dlq_ops
+kind = queue
+service = aws.sqs
+schedule = "常時稼働（並列度 20）"
+
+[job #q_notify_fanout] "通知配信ファンアウト Topic"
+group = dlq_ops
+kind = event
+service = aws.sns
+schedule = "常時稼働（イベント駆動）"
+
+[job #wrk_dlq_triage] "DLQ 原因自動分類ワーカー"
+group = dlq_ops
+kind = worker
+service = aws.lambda
+schedule = "DLQ 着信時即時起動"
+
+[job #dlq_ingest] "取込失敗 DLQ"
+group = dlq_ops
+kind = dlq
+service = generic.dlq
+schedule = "異常退避（保持 14 日）"
+
+[job #dlq_billing] "請求・決済失敗 DLQ"
+group = dlq_ops
+kind = dlq
+service = generic.dlq
+schedule = "異常退避（保持 14 日）"
+
+[job #dlq_notify] "通知配信失敗 DLQ"
+group = dlq_ops
+kind = dlq
+service = generic.dlq
+schedule = "異常退避（保持 14 日）"
+
+[job #ops_pager_alert] "オンコール障害起票・ランブック連携"
+group = dlq_ops
+kind = event
+service = aws.cloudwatch
+schedule = "異常時即時発報"
+
+[triggers]
+ing_pos_sftp & ing_ec_cdc & ing_pay_gw & ing_wms_stock & ing_crm_sync & ing_fx_rates & ing_carrier_log & ing_support_dump -> ing_stage_load
+ing_stage_load -> ing_ready_event
+ing_ready_event -> val_schema_chk
+val_schema_chk -> val_dedup_orders
+val_schema_chk -> val_master_ref
+val_dedup_orders -> val_pay_match
+val_master_ref -> val_stock_diff
+val_dedup_orders -> val_tax_check
+val_master_ref -> val_pii_mask
+val_schema_chk:failure | val_pay_match:failure | val_stock_diff:failure -> val_quarantine
+val_pay_match & val_stock_diff & val_tax_check & val_pii_mask -> val_gate_ok
+val_gate_ok -> agg_daily_sales
+val_gate_ok -> agg_sku_margin
+val_gate_ok -> agg_inventory_kpi
+agg_daily_sales -> agg_ltv_cohort
+val_gate_ok -> agg_funnel_drop
+val_gate_ok -> agg_support_sla
+agg_daily_sales & agg_inventory_kpi -> agg_ml_features
+agg_daily_sales -> agg_anomaly_det
+agg_daily_sales & agg_sku_margin & agg_ltv_cohort & agg_funnel_drop & agg_support_sla & agg_ml_features & agg_anomaly_det -> agg_mart_publish
+agg_mart_publish -> agg_cache_warm
+val_gate_ok & agg_daily_sales -> bil_closing_cut
+bil_closing_cut -> bil_capture_pay
+bil_closing_cut -> bil_credit_recalc
+bil_capture_pay & bil_credit_recalc -> bil_invoice_gen
+bil_invoice_gen -> q_billing_async
+q_billing_async -> bil_pdf_render
+bil_capture_pay -> bil_refund_exec
+bil_invoice_gen & bil_refund_exec -> bil_alloc_auto
+bil_alloc_auto -> bil_journal_exp
+bil_journal_exp -> bil_erp_push
+bil_pdf_render & bil_journal_exp -> bil_audit_seal
+bil_audit_seal & agg_cache_warm -> q_notify_fanout
+q_notify_fanout -> ntf_inv_mail
+q_notify_fanout -> ntf_exec_digest
+agg_inventory_kpi -> ntf_stock_alert
+bil_erp_push -> ntf_partner_sftp
+agg_ml_features -> ntf_wms_plan
+agg_cache_warm -> ntf_bi_refresh
+agg_sku_margin -> ntf_search_idx
+ntf_inv_mail & ntf_partner_sftp & ntf_bi_refresh & ntf_search_idx -> ntf_cleanup_tmp
+ntf_cleanup_tmp & ntf_exec_digest & ntf_stock_alert & ntf_wms_plan -> ntf_daily_done
+ing_pos_sftp:failure | ing_pay_gw:failure | ing_wms_stock:failure -> q_ingest_retry
+q_ingest_retry:failure | ing_stage_load:failure -> dlq_ingest
+bil_capture_pay:failure | bil_pdf_render:failure | bil_erp_push:failure -> dlq_billing
+ntf_inv_mail:failure | ntf_partner_sftp:failure -> dlq_notify
+dlq_ingest | dlq_billing | dlq_notify -> wrk_dlq_triage
+wrk_dlq_triage | val_quarantine -> ops_pager_alert

@@ -1,0 +1,49 @@
+[spec UC-001] "担当者が経費申請を承認する"
+version = 1
+description = "架空の経費精算システムの記入例。利用者の目的、基本手順、失敗したときの結果を確認する。"
+
+[[use_case #steps]] "基本手順と代替手順"
+actor = "割り当てられた承認担当者"
+preconditions = ["本人がログイン済みである", "他の人の申請が「申請中」である"]
+postconditions = ["承認者と日時を記録し、状態を「承認済み」にする"]
+
+[step #open]
+actor = "申請詳細を開く"
+system = "金額・申請理由・現在の状態を表示"
+
+[step #approve]
+actor = "「承認する」を選ぶ"
+system = "現在の権限と版番号を照合し、承認を確定する"
+
+[step #complete]
+actor = "完了表示を読む"
+system = "承認者・承認日時を表示"
+
+[extension #stale-version]
+at_step = approve
+condition = "表示中に申請の版が変わった、または申請中ではなくなった"
+outcome = "今回の承認を保存せず、最新の内容を読み直すよう案内する"
+error_ref = &ERR-001#EXP_CONFLICT
+
+[extension #forbidden]
+at_step = approve
+condition = "操作者が割当担当者ではない、または申請者本人だった"
+outcome = "承認を拒否し、更新を行わない"
+error_ref = &ERR-001#EXP_FORBIDDEN
+
+[[acceptance_criteria #accept]] "受け入れ条件"
+
+[scenario] "古い版を承認しようとする"
+given = "表示後に申請内容が更新された"
+when = "担当者が承認する"
+then = "更新競合を知らせ、最新の内容を読み直せる"
+
+[[links #related]] "関連する仕様"
+
+[link] "承認画面と操作条件" { href = &UI-001#actions }
+[link] "例外 2a の対処" { href = &ERR-001#EXP_CONFLICT }
+[link] "競合時の受け入れテスト" { href = &TEST-001#conflict }
+
+[[links #catalog]] "仕様書カタログ"
+
+[link] "12種類の仕様書一覧" { href = &CATALOG }
