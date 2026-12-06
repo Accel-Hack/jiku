@@ -1,15 +1,27 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/jiku-logo-dark.svg">
+    <img src="assets/jiku-logo.svg" alt="Jiku" width="170">
+  </picture>
+</p>
+
+<p align="center">Jiku は、文章・判定表・状態遷移をテキストで書ける仕様書フォーマットです。<br>
+ひとつの <code>.jiku</code> ファイルから、図表を含む HTML を生成できます。</p>
+
+<p align="center">
+  <a href="spec/grammar.md">言語仕様</a> ·
+  <a href="spec/blocks.md">ブロックの書き方</a> ·
+  <a href="spec/lowering.md">Layer 2 変換仕様</a> ·
+  <a href="spec/governance.md">適合性・運用仕様</a> ·
+  <a href="examples/spec-catalog/README.md">作例集</a>
+</p>
+
 <a href="examples/hello-jiku.jiku">
   <picture>
     <source media="(max-width: 600px)" srcset="assets/adoption-mobile.png">
     <img src="assets/adoption.png" width="1000" alt="Jiku、導入してる？ してる → 最高。まだ → 導入してください。導入した → 最高。">
   </picture>
 </a>
-
-# Jiku
-
-文章も、判定表も、状態遷移も、ひとつの `.jiku` ファイルに書けます。Git で原稿をレビューし、そのまま図表つきの HTML として読める仕様書フォーマットです。
-
-[言語仕様](spec/grammar.md) ・ [ブロックの書き方](spec/blocks.md) ・ [作例集](examples/spec-catalog/README.md)
 
 ## Jiku、導入してる？
 
