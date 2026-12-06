@@ -1,0 +1,346 @@
+{
+  "specVersion": "1.0",
+  "suite": "jiku-layer2-valid",
+  "description": "Language-agnostic Jiku v1.0 Layer 2 lowering, reference resolution, draft allowTbd, and canonical round-trip conformance fixtures.",
+  "cases": [
+    {
+      "id": "l2-implicit-version-and-metadata",
+      "description": "Omitting version defaults to 1; nullable page metadata and doc_status validate and round-trip.",
+      "input": "[spec META-1] \"Metadata\"\ntype = constitution\ngroup_key = null\nparent_key = null\nsort_order = 10\ndoc_status = active\nsource_commit = \"abc1234\"\n\n[[markdown #intro]] \"Intro\"\nbody = \"Hello\"\n",
+      "allowTbd": false,
+      "expectedDocument": {
+        "version": 1,
+        "spec_key": "META-1",
+        "type": "constitution",
+        "group_key": null,
+        "parent_key": null,
+        "sort_order": 10,
+        "doc_status": "active",
+        "source_commit": "abc1234",
+        "title": "Metadata",
+        "blocks": [
+          {
+            "id": "intro",
+            "title": "Intro",
+            "type": "markdown",
+            "body": "Hello"
+          }
+        ]
+      }
+    },
+    {
+      "id": "l2-ref-resolution-and-asset-key",
+      "description": "Resolves &SPEC, &spec://, &code:, &https://, and strips asset: prefix only for leaf key asset.",
+      "input": "[spec REF-1] \"Refs\"\n[[image #img]] \"Shot\"\nasset = &asset:shot.png\nalt = \"Screenshot\"\n\n[[links #lnk]] \"Links\"\n[link] \"Spec\"\nhref = &OTHER-1#blk\n[link] \"ExplicitSpec\"\nhref = &spec://OTHER-2#blk.item\n[link] \"Code\"\nhref = &code:src/app.ts#L1-L5\n[link] \"Web\"\nhref = &https://example.com/docs\n\n[[table #tbl]] \"AssetInCell\"\n| \"Col\" |\n| --- |\n| &asset:shot.png |\n",
+      "allowTbd": false,
+      "expectedDocument": {
+        "version": 1,
+        "spec_key": "REF-1",
+        "title": "Refs",
+        "blocks": [
+          {
+            "id": "img",
+            "title": "Shot",
+            "type": "image",
+            "asset": "shot.png",
+            "alt": "Screenshot"
+          },
+          {
+            "id": "lnk",
+            "title": "Links",
+            "type": "links",
+            "items": [
+              {
+                "title": "Spec",
+                "href": "spec://OTHER-1#blk"
+              },
+              {
+                "title": "ExplicitSpec",
+                "href": "spec://OTHER-2#blk.item"
+              },
+              {
+                "title": "Code",
+                "href": "code://src/app.ts#L1-L5"
+              },
+              {
+                "title": "Web",
+                "href": "https://example.com/docs"
+              }
+            ]
+          },
+          {
+            "id": "tbl",
+            "title": "AssetInCell",
+            "type": "table",
+            "columns": [
+              "Col"
+            ],
+            "rows": [
+              [
+                "asset:shot.png"
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "l2-allow-tbd-optional",
+      "description": "allowTbd: true collects TBD items and omits optional TBD properties while passing schema validation.",
+      "input": "[spec TBD-1] \"Draft\"\n[[open_questions #q]] \"Questions\"\n[question] \"Who approves?\"\nstatus = open\ninterim = ? \"Confirm next week\"\n",
+      "allowTbd": true,
+      "expectedTbdPaths": [
+        "blocks.0.items.0.interim"
+      ],
+      "expectedDocument": {
+        "version": 1,
+        "spec_key": "TBD-1",
+        "title": "Draft",
+        "blocks": [
+          {
+            "id": "q",
+            "title": "Questions",
+            "type": "open_questions",
+            "items": [
+              {
+                "question": "Who approves?",
+                "status": "open"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "l2-mode-inference-and-shorthands",
+      "description": "Infers data_model physical/logical modes, maps pk -> primary_key, hotspot 2/4/5 tuples, and architecture logical vs environments edge labels.",
+      "input": "[spec SH-1] \"Shorthands\"\n[[data_model #phys]] \"Physical\"\n[table #users] \"Users table\"\npk = [id]\ncol id : uuid! \"ID\"\n\n[[data_model #log]] \"Logical\"\n[entity #user] \"User\"\n[entity #order] \"Order\"\n[relations]\nuser (1) -- (0..*) order : \"places\"\n\n[[screen_flow #sf]] \"Flow\"\n[screen #a] \"A\"\n[screen #b] \"B\"\n[transitions]\na -> b : \"go2\" { hotspot = (10, 20) }\na -> b : \"go4\" { hotspot = (10, 20, 30, 40) }\na -> b : \"go5\" { hotspot = (10, 20, 30, 40, \"Btn\") }\n\n[[architecture #arch_log]] \"LogicalArch\"\n[node #n1] \"N1\"\n[node #n2] \"N2\"\n[connections]\nn1 -> n2 : \"calls\"\n\n[[architecture #arch_env]] \"EnvArch\"\n[env] \"prod\"\n[node #e1] \"E1\"\n[node #e2] \"E2\"\n[connections]\ne1 -> e2 : \"HTTPS\"\n",
+      "allowTbd": false,
+      "expectedDocument": {
+        "version": 1,
+        "spec_key": "SH-1",
+        "title": "Shorthands",
+        "blocks": [
+          {
+            "id": "phys",
+            "title": "Physical",
+            "type": "data_model",
+            "mode": "physical",
+            "tables": [
+              {
+                "name": "users",
+                "description": "Users table",
+                "primary_key": [
+                  "id"
+                ],
+                "columns": [
+                  {
+                    "name": "id",
+                    "type": "uuid",
+                    "nullable": false,
+                    "description": "ID"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "log",
+            "title": "Logical",
+            "type": "data_model",
+            "mode": "logical",
+            "entities": [
+              {
+                "id": "user",
+                "title": "User"
+              },
+              {
+                "id": "order",
+                "title": "Order"
+              }
+            ],
+            "relations": [
+              {
+                "from": "user",
+                "to": "order",
+                "from_count": "1",
+                "to_count": "0..*",
+                "title": "places"
+              }
+            ]
+          },
+          {
+            "id": "sf",
+            "title": "Flow",
+            "type": "screen_flow",
+            "screens": [
+              {
+                "id": "a",
+                "title": "A"
+              },
+              {
+                "id": "b",
+                "title": "B"
+              }
+            ],
+            "transitions": [
+              {
+                "from": "a",
+                "to": "b",
+                "condition": "go2",
+                "hotspot": {
+                  "x": 10,
+                  "y": 20
+                }
+              },
+              {
+                "from": "a",
+                "to": "b",
+                "condition": "go4",
+                "hotspot": {
+                  "x": 10,
+                  "y": 20,
+                  "width": 30,
+                  "height": 40
+                }
+              },
+              {
+                "from": "a",
+                "to": "b",
+                "condition": "go5",
+                "hotspot": {
+                  "x": 10,
+                  "y": 20,
+                  "width": 30,
+                  "height": 40,
+                  "title": "Btn"
+                }
+              }
+            ]
+          },
+          {
+            "id": "arch_log",
+            "title": "LogicalArch",
+            "type": "architecture",
+            "mode": "logical",
+            "nodes": [
+              {
+                "id": "n1",
+                "title": "N1"
+              },
+              {
+                "id": "n2",
+                "title": "N2"
+              }
+            ],
+            "connections": [
+              {
+                "from": "n1",
+                "to": "n2",
+                "title": "calls"
+              }
+            ]
+          },
+          {
+            "id": "arch_env",
+            "title": "EnvArch",
+            "type": "architecture",
+            "mode": "environments",
+            "environments": [
+              {
+                "title": "prod",
+                "nodes": [
+                  {
+                    "id": "e1",
+                    "title": "E1"
+                  },
+                  {
+                    "id": "e2",
+                    "title": "E2"
+                  }
+                ],
+                "connections": [
+                  {
+                    "from": "e1",
+                    "to": "e2",
+                    "protocol": "HTTPS"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "l2-ac-input-and-job-step-dot-id",
+      "description": "Expands acceptance_criteria input.* properties and attaches job_flow [step #job.step] by job ID.",
+      "input": "[spec AC-1] \"AC\"\n[[acceptance_criteria #ac]] \"Criteria\"\n[scenario] \"Login\"\ngiven = \"Registered user\"\nwhen = \"Submits form\"\nthen = \"Signed in\"\n[case #c1]\ninput.\"email\" = \"a@example.com\"\ninput.remember = true\nexpected = \"200 OK\"\n\n[[job_flow #jf]] \"Jobs\"\n[job #j1] \"First\"\n[job #j2] \"Second\"\n[step #j1.s1] \"AttachedToFirst\"\ninputs = \"orders\"\noutputs = \"staging\"\ncommit_unit = \"tenant\"\nrestart_key = \"date\"\nexit_codes = [\"0 ok\"]\n",
+      "allowTbd": false,
+      "expectedDocument": {
+        "version": 1,
+        "spec_key": "AC-1",
+        "title": "AC",
+        "blocks": [
+          {
+            "id": "ac",
+            "title": "Criteria",
+            "type": "acceptance_criteria",
+            "scenarios": [
+              {
+                "title": "Login",
+                "given": "Registered user",
+                "when": "Submits form",
+                "then": "Signed in",
+                "cases": [
+                  {
+                    "id": "c1",
+                    "inputs": [
+                      {
+                        "name": "email",
+                        "value": "a@example.com"
+                      },
+                      {
+                        "name": "remember",
+                        "value": true
+                      }
+                    ],
+                    "expected": "200 OK"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "jf",
+            "title": "Jobs",
+            "type": "job_flow",
+            "jobs": [
+              {
+                "id": "j1",
+                "title": "First",
+                "steps": [
+                  {
+                    "id": "s1",
+                    "title": "AttachedToFirst",
+                    "inputs": "orders",
+                    "outputs": "staging",
+                    "commit_unit": "tenant",
+                    "restart_key": "date",
+                    "exit_codes": [
+                      "0 ok"
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "j2",
+                "title": "Second"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

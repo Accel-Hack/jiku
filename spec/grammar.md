@@ -370,8 +370,10 @@ type JikuSectionNode = {
 | ファイル | 各ケースの主フィールド | 検証要件 |
 | --- | --- | --- |
 | `valid.json` | `id`, `description`, `input`, `canonical`, `expected`（`header`, `propertyKeys`, `blocks[].{type, id, title, statementKinds, sections}`） | `diagnostics` が空、AST 骨子が `expected` と一致、正規出力が `canonical` と完全一致、再パース＋再フォーマットがべき等 |
-| `invalid.json` | `id`, `description`, `input`, `expectedDiagnostics[]`（`{ code, line, col }`） | 各期待診断の `code`・開始 `line`・開始 `col` を含む診断が出力されること（エラー回復による追加診断の併出は許容） |
+| `invalid.json` | `id`, `description`, `input`, `expectedDiagnostics[]`（`{ code, line, col }`） | 各期待診断の `code`・開始 `line`・開始 `col` を含む診断が出力されること（エラー回復による追加診断の併出は許容）。到達可能な全 70 コードを網羅（残り 15 コードは `parseStatement` の先読みガード配下の防御的コード） |
 | `diff.json` | `id`, `description`, `before`, `after`, `expected`（`headerChanged`, `blockOrderChanged`, `renamedBlocks`, `movedBlocks`, `statementChangesByBlock?`, `tbdChanges`, `impactedRefs`） | `diffJikuAst` の構造化差分出力が `expected` と一致すること |
+| `layer2-valid.json` | `id`, `description`, `input`, `allowTbd`, `expectedDocument`, `expectedTbdPaths?` | Layer 2 変換・参照解決・`allowTbd: true` 時の任意項目省略・`formatSpecJiku` 往復が `expectedDocument` と一致すること |
+| `layer2-invalid.json` | `id`, `description`, `input`, `allowTbd`, `expectedCodes[]` | `valid === false` かつ `expectedCodes` の診断コードがすべて含まれること |
 
 ---
 

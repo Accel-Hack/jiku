@@ -28,7 +28,7 @@ Jiku 仕様書群におけるキーワード **MUST**（必須）・**MUST NOT**
    - **位置単位**: 参照実装の `col` / `offset` は UTF-16 コード単位です。他言語実装が UTF-8 バイト数または Unicode スカラー値数を用いる場合、その単位を明示しなければなりません（**MUST**）。
 2. **Layer 1 Canonical Formatter**: [grammar.md 第 3.5 節](./grammar.md#35-正規形規約canonical-formatting-rules) に従い、`valid.json` の `canonical` とバイト単位で一致し、任意の有効文書に対して `format(parse(format(doc))) === format(doc)`（べき等性）を満たすこと（**MUST**）。
 3. **Layer 1 AST Semantic Diff**: 本書第 3 節に従い、`spec/conformance/diff.json` の全ケースで期待差分と一致すること（**MUST**）。
-4. **Layer 2 Spec Validator**: Layer 1 Core Parser に加えて [lowering.md](./lowering.md) の全変換・スキーマ・不変条件検証を満たし、`allowTbd: false` 時に未決 `?` を `JIKU_UNRESOLVED_TBD` で拒否すること（**MUST**）。
+4. **Layer 2 Spec Validator**: Layer 1 Core Parser に加えて [lowering.md](./lowering.md) の全変換・スキーマ・不変条件検証および `spec/conformance/layer2-valid.json` / `layer2-invalid.json` を満たし、`allowTbd: false` 時に未決 `?` を `JIKU_UNRESOLVED_TBD` で拒否すること（**MUST**）。
 
 ---
 
