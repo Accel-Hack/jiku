@@ -1,0 +1,151 @@
+import { afterEach, beforeEach, expect, test } from "bun:test";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { renderToStaticMarkup } from "react-dom/server";
+import * as v from "valibot";
+import {
+  diagramStyleMeta,
+  diagramStyleSchema,
+  diagramStyles,
+  isDiagramStyle,
+} from "@jiku-lang/jiku/diagram-style";
+import {
+  isKnownSpecBlockType,
+  listSpecBlockTypeSummaries,
+  specBlockTypes,
+} from "@jiku-lang/jiku/document-json-schema";
+import { inspectMarkdownImages } from "@jiku-lang/jiku/markdown-images";
+import { hasAsciiWordBoundary } from "@jiku-lang/jiku/glossary-text";
+import {
+  applySpecPatch,
+  countBlockTextOccurrences,
+  hasSpecPatchChanges,
+} from "@jiku-lang/jiku/patch";
+import { lookupAvoidNote } from "@jiku-lang/jiku/presentation";
+import {
+  collectSpecReferencesByBlock,
+  specReferences,
+} from "@jiku-lang/jiku/references";
+import { formatBlockItemTitle, referenceTitle } from "@jiku-lang/jiku/spec-link";
+import { isDocStatus } from "@jiku-lang/jiku/spec-metadata";
+import { parseSpecJiku } from "@jiku-lang/jiku/spec-blocks";
+import { listBlocks } from "@jiku-lang/jiku/tools/block";
+import { TextArea } from "@jiku-lang/jiku/ui";
+
+// Public entry points that this repository itself does not call. Each test
+// pins the behavior that downstream packages rely on.
+
+const page = parseSpecJiku(`[spec API-1] "公開 API"
+version = 1
+
+[[markdown #intro]] "はじめに"
+body = """markdown
+[別ページ](spec://OTHER-1#rules) と [自分](spec://API-1#reqs.r1)
+"""
+
+[[requirements #reqs]] "要件"
+
+[req #r1] "ログイン"
+goal = "ログインできる"
+priority = must
+`);
+
+test("diagram styles: list, schema, guard and metadata agree", () => {
+  expect(diagramStyles.length).toBeGreaterThan(0);
+  for (const style of diagramStyles) {
+    expect(isDiagramStyle(style)).toBe(true);
+    expect(v.is(diagramStyleSchema, style)).toBe(true);
+    expect(diagramStyleMeta[style].id).toBe(style);
+  }
+  expect(isDiagramStyle("no-such-style")).toBe(false);
+  expect(isDiagramStyle(1)).toBe(false);
+});
+
+test("block types: guard and summaries cover the 38 standard types", () => {
+  expect(specBlockTypes).toHaveLength(38);
+  expect(isKnownSpecBlockType("markdown")).toBe(true);
+  expect(isKnownSpecBlockType("x-acme.gantt")).toBe(false);
+  const summaries = listSpecBlockTypeSummaries();
+  expect(summaries.map((s) => s.type)).toEqual([...specBlockTypes]);
+  expect(summaries.every((s) => s.label.length > 0)).toBe(true);
+});
+
+test("patch: apply metadata and block ops, count text, detect empty patches", () => {
+  expect(hasSpecPatchChanges({})).toBe(false);
+  expect(hasSpecPatchChanges({ block_ops: [] })).toBe(false);
+  expect(hasSpecPatchChanges({ lang: "ja" })).toBe(true);
+  const next = applySpecPatch(page, {
+    lang: "ja",
+    block_ops: [
+      { op: "replace_text", block_id: "intro", old: "別ページ", new: "他のページ" },
+    ],
+  });
+  expect(next.lang).toBe("ja");
+  expect(countBlockTextOccurrences(next.blocks[0], "他のページ")).toBe(1);
+  expect(countBlockTextOccurrences(next.blocks[0], "")).toBe(0);
+  expect(applySpecPatch(next, { lang: null }).lang).toBeUndefined();
+  expect(() => applySpecPatch(page, {})).toThrow();
+});
+
+test("references: hrefs and per-block references", () => {
+  expect(specReferences(page)).toEqual([
+    "spec://OTHER-1#rules",
+    "spec://API-1#reqs.r1",
+  ]);
+  expect(
+    collectSpecReferencesByBlock(page).map((r) => [r.blockId, r.reference.key]),
+  ).toEqual([
+    ["intro", "OTHER-1"],
+    ["intro", "API-1"],
+  ]);
+});
+
+test("spec links: item titles resolve through block anchors", () => {
+  expect(formatBlockItemTitle("要件", "ログインできる")).toBe("要件 / ログインできる");
+  expect(referenceTitle(page, "reqs")).toBe("要件");
+  expect(referenceTitle(page, "reqs.r1")).toContain("要件 / ");
+  expect(referenceTitle(page, "missing")).toBeUndefined();
+});
+
+test("small guards and helpers", () => {
+  expect(isDocStatus("active")).toBe(true);
+  expect(isDocStatus("finished")).toBe(false);
+  expect(lookupAvoidNote({ 顧客: "利用者と書く" }, "顧客")).toBe("利用者と書く");
+  expect(lookupAvoidNote({ 顧客: "利用者と書く" }, "toString")).toBeUndefined();
+  expect(lookupAvoidNote(undefined, "顧客")).toBeUndefined();
+  expect(hasAsciiWordBoundary("use API now", 4, 7, "API")).toBe(true);
+  expect(hasAsciiWordBoundary("useAPInow", 3, 6, "API")).toBe(false);
+});
+
+test("inspectMarkdownImages collects asset images and reports bad ones", () => {
+  expect(inspectMarkdownImages("本文だけ")).toEqual({ assets: [], issues: [] });
+  const ok = inspectMarkdownImages("![画面](asset:ui.png)");
+  expect(ok.assets).toEqual(["ui.png"]);
+  expect(ok.issues).toEqual([]);
+  expect(inspectMarkdownImages("![外部](https://example.com/a.png)").issues.length).toBe(1);
+});
+
+test("TextArea renders a textarea marked as a UI input", () => {
+  expect(renderToStaticMarkup(<TextArea defaultValue="x" />)).toBe(
+    '<textarea data-ui-input="">x</textarea>',
+  );
+});
+
+let dir = "";
+beforeEach(async () => {
+  dir = await mkdtemp(join(tmpdir(), "jiku-public-api-"));
+});
+afterEach(async () => {
+  await rm(dir, { recursive: true, force: true });
+});
+
+test("listBlocks outlines the blocks of a page file", async () => {
+  const file = join(dir, "API-1.jiku");
+  await writeFile(
+    file,
+    '[spec API-1] "公開 API"\nversion = 1\n\n[[markdown #intro]] "はじめに"\nbody = "x"\n',
+  );
+  const outline = await listBlocks(file);
+  expect(outline.map((entry) => entry.id)).toEqual(["intro"]);
+});

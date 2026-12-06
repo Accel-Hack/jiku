@@ -26,4 +26,4 @@ The same knowledge is not written in several places; it is derived from one defi
 
 ## No unused code
 
-`noUnusedLocals` and `noUnusedParameters` in `tsconfig.json`, together with the checks in `test/code-health.test.ts` (internal modules export only names used elsewhere), keep unused code out.
+`noUnusedLocals` and `noUnusedParameters` in `tsconfig.json`, together with the checks in `test/code-health.test.ts` (internal modules export only names used elsewhere), keep unused code out. Functions of the public entry points (`exports` in `package.json`) stay because downstream packages use them, but tests such as `test/public-api.test.tsx` must exercise each of them (also checked by `test/code-health.test.ts`).

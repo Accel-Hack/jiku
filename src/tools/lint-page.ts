@@ -30,7 +30,7 @@ export type LintPageResult =
   | { ok: false; errors: LintPageDiagnostic[]; message: string };
 
 /** `unused_group` → `JIKU_LINT_UNUSED_GROUP`. */
-export function lintRuleCode(rule: string): string {
+function lintRuleCode(rule: string): string {
   return `JIKU_LINT_${rule.toUpperCase()}`;
 }
 
