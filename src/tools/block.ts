@@ -1,5 +1,6 @@
 import { constants } from "node:fs";
-import { access, realpath } from "node:fs/promises";
+import { access, lstat, readlink, realpath } from "node:fs/promises";
+import { basename, dirname, isAbsolute, join, sep } from "node:path";
 import { parseSpecDocument, type SpecDocument } from "@jiku-lang/jiku/document";
 import { formatSpecJiku, parseSpecJiku } from "@jiku-lang/jiku/spec-blocks";
 import { blockOutline } from "@jiku-lang/jiku/block-outline";
@@ -12,6 +13,24 @@ type Block = SpecDocument["blocks"][number];
 /** A byte order mark at the start of a file is not part of its content. */
 const stripBom = (text: string) => text.replace(/^\uFEFF/, "");
 
+// realpath(file) can choose another hard-link name on macOS. Follow symlinks
+// explicitly so rename replaces the directory entry the caller addressed.
+async function blockFileTarget(file: string) {
+  let path = file;
+  const visited = new Set<string>();
+  while ((await lstat(path)).isSymbolicLink()) {
+    const parent = await realpath(dirname(path));
+    const link = join(parent, basename(path));
+    if (visited.has(link))
+      throw new Error("シンボリックリンクが循環しています。");
+    visited.add(link);
+    const next = await readlink(link);
+    // Keep .. in the link value: a preceding component may itself be a symlink.
+    path = isAbsolute(next) ? next : `${parent}${sep}${next}`;
+  }
+  return path;
+}
+
 /**
  * Block-level edits of one local .jiku file. A long body is read from a file,
  * so it never has to be copied by hand into a tool argument. The file is
@@ -19,7 +38,7 @@ const stripBom = (text: string) => text.replace(/^\uFEFF/, "");
  */
 async function readPage(file: string) {
   try {
-    const target = await realpath(file);
+    const target = await blockFileTarget(file);
     return { target, page: parseSpecJiku(await readUtf8File(target)) };
   } catch (error) {
     throw new Error(

@@ -81,10 +81,16 @@ describe("saving block edits", () => {
     "editing a symlink keeps the link and the target's permissions",
     async () => {
       const alias = join(dir, "alias.jiku");
-      await symlink(page, alias);
+      const intermediate = join(dir, "intermediate.jiku");
+      const originalLink = join(dir, "original");
+      await link(page, originalLink);
+      await symlink("page.jiku", intermediate);
+      await symlink(intermediate, alias);
       await chmod(page, 0o664);
       await setBlock(alias, "intro", { body: "Updated" });
       expect((await lstat(alias)).isSymbolicLink()).toBe(true);
+      expect((await lstat(intermediate)).isSymbolicLink()).toBe(true);
+      expect(await readFile(originalLink, "utf8")).toBe(original);
       expect((await stat(page)).mode & 0o777).toBe(0o664);
       expect(await getBlock(page, "intro")).toBe("Updated");
     },
