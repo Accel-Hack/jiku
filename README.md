@@ -1,3 +1,5 @@
+[English](README.en.md) · [日本語](README.jp.md)
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/jiku-logo-dark.svg">
@@ -5,109 +7,100 @@
   </picture>
 </p>
 
-<p align="center">Jiku は、文章・判定表・状態遷移をテキストで書ける仕様書フォーマットです。<br>
-ひとつの <code>.jiku</code> ファイルから、図表を含む HTML を生成できます。</p>
+Jiku is a text format for writing specifications. You can describe a workflow in prose, record its approval rules in a decision table, and draw its state transitions from the same `.jiku` file. Render the file as HTML to share the specification with someone who needs to read the diagrams.
+
+[Language specification](spec/grammar.en.md) · [Writing blocks](spec/blocks.en.md) · [Layer 2 conversion](spec/lowering.en.md) · [Conformance](spec/governance.en.md) · [Example catalog](examples/spec-catalog/README.en.md)
 
 <p align="center">
-  <a href="spec/grammar.md">言語仕様</a> ·
-  <a href="spec/blocks.md">ブロックの書き方</a> ·
-  <a href="spec/lowering.md">Layer 2 変換仕様</a> ·
-  <a href="spec/governance.md">適合性・運用仕様</a> ·
-  <a href="examples/spec-catalog/README.md">作例集</a>
-</p>
-
-<p align="center">
-  <a href="examples/hello-jiku.jiku">
+  <a href="examples/hello-jiku.en.jiku">
     <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="assets/adoption-dark.svg">
-      <img src="assets/adoption.svg" width="312" alt="Jiku、導入してる？ してる → 最高。まだ → 導入してください。導入した → 最高。">
+      <source media="(prefers-color-scheme: dark)" srcset="assets/adoption-dark.en.svg">
+      <img src="assets/adoption.en.svg" width="312" alt="Using Jiku? Yes → Great! Not yet → Try Jiku. → Installed → Great!">
     </picture>
   </a>
 </p>
 
-## なぜ Jiku を作ったのか
+## Why Jiku?
 
-仕様を変えたとき、レビューで知りたいのは「これから何ができるようになるのか」です。たとえば、経費申請を差し戻したあと、申請者が修正して再提出できるようにするとします。Jiku の状態遷移ブロックなら、変更はこの1行です。
+Suppose an employee can now edit an expense claim that was returned for changes and resubmit it. In a state transition block, the change takes one line.
 
 ```diff
-+ "差し戻し" -> "申請中" : "申請者が修正して再提出"
++ "Returned" -> "Pending" : "Employee edits and resubmits the claim"
 ```
 
-書く人は「どこから、どこへ、何をきっかけに」を1行に記録します。レビューする人は Git でその行を読み、業務の流れを確認したい人は同じ原稿から生成した状態遷移図で矢印をたどれます。この例の前後の状態や承認条件も、ひとつのページに書いてあります。[経費申請の作例](examples/spec-catalog/WF-001.jiku)
+A reviewer can read the new rule in a Git diff. Someone checking the approval workflow can follow the new arrow in the rendered diagram. The surrounding states and approval conditions live on the same page. [Expense claim workflow (Japanese)](examples/spec-catalog/WF-001.jiku)
 
-- **理由とルールを一緒に読む。** 背景や例外の理由は Markdown の文章で、条件ごとの結果は判定表で、操作による状態の変化は矢印で書きます。読み手は同じページで「なぜ」と「どう動くか」を行き来できます。
-- **編集を重ねても同じ項目を追える。** ブロックには見出しとは別に `#states` のような ID を付けます。見出しを直したり掲載順を変えたりしても、同じ ID を指すリンクは保たれ、差分ツールは改題や移動を識別できます。
-- **下書きからレビューに渡せる。** 人や AI が原稿を編集し、未決の値には `? "再提出の期限を確認"` のように理由を添えられます。フォーマッターで書式を揃え、同じプロジェクトの原稿をまとめて lint にかけると、未決の値や参照先の誤りをレビュー前に見つけられます。[言語仕様](spec/grammar.md)・[参照と未決値の扱い](spec/lowering.md)
+- **Explain a rule alongside its rationale.** Write the background in Markdown, list conditions and outcomes in a decision table, and use arrows for changes of state.
+- **Keep links through edits.** A block has a stable ID such as `#states`. It keeps its incoming links when you change its heading or move it. The diff tool can identify both edits.
+- **Review a draft.** Mark a pending decision with a note such as `? "Confirm the resubmission deadline"`. Format the source and lint related pages together to find unresolved values and broken references. [References and unresolved values](spec/lowering.en.md)
 
-### JSON・Markdown・YAML・TOML との使い分け
+### Choosing a format
 
-「差し戻しから再提出できる」という同じ仕様も、誰がどう使うかで書きやすい形は変わります。
-
-| 形式 | 再提出のルールをどう書くか | 選びたい場面 |
+| Format | How to record the resubmission rule | Typical use |
 | --- | --- | --- |
-| JSON | `{"from":"差し戻し","to":"申請中","event":"再提出"}` のようなオブジェクトを配列に加える。キーの意味はアプリのスキーマで定める。 | API や別のツールに、決めた構造でデータを渡す。[JSON 仕様](https://www.rfc-editor.org/rfc/rfc8259) |
-| Markdown | 「申請者は、差し戻された申請を修正して再提出できる」と書き、その下に理由や例を続ける。 | 背景や判断の経緯を文章の流れで読んでもらう。[CommonMark 仕様](https://spec.commonmark.org/0.31.2/) |
-| YAML | 遷移のリストに項目を足し、`from`、`to`、`event` をインデントでひとまとまりにする。 | CI の定義など、受け取るツールが定めた構造を人が編集する。[YAML 仕様](https://yaml.org/spec/1.2.2/) |
-| TOML | `[[transitions]]` で遷移を1件追加し、その下に `from`、`to`、`event` をキーと値で並べる。 | アプリや開発ツールの設定を項目ごとに整理する。[TOML 仕様](https://toml.io/en/v1.1.0) |
-| Jiku | 状態遷移ブロックに上の矢印を1行加える。遷移元・遷移先・イベントの意味はブロックの仕様で決まっている。 | 業務ルールを Git でレビューし、同じ原稿を図表として共有する。[ブロック仕様](spec/blocks.md) |
+| JSON | Add an object such as `{"from":"Returned","to":"Pending","event":"Resubmit"}` to an array. The application schema defines the keys. | Exchange structured data with an API or another tool. [JSON specification](https://www.rfc-editor.org/rfc/rfc8259) |
+| Markdown | Write “Employees can edit and resubmit returned claims,” followed by the rationale and examples. | Explain the reasoning behind a decision. [CommonMark specification](https://spec.commonmark.org/0.31.2/) |
+| YAML | Add a transition to a list and group its `from`, `to`, and `event` keys by indentation. | Edit a structure defined by a consuming tool, such as a CI system. [YAML specification](https://yaml.org/spec/1.2.2/) |
+| TOML | Add a `[[transitions]]` entry with `from`, `to`, and `event` keys. | Organize application or developer-tool settings. [TOML specification](https://toml.io/en/v1.1.0) |
+| Jiku | Add the arrow above. The block defines what its source, destination, and event mean. | Review business rules in Git and share the same source as diagrams and tables. [Block reference](spec/blocks.en.md) |
 
-## インストール
+## Installation
 
 ```sh
 bun add github:Accel-Hack/jiku
 ```
 
-特定の版を使うには `github:Accel-Hack/jiku#<commit-sha>` を指定します。
+To pin a revision, use `github:Accel-Hack/jiku#<commit-sha>`.
 
-## この図を手元で描く
+## Render your first diagram
 
-冒頭の図は [hello-jiku.jiku](examples/hello-jiku.jiku) から生成しました。矢印の先やセリフを変えると、そのまま図に反映されます。
+The [hello example](examples/hello-jiku.en.jiku) contains this flowchart. Edit a label or change an arrow, then render it again to see the result.
 
 ```jiku
-[spec HELLO] "Jiku、導入してる？"
+[spec HELLO-EN] "Using Jiku?"
 version = 1
 
-[[diagram #adoption]] "Jiku 導入フロー"
+[[diagram #adoption]] "Getting started with Jiku"
 source = """mermaid
 flowchart TD
-  ask{"Jiku、導入してる？"}
-  ask -->|してる| great["最高。"]
-  ask -->|まだ| install["導入してください。"]
-  install -->|導入した| great
+  ask{"Using Jiku?"}
+  ask -->|Yes| great["Great!"]
+  ask -->|Not yet| install["Try Jiku."]
+  install -->|Installed| great
 """
 ```
 
-Bun 1.4.3 で次のコマンドを実行し、生成された `hello-jiku.html` をブラウザーで開いてください。原稿も一緒に表示され、オフラインで読めます。
+With Bun 1.4.3, run the following commands. Open `hello-jiku.html` in a browser to read the diagram and its source offline.
 
 ```sh
 git clone https://github.com/Accel-Hack/jiku.git
 cd jiku
 bun install --frozen-lockfile
-bun run render:spec examples/hello-jiku.jiku hello-jiku.html --show-source
+bun run render:spec examples/hello-jiku.en.jiku hello-jiku.html --show-source
 ```
 
-## コードから読む
+## Read a specification in code
 
 ```ts
 import { parseSpecJiku } from "@jiku-lang/jiku/spec-blocks";
 
-const source = await Bun.file("examples/hello-jiku.jiku").text();
+const source = await Bun.file("examples/hello-jiku.en.jiku").text();
 const page = parseSpecJiku(source);
 console.log(page.blocks[0]?.id); // adoption
 ```
 
-ブロックの ID は見出しを変えたり並べ替えたりしても参照に使えます。各ブロックの記述例は [38 種の作例](examples/authoring-catalog.jiku)、変換と互換性の規則は [Layer 2 変換仕様](spec/lowering.md) と [適合性・運用仕様](spec/governance.md) を参照してください。
+The [authoring catalog](examples/authoring-catalog.jiku) shows all 38 block types. The [Layer 2 specification](spec/lowering.en.md) describes how they map to JSON, and the [conformance specification](spec/governance.en.md) defines compatibility.
 
-| やりたいこと | パッケージの入口 |
+| Task | Package entry point |
 | --- | --- |
-| 構文を解析し、整形や変更箇所の比較をする | `@jiku-lang/jiku/core` の `parseJikuCore`、`formatJikuCore`、`diffJikuAst`。[構文と EBNF](spec/grammar.md)・[適合テストデータ](spec/conformance/) |
-| 仕様ページを検証し、原稿に戻す | `@jiku-lang/jiku/spec-blocks` の `validateSpecJiku`、`formatSpecJiku`（静的 [JSON Schema](spec/document.schema.json)）。共通の祖先を持つ 2 つの版のマージには `@jiku-lang/jiku/merge` |
-| React で仕様ページを表示する | `@jiku-lang/jiku/renderer` の `DocumentView` にページと画像・リンクの解決関数を渡す |
-| ファイルを一括で検査・整形・変換する | `@jiku-lang/jiku/tools/lint` の `lintSpecs`、同じ `tools/` 配下の `fmt` の `formatSpecs` と `convert` の `convertSpec`。単体で実行できる [ネイティブ lint](native/README.md) も利用可能 |
+| Parse, format, or compare syntax trees | `parseJikuCore`, `formatJikuCore`, and `diffJikuAst` from `@jiku-lang/jiku/core`. [Grammar](spec/grammar.en.md) · [Conformance fixtures](spec/conformance/) |
+| Validate a page, write it back, or merge two revisions with a common ancestor | `validateSpecJiku` and `formatSpecJiku` from `@jiku-lang/jiku/spec-blocks`, and merge utilities from `@jiku-lang/jiku/merge`. [JSON Schema](spec/document.schema.json) |
+| Display a page in React | Pass the page and its image and link resolvers to `DocumentView` from `@jiku-lang/jiku/renderer`. |
+| Check, format, or convert files in bulk | Use `lintSpecs`, `formatSpecs`, and `convertSpec` from `@jiku-lang/jiku/tools/lint`, `/fmt`, and `/convert` under the same tools prefix. A [standalone linter](native/README.en.md) is also available. |
 
-## 開発
+## Development
 
-リポジトリのルートで依存をインストールしたあと、型検査とテストを実行します。
+Install dependencies at the repository root, then run the type checker and tests.
 
 ```sh
 bun run typecheck

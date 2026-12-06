@@ -1,0 +1,190 @@
+# Jiku v1.0 適合性・Diff/Merge・セキュリティ・運用仕様
+
+[English](governance.en.md) · [日本語](governance.jp.md)
+
+[適合性と RFC 2119](#1-適合性conformanceと規範的用語) · [バージョニングと拡張性](#2-バージョニング互換性拡張性ポリシー) · [AST Semantic Diff](#3-ast-semantic-diff-仕様) · [3-way Merge](#4-3-way-merge-仕様) · [セキュリティ](#5-セキュリティ考慮事項security-considerations) · [メディアタイプ](#6-メディアタイプ情報) · [用語集](#7-用語集glossary)
+
+本書は、Jiku v1.0 の言語仕様セット（[grammar.md](./grammar.jp.md)・[lowering.md](./lowering.jp.md)・[blocks.md](./blocks.jp.md)）に対する適合性要件、互換性ポリシー、差分／マージの意味論、セキュリティ考慮事項、メディアタイプ情報、および共通語彙を定めます。
+
+---
+
+## 1. 適合性（Conformance）と規範的用語
+
+Jiku 仕様書群におけるキーワード **MUST**（必須）・**MUST NOT**（禁止）・**SHOULD**（推奨）・**SHOULD NOT**（非推奨）・**MAY**（任意）は、[RFC 2119](https://www.rfc-editor.org/rfc/rfc2119) および [RFC 8174](https://www.rfc-editor.org/rfc/rfc8174) に従って解釈します。日本語本文の「〜しなければならない」「〜してはならない」「〜すべきである」は、それぞれ MUST / MUST NOT / SHOULD に対応します。
+
+### 1.1 規範的（Normative）節と参考（Informative）節
+
+| 文書 | 規範的（Normative） | 参考（Informative） |
+| --- | --- | --- |
+| [grammar.md](./grammar.jp.md) | 第 2 節（字句と型）・第 3 節（EBNF / 先読み / 境界条件 / 正規形）・第 4 節（AST / 適合スイート形式）・第 5 節（Layer 1 診断コード） | 第 1 節（設計原則・他フォーマット比較）・第 6 節（`git diff` 連携） |
+| [lowering.md](./lowering.jp.md) | 第 1〜5 節（値変換・TBD・参照解決・メタデータ・全 38 種ブロック写像・`service` ID）・第 6 節（lint ルール）・第 7 節（マルチファイル・埋め込み言語） | — |
+| [blocks.md](./blocks.jp.md) | ブロック別スキーマ制約・診断コード（Layer 2）・不可視文字 lint 対象表 | 最初の 1 ページ・記述例・使い分け表・HTML 表示説明 |
+| [governance.md](./governance.jp.md)（本書） | 第 1〜6 節 | 第 7 節（用語集） |
+
+### 1.2 準拠プロファイル
+
+実装は次の 4 プロファイル単位で準拠を宣言できます。
+
+1. **Layer 1 Core Parser**: [grammar.md](./grammar.jp.md) 第 2〜5 節に従い、`spec/conformance/valid.json` の全ケースをエラー 0 件で期待 AST へ解析し、`spec/conformance/invalid.json` の全ケースで期待診断（`code`・開始 `line`・開始 `col`）を報告すること（**MUST**）。
+   - **エラー回復**: 不正入力時に行末スキップ等で後続の診断を続けて報告することは **MAY**（任意）であり、`invalid.json` は期待診断以外の追加診断の併出を許容します。ただしネスト深度上限超過時を含め、未捕捉例外・スタックオーバーフローで異常終了してはなりません（**MUST NOT**）。
+   - **位置単位**: 参照実装の `col` / `offset` は UTF-16 コード単位です。他言語実装が UTF-8 バイト数または Unicode スカラー値数を用いる場合、その単位を明示しなければなりません（**MUST**）。
+2. **Layer 1 Canonical Formatter**: [grammar.md 第 3.5 節](./grammar.jp.md#35-正規形規約canonical-formatting-rules) に従い、`valid.json` の `canonical` とバイト単位で一致し、任意の有効文書に対して `format(parse(format(doc))) === format(doc)`（べき等性）を満たすこと（**MUST**）。
+3. **Layer 1 AST Semantic Diff**: 本書第 3 節に従い、`spec/conformance/diff.json` の全ケースで期待差分と一致すること（**MUST**）。
+4. **Layer 2 Spec Validator**: Layer 1 Core Parser に加えて [lowering.md](./lowering.jp.md) の全変換・スキーマ・不変条件検証および `spec/conformance/layer2-valid.json` / `layer2-invalid.json` を満たし、`allowTbd: false` 時に未決 `?` を `JIKU_UNRESOLVED_TBD` で拒否すること（**MUST**）。
+
+---
+
+## 2. バージョニング・互換性・拡張性ポリシー
+
+### 2.1 3 つのバージョン番号の関係
+
+| 種類 | 現在値 | 役割 |
+| --- | --- | --- |
+| 言語仕様バージョン | `v1.0`（`spec/conformance/*.json` の `specVersion: "1.0"`） | 文法・正規形・AST・コンフォーマンス契約の版 |
+| 文書スキーマバージョン | `version = 1`（`JIKU_FORMAT_VERSION`） | `.jiku` / `SpecDocument` JSON 内に記録するデータモデル版 |
+| リファレンス実装パッケージ | `package.json` の `version`（semver） | TypeScript ライブラリ／レンダラー／CLI の配布版（`0.x` 期間中も文書は `version = 1` 準拠） |
+
+- **後方互換な追加（`v1.x`）**: 既存有効文書を壊さない任意フィールド・新ブロック種別・新 `service` ID・新 lint 警告の追加は `version = 1` のまま導入できます。
+- **破壊的変更（`v2.0` / `version = 2`）**: 既存有効文書の構文拒否、正規形の非互換変更、または必須スキーマの変更を行う場合は、仕様のメジャー版および文書 `version` を上げる必要があります（**MUST**）。
+- **未知の `version` 値**: Layer 2 バリデータは `version !== 1` を `JIKU_SCHEMA_INVALID` で拒否します（**MUST**）。
+
+### 2.2 入力互換（レガシー）記法の扱い
+
+以下の記法は `v1.0` で入力として引き続き受理し（**MUST**）、正規フォーマット時に推奨記法へ統一します（**MUST**）。
+
+| 入力互換記法 | 正規形 | 対象 |
+| --- | --- | --- |
+| `[spec #KEY]` | `[spec KEY]` | 文書ヘッダ |
+| `columns = [...]` ＋ `row [...]` / `[rows]` | パイプ表 `\| "列" \|` ＋ `\| --- \|` | `table` |
+| `conditions = [...]` ＋ `[...] => [...]` / `[rules]` | パイプ判定表 `\| "条件" => "結果" \|` | `decision_table` |
+| `[item]` 別名（`links`, `open_questions`, `glossary_items`, `config_definitions`, `requirements`） | `[link]`, `[question]`, `[term]`, `[config]`, `[req]` | 各ブロック |
+| `[parameter]` / `[environment]` | `[param]` / `[env]` | `api_operation` / `architecture` |
+| `pk = [...]` | `pk = [...]`（JSON 側は `primary_key`） | `data_model`（`physical`） |
+
+互換記法を削除する場合は、事前に非推奨期間を設けたうえでメジャー版上げ（`v2.0`）で行います。
+
+### 2.3 拡張性（カスタムブロック・未知属性）
+
+- **Core Layer 1** はスキーマ非依存であり、任意の `[[custom_type #id]]`、任意の `[section]`、任意のプロパティキーを受理します（**MUST**）。独自 DSL やプロジェクト固有ブロックは Layer 1 の上に構築できます。
+- **Layer 2（標準 38 ブロック）** はタイプミスと仕様漏れを早期検出するため、すべてのオブジェクトを `strictObject` で検証し、未知のブロック種別・未知のセクション・未定義プロパティをエラー（`JIKU_SCHEMA_INVALID` / `JIKU_UNKNOWN_SECTION` / `JIKU_UNEXPECTED_SECTION`）として拒否します（**MUST**）。
+
+---
+
+## 3. AST Semantic Diff 仕様
+
+参照実装: `src/core/diff.ts`（`diffJikuAst` / `diffSpecJiku`）。2 つの Layer 1 AST（`before`, `after`）から `JikuSemanticDiff` を決定論的に算出します。
+
+```ts
+type JikuSemanticDiff = {
+  headerChanged: boolean;
+  headerChanges: string[];
+  blockOrderChanged: boolean;
+  blockChanges: JikuBlockDiff[];
+  tbdChanges: JikuTbdChange[];
+  impactedRefs: string[];
+};
+```
+
+- **ヘッダ差分（`headerChanges`）**: `specKey` 変化（`spec_key: <old> -> <new>`）、`title` 変化（`title: "<old>" -> "<new>"`）、ヘッダのインライン属性とトップレベル `properties` を合わせた正規化属性行の差分（同じ属性をヘッダから次行へ移した場合は同値）。1 件以上あれば `headerChanged = true`。
+- **ブロック対応付け**: 不変の `block.id` をキーとして `before` / `after` を対応付けます。走査順は `[...newIds, ...oldIds]` の重複除去順。`blockOrderChanged` は ID 列の長さまたは各位置の ID が異なる場合に `true`。
+  - 片側のみに存在すれば `action: "added"` または `"removed"`。
+  - 両側に存在する場合、`renamed`（`title` 変化）・`typeChanged`（`type` 変化）・`moved`（0-based インデックス変化）・`statementChanges`・`sectionChanges` のいずれかが非空なら `action: "modified"` を出力します。
+  - ブロック／セクションの付属属性 `attrs` は存在時に擬似行 `@attrs = <inline object>` として `statementChanges` に含めます。
+- **ステートメント差分（`diffLineSets`）**: ブロック・セクションごとに文を正規化します。表の行（`row`・`rule`・`pipe_row`・`pipe_sep`）以外は多重集合で比較し、減少を `- <line>`、増加を `+ <line>` で報告します。続いて表の行を出現順に比較し、一致する先頭・末尾を除いた旧行を `-`、新行を `+` で報告します。比較範囲が同じ長さのときは、同じ位置で一致する行も除きます。これにより `hit_policy = first` の優先順だけを交換した場合も変更が残ります。
+- **セクション同一性（`sectionIdentity` / `assignSectionKeys`）**: `kind = section.kind ?? "item"` として、次の優先順で基底キーを決定します。
+  1. `section.id` あり → `${kind}#${section.id}`
+  2. `section.key !== undefined` → `${kind}[${section.key}]`
+  3. `section.title !== undefined` → `${kind}:"${section.title}"`
+  4. いずれもなし → `${kind}@${index}`（0-based）
+  同一ブロック内で基底キーが重複した場合、2 件目以降に `#2`, `#3`, ... を付与します。`title` のみ変更かつステートメント差分 0 件なら `action: "renamed"`、それ以外の変更は `"modified"`。
+- **未決項目差分（`tbdChanges`）**:
+  - パス形式: トップレベル属性は `document.<key>`、ブロック内属性は `#<blockId>.<key>`、セクション内属性は `#<blockId>.<sectionKey>.<key>`。非属性文は `<prefix>.<stmt.kind>[<stmtIdx>]`（`row` は `[<ci>]`、`pipe_row` は `=>` なしなら `[<ci>]`・`=>` ありなら `.conditions[<ci>]` / `.outcomes[<oi>]`、`rule` は `.conditions[<ci>]` / `.outcomes[<oi>]`、末尾 `attrs` は `.<attrKey>`）。リスト／タプル要素は `[<idx>]`、オブジェクトは `.<key>`。
+  - 判定: `after` のみに存在 → `added`（`toNote`）、`before` のみに存在 → `resolved`（`fromNote`, 同じパスに確定値があればインライン正規形の `resolvedValue`）、両方に存在し `note` が変化 → `updated`（`fromNote`, `toNote`）。
+- **影響参照（`impactedRefs`）**: 追加・削除・変更されたブロック（`before` / `after` 双方）に含まれるすべての `ref` 値（先頭 `&` なし）を重複除去し、UTF-16 コード単位の辞書順（`Array.prototype.sort()`）で返します。
+
+---
+
+## 4. 3-way Merge 仕様
+
+参照実装: `src/specs/merge/document-merge.ts`, `src/specs/merge/block-merge.ts`（`mergeSpecDocuments(base, proposal, current)`）。
+
+### 4.1 同値性と分岐判定
+
+- **正規 JSON 同値性（`canonicalJson` / `equalValue`）**: すべての非配列オブジェクトのキーを昇順ソートした `JSON.stringify` の一致で判定します。
+- **ページ既定値（`withPageDefaults`）**: 比較前に未設定のページメタデータを `type = "spec"`, `group_key = null`, `sort_order = 0`, `parent_key = null`, `doc_status = null`, `source_commit = null` へ補完します。
+- **分岐（`diverged(base, proposal, current)`）**: `base != proposal && base != current && current != proposal` の 3 条件すべてを満たすとき競合と判定します。
+
+### 4.2 早期終了とページ単位競合
+
+1. `current` が存在し `equalSpecDocument(proposal, current)` → `result: current, conflicts: []`。
+2. `equalSpecDocument(base, current)` → `result: proposal, conflicts: []`。
+3. `current === null` → `base` と `proposal` が等しければ競合なし、異なれば `page-removed`（`result: proposal`）。
+4. `base` または `current` にスキーマ違反がある → `invalid-source`（`result: proposal`）。
+5. `base === null`（双方で新規作成）→ `page-created`。
+
+### 4.3 メタデータ・順序・ブロック単位マージ
+
+- **ページメタデータ（`specMergePageFields` 8 項目）**: `title`, `description`, `type`, `group_key`, `parent_key`, `sort_order`, `doc_status`, `source_commit`。それぞれ `diverged` なら `{ kind: <field> }` を競合に追加。`proposal` が `base` と同じ項目は `current` を採用、変更していれば `proposal` を採用。
+- **順序解決（`resolveThreeWayOrder` / `mergeOrderedKeys`）**:
+  - 生存する共通キー列を比較し、双方が `base` から異なる順序へ並べ替えた場合、または双方で同一キーを異なる挿入位置アンカー（直前の新規追加キー `insertionAnchors`）に挿入した場合に `{ kind: "order" }` 競合を報告します。
+  - `proposal` が既存要素を並べ替えた場合は `proposal` を主順序、そうでなければ `current` を主順序とし、副順序側の新規追加要素は副順序で直前にあった生存要素の直後へ挿入します。
+- **要素単位マージ（`tryMergeStructuredBlock`）**:
+  - `original` / `proposed` / `live` の 3 者が同一 `type`・同一 `mode`・同一 `format`（`sameBlockVariant`）であり、かつ以下の **20 種** に該当する場合、キー付き配列／レコード単位で 3-way マージを試みます:
+    `data_model`, `screen_flow`, `api_operation`, `job_flow`, `field_definitions`, `architecture`, `requirements`, `runbook`, `use_case`, `crud_matrix`, `permission_matrix`, `config_definitions`, `glossary_items`, `checklist`, `state_transitions`, `swimlane`, `data_flow`, `record_layout`, `code_tabs`, `diagram`。
+  - マージ後に `specBlockIssues(merged)` でスキーマおよびクロス要素不変条件を検証します。**マージ結果がスキーマ違反になる場合は壊れたブロックを `result` に漏らさず `proposed` へフォールバック**し、`{ kind: "block", blockId, detail? }` 競合を報告します（**MUST**）。
+  - 対象外ブロック（18 種）や `type`/`mode`/`format` 変更で `diverged` の場合はブロック全体競合 `{ kind: "block", blockId }` を報告し、`proposal` を採用します。
+- **解決ガード**: `hasOutsideConflictEdits` は報告された競合範囲（および `allowedBlockIds`・スキーマ修復対象）以外への変更を検出し、`availableMergeActions` は安全な解決操作（`use_result` / `keep_proposal` / `keep_current`）の部分集合を返します。
+
+---
+
+## 5. セキュリティ考慮事項（Security Considerations）
+
+| 脅威カテゴリ | 対策（規範・参照実装） |
+| --- | --- |
+| **プロトタイプ汚染** | `setNestedPath` / `defineProp` は `Object.defineProperty` と `Object.hasOwn` を使用し（**MUST**）、`__proto__`・`constructor`・`prototype` 等は `strictObject` 検証で `JIKU_SCHEMA_INVALID` として拒否します。 |
+| **DoS（深層ネスト・巨大入力）** | Layer 1 の括弧ネストは `64` 階層（`JIKU_PARSE_MAX_DEPTH`）、Layer 2 の値変換は `64` 階層（`JIKU_MAX_DEPTH`）、文書入力は `1,000,000` 文字（`JIKU_MAX_LENGTH`）で打ち切ります（**MUST**）。`diagram.source` は `20,000` 文字上限。 |
+| **XSS / スクリプト実行（HTML モック）** | `html` ブロックは `<meta>` / `<base>` タグを検証で拒否し（**MUST**）、レンダラーはスクリプト実行権限のない `sandbox` 付き `iframe` に隔離しなければなりません（**MUST**）。 |
+| **XSS / 任意設定注入（Mermaid）** | `diagram` ブロックはディレクティブ `%%{` を拒否します（**MUST**）。 |
+| **外部リソース漏洩・SSRF（画像）** | Markdown 本文の画像および `image` / `screen_flow` / `architecture` の `asset` は外部 URL・`data:` URI を禁止し、正規表現 `^[a-zA-Z0-9][\w.-]*\.(?:png\|jpe?g\|webp\|svg)$`（最大 128 文字）に一致するファイル名のみ許可します（**MUST**）。SVG を外部共有・アップロード環境で扱う場合はスクリプト要素の検査を行うべきです（**SHOULD**）。 |
+| **パストラバーサル（`code://`）** | `parseCodeReference` は最大 500 文字・制御文字禁止・`.`/`..`/空セグメント禁止・Windows ドライブレター禁止・`%2e`/`%2f`/`%5c`/`%00` 禁止を強制します（**MUST**）。 |
+| **不可視文字・Trojan Source（双方向制御文字）** | 文中 BOM・ゼロ幅スペース・ワードジョイナー・ソフトハイフン・双方向制御文字（`U+202A`–`U+202E`, `U+2066`–`U+2069`）は `invisible_character` lint で警告します。パーサー自体は入力を無断改変しません。 |
+| **不正 UTF-8 シーケンス** | ファイル読み込み境界は `fatal: true` の UTF-8 デコードを行い、不正バイト列を `U+FFFD` へ暗黙置換してはなりません（**MUST NOT**）。 |
+| **YAML エイリアス爆弾（OpenAPI インポータ）** | `src/specs/importers/openapi.ts` は `maxAliasCount: 0`、`$ref` 展開深度 `16`、展開ノード上限 `5,000` で制限します。 |
+| **外部リンクのタブナビング** | `http(s)://` 外部リンクは `target="_blank" rel="noopener noreferrer"` で描画します（**SHOULD**）。 |
+
+---
+
+## 6. メディアタイプ情報
+
+> 現時点で `text/vnd.jiku` は **IANA 未登録** です（ベンダーツリーでの仮割り当て）。以下は登録テンプレート相当の定義です。
+
+- **Type / Subtype name**: `text` / `vnd.jiku`
+- **Required parameters**: なし
+- **Optional parameters**: `charset`（定義する場合は `UTF-8` のみ）
+- **Encoding considerations**: 8bit（UTF-8 のみ。正規形は BOM なし・改行 LF）
+- **Security considerations**: 本書 [第 5 節](#5-セキュリティ考慮事項security-considerations) を参照
+- **Published specification**: [spec/grammar.md](./grammar.jp.md), [spec/lowering.md](./lowering.jp.md), [spec/governance.md](./governance.jp.md)
+- **File extension**: `.jiku`
+- **Magic number(s)**: なし（通常は先頭コメント・空行の後に `[spec <KEY>] "<title>"` で始まる）
+- **Fragment identifier considerations**: `#<block_id>`、`#<block_id>.<item_id>`、`#<block_id>.<table_name>.<column_name>`（`spec://` URI と同一形式。各セグメントは `[A-Za-z][A-Za-z0-9_-]*`）
+
+---
+
+## 7. 用語集（Glossary）
+
+| 用語 | 定義 |
+| --- | --- |
+| **仕様ページ（Spec Page）** | 1 つの `.jiku` ファイル（または 1 つの `SpecDocument` JSON）が表す文書単位。 |
+| **仕様キー（Spec Key / `spec_key`）** | プロジェクト内で仕様ページを一意に識別する英字始まりの識別子（例: `REV-001`）。`spec://` 参照のホスト部に使用。 |
+| **ブロック（Block）** | `[[type #id]] "見出し"` で宣言するページ内の構成要素。`id` はページ内で一意かつ不変。 |
+| **セクション（Section）** | ブロック内に `[kind #id \| "key"] "タイトル"` で列 0 宣言する子要素。 |
+| **ステートメント（Statement）** | ブロックまたはセクション内に記述する 1 行単位の文（全 14 種: `property`, `edge`, `relation`, `rule`, `column`, `index`, `fk`, `state`, `crud`, `perm`, `journey`, `row`, `pipe_row`, `pipe_sep`）。 |
+| **ソフトキーワード（Soft Keyword）** | 文脈依存でディレクティブとして解釈される 8 語（`col`, `index`, `fk`, `state`, `crud`, `perm`, `journey`, `row`）。`kw = ...` / `kw.sub = ...` では通常キーとして扱う。 |
+| **生テキストフェンス（Raw Fence）** | 3 個以上の `"` で囲むエスケープ不要の複数行文字列リテラル（任意の言語ヒント付き）。 |
+| **型付き参照リテラル（Reference Literal）** | `&` に続けて英字または `_` で始まるトークン（`&SPEC#id`, `&code:...`, `&asset:...`, `&https://...`）。 |
+| **未決リテラル（TBD Literal）** | 未確定の仕様値を表す `?` または `? "メモ"`。厳格モードではエラー、下書きモード（`allowTbd: true`）では省略して収集。 |
+| **正規形（Canonical Form）** | `formatJikuCore` / `formatSpecJiku` が生成する決定論的・べき等な `.jiku` 表現。 |
+| **Layer 1（Core）** | 外部依存ゼロの汎用字句・構文解析・AST・正規フォーマット・セマンティック差分層（`@jiku-lang/jiku/core`）。 |
+| **Layer 2（Spec Blocks）** | Layer 1 AST と全 38 種ブロックの `SpecDocument` JSON を相互変換・厳格検証する層（`@jiku-lang/jiku/spec-blocks`）。 |
+| **Lowering（変換）** | Layer 1 AST のブロック／セクション／専用ステートメントを `SpecDocument` JSON 構造へ展開する処理。 |
+| **ソフト警告（Soft Warning）** | スキーマ検証自体は通るが、推奨項目欠落や設計品質 lint（全 10 ルール）として報告される非ブロッキング診断。 |

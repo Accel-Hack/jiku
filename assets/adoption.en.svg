@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="312" viewBox="0 0 312 372" style="font-family:&quot;Hiragino Sans&quot;, &quot;Yu Gothic&quot;, system-ui, sans-serif;" role="img">
+  <title>Using Jiku?</title>
+  <defs>
+    <filter id="sh-fc_editorial_3_3__d1" x="-10%" y="-16%" width="120%" height="146%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#163e33" flood-opacity="0.07"/>
+    </filter>
+    <marker id="arr-main-fc_editorial_3_3__d1" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 1.5 1.5 L 8 5 L 1.5 8.5" fill="none" stroke="#206347" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="arr-muted-fc_editorial_3_3__d1" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 1.5 1.5 L 8 5 L 1.5 8.5" fill="none" stroke="#527961" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="arr-ok-fc_editorial_3_3__d1" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 1.5 1.5 L 8 5 L 1.5 8.5" fill="none" stroke="#10b981" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="arr-warn-fc_editorial_3_3__d1" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 1.5 1.5 L 8 5 L 1.5 8.5" fill="none" stroke="#d97706" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <clipPath id="nc-fc_editorial_3_3-1-great__d1">
+      <rect x="118.5" y="304" width="124" height="48" rx="10"/>
+    </clipPath>
+    <clipPath id="nc-fc_editorial_3_3-2-install__d1">
+      <rect x="20" y="162" width="167" height="48" rx="10"/>
+    </clipPath>
+  </defs>
+  <g>
+    <path d="M 206.5 68 L 250.1 108.2 Q 257.5 115 257.5 125 L 257.5 176 Q 257.5 186 257.5 196 L 257.5 247 Q 257.5 257 250.1 263.8 L 206.5 304" fill="none" stroke="#206347" stroke-width="1.5" marker-end="url(#arr-main-fc_editorial_3_3__d1)"/>
+  </g>
+  <g>
+    <path d="M 154.5 68 L 110.9 108.2 Q 103.5 115 103.5 125 L 103.5 162" fill="none" stroke="#206347" stroke-width="1.5" marker-end="url(#arr-main-fc_editorial_3_3__d1)"/>
+  </g>
+  <g>
+    <path d="M 103.5 210 L 103.5 247 Q 103.5 257 110.9 263.8 L 154.5 304" fill="none" stroke="#206347" stroke-width="1.5" marker-end="url(#arr-main-fc_editorial_3_3__d1)"/>
+  </g>
+  <g>
+    <g filter="url(#sh-fc_editorial_3_3__d1)">
+      <path d="M 93.5 20 L 267.5 20 L 282.5 44 L 267.5 68 L 93.5 68 L 78.5 44 Z" fill="#e2eee4" stroke="#206347" stroke-width="1.4" stroke-linejoin="round"/>
+      <rect x="100.5" y="39" width="10" height="10" rx="2" transform="rotate(45 105.5 44)" fill="#eef4ef" stroke="#206347" stroke-width="1.2"/>
+      <text x="189.5" y="48.9" text-anchor="middle" font-size="14" font-weight="600" fill="#163e33">Using Jiku?</text>
+    </g>
+  </g>
+  <g>
+    <g filter="url(#sh-fc_editorial_3_3__d1)">
+      <g clip-path="url(#nc-fc_editorial_3_3-1-great__d1)">
+        <rect x="118.5" y="304" width="124" height="48" fill="#ffffff"/>
+      </g>
+      <rect x="118.5" y="304" width="124" height="48" rx="10" fill="none" stroke="#a9bcb0" stroke-width="1.3"/>
+      <text x="180.5" y="332.9" text-anchor="middle" font-size="14" font-weight="600" fill="#163e33">Great!</text>
+    </g>
+  </g>
+  <g>
+    <g filter="url(#sh-fc_editorial_3_3__d1)">
+      <g clip-path="url(#nc-fc_editorial_3_3-2-install__d1)">
+        <rect x="20" y="162" width="167" height="48" fill="#ffffff"/>
+      </g>
+      <rect x="20" y="162" width="167" height="48" rx="10" fill="none" stroke="#a9bcb0" stroke-width="1.3"/>
+      <text x="103.5" y="190.9" text-anchor="middle" font-size="14" font-weight="600" fill="#163e33">Try Jiku.</text>
+    </g>
+  </g>
+  <g>
+    <g>
+      <rect x="227" y="174" width="61" height="24" rx="12" fill="#ffffff" stroke="#a9bcb0" stroke-width="1"/>
+      <text x="257.5" y="190.2" text-anchor="middle" font-size="12" font-weight="600" fill="#243a34">Yes</text>
+    </g>
+  </g>
+  <g>
+    <g>
+      <rect x="73" y="103" width="61" height="24" rx="12" fill="#ffffff" stroke="#a9bcb0" stroke-width="1"/>
+      <text x="103.5" y="119.2" text-anchor="middle" font-size="12" font-weight="600" fill="#243a34">Not yet</text>
+    </g>
+  </g>
+  <g>
+    <g>
+      <rect x="67" y="245" width="73" height="24" rx="12" fill="#ffffff" stroke="#a9bcb0" stroke-width="1"/>
+      <text x="103.5" y="261.2" text-anchor="middle" font-size="12" font-weight="600" fill="#243a34">Installed</text>
+    </g>
+  </g>
+</svg>
