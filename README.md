@@ -16,48 +16,87 @@
   <a href="examples/spec-catalog/README.md">作例集</a>
 </p>
 
-<a href="examples/invitations.jiku">
-  <picture>
-    <source media="(max-width: 640px)" srcset="assets/invitation-preview-mobile.png">
-    <img src="assets/invitation-preview.png" width="936" alt="メンバー招待の作例の原稿と生成した状態遷移図。招待中から、宛先本人が承諾すると参加済みに、有効期限を過ぎると期限切れに移る。">
-  </picture>
-</a>
+<p align="center">
+  <a href="examples/hello-jiku.jiku">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="assets/adoption-dark.svg">
+      <img src="assets/adoption.svg" width="312" alt="Jiku、導入してる？ してる → 最高。まだ → 導入してください。導入した → 最高。">
+    </picture>
+  </a>
+</p>
 
-## 作例をブラウザーで読む
+## なぜ Jiku を作ったのか
 
-リポジトリを取得し、Bun 1.4.3 でメンバー招待の仕様書を HTML に変換します。
+仕様を変えたとき、レビューで知りたいのは「これから何ができるようになるのか」です。たとえば、経費申請を差し戻したあと、申請者が修正して再提出できるようにするとします。Jiku の状態遷移ブロックなら、変更はこの1行です。
 
-```sh
-git clone https://github.com/Accel-Hack/jiku.git
-cd jiku
-bun install --frozen-lockfile
-bun run render:spec examples/invitations.jiku invitations.html --show-source
+```diff
++ "差し戻し" -> "申請中" : "申請者が修正して再提出"
 ```
 
-`invitations.html` をブラウザーで開くと、判定表や状態遷移図と、そのもとになった原稿をオフラインで読めます。ほかの書き方は [38 種のブロックを使った原稿](examples/authoring-catalog.jiku) と [経費精算の仕様書カタログ](examples/spec-catalog/README.md) で見比べられます。
+書く人は「どこから、どこへ、何をきっかけに」を1行に記録します。レビューする人は Git でその行を読み、業務の流れを確認したい人は同じ原稿から生成した状態遷移図で矢印をたどれます。この例の前後の状態や承認条件も、ひとつのページに書いてあります。[経費申請の作例](examples/spec-catalog/WF-001.jiku)
 
-## Bun から仕様書を扱う
+- **理由とルールを一緒に読む。** 背景や例外の理由は Markdown の文章で、条件ごとの結果は判定表で、操作による状態の変化は矢印で書きます。読み手は同じページで「なぜ」と「どう動くか」を行き来できます。
+- **編集を重ねても同じ項目を追える。** ブロックには見出しとは別に `#states` のような ID を付けます。見出しを直したり掲載順を変えたりしても、同じ ID を指すリンクは保たれ、差分ツールは改題や移動を識別できます。
+- **下書きからレビューに渡せる。** 人や AI が原稿を編集し、未決の値には `? "再提出の期限を確認"` のように理由を添えられます。フォーマッターで書式を揃え、同じプロジェクトの原稿をまとめて lint にかけると、未決の値や参照先の誤りをレビュー前に見つけられます。[言語仕様](spec/grammar.md)・[参照と未決値の扱い](spec/lowering.md)
+
+### JSON・Markdown・YAML・TOML との使い分け
+
+「差し戻しから再提出できる」という同じ仕様も、誰がどう使うかで書きやすい形は変わります。
+
+| 形式 | 再提出のルールをどう書くか | 選びたい場面 |
+| --- | --- | --- |
+| JSON | `{"from":"差し戻し","to":"申請中","event":"再提出"}` のようなオブジェクトを配列に加える。キーの意味はアプリのスキーマで定める。 | API や別のツールに、決めた構造でデータを渡す。[JSON 仕様](https://www.rfc-editor.org/rfc/rfc8259) |
+| Markdown | 「申請者は、差し戻された申請を修正して再提出できる」と書き、その下に理由や例を続ける。 | 背景や判断の経緯を文章の流れで読んでもらう。[CommonMark 仕様](https://spec.commonmark.org/0.31.2/) |
+| YAML | 遷移のリストに項目を足し、`from`、`to`、`event` をインデントでひとまとまりにする。 | CI の定義など、受け取るツールが定めた構造を人が編集する。[YAML 仕様](https://yaml.org/spec/1.2.2/) |
+| TOML | `[[transitions]]` で遷移を1件追加し、その下に `from`、`to`、`event` をキーと値で並べる。 | アプリや開発ツールの設定を項目ごとに整理する。[TOML 仕様](https://toml.io/en/v1.1.0) |
+| Jiku | 状態遷移ブロックに上の矢印を1行加える。遷移元・遷移先・イベントの意味はブロックの仕様で決まっている。 | 業務ルールを Git でレビューし、同じ原稿を図表として共有する。[ブロック仕様](spec/blocks.md) |
+
+## インストール
 
 ```sh
 bun add github:Accel-Hack/jiku
 ```
 
-特定の版を使うには、依存先を `github:Accel-Hack/jiku#<commit-sha>` で指定します。
+特定の版を使うには `github:Accel-Hack/jiku#<commit-sha>` を指定します。
 
-1 ファイルが 1 ページに対応し、各ブロックには ID が付きます。見出しを変えたりブロックを並べ替えたりしても、同じ ID で参照できます。
+## この図を手元で描く
+
+冒頭の図は [hello-jiku.jiku](examples/hello-jiku.jiku) から生成しました。矢印の先やセリフを変えると、そのまま図に反映されます。
+
+```jiku
+[spec HELLO] "Jiku、導入してる？"
+version = 1
+
+[[diagram #adoption]] "Jiku 導入フロー"
+source = """mermaid
+flowchart TD
+  ask{"Jiku、導入してる？"}
+  ask -->|してる| great["最高。"]
+  ask -->|まだ| install["導入してください。"]
+  install -->|導入した| great
+"""
+```
+
+Bun 1.4.3 で次のコマンドを実行し、生成された `hello-jiku.html` をブラウザーで開いてください。原稿も一緒に表示され、オフラインで読めます。
+
+```sh
+git clone https://github.com/Accel-Hack/jiku.git
+cd jiku
+bun install --frozen-lockfile
+bun run render:spec examples/hello-jiku.jiku hello-jiku.html --show-source
+```
+
+## コードから読む
 
 ```ts
 import { parseSpecJiku } from "@jiku-lang/jiku/spec-blocks";
 
-const page = parseSpecJiku(`[spec INV] "メンバー招待"
-version = 1
-
-[[markdown #expiry]] "有効期限"
-body = "招待リンクは発行から7日間有効です。"
-`);
-
-console.log(page.blocks[0]?.id); // expiry
+const source = await Bun.file("examples/hello-jiku.jiku").text();
+const page = parseSpecJiku(source);
+console.log(page.blocks[0]?.id); // adoption
 ```
+
+ブロックの ID は見出しを変えたり並べ替えたりしても参照に使えます。各ブロックの記述例は [38 種の作例](examples/authoring-catalog.jiku)、変換と互換性の規則は [Layer 2 変換仕様](spec/lowering.md) と [適合性・運用仕様](spec/governance.md) を参照してください。
 
 | やりたいこと | パッケージの入口 |
 | --- | --- |
