@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" role="img">
+  <title>jiku icon</title>
+  <g fill="#2449B9">
+    <g transform="translate(6 6) scale(.94)">
+      <path fill-rule="evenodd" d="M6 0h90q6 0 6 6v90q0 6-6 6H6q-6 0-6-6V6q0-6 6-6z  M21 12h12v11H21z M22 30h23v10H33v22h10v10H33v5q0 12-12 12H11V79h6q5 0 5-5z  M69 12h12v11H69z M56 30h25v42H56V62h13V40H56z"/>
+    </g>
+  </g>
+</svg>
