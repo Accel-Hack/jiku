@@ -104,11 +104,18 @@ export type JikuValue =
   | JikuTupleValue
   | JikuObjectValue;
 
+/** Comments kept with a node: full-line comments above it and one comment at the end of its line. */
+export type JikuComments = {
+  leading?: string[];
+  trailing?: string;
+};
+
 export type JikuPropertyStatement = {
   kind: "property";
   key: string[];
   value: JikuValue;
   span?: JikuSpan;
+  comments?: JikuComments;
 };
 
 export type JikuEdgeEndpoint =
@@ -128,6 +135,7 @@ export type JikuEdgeStatement = {
   label?: string;
   attrs?: JikuObjectValue;
   span?: JikuSpan;
+  comments?: JikuComments;
 };
 
 export type JikuRelationStatement = {
@@ -139,6 +147,7 @@ export type JikuRelationStatement = {
   label: string;
   attrs?: JikuObjectValue;
   span?: JikuSpan;
+  comments?: JikuComments;
 };
 
 export type JikuColumnStatement = {
@@ -149,6 +158,7 @@ export type JikuColumnStatement = {
   description?: string;
   attrs?: JikuObjectValue;
   span?: JikuSpan;
+  comments?: JikuComments;
 };
 
 export type JikuIndexStatement = {
@@ -158,6 +168,7 @@ export type JikuIndexStatement = {
   expression?: string;
   attrs?: JikuObjectValue;
   span?: JikuSpan;
+  comments?: JikuComments;
 };
 
 export type JikuForeignKeyStatement = {
@@ -167,6 +178,7 @@ export type JikuForeignKeyStatement = {
   targetColumns: string[];
   attrs?: JikuObjectValue;
   span?: JikuSpan;
+  comments?: JikuComments;
 };
 
 export type JikuStateStatement = {
@@ -175,12 +187,14 @@ export type JikuStateStatement = {
   description: string;
   attrs?: JikuObjectValue;
   span?: JikuSpan;
+  comments?: JikuComments;
 };
 
 export type JikuCrudStatement = {
   kind: "crud";
   entries: Array<{ resource: string; operations: string }>;
   span?: JikuSpan;
+  comments?: JikuComments;
 };
 
 export type JikuPermStatement = {
@@ -188,6 +202,7 @@ export type JikuPermStatement = {
   role: string;
   level: string;
   span?: JikuSpan;
+  comments?: JikuComments;
 };
 
 export type JikuJourneyStatement = {
@@ -197,6 +212,7 @@ export type JikuJourneyStatement = {
   steps: string[];
   attrs?: JikuObjectValue;
   span?: JikuSpan;
+  comments?: JikuComments;
 };
 
 export type JikuPipeRowStatement = {
@@ -206,6 +222,7 @@ export type JikuPipeRowStatement = {
   outcomes?: JikuValue[];
   attrs?: JikuObjectValue;
   span?: JikuSpan;
+  comments?: JikuComments;
 };
 
 export type JikuPipeSeparatorStatement = {
@@ -214,6 +231,7 @@ export type JikuPipeSeparatorStatement = {
   /** Present when the separator line uses `=>`. */
   rightCount?: number;
   span?: JikuSpan;
+  comments?: JikuComments;
 };
 
 export type JikuStatement =
@@ -238,7 +256,9 @@ export type JikuSectionNode = {
   attrs?: JikuObjectValue;
   statements: JikuStatement[];
   span?: JikuSpan;
+  comments?: JikuComments;
 };
+
 
 export type JikuBlockNode = {
   type: string;
@@ -248,6 +268,7 @@ export type JikuBlockNode = {
   statements: JikuStatement[];
   sections: JikuSectionNode[];
   span?: JikuSpan;
+  comments?: JikuComments;
 };
 
 export type JikuDocumentHeader = {
@@ -255,6 +276,7 @@ export type JikuDocumentHeader = {
   title: string;
   attrs?: JikuObjectValue;
   span?: JikuSpan;
+  comments?: JikuComments;
 };
 
 export type JikuDocumentAst = {
@@ -262,6 +284,8 @@ export type JikuDocumentAst = {
   properties: JikuPropertyStatement[];
   blocks: JikuBlockNode[];
   span?: JikuSpan;
+  /** Comments after the last node of the document. */
+  trailingComments?: string[];
 };
 
 export type JikuParseResult = {

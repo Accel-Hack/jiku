@@ -25,6 +25,7 @@ import {
   formatJikuBlockNode,
   formatJikuCore,
   parseJikuCore,
+  transferJikuComments,
 } from "../../core";
 import type {
   JikuDiagnostic,
@@ -179,9 +180,9 @@ export function validateSpecJiku(
   };
 }
 
-export function parseSpecJiku(source: string): SpecDocument {
+function validateForFormat(source: string) {
   const result = validateSpecJiku(source, { allowTbd: false });
-  if (!result.valid || !result.document) {
+  if (!result.valid || !result.document || !result.ast) {
     const lines = result.diagnostics
       .filter(
         (d) =>
@@ -191,7 +192,11 @@ export function parseSpecJiku(source: string): SpecDocument {
       .map(formatJikuDiagnostic);
     throw new Error(lines.join("\n"));
   }
-  return result.document;
+  return { document: result.document, ast: result.ast };
+}
+
+export function parseSpecJiku(source: string): SpecDocument {
+  return validateForFormat(source).document;
 }
 
 export function specDocumentToJikuAst(doc: SpecDocument): JikuDocumentAst {
@@ -261,12 +266,28 @@ export function specDocumentToJikuAst(doc: SpecDocument): JikuDocumentAst {
   };
 }
 
-export function formatSpecJiku(doc: SpecDocument): string {
-  const source = formatJikuCore(specDocumentToJikuAst(doc));
+function formatCanonicalAst(ast: JikuDocumentAst): string {
+  const source = formatJikuCore(ast);
   if (source.length > maxSpecJikuLength) {
     throw new Error("正規形の Jiku が 100 万文字を超えています。");
   }
   return source;
+}
+
+/** Canonical `.jiku` for a document. `SpecDocument` has no comments. */
+export function formatSpecJiku(doc: SpecDocument): string {
+  return formatCanonicalAst(specDocumentToJikuAst(doc));
+}
+
+/**
+ * Canonical `.jiku` for a source file, keeping its `//` comments. This is what
+ * `jiku fmt` writes.
+ */
+export function formatSpecJikuSource(source: string): string {
+  const { document, ast } = validateForFormat(source);
+  const canonical = specDocumentToJikuAst(document);
+  transferJikuComments(ast, canonical);
+  return formatCanonicalAst(canonical);
 }
 
 export function formatBlockJiku(block: SpecBlock): string {

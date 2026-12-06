@@ -37,9 +37,18 @@ export type JikuToken = {
   span: JikuSpan;
 };
 
+/** A `//` comment. `text` is everything after `//` with trailing whitespace removed. */
+export type JikuComment = {
+  text: string;
+  span: JikuSpan;
+  /** True when no token precedes the comment on its line. */
+  ownLine: boolean;
+};
+
 export type LexResult = {
   tokens: JikuToken[];
   diagnostics: JikuDiagnostic[];
+  comments: JikuComment[];
 };
 
 function isIdentStart(ch: string): boolean {
@@ -71,6 +80,7 @@ export function lexJiku(source: string): LexResult {
 export function lexNormalizedJiku(input: string): LexResult {
   const tokens: JikuToken[] = [];
   const diagnostics: JikuDiagnostic[] = [];
+  const comments: JikuComment[] = [];
 
   const len = input.length;
   const ident = /[A-Za-z_](?:[A-Za-z0-9_]|-(?!>))*/y;
@@ -159,7 +169,14 @@ export function lexNormalizedJiku(input: string): LexResult {
 
     // Line comment: // ...
     if (ch === "/" && peek(1) === "/") {
-      takeLine();
+      const start = pos();
+      const last = tokens.at(-1);
+      const ownLine =
+        last === undefined ||
+        last.kind === "newline" ||
+        last.span.end.line < start.line;
+      const text = takeLine().slice(2).trimEnd();
+      comments.push({ text, span: { start, end: pos() }, ownLine });
       continue;
     }
 
@@ -483,5 +500,5 @@ export function lexNormalizedJiku(input: string): LexResult {
 
   const end = pos();
   pushToken("eof", "", end, end);
-  return { tokens, diagnostics };
+  return { tokens, diagnostics, comments };
 }

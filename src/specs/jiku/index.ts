@@ -63,6 +63,7 @@ export {
   formatJikuDiagnostic,
   formatBlockJiku,
   formatSpecJiku,
+  formatSpecJikuSource,
   parseSpecJiku,
   specDocumentToJikuAst,
   validateSpecJiku,

@@ -67,7 +67,7 @@ function sectionIdentity(section: JikuSectionNode, index: number): string {
   return `${kind}@${index}`;
 }
 
-function assignSectionKeys(
+export function assignSectionKeys(
   sections: readonly JikuSectionNode[],
 ): Array<{ key: string; section: JikuSectionNode }> {
   const counts = new Map<string, number>();

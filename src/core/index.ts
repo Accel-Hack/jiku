@@ -16,16 +16,19 @@ export {
   isBareIdent,
 } from "./formatter";
 export {
+  type JikuComment,
   type JikuToken,
   type JikuTokenKind,
   type LexResult,
   lexJiku,
 } from "./lexer";
+export { attachJikuComments, transferJikuComments } from "./comments";
 export { parseJikuCore } from "./parser";
 export type {
   JikuBlockNode,
   JikuBooleanValue,
   JikuColumnStatement,
+  JikuComments,
   JikuCrudStatement,
   JikuDiagnostic,
   JikuDiagnosticSeverity,

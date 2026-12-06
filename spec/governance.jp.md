@@ -134,6 +134,7 @@ type JikuTbdChange = {
 
 省略可能なフィールドは、値がないときキーごと省略します（`null` や `undefined` を値として出力しません）。
 
+- **コメント**: `//` コメント（AST の `comments`・`trailingComments`）は比較しません。コメントだけを変更した場合、差分は空です（`headerChanged = false`、`blockChanges = []`）。
 - **ヘッダ差分（`headerChanges`）**: `specKey` 変化（`spec_key: <old> -> <new>`）、`title` 変化（`title: "<old>" -> "<new>"`）、ヘッダのインライン属性とトップレベル `properties` を合わせた正規化属性行の差分（同じ属性をヘッダから次行へ移した場合は同値）。1 件以上あれば `headerChanged = true`。
 - **ブロック対応付け**: 不変の `block.id` をキーとして `before` / `after` を対応付けます。走査順は `[...newIds, ...oldIds]` の重複除去順。`blockOrderChanged` は ID 列の長さまたは各位置の ID が異なる場合に `true`。
   - 片側のみに存在すれば `action: "added"` または `"removed"`。
