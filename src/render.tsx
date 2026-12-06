@@ -290,6 +290,9 @@ export async function renderFile(
   const scripts = runtimeScripts
     .map((script) => `<script>${script}</script>`)
     .join("");
+  if (!view.endsWith(DOCUMENT_END_MARKER)) {
+    throw new Error("HtmlShell は body と html の終了タグで閉じてください。");
+  }
   // Slice at the document boundary so user content cannot select the insertion point.
   await writeFile(
     output,

@@ -29,3 +29,14 @@ test("renderFile renders examples/jiku-showcase.jiku into standalone HTML with J
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("rejects a custom shell without the HTML document boundary", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "jiku-render-"));
+  try {
+    await expect(renderFile(SHOWCASE_JIKU, join(dir, "page.html"), {
+      HtmlShell: ({ children }) => <main>{children}</main>,
+    })).rejects.toThrow("HtmlShell");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
