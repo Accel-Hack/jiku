@@ -558,4 +558,68 @@ version = 1
       expect(res.diagnostics, `expected valid number for ${ok}`).toEqual([]);
     }
   });
+
+  test("enforces EBNF alignment for raw fences in pipe cells, header strings, and header placement", () => {
+    // Raw fenced string directly inside a pipe cell is rejected (InlineValue only)
+    const pipeFence = parseJikuCore(
+      `[spec PF] "T"\n[[table #t]] "T"\n| """\nhello\n"""\n| "ok" |\n`,
+    );
+    expect(pipeFence.diagnostics.map((d) => d.code)).toEqual([
+      "JIKU_PARSE_VALUE",
+    ]);
+    expect(pipeFence.ast.blocks[0]?.statements).toHaveLength(1);
+
+    // Raw fenced string in single-line header/directive string positions is rejected
+    const headerFence = parseJikuCore(`[spec HF] """\ntitle\n"""\n`);
+    expect(
+      headerFence.diagnostics.some((d) => d.code === "JIKU_PARSE_SPEC_TITLE"),
+    ).toBe(true);
+
+    const blockFence = parseJikuCore(
+      `[spec BF] "T"\n[[markdown #m]] """\nheading\n"""\n`,
+    );
+    expect(
+      blockFence.diagnostics.some((d) => d.code === "JIKU_PARSE_BLOCK_TITLE"),
+    ).toBe(true);
+
+    const relFence = parseJikuCore(
+      `[spec RF] "T"\n[[data_model #dm]] "ER"\na (1) -- (0..*) b : """\nlabel\n"""\n`,
+    );
+    expect(
+      relFence.diagnostics.some((d) => d.code === "JIKU_PARSE_REL_LABEL"),
+    ).toBe(true);
+
+    // DocHeader must precede top-level PropertyStmt
+    const lateHeader = parseJikuCore(`version = 1\n[spec LH] "Late"\n`);
+    expect(
+      lateHeader.diagnostics.some((d) => d.code === "JIKU_PARSE_STRAY_SECTION"),
+    ).toBe(true);
+
+    // true.foo parses as symbol; true = 1 parses as key segment and quotes canonically
+    const reserved = parseJikuCore(
+      `[spec RS] "T"\n[[custom #c]] "C"\ns = true.foo\ntrue = 1\n`,
+    );
+    expect(reserved.diagnostics).toEqual([]);
+    expect(reserved.ast.blocks[0]?.statements[0]).toMatchObject({
+      kind: "property",
+      key: ["s"],
+      value: { kind: "symbol", value: "true.foo" },
+    });
+    expect(formatJikuCore(reserved.ast)).toContain('"true" = 1');
+
+    // Adjacent [[ vs spaced [ [, BareColType nested (!/?), IdentGroup/CrudStmt trailing commas
+    const spaced = parseJikuCore(`[spec SP] "T"\n[ [markdown #m]] "T"\n`);
+    expect(spaced.diagnostics.length).toBeGreaterThan(0);
+
+    const extras = parseJikuCore(
+      `[spec EX] "T"\n[[data_model #dm]] "DM"\n[table #t]\ncol c : custom(a?)!\nindex idx (a, b,)\nindex empty ()\ncrud a : R, b : RU,\n`,
+    );
+    expect(extras.diagnostics).toEqual([]);
+    expect(extras.ast.blocks[0]?.sections[0]?.statements[0]).toMatchObject({
+      kind: "column",
+      name: "c",
+      dataType: "custom(a?)",
+      nullable: false,
+    });
+  });
 });

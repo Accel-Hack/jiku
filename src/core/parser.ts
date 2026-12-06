@@ -239,7 +239,7 @@ class JikuParser {
   }
 
   private parseStringLiteral(code: string, message: string): JikuToken | null {
-    if (this.at("string") || this.at("raw_string")) {
+    if (this.at("string")) {
       return this.advance();
     }
     this.addError(code, message, this.peek().span);
@@ -1680,6 +1680,15 @@ class JikuParser {
     let pendingValue: JikuValue | null = null;
 
     while (!this.isLineEnd() || pendingValue !== null) {
+      if (pendingValue === null && this.at("raw_string")) {
+        this.addError(
+          "JIKU_PARSE_VALUE",
+          "パイプ行のセル直下に生テキストフェンスは記述できません。改行は \\n でエスケープしてください。",
+          this.peek().span,
+        );
+        this.skipToNextLine();
+        return null;
+      }
       const val = pendingValue ?? this.parseValue();
       pendingValue = null;
       if (!val) {
@@ -1915,7 +1924,8 @@ class JikuParser {
         this.at("ident", 1) &&
         this.peek(1).value === "spec" &&
         currentBlock === null &&
-        header === undefined
+        header === undefined &&
+        properties.length === 0
       ) {
         header = this.parseDocumentHeader() ?? undefined;
         this.skipNewlines();
