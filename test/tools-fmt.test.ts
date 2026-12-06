@@ -60,30 +60,13 @@ test("formatSpecs formats legacy tables and BOM/CRLF inputs to canonical LF pipe
   });
 });
 
-test("formatSpecs reports syntax errors without overwriting invalid files, rejects symlinks, and processes valid siblings", async () => {
+test("formatSpecs reports syntax errors without overwriting invalid files and processes valid siblings", async () => {
   const bad = join(dir, "BAD.jiku");
   const good = join(dir, "GOOD.jiku");
-  const linkPath = join(dir, "LINK.jiku");
   const badSource = '[spec BAD] "壊れた"\nversion = 01\n';
   const goodSource = '[spec GOOD] "正常"\n[[markdown #m]] "M"\nbody = "ok"';
   await writeFile(bad, badSource, "utf8");
   await writeFile(good, goodSource, "utf8");
-  await symlink(good, linkPath);
-
-  const linkRes = await formatSpecs(linkPath);
-  expect(linkRes.errors).toHaveLength(1);
-  expect(linkRes.errors[0]).toContain("通常ファイル以外");
-
-  for (const paths of [
-    [linkPath, good],
-    [good, linkPath],
-  ]) {
-    expect(await formatSpecs(paths, { check: true })).toMatchObject({
-      files: 2,
-      unformatted: [good],
-      errors: linkRes.errors,
-    });
-  }
   const result = await formatSpecs(dir);
   expect(result.files).toBe(2);
   expect(result.changed).toEqual([good]);
@@ -92,6 +75,39 @@ test("formatSpecs reports syntax errors without overwriting invalid files, rejec
   expect(await readFile(bad, "utf8")).toBe(badSource);
   expect(await readFile(good, "utf8")).toContain("version = 1\n");
 });
+
+test.skipIf(process.platform === "win32")(
+  "formatSpecs reports explicit symlinks separately from their targets",
+  async () => {
+    const good = join(dir, "GOOD.jiku");
+    const linkPath = join(dir, "LINK.jiku");
+    await writeFile(
+      good,
+      '[spec GOOD] "正常"\n[[markdown #m]] "M"\nbody = "ok"',
+    );
+    await symlink(good, linkPath);
+
+    expect(await formatSpecs(dir, { check: true })).toMatchObject({
+      files: 1,
+      unformatted: [good],
+      errors: [],
+    });
+    const linkRes = await formatSpecs(linkPath);
+    expect(linkRes.errors).toHaveLength(1);
+    expect(linkRes.errors[0]).toContain("通常ファイル以外");
+
+    for (const paths of [
+      [linkPath, good],
+      [good, linkPath],
+    ]) {
+      expect(await formatSpecs(paths, { check: true })).toMatchObject({
+        files: 2,
+        unformatted: [good],
+        errors: linkRes.errors,
+      });
+    }
+  },
+);
 
 test("formatSpecs formats every file from several inputs once", async () => {
   const first = join(dir, "A.jiku");
