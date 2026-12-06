@@ -1,23 +1,25 @@
-# 経費精算の仕様書カタログ
+# Expense reimbursement specifications
 
-架空の経費精算システムについて、同じ承認操作を業務・実装・運用の12の視点で記述する。各 Jiku ファイルの見出しと項目を自分の業務に合わせて編集できる。文書間リンクはファイル名と同じ `spec_key` と不変のブロック ID を使う。
+[English](README.en.md) · [日本語](README.jp.md)
 
-| Jiku | 確認できる内容 |
+These 12 examples describe the same approval operation in a fictional expense reimbursement system. Follow it from a business rule to its implementation, failure modes, and recovery procedure. The example files are in Japanese. You can adapt their headings and content to your own project. Cross-page links use the `spec_key` matching each filename and a stable block ID.
+
+| Specification | What to look for |
 | --- | --- |
-| [ワークフロー](WF-001.jiku) | 担当者の引き渡し、差し戻し、再提出 |
-| [ユースケース](UC-001.jiku) | 前提、基本手順と例外、成立条件 |
-| [業務ルール・権限](RULE-001.jiku) | 本人承認の禁止、状態・権限・版の判定順 |
-| [画面仕様](UI-001.jiku) | 画面プレビュー、操作条件、呼び出す API |
-| [API 仕様](API-001.jiku) | 認証、JSON の型と例、200・403・409 の応答 |
-| [DB 仕様](DB-001.jiku) | ER 図、カラム、複合主キー、一意索引、外部キー |
-| [エラー仕様](ERR-001.jiku) | エラーコード、表示文言、再試行条件 |
-| [バッチ仕様](JOB-001.jiku) | 実行時刻、48時間の境界、再実行単位 |
-| [外部連携・イベント](EVT-001.jiku) | 配送、冪等キー、重複と再送 |
-| [非機能要件](NFR-001.jiku) | 性能目標、測定条件、監査ログの保持 |
-| [運用・復旧手順](OPS-001.jiku) | アラートの切り分け、再実行、復旧判定 |
-| [テスト仕様](TEST-001.jiku) | 権限・競合・境界・再実行の期待結果と確認項目 |
+| [Workflow](WF-001.jiku) | Handoffs, returns for changes, and resubmissions |
+| [Use case](UC-001.jiku) | Preconditions, main and exception flows, and postconditions |
+| [Business rules and permissions](RULE-001.jiku) | Self-approval restrictions and the order of state, permission, and version checks |
+| [Screen](UI-001.jiku) | Screen preview, conditions for each action, and the API it calls |
+| [API](API-001.jiku) | Authentication, JSON types and examples, and 200, 403, and 409 responses |
+| [Database](DB-001.jiku) | ER diagram, columns, composite primary keys, unique indexes, and foreign keys |
+| [Errors](ERR-001.jiku) | Error codes, user-facing messages, and retry conditions |
+| [Batch job](JOB-001.jiku) | Schedule, the 48-hour boundary, and what to rerun |
+| [Integration and events](EVT-001.jiku) | Delivery, idempotency keys, duplicates, and redelivery |
+| [Nonfunctional requirements](NFR-001.jiku) | Performance targets, measurement conditions, and audit log retention |
+| [Operations and recovery](OPS-001.jiku) | Alert triage, reruns, and recovery criteria |
+| [Tests](TEST-001.jiku) | Expected results for permissions, conflicts, boundary cases, and reruns |
 
-リポジトリのルートで次を実行し、出力先の `CATALOG.html` をブラウザーで開く。画面仕様の「承認ボタンが呼ぶ API」から API の 409 応答、エラーの対処手順までをたどれる。HTML を配布するときは出力したディレクトリごと渡す。
+Run the following commands at the repository root. Open `CATALOG.html` in the output directory. From the screen specification, follow the approval button's API link to its 409 response, then to the recovery procedure. Share the whole output directory to keep those links working.
 
 ```sh
 mkdir -p .work/expense-specs

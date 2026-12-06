@@ -1,0 +1,11 @@
+[spec HELLO-EN] "Using Jiku?"
+version = 1
+
+[[diagram #adoption]] "Getting started with Jiku"
+source = """mermaid
+flowchart TD
+  ask{"Using Jiku?"}
+  ask -->|Yes| great["Great!"]
+  ask -->|Not yet| install["Try Jiku."]
+  install -->|Installed| great
+"""

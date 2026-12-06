@@ -1,0 +1,116 @@
+# Jiku v1.0 conformance, diff, merge, and operations
+
+[English](governance.en.md) · [日本語](governance.jp.md)
+
+This specification defines conformance, compatibility, diff and merge semantics, security requirements, and media type information for the Jiku language.
+
+## 1. Conformance
+
+The terms **MUST**, **MUST NOT**, **SHOULD**, **SHOULD NOT**, and **MAY** have the meanings defined in [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119) and [RFC 8174](https://www.rfc-editor.org/rfc/rfc8174).
+
+| Document | Normative material | Informative material |
+| --- | --- | --- |
+| [Grammar](grammar.en.md) | Sections 2–5, including lexical rules, lookahead, limits, canonical formatting, AST, fixtures, and diagnostics | Design principles and Git integration |
+| [Lowering](lowering.en.md) | Sections 1–7, including all block mappings, lint rules, and multifile resolution | — |
+| [Blocks](blocks.en.md) | Schema constraints, Layer 2 diagnostics, and invisible-character checks | Tutorials, examples, block selection, and HTML presentation |
+| This document | Sections 1–6 | Section 7 |
+
+### Conformance profiles
+
+1. **Layer 1 Core Parser.** Implementations MUST satisfy grammar sections 2–5, parse every `valid.json` case into the expected AST without errors, and report each expected code, starting line, and starting column in `invalid.json`. Recovery MAY yield additional diagnostics. Invalid input, including excessive nesting, MUST NOT cause an uncaught exception or stack overflow. The reference implementation counts UTF-16 code units. An implementation using UTF-8 bytes or Unicode scalar values MUST document its units.
+2. **Layer 1 Canonical Formatter.** Output MUST match the `canonical` fixture byte for byte and satisfy `format(parse(format(doc))) === format(doc)` for every valid document.
+3. **Layer 1 AST Semantic Diff.** The diff MUST match each case in [diff.json](conformance/diff.json) according to section 3.
+4. **Layer 2 Spec Validator.** In addition to the core parser profile, the implementation MUST satisfy the lowering rules, schema, invariants, and both `layer2-*.json` suites. With `allowTbd: false` it MUST reject `?` with `JIKU_UNRESOLVED_TBD`.
+
+## 2. Versions, compatibility, and extensions
+
+The language version (`specVersion: "1.0"` in the fixtures) identifies the grammar, canonical form, AST, and conformance contract. The document version (`version = 1`, `JIKU_FORMAT_VERSION`) identifies the stored data model. The TypeScript library, renderer, and CLI use the independent semantic version in `package.json`, including during the `0.x` series.
+
+A v1.x revision can add optional fields, new block types, service IDs, and lint warnings while retaining document version 1. Rejecting previously valid syntax, changing canonical output incompatibly, or changing mandatory schema requirements MUST increment both major language and document versions. The Layer 2 validator MUST reject `version !== 1` with `JIKU_SCHEMA_INVALID`.
+
+### Compatible input
+
+Version 1.0 MUST accept these forms and normalize them on output. Removal requires a deprecation period and a major release.
+
+| Accepted input | Canonical representation | Context |
+| --- | --- | --- |
+| `[spec #KEY]` | `[spec KEY]` | Document header |
+| `columns` plus `row [...]` or `[rows]` | Pipe table with a separator row | `table` |
+| `conditions` plus `[...] => [...]` or `[rules]` | Pipe decision table with `=>` | `decision_table` |
+| `[item]` | `[link]`, `[question]`, `[term]`, `[config]`, or `[req]` | Links, questions, glossary, settings, and requirements respectively |
+| `[parameter]` or `[environment]` | `[param]` or `[env]` | API operation or architecture |
+| `pk = [...]` | `pk = [...]` in source, `primary_key` in JSON | Physical data model |
+
+Layer 1 MUST accept arbitrary block types, sections, and property keys, allowing domain-specific languages on top of the core. Layer 2 MUST validate objects strictly and reject unknown block types, sections, and properties with `JIKU_SCHEMA_INVALID`, `JIKU_UNKNOWN_SECTION`, or `JIKU_UNEXPECTED_SECTION`.
+
+## 3. AST semantic diff
+
+`diffJikuAst` and `diffSpecJiku` compute a deterministic `JikuSemanticDiff` from the before and after ASTs. [Reference implementation](../src/core/diff.ts)
+
+- **Header.** `headerChanges` records `spec_key: <old> -> <new>`, `title: "<old>" -> "<new>"`, and normalized attribute-line changes. Inline header attributes and top-level properties form one set. `headerChanged` is true when the list is nonempty.
+- **Blocks.** Match stable `block.id` values in deduplicated order from the new ID list followed by the old list. `blockOrderChanged` compares both length and position. Report `added` or `removed` for IDs present on one side. For matched IDs report `modified` when the title (`renamed`), type (`typeChanged`), zero-based position (`moved`), statements, or sections change. Include block and section attributes as a synthetic `@attrs = <inline object>` statement.
+- **Statements.** Normalize statements within each block or section. Compare ordinary statements as multisets, emitting `- <line>` for decreases and `+ <line>` for increases. Compare `row`, `rule`, `pipe_row`, and `pipe_sep` in order. Drop the common prefix and suffix. If the remaining ranges have equal length, drop matching lines at the same position. Report old lines before new lines. This preserves priority changes with `hit_policy = first`.
+- **Sections.** Take `kind = section.kind ?? "item"`. Use the first available identity in the order `kind#id`, `kind[key]`, `kind:"title"`, `kind@index` (zero-based). Append `#2`, `#3`, etc. to repeated identities within a block. A title-only change with zero statement changes is `renamed`. Other modifications are `modified`.
+- **TBD paths.** Use `document.<key>`, `#<blockId>.<key>`, or `#<blockId>.<sectionKey>.<key>`. Other statements use `<prefix>.<stmt.kind>[<stmtIdx>]`. Append `[<ci>]` for row cells, including pipe rows without an arrow. Rules and pipe rows with an arrow use `.conditions[<ci>]` and `.outcomes[<oi>]`. Append `.<attrKey>` for trailing attributes, `[<idx>]` for lists and tuples, and `.<key>` for objects.
+- **TBD changes.** A path present only afterward is `added` with `toNote`. A path present only before is `resolved` with `fromNote` and, when available, its inline canonical `resolvedValue`. A changed note at a shared path is `updated` with both notes.
+- **Affected references.** `impactedRefs` contains distinct `ref` values from both sides of added, removed, or modified blocks, without the leading `&`. Sort lexicographically by UTF-16 code unit as in `Array.prototype.sort()`.
+
+## 4. Three-way merge
+
+`mergeSpecDocuments(base, proposal, current)` compares JSON after sorting all non-array object keys and serializing with `JSON.stringify`. Before comparison, fill missing page fields with `type = "spec"`, `group_key = null`, `sort_order = 0`, `parent_key = null`, `doc_status = null`, and `source_commit = null`. Values diverge when all three pairwise comparisons differ. [Document merge](../src/specs/merge/document-merge.ts) · [Block merge](../src/specs/merge/block-merge.ts)
+
+Apply early exits in order.
+
+1. If current exists and equals proposal, return current without conflicts.
+2. If base equals current, return proposal without conflicts.
+3. If current is null, return proposal. Report `page-removed` if base differs from proposal.
+4. If base or current violates the schema, return proposal with `invalid-source`.
+5. If base is null and both sides created the page, report `page-created`.
+
+For each of `title`, `description`, `type`, `group_key`, `parent_key`, `sort_order`, `doc_status`, and `source_commit`, report `{ kind: <field> }` on divergence. Select current when proposal equals base, otherwise select proposal.
+
+Compare the surviving common keys in order. Report `{ kind: "order" }` when both sides reorder them differently from base and each other, or insert the same key at different insertion anchors. Use the proposal order when it reorders existing elements, otherwise use current. Insert additions from the secondary order immediately after their previous surviving neighbor in that order.
+
+If all three blocks have the same type, mode, and format, attempt a keyed array or record merge for the following types: `data_model`, `screen_flow`, `api_operation`, `job_flow`, `field_definitions`, `architecture`, `requirements`, `runbook`, `use_case`, `crud_matrix`, `permission_matrix`, `config_definitions`, `glossary_items`, `checklist`, `state_transitions`, `swimlane`, `data_flow`, `record_layout`, `code_tabs`, and `diagram`.
+
+Validate the merged block with `specBlockIssues(merged)`. If it fails schema or cross-element validation, the implementation MUST return the proposed block and report `{ kind: "block", blockId, detail? }`. Divergent edits to the other 18 types or conflicting type, mode, or format changes produce a whole-block conflict and use the proposal. `hasOutsideConflictEdits` detects edits outside reported conflicts, allowed block IDs, and schema repair targets. `availableMergeActions` returns the safe subset of `use_result`, `keep_proposal`, and `keep_current`.
+
+## 5. Security considerations
+
+| Area | Requirement or reference behavior |
+| --- | --- |
+| Property assignment | `setNestedPath` and `defineProp` MUST use `Object.defineProperty` and own-property checks. Strict schema validation rejects unknown properties such as `__proto__`, `constructor`, and `prototype`. |
+| Resource limits | Enforce the 64-level core and Layer 2 limits (`JIKU_PARSE_MAX_DEPTH` and `JIKU_MAX_DEPTH`) and the 1,000,000-unit input limit (`JIKU_MAX_LENGTH`). These limits are mandatory. `diagram.source` allows up to 20,000 characters. |
+| HTML mockups | Validation MUST reject `<meta>` and `<base>`. The renderer MUST use a sandboxed iframe without script privileges. |
+| Mermaid | Validators MUST reject the `%%{` directive. |
+| Images | Markdown images and `image`, `screen_flow`, and `architecture` assets MUST use a local filename of up to 128 characters satisfying the [asset filename rule](lowering.en.md#common-constraints). External URLs and data URIs are invalid. Services sharing or uploading SVGs SHOULD inspect script elements. |
+| Code references | `parseCodeReference` MUST enforce the 500-character limit, reject control characters, empty segments, `.`, `..`, drive letters, and encoded `%2e`, `%2f`, `%5c`, or `%00`. |
+| Invisible characters | The `invisible_character` lint flags embedded BOMs, zero-width spaces, word joiners, soft hyphens, and bidi controls at U+202A–U+202E and U+2066–U+2069. Parsing preserves the input text. |
+| File decoding | Readers MUST NOT silently replace malformed UTF-8 with U+FFFD. Decode with `fatal: true` at the file boundary. |
+| OpenAPI YAML | The importer sets `maxAliasCount: 0` and limits reference expansion to depth 16 and 5,000 nodes. |
+| External links | Render HTTP(S) links with `target="_blank" rel="noopener noreferrer"` (SHOULD). |
+
+## 6. Media type
+
+The specification proposes `text/vnd.jiku` as an unregistered vendor-tree media type. It has no required parameters. The optional `charset` parameter allows only UTF-8. The encoding is 8bit UTF-8. Canonical files use LF and omit the BOM. The extension is `.jiku`. There is no magic number. After optional comments and blank lines a page usually begins with `[spec <KEY>] "<title>"`.
+
+Fragments follow the `spec://` convention: `#<block_id>`, `#<block_id>.<item_id>`, or `#<block_id>.<table_name>.<column_name>`. Each segment matches `[A-Za-z][A-Za-z0-9_-]*`. See section 5 for security and the [grammar](grammar.en.md) and [lowering rules](lowering.en.md) for the published format.
+
+## 7. Glossary
+
+| Term | Meaning |
+| --- | --- |
+| Spec page | The document represented by one `.jiku` file or one `SpecDocument` JSON object. |
+| Spec key | A project-unique identifier starting with a letter, such as `REV-001`. It forms the host part of a `spec://` link. |
+| Block | A page element declared as `[[type #id]] "Title"` with a stable page-unique ID. |
+| Section | A child declared at column zero inside a block, such as `[kind #id] "Title"` or `[kind "key"] "Title"`. |
+| Statement | One of the 14 line-oriented constructs listed in the [grammar](grammar.en.md). |
+| Soft keyword | A context-dependent directive word such as `row`. The same word can name a property. |
+| Raw fence | Three or more double quotes delimit multiline text with an optional language hint. |
+| Reference literal | `&` followed by a token starting with a letter or underscore. |
+| TBD literal | `?` or `? "note"` records an unresolved value. Draft validation collects it and strict validation reports an error. |
+| Canonical form | The deterministic, idempotent output of `formatJikuCore` or `formatSpecJiku`. |
+| Layer 1 | Dependency-free lexer, parser, AST, canonical formatter, and semantic diff in `@jiku-lang/jiku/core`. |
+| Layer 2 | Conversion and strict validation between Layer 1 and the 38-block `SpecDocument` model in `@jiku-lang/jiku/spec-blocks`. |
+| Lowering | Conversion of AST blocks, sections, and specialized statements to `SpecDocument` JSON. |
+| Soft warning | A nonblocking diagnostic about recommended fields or design quality after schema validation. |

@@ -1,0 +1,174 @@
+# Jiku v1.0 Layer 2 conversion and semantics
+
+[English](lowering.en.md) · [日本語](lowering.jp.md)
+
+Layer 2 converts the [core AST](grammar.en.md) to and from `SpecDocument` JSON. The [schema](document.schema.json) describes the document structure. The [block guide](blocks.en.md) covers authoring and the [conformance specification](governance.en.md) covers compatibility.
+
+## 1. Value conversion and key collisions
+
+`validateSpecJiku` and `parseSpecJiku` first check `source.length` in UTF-16 code units before stripping a BOM or normalizing newlines. Above 1,000,000 units, return `JIKU_MAX_LENGTH` without lexing. Carry forward the diagnostics from `parseJikuCore(source)`. A missing `ast.header` produces `JIKU_MISSING_HEADER`. A missing `version` defaults to 1. Stop before Valibot schema validation if lexing, parsing, or structural conversion produced any error, including `JIKU_UNRESOLVED_TBD`. Validate objects using `strictObject` and report unknown keys as `JIKU_SCHEMA_INVALID`.
+
+`jikuValueToJs` converts strings, numbers, booleans, and null to their JSON equivalents, symbols to strings, and lists and tuples to arrays. Screen hotspots have an additional tuple mapping below. At `depth > 64` report `JIKU_MAX_DEPTH` and return null.
+
+For object entries and property statements, `setNestedPath` expands dotted segments. Use `Object.defineProperty` and `Object.hasOwn` so even `__proto__`, `constructor`, and `prototype` are treated as own properties before strict validation rejects unknown keys.
+
+| Diagnostic | Condition |
+| --- | --- |
+| `JIKU_DUPLICATE_KEY` | A second assignment to the same leaf in one object. Apply header attributes before property statements. Document-level `blocks` is reserved for block declarations and cannot be assigned directly. |
+| `JIKU_PATH_CONFLICT` | An intermediate segment already holds a scalar, null, or array, as in `a = 1` followed by `a.b = 2`. Dotted assignments under document-level `blocks` also conflict. |
+| `JIKU_CONFLICTING_ATTR` | Trailing attributes duplicate a protected field supplied by directive or edge syntax. |
+
+## 2. Unresolved values and references
+
+### TBD values
+
+Record every `?` or `? "note"` in `tbdItems[]` as `{ path, note?, span? }`. Strict validation (`allowTbd: false`, the default for `parseSpecJiku`) adds `JIKU_UNRESOLVED_TBD`. In draft mode (`allowTbd: true`), the converter returns `TBD_SENTINEL` and skips the property assignment or removes the element from its list, tuple, or table row. An unresolved optional `interim` can therefore be valid. Removing a required field or a cell needed to match table width can still produce `JIKU_SCHEMA_INVALID`. The caller can read `tbdItems` in either case.
+
+### Reference literals
+
+`resolveJikuRef` examines `raw` after removing the initial `&`. Record `{ path, raw: "&" + value, resolved, span? }` in `references[]`.
+
+| Prefix in order | Resolved string |
+| --- | --- |
+| `asset:` | Strip the prefix only when the final property name is `asset`, as in `image.asset`, `screen.asset`, or `node.asset`. Else retain it. |
+| `code:` | Replace it with `code://`. |
+| `http://` or `https://` (case-insensitive) | Preserve the URL. |
+| `spec://` | Preserve the URI. |
+| Other | Prepend `spec://`, as in `&REV-001#permissions` → `spec://REV-001#permissions`. |
+
+On output, encode `spec://body` as `&body` only if `body` satisfies `isValidRefLiteralBody` (starts with `[A-Za-z_]` and continues with `RefBodyChar`) and has no reserved `asset:`, `code:`, HTTP(S), or `spec://` prefix. Apply the same body-character test to `code:<path>` and `asset:<filename>` before writing `&code:…` or `&asset:…`. Otherwise write a JSON-quoted string, including for a body containing a space or pipe. Always quote HTTP(S) URLs.
+
+## 3. Page metadata and shared constraints
+
+| Field | Constraint | When absent |
+| --- | --- | --- |
+| `spec_key` | Header key matching `^[A-Za-z][A-Za-z0-9_-]*$` | Required |
+| `title` | Nonblank header string | Required |
+| `version` | Exactly 1 | Insert 1 and always serialize |
+| `type` | Trimmed string, 1–100 characters. Recognized meanings include `spec`, `constitution`, and `glossary`. | Unset, merge default `"spec"` |
+| `group_key` | Trimmed identifier, 1–64 characters, matching the spec key pattern, or null | Unset, merge default null |
+| `parent_key` | Spec key or null | Unset, merge default null |
+| `sort_order` | Safe integer | Unset, merge default 0 |
+| `doc_status` | `draft`, `proposed`, `active`, `on_hold`, `deprecated`, `rejected`, or null | Unset, merge default null |
+| `source_commit` | Trimmed string of 1–100 characters without control characters, or null | Unset, merge default null |
+| `description` | Nonblank string | Unset |
+| `blocks` | At least one block with distinct IDs and valid split-view references | Required |
+
+### Common constraints
+
+- Unless otherwise specified, text fields require `s.trim().length > 0`, and required arrays contain 1–200 entries. Block and item IDs follow the spec key pattern. SQL table, column, and index names start with a letter and use only letters, digits, and underscores.
+- Spec links match `^spec://[A-Za-z][A-Za-z0-9_-]*(?:#[A-Za-z][A-Za-z0-9_-]*(?:\.[A-Za-z][A-Za-z0-9_-]*){0,2})?$`. A fragment identifies a block, an item, or a table column.
+- Code links match `^code://([^\s#\\]+)(?:#L([1-9]\d*)(?:-L([1-9]\d*))?)?$`. Limit them to 500 characters. Reject controls, empty path segments, `.`, `..`, a Windows drive letter in the first segment, and encoded `%2e`, `%2f`, `%5c`, or `%00` in any case. Line numbers are positive safe integers and the end must be at least the start.
+- HTTP links must start with `http://` or `https://` (case-insensitive), contain no control characters, and satisfy `URL.canParse(href)`.
+- Asset filenames have at most 128 characters and match `^[a-zA-Z0-9][\w.-]*\.(?:png|jpe?g|webp|svg)$` with a case-insensitive extension.
+- HTML mockups reject `<meta` and `<base` tags irrespective of case. Both `left` and `right` of a `split_view` must identify existing blocks on the same page and neither target may itself be a `split_view`.
+
+## 4. Mappings for the 38 block types
+
+`[[<type> #<id>]] "<title>" [attrs]` builds `{ id, type, title, ...attrs, ...properties }`. Serialize `display.*` properties first. Always quote `display.menu_group`. Other display properties may use bare symbols when possible.
+
+### Blocks without child sections
+
+A child section produces `JIKU_UNEXPECTED_SECTION`.
+
+| Type | Fields and canonical output |
+| --- | --- |
+| `markdown` | `body` in a `"""markdown` fence |
+| `callout` | `tone` and `body`, fenced for multiline text |
+| `html` | `source` in an HTML fence, optional `description` |
+| `split_view` | `left` and `right`, optional `description`, `display.ratio`, and `display.link_by` |
+| `error_definition` | `cause`, `message`, `retry`, optional `audience` and `recovery` |
+| `event_contract` | `event_name`, `producer`, `consumer`, optional `delivery_guarantee`, `ordering`, `idempotency_key`, `deduplication`, `out_of_order`, `retry_policy`, `recovery_ref`, `payload.schema`, and `payload.example` |
+
+### Single-list blocks
+
+Append items built from sections to any existing array property. Unknown sections yield `JIKU_UNKNOWN_SECTION`. The first kind in each row is canonical. A key falls back to the section ID. For `record_layout`, explicitly set `format` to `fixed` or `delimited`.
+
+| Type | Array | Section kinds | ID field | Key field | Title field |
+| --- | --- | --- | --- | --- | --- |
+| `links` | `items` | `link`, `item` | — | — | `title` |
+| `disclosure` | `items` | `item` | — | — | `title` |
+| `checklist` | `items` | `item` | `id` | — | `title` |
+| `open_questions` | `items` | `question`, `item` | — | — | `question` |
+| `glossary_items` | `items` | `term`, `item` | `id` | — | `term` |
+| `field_definitions` | `fields` | `field` | `id` | — | `name` |
+| `runbook` | `steps` | `step` | `id` | — | `title` |
+| `config_definitions` | `items` | `config`, `item` | — | `key` | — |
+| `code_tabs` | `tabs` | `tab` | — | — | `title` |
+| `requirements` | `items` | `req`, `item` | `id` | — | — |
+| `impact_analysis` | `findings` | `finding` | — | — | — |
+| `record_layout` | `fields` | `field` | — | — | `name` |
+
+### Nested sections, maps, and tables
+
+| Type | Mapping and constraints |
+| --- | --- |
+| `image` | `[annotation] "title"` adds to `annotations[]`. Leave the field unset when no sections exist. |
+| `diagram` | `[node "ID"] "summary"` and `[edge "ID"] "summary"` populate `nodes[ID]` and `edges[ID]`. An ID may also use `#ID`. A missing ID gives `JIKU_UNKNOWN_SECTION`. Write `source` in a Mermaid fence. `display.tone_prefix` controls theme classes such as `<prefix>-info`. It follows the ID pattern, is at most 32 characters, and defaults to `jiku`. |
+| `acceptance_criteria` | `[scenario] "title"` adds to `scenarios`. `[case #id]` appends to the preceding scenario's `cases` or reports `JIKU_ORPHAN_CASE`. In a case, `input.<name> = <val>` with at least two key segments appends `{ name, value }` after existing `inputs`. |
+| `api_operation` | `[param]` (alias `parameter`) appends to `parameters`. `[request_body] "description"` creates `request_body`. `[response "status"] "description"` creates `responses[status]`, allowing an ID in place of the key. A missing status gives `JIKU_RESPONSE_STATUS`. `[header]` appends to the preceding response or yields `JIKU_ORPHAN_HEADER`. Parameter and header names use `key ?? id ?? title`. A duplicate response status or second request body, even when mixed with property syntax, yields `JIKU_DUPLICATE_KEY`. Write media bodies as `content."type/subtype".schema` or `.example`. |
+| `use_case` | `[step #id]` appends to `main_flow`. `[extension #id]` appends to `extensions`. Omit an empty extensions field. |
+| `slo_targets` | `[target] "title"` appends to `targets`. `[alert]` appends to the preceding target or produces `JIKU_ORPHAN_ALERT`. |
+| `decision_record` | `[alternative] "option"` appends to `alternatives`. Omit the field if no sections are present. |
+| `compare` | `[left] "title"` and `[right] "title"` set the corresponding sides. The last declaration for a side wins. |
+| `report_layout` | `[section] "title"` appends to `sections`. `[field #id] "title"` adds to the preceding section's `fields` or gives `JIKU_ORPHAN_REPORT_FIELD`. A non-array `fields` gives `JIKU_INVALID_TYPE`. |
+| `table` | Accept block-level pipe rows, separators, and legacy `row` statements. A legacy `[rows]` section accepts rows only. A separator takes the preceding row as `columns` and the following rows as `rows`. A duplicate header supplied by `columns` gives `JIKU_TABLE_DUPLICATE_HEADER`. Arrows and trailing attributes in pipe rows yield `JIKU_TABLE_PIPE_ARROW` and `JIKU_TABLE_PIPE_ATTRS`. Always serialize as a pipe table. |
+
+### Diagrams, matrices, and decision tables
+
+| Type | Mode, sections, and mapping | Protected keys |
+| --- | --- | --- |
+| `decision_table` | Accept pipe rows and separators, legacy rules, and `[rules]` sections containing pipe rows or rules. An empty outcome heading after `=>` leaves `outcome_columns` unset. A named heading sets it explicitly. Map rule conditions to `values` and results to `outcomes`. Write a pipe table. | `values`, `outcomes` |
+| `state_transitions` | Infer `multi` with one or more `[axis]` sections, otherwise `single`. `[flag #id] "title"` and `[axis #id] "title"` populate `flags` and `axes`. Axes accept states and edges. Single mode accepts these directly or in `[transitions]`. A wildcard source adds to `creation_transitions`, other edges to `transitions`. Missing event labels give `JIKU_STATE_EDGE_EVENT`. Incompatible mode gives `JIKU_MODE_MISMATCH`. | Creation: `to`, `event`. Transition: `from`, `to`, `event`. State: `name`, `description`. |
+| `screen_flow` | `[group #id]` and `[screen #id]` accept titles. Edges and journeys may appear directly, inside a screen, or in `[transitions]` and `[journeys]` respectively. `[mock_action]` belongs to the preceding screen or gives `JIKU_ORPHAN_MOCK_ACTION`. Map a node target to `to` and a reference target to `to_ref`. A hotspot tuple holds `(x, y)`, optionally width and height, then optionally title. Lengths other than 2, 4, or 5 give `JIKU_HOTSPOT_TUPLE`. | Edge: `from`, `to`, `to_ref`, `condition`. Journey: `id`, `title`, `steps`. |
+| `data_model` | Infer `logical` when entities or relations exist and tables and groups are empty. Otherwise use `physical`. Physical groups and tables accept titles or descriptions. A table accepts a name as key or ID, `pk` as an alias for `primary_key`, and column, index, and FK statements. Use positional column descriptions unless overridden in attributes. Preserve explicitly empty `indexes` and `foreign_keys`. Logical models accept `[entity #id]` and relations in entities, directly, or in `[relations]`. Mode conflicts give `JIKU_MODE_MISMATCH`. | Column: `name`, `type`, `nullable`. Index: `name`, `columns`, `expression`. FK: `columns`, `table`, `references`. Relation: `from`, `to`, `title`, `from_count`, `to_count`. |
+| `job_flow` | Groups, jobs, and steps accept IDs and titles. Attach `[step #job_id.step_id]` to a previously declared job, or a bare step ID to the preceding job. Missing parent gives `JIKU_ORPHAN_JOB_STEP`. Accept edges in jobs, at block level, or in `[triggers]`. Join with `&` for `all` or a pipe for `any`. With multiple predecessors, a contradictory explicit `match` gives `JIKU_CONFLICTING_ATTR`. A matching value is accepted. A single predecessor defaults to `all` and allows either explicit match. Default exit is `success`. | `target`, `match`, `after` |
+| `crud_matrix` | `[resource #id]` and `[function #id]` accept titles. A function can contain `crud res : CRU`, which splits operations into `["C","R","U"]`. | — |
+| `permission_matrix` | `[role #id] "title"` and `[action] "action"` define roles and actions. Within an action, `perm role = level` sets `permissions[role]`. | — |
+| `architecture` | Infer `environments` with `[env]` or `[environment]`, otherwise `logical`. Both modes accept nodes and connections. In logical mode an edge label sets `title`. In environments mode it sets `protocol`. Missing environment parents give `JIKU_ORPHAN_ENV_NODE` or `JIKU_ORPHAN_ENV_CONN`. A mode conflict gives `JIKU_MODE_MISMATCH`. | `from`, `to` |
+| `swimlane` | Accept `[step #id] "title"`, edges in steps, `[handoffs]`, and block-level edges. Edge label maps to `deliverable`. | `from`, `to` |
+| `data_flow` | Infer `mapping` with mappings and no stages or flows, otherwise `pipeline`. Pipeline accepts `[stage #id]`, edges within stages, `[flows]`, and block-level edges with label mapped to `title`. `[mapping]` appends to `mappings`. Mode conflicts give `JIKU_MODE_MISMATCH`. | `from`, `to` |
+
+## 5. Built-in service IDs
+
+Use these IDs on architecture nodes and jobs. [Service catalog](../src/specs/cloud-services.ts)
+
+| Provider | Count | IDs |
+| --- | --- | --- |
+| **AWS** | 24 | `aws.cloudfront`, `aws.route53`, `aws.waf`, `aws.alb`, `aws.apigw`, `aws.ecs`, `aws.eks`, `aws.lambda`, `aws.ec2`, `aws.sqs`, `aws.sns`, `aws.eventbridge`, `aws.stepfunctions`, `aws.kinesis`, `aws.rds`, `aws.aurora`, `aws.dynamodb`, `aws.elasticache`, `aws.s3`, `aws.opensearch`, `aws.cognito`, `aws.kms`, `aws.cloudwatch`, `aws.vpc` |
+| **GCP** | 21 | `gcp.cdn`, `gcp.dns`, `gcp.armor`, `gcp.lb`, `gcp.apigw`, `gcp.cloudrun`, `gcp.gke`, `gcp.functions`, `gcp.gce`, `gcp.pubsub`, `gcp.tasks`, `gcp.eventarc`, `gcp.workflows`, `gcp.dataflow`, `gcp.cloudsql`, `gcp.spanner`, `gcp.firestore`, `gcp.memorystore`, `gcp.gcs`, `gcp.bigquery`, `gcp.vpc` |
+| **Generic** | 15 | `generic.browser`, `generic.mobile`, `generic.api`, `generic.queue`, `generic.topic`, `generic.dlq`, `generic.worker`, `generic.batch`, `generic.kafka`, `generic.rabbitmq`, `generic.postgres`, `generic.redis`, `generic.storage`, `generic.external`, `generic.vpc` |
+
+## 6. Design lint rules
+
+After schema validation, `collectSpecLintWarnings` returns nonblocking warnings containing `rule`, `blockId`, `blockTitle`, `blockType`, optional `targetId`, and `message`. Invisible-character reports also contain `codePoint`, `path`, `index`, and `count`. [Lint implementation](../src/specs/lint.ts)
+
+| Rule | Condition |
+| --- | --- |
+| `unused_group` | A group in a screen flow, physical data model, or job flow has no members. |
+| `isolated_screen` | With at least two screens and a transition, a non-initial screen appears in no transition or mock action. |
+| `isolated_node` | With at least two architecture nodes and a connection, a node participates in no connection and has no children. Check each environment separately. |
+| `isolated_job` | With at least two jobs and a trigger, a job appears in no trigger and has no `schedule`, `start_time`, or `cron`. |
+| `isolated_stage` | With at least two pipeline stages and a flow, a stage has no flow. |
+| `isolated_step` | When handoffs exist, a swimlane step participates in none. |
+| `state_deadlock` | An initial state or a destination of a creation or ordinary transition is nonterminal and has no exit. Check each axis separately. |
+| `state_cycle_without_terminal` | With at least one terminal, a strongly connected component containing a cycle (including a self-loop) cannot reach any terminal. |
+| `invisible_character` | A block string contains U+FEFF, U+200B, U+2060, U+00AD, U+202A–U+202E, or U+2066–U+2069. Exclude U+200C/U+200D. Group occurrences by field and code point. |
+| `oversized_markdown` | Markdown `body.length > 8000` UTF-16 code units. |
+
+## 7. Multiple files and embedded languages
+
+### Project resolution
+
+`listJikuInputs` accepts files and directories. Collect only immediate `.jiku` files in filename order. An empty input directory is an error. Deduplicate via `realpath` across arguments, except that `fmt` treats explicit symlinks as separate entries. `readUtf8File` decodes using `TextDecoder("utf-8", { fatal: true, ignoreBOM: true })` and rejects invalid bytes.
+
+A repeated spec key is an error on the second and subsequent files. Suppress warnings and reference checks on those copies. Missing anchors on the same page are errors. Missing pages or anchors on another page are warnings. With `partial: true` ignore references to pages outside the input set.
+
+The renderer reads images from `assets/<filename>` beside the source file. Code URIs hold repository-relative paths and render as inert badges. The renderer does not check their existence.
+
+### Embedded languages
+
+- **Markdown bodies** use CommonMark plus GFM tables, task lists, and autolink literals. Ignore cells beyond the header width, including for image and link checks. Images require nonempty alt text and an `asset:<filename>` target. Resolve reference-style image definitions before applying the same checks. External and data URLs are invalid.
+- **Inline Markdown** in table cells splits CRLF, CR, or LF lines. Disable block syntax, including quotes, code blocks, definitions, headings, HTML flow, lists, and thematic breaks. Interpret strong, emphasis, inline code, and links. Preserve raw HTML as text and extract only the alt text of images.
+- **Mermaid** supports flowcharts (`flowchart` or `graph`), sequence diagrams, ER diagrams, and Gantt charts. Limit `diagram.source` to 20,000 characters and reject `%%{` directives.
+- **HTML mockups** reject `<meta>` and `<base>`. Render them in sandboxed iframes without script privileges.
