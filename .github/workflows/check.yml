@@ -14,4 +14,4 @@ jobs:
       - run: bun run typecheck
       - run: bun run test
       - run: cargo build --locked --manifest-path native/Cargo.toml
-      - run: bun native/test/compatibility.ts native/target/debug/adetx-lint
+      - run: bun native/test/compatibility.ts native/target/debug/jiku-lint

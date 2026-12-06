@@ -89,7 +89,18 @@ import { isSafeSvgImageHref } from "./diagram-renderer/image-href";
     return trimmed;
   }
 
-  function readDiagramPalette(styles) {
+  const defaultDiagramTonePrefix = "jiku";
+  const diagramTonePrefixPattern = /^[A-Za-z][A-Za-z0-9_-]{0,31}$/;
+
+  function sanitizeTonePrefix(value) {
+    if (typeof value !== "string") return defaultDiagramTonePrefix;
+    const trimmed = value.trim().replace(/^["']|["']$/g, "");
+    return diagramTonePrefixPattern.test(trimmed)
+      ? trimmed
+      : defaultDiagramTonePrefix;
+  }
+
+  function readDiagramPalette(styles, tonePrefix) {
     const read = (name, fallback) =>
       sanitizeCssToken(styles.getPropertyValue(name), fallback);
     const bg = read("--diagram-bg", "#ffffff");
@@ -107,6 +118,9 @@ import { isSafeSvgImageHref } from "./diagram-renderer/image-href";
     const fontFamily = sanitizeCssToken(
       styles.fontFamily,
       "system-ui, sans-serif",
+    );
+    const resolvedTonePrefix = sanitizeTonePrefix(
+      tonePrefix || styles.getPropertyValue("--diagram-tone-prefix"),
     );
     const tones = {};
     for (const tone of diagramToneNames) {
@@ -132,16 +146,18 @@ import { isSafeSvgImageHref } from "./diagram-renderer/image-href";
       noteBorder,
       fontFamily,
       darkMode,
+      tonePrefix: resolvedTonePrefix,
       tones,
     };
   }
 
-  function buildDiagramThemeCss(palette) {
+  function buildDiagramThemeCss(palette, tonePrefix) {
+    const prefix = sanitizeTonePrefix(tonePrefix ?? palette?.tonePrefix);
     const rules = [];
     for (const tone of diagramToneNames) {
       const t = palette.tones?.[tone];
       if (!t) continue;
-      const cls = `.adetx-${tone}`;
+      const cls = `.${prefix}-${tone}`;
       rules.push(
         `${cls} > rect, ${cls} > polygon, ${cls} > circle, ${cls} > ellipse, ${cls} > path, ${cls} .basic.label-container, ${cls} .label-container { fill: ${t.bg} !important; stroke: ${t.border} !important; }`,
         `${cls} text, ${cls} tspan, ${cls} .nodeLabel, ${cls} span { fill: ${t.ink} !important; color: ${t.ink} !important; }`,
@@ -150,14 +166,14 @@ import { isSafeSvgImageHref } from "./diagram-renderer/image-href";
     return rules.join("\n");
   }
 
-  function buildMermaidConfig(palette) {
+  function buildMermaidConfig(palette, tonePrefix) {
     return {
       startOnLoad: false,
       securityLevel: "strict",
       suppressErrorRendering: true,
       htmlLabels: false,
       theme: "base",
-      themeCSS: buildDiagramThemeCss(palette),
+      themeCSS: buildDiagramThemeCss(palette, tonePrefix),
       themeVariables: {
         darkMode: palette.darkMode,
         background: palette.bg,
@@ -418,107 +434,107 @@ import { isSafeSvgImageHref } from "./diagram-renderer/image-href";
     const dark = Boolean(palette.darkMode);
     const tokens = dark
       ? {
-          __ADETX_C_FONT__: escapeXmlAttr(
+          __JIKU_C_FONT__: escapeXmlAttr(
             styles.fontFamily ||
               '"Hiragino Sans", "Yu Gothic", system-ui, sans-serif',
           ),
-          __ADETX_C_CARD_BG__: escapeXmlAttr(palette.node),
-          __ADETX_C_INK__: escapeXmlAttr(palette.ink),
-          __ADETX_C_TEXT__: escapeXmlAttr(palette.ink),
-          __ADETX_C_MUTED__: escapeXmlAttr(
+          __JIKU_C_CARD_BG__: escapeXmlAttr(palette.node),
+          __JIKU_C_INK__: escapeXmlAttr(palette.ink),
+          __JIKU_C_TEXT__: escapeXmlAttr(palette.ink),
+          __JIKU_C_MUTED__: escapeXmlAttr(
             palette.tones?.muted?.ink ?? "#d4dfe6",
           ),
-          __ADETX_C_ACCENT__: escapeXmlAttr(palette.accent),
-          __ADETX_C_ACCENT_MUTED__: escapeXmlAttr(palette.stroke),
-          __ADETX_C_BORDER__: pick(["--diagram-border"], "#2c4150"),
-          __ADETX_C_BORDER_STRONG__: escapeXmlAttr(palette.stroke),
-          __ADETX_C_BORDER_ACCENT__: escapeXmlAttr(palette.accent),
-          __ADETX_C_SURFACE__: escapeXmlAttr(palette.clusterBg),
-          __ADETX_C_SURFACE_SUBTLE__: escapeXmlAttr(palette.bg),
-          __ADETX_C_SURFACE_TINTED__: escapeXmlAttr(palette.surfaceEven),
-          __ADETX_C_SURFACE_SELECTED__: escapeXmlAttr(palette.node),
-          __ADETX_C_OK_BG__: escapeXmlAttr(
+          __JIKU_C_ACCENT__: escapeXmlAttr(palette.accent),
+          __JIKU_C_ACCENT_MUTED__: escapeXmlAttr(palette.stroke),
+          __JIKU_C_BORDER__: pick(["--diagram-border"], "#2c4150"),
+          __JIKU_C_BORDER_STRONG__: escapeXmlAttr(palette.stroke),
+          __JIKU_C_BORDER_ACCENT__: escapeXmlAttr(palette.accent),
+          __JIKU_C_SURFACE__: escapeXmlAttr(palette.clusterBg),
+          __JIKU_C_SURFACE_SUBTLE__: escapeXmlAttr(palette.bg),
+          __JIKU_C_SURFACE_TINTED__: escapeXmlAttr(palette.surfaceEven),
+          __JIKU_C_SURFACE_SELECTED__: escapeXmlAttr(palette.node),
+          __JIKU_C_OK_BG__: escapeXmlAttr(
             palette.tones?.success?.bg ?? "#143326",
           ),
-          __ADETX_C_OK_BORDER__: escapeXmlAttr(
+          __JIKU_C_OK_BORDER__: escapeXmlAttr(
             palette.tones?.success?.border ?? "#52b788",
           ),
-          __ADETX_C_OK_TEXT__: escapeXmlAttr(
+          __JIKU_C_OK_TEXT__: escapeXmlAttr(
             palette.tones?.success?.ink ?? "#daf5e6",
           ),
-          __ADETX_C_OK_ACCENT__: escapeXmlAttr(
+          __JIKU_C_OK_ACCENT__: escapeXmlAttr(
             palette.tones?.success?.border ?? "#52b788",
           ),
-          __ADETX_C_WARN_BG__: escapeXmlAttr(
+          __JIKU_C_WARN_BG__: escapeXmlAttr(
             palette.tones?.warning?.bg ?? "#362a11",
           ),
-          __ADETX_C_WARN_BORDER__: escapeXmlAttr(
+          __JIKU_C_WARN_BORDER__: escapeXmlAttr(
             palette.tones?.warning?.border ?? "#e3b341",
           ),
-          __ADETX_C_WARN_TEXT__: escapeXmlAttr(
+          __JIKU_C_WARN_TEXT__: escapeXmlAttr(
             palette.tones?.warning?.ink ?? "#fdf0cc",
           ),
-          __ADETX_C_WARN_ACCENT__: escapeXmlAttr(
+          __JIKU_C_WARN_ACCENT__: escapeXmlAttr(
             palette.tones?.warning?.border ?? "#e3b341",
           ),
-          __ADETX_C_WARM_PAPER__: escapeXmlAttr(palette.clusterBg),
-          __ADETX_C_WARM_SAND__: escapeXmlAttr(palette.surfaceEven),
-          __ADETX_C_WARM_CREAM__: escapeXmlAttr(palette.noteBg),
-          __ADETX_C_WARM_WARN_PILL__: escapeXmlAttr(
+          __JIKU_C_WARM_PAPER__: escapeXmlAttr(palette.clusterBg),
+          __JIKU_C_WARM_SAND__: escapeXmlAttr(palette.surfaceEven),
+          __JIKU_C_WARM_CREAM__: escapeXmlAttr(palette.noteBg),
+          __JIKU_C_WARM_WARN_PILL__: escapeXmlAttr(
             palette.tones?.warning?.bg ?? "#362a11",
           ),
-          __ADETX_C_WARM_INK__: escapeXmlAttr(palette.ink),
-          __ADETX_C_WARM_STROKE__: escapeXmlAttr(palette.stroke),
-          __ADETX_C_WARM_BORDER__: pick(["--diagram-border"], "#2c4150"),
+          __JIKU_C_WARM_INK__: escapeXmlAttr(palette.ink),
+          __JIKU_C_WARM_STROKE__: escapeXmlAttr(palette.stroke),
+          __JIKU_C_WARM_BORDER__: pick(["--diagram-border"], "#2c4150"),
         }
       : {
-          __ADETX_C_FONT__: escapeXmlAttr(
+          __JIKU_C_FONT__: escapeXmlAttr(
             styles.fontFamily ||
               '"Hiragino Sans", "Yu Gothic", system-ui, sans-serif',
           ),
-          __ADETX_C_CARD_BG__: "#ffffff",
-          __ADETX_C_INK__: pick(["--theme-ink-strong", "--ink"], "#163e33"),
-          __ADETX_C_TEXT__: pick(["--theme-ink"], "#243a34"),
-          __ADETX_C_MUTED__: pick(["--theme-text-muted", "--quiet"], "#52665c"),
-          __ADETX_C_ACCENT__: pick(["--theme-link", "--accent"], "#206347"),
-          __ADETX_C_ACCENT_MUTED__: pick(
+          __JIKU_C_CARD_BG__: "#ffffff",
+          __JIKU_C_INK__: pick(["--theme-ink-strong", "--ink"], "#163e33"),
+          __JIKU_C_TEXT__: pick(["--theme-ink"], "#243a34"),
+          __JIKU_C_MUTED__: pick(["--theme-text-muted", "--quiet"], "#52665c"),
+          __JIKU_C_ACCENT__: pick(["--theme-link", "--accent"], "#206347"),
+          __JIKU_C_ACCENT_MUTED__: pick(
             ["--theme-accent-muted", "--diagram-stroke"],
             "#527961",
           ),
-          __ADETX_C_BORDER__: pick(["--theme-border", "--line"], "#d6dfd7"),
-          __ADETX_C_BORDER_STRONG__: pick(["--theme-border-strong"], "#a9bcb0"),
-          __ADETX_C_BORDER_ACCENT__: pick(["--theme-border-accent"], "#84ab94"),
-          __ADETX_C_SURFACE__: pick(["--theme-surface", "--paper"], "#f6f7f1"),
-          __ADETX_C_SURFACE_SUBTLE__: pick(
+          __JIKU_C_BORDER__: pick(["--theme-border", "--line"], "#d6dfd7"),
+          __JIKU_C_BORDER_STRONG__: pick(["--theme-border-strong"], "#a9bcb0"),
+          __JIKU_C_BORDER_ACCENT__: pick(["--theme-border-accent"], "#84ab94"),
+          __JIKU_C_SURFACE__: pick(["--theme-surface", "--paper"], "#f6f7f1"),
+          __JIKU_C_SURFACE_SUBTLE__: pick(
             ["--theme-surface-subtle"],
             "#fcfdf9",
           ),
-          __ADETX_C_SURFACE_TINTED__: pick(
+          __JIKU_C_SURFACE_TINTED__: pick(
             ["--theme-surface-tinted"],
             "#eef4ef",
           ),
-          __ADETX_C_SURFACE_SELECTED__: pick(
+          __JIKU_C_SURFACE_SELECTED__: pick(
             ["--theme-surface-selected", "--diagram-node"],
             "#e2eee4",
           ),
-          __ADETX_C_OK_BG__: "#ecfdf5",
-          __ADETX_C_OK_BORDER__: "#6ee7b7",
-          __ADETX_C_OK_TEXT__: "#065f46",
-          __ADETX_C_OK_ACCENT__: "#10b981",
-          __ADETX_C_WARN_BG__: "#fffbeb",
-          __ADETX_C_WARN_BORDER__: "#fcd34d",
-          __ADETX_C_WARN_TEXT__: "#92400e",
-          __ADETX_C_WARN_ACCENT__: "#d97706",
-          __ADETX_C_WARM_PAPER__: "#fdfbf7",
-          __ADETX_C_WARM_SAND__: "#f5efe6",
-          __ADETX_C_WARM_CREAM__: "#fef9c3",
-          __ADETX_C_WARM_WARN_PILL__: "#fef3c7",
-          __ADETX_C_WARM_INK__: "#1e293b",
-          __ADETX_C_WARM_STROKE__: "#334155",
-          __ADETX_C_WARM_BORDER__: "#64748b",
+          __JIKU_C_OK_BG__: "#ecfdf5",
+          __JIKU_C_OK_BORDER__: "#6ee7b7",
+          __JIKU_C_OK_TEXT__: "#065f46",
+          __JIKU_C_OK_ACCENT__: "#10b981",
+          __JIKU_C_WARN_BG__: "#fffbeb",
+          __JIKU_C_WARN_BORDER__: "#fcd34d",
+          __JIKU_C_WARN_TEXT__: "#92400e",
+          __JIKU_C_WARN_ACCENT__: "#d97706",
+          __JIKU_C_WARM_PAPER__: "#fdfbf7",
+          __JIKU_C_WARM_SAND__: "#f5efe6",
+          __JIKU_C_WARM_CREAM__: "#fef9c3",
+          __JIKU_C_WARM_WARN_PILL__: "#fef3c7",
+          __JIKU_C_WARM_INK__: "#1e293b",
+          __JIKU_C_WARM_STROKE__: "#334155",
+          __JIKU_C_WARM_BORDER__: "#64748b",
         };
     return template.replace(
-      /__ADETX_C_[A-Z_]+__/g,
+      /__JIKU_C_[A-Z_]+__/g,
       (token) => tokens[token] ?? token,
     );
   }
@@ -644,7 +660,7 @@ import { isSafeSvgImageHref } from "./diagram-renderer/image-href";
       if (replaceTarget) replaceTarget.replaceWith(svgEl);
       else canvas.append(svgEl);
       diagram.dispatchEvent(
-        new CustomEvent("adetx:diagram-rendered", { bubbles: true }),
+        new CustomEvent("jiku:diagram-rendered", { bubbles: true }),
       );
       return true;
     }
@@ -655,7 +671,7 @@ import { isSafeSvgImageHref } from "./diagram-renderer/image-href";
     if (replaceTarget) replaceTarget.replaceWith(image);
     else canvas.append(image);
     diagram.dispatchEvent(
-      new CustomEvent("adetx:diagram-rendered", { bubbles: true }),
+      new CustomEvent("jiku:diagram-rendered", { bubbles: true }),
     );
     return true;
   }
@@ -709,7 +725,7 @@ import { isSafeSvgImageHref } from "./diagram-renderer/image-href";
 
     const cache = getCanvasCache(canvas);
     cache.set(paletteKey, entry);
-    if (!palette.darkMode) cache.set("__light__", entry);
+    if (!palette.darkMode) cache.set(`__light__:${palette.tonePrefix}`, entry);
 
     const existing = sourceEl ?? canvas.querySelector("svg.diagram-svg, img");
     mountDiagramVisual(diagram, canvas, entry, alt, existing);
@@ -745,7 +761,10 @@ import { isSafeSvgImageHref } from "./diagram-renderer/image-href";
       }
       if (svgTemplate === undefined && rawSource === undefined) continue;
 
-      const palette = readDiagramPalette(getComputedStyle(diagram));
+      const palette = readDiagramPalette(
+        getComputedStyle(diagram),
+        diagram.dataset.tonePrefix,
+      );
       const paletteKey = JSON.stringify(palette);
       const cacheKeySource = svgTemplate ?? rawSource;
 
@@ -879,11 +898,14 @@ import { isSafeSvgImageHref } from "./diagram-renderer/image-href";
     const expectedSource =
       canvas.dataset.diagramSvgTemplate ?? canvas.dataset.mermaidSource;
     if (expectedSource === undefined) return;
-    const palette = readDiagramPalette(getComputedStyle(el));
+    const palette = readDiagramPalette(
+      getComputedStyle(el),
+      el.dataset.tonePrefix,
+    );
     const paletteKey = JSON.stringify(palette);
     const cache = canvasSvgCache.get(canvas);
     const cached = forceLight
-      ? cache?.get("__light__")
+      ? cache?.get(`__light__:${palette.tonePrefix}`)
       : cache?.get(paletteKey);
     if (
       cached &&
@@ -899,7 +921,8 @@ import { isSafeSvgImageHref } from "./diagram-renderer/image-href";
         const entry = renderSvgTemplateEntry(template, el, palette, paletteKey);
         const nextCache = getCanvasCache(canvas);
         nextCache.set(paletteKey, entry);
-        if (!palette.darkMode) nextCache.set("__light__", entry);
+        if (!palette.darkMode)
+          nextCache.set(`__light__:${palette.tonePrefix}`, entry);
         applyCachedSvg(el, canvas, entry, palette.darkMode);
       } catch {
         // Keep the existing rendered diagram if synchronous snapshot fails.
@@ -909,11 +932,11 @@ import { isSafeSvgImageHref } from "./diagram-renderer/image-href";
 
   function ensureThemeObservers() {
     if (
-      globalThis.__adetxDiagramObserversBound ||
+      globalThis.__jikuDiagramObserversBound ||
       typeof document === "undefined"
     )
       return;
-    globalThis.__adetxDiagramObserversBound = true;
+    globalThis.__jikuDiagramObserversBound = true;
 
     if (typeof MutationObserver !== "undefined" && document.documentElement) {
       const observer = new MutationObserver((records) => {
@@ -922,7 +945,8 @@ import { isSafeSvgImageHref } from "./diagram-renderer/image-href";
             (record.target === document.documentElement &&
               (record.attributeName === "data-theme" ||
                 record.attributeName === "data-color-scheme")) ||
-            (record.attributeName === "data-diagram-theme" &&
+            ((record.attributeName === "data-diagram-theme" ||
+              record.attributeName === "data-tone-prefix") &&
               record.target instanceof Element &&
               record.target.classList.contains("diagram")),
         );
@@ -935,6 +959,7 @@ import { isSafeSvgImageHref } from "./diagram-renderer/image-href";
           "data-theme",
           "data-color-scheme",
           "data-diagram-theme",
+          "data-tone-prefix",
         ],
       });
     }
@@ -1001,7 +1026,7 @@ import { isSafeSvgImageHref } from "./diagram-renderer/image-href";
     }
   }
 
-  globalThis.__adetxDiagramTheme = {
+  globalThis.__jikuDiagramTheme = {
     isDarkColor,
     sanitizeCssToken,
     readDiagramPalette,
@@ -1009,7 +1034,7 @@ import { isSafeSvgImageHref } from "./diagram-renderer/image-href";
     buildMermaidConfig,
     protectGeneratedLabels,
   };
-  globalThis.__adetxDrawDiagrams = queueDiagrams;
+  globalThis.__jikuDrawDiagrams = queueDiagrams;
 
   if (typeof document !== "undefined") {
     ensureThemeObservers();

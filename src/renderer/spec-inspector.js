@@ -6,10 +6,10 @@
     typeof window === "undefined" ||
     typeof document.addEventListener !== "function" ||
     typeof window.addEventListener !== "function" ||
-    window.__adetxInspectorBound
+    window.__jikuInspectorBound
   )
     return;
-  window.__adetxInspectorBound = true;
+  window.__jikuInspectorBound = true;
 
   const HOVER_GAP = 12;
   const HOVER_CLOSE_DELAY = 160;
@@ -46,14 +46,14 @@
 
   function readDiagramPayload(figure) {
     if (!figure) return null;
-    if (figure.__adetxPayloadCache !== undefined) {
-      return figure.__adetxPayloadCache;
+    if (figure.__jikuPayloadCache !== undefined) {
+      return figure.__jikuPayloadCache;
     }
     const script = figure.querySelector(
       'script[type="application/json"][data-diagram-inspector]',
     );
     const parsed = parseJsonScript(script);
-    figure.__adetxPayloadCache = parsed;
+    figure.__jikuPayloadCache = parsed;
     return parsed;
   }
 
@@ -354,7 +354,7 @@
     const local = readDocumentPeekIndex(contextRoot);
     if (local[specRef]) return local[specRef];
     if (remotePeekCache.has(specRef)) return remotePeekCache.get(specRef);
-    const resolver = globalThis.__adetxResolvePeekTarget;
+    const resolver = globalThis.__jikuResolvePeekTarget;
     if (typeof resolver === "function") {
       try {
         const fetched = await resolver(specRef);
@@ -526,7 +526,7 @@
           btn.textContent = `${link.label} →`;
           btn.addEventListener("click", () => {
             document.dispatchEvent(
-              new CustomEvent("adetx:screen-flow-goto", {
+              new CustomEvent("jiku:screen-flow-goto", {
                 detail: { screenId: link.nodeKey, href: link.href },
               }),
             );
@@ -639,11 +639,11 @@
     }
   }
 
-  document.addEventListener("adetx:diagram-rendered", (event) => {
+  document.addEventListener("jiku:diagram-rendered", (event) => {
     const figure =
       event.target instanceof Element ? event.target.closest(".diagram") : null;
     if (figure) {
-      delete figure.__adetxPayloadCache;
+      delete figure.__jikuPayloadCache;
       const svg = figure.querySelector("svg.diagram-svg");
       if (svg) decorateInlineSvg(svg);
     }
@@ -789,7 +789,7 @@
   window.addEventListener("scroll", repositionOnScroll, true);
   window.addEventListener("resize", repositionOnScroll);
 
-  globalThis.__adetxInspector = {
+  globalThis.__jikuInspector = {
     openItem,
     openSpecRef,
     showHoverCard,

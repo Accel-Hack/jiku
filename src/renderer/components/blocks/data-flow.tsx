@@ -104,7 +104,7 @@ export function DataFlowBlock({
   }));
 
   return createElement(
-    "adetx-data-flow",
+    "jiku-data-flow",
     {
       className: "data-flow-explorer",
       "data-default-view": defaultView,

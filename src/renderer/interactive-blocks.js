@@ -90,7 +90,7 @@
   }
 
   defineOnce(
-    "adetx-runbook",
+    "jiku-runbook",
     class extends HTMLElement {
       timerSeconds = 0;
       timerId = null;
@@ -257,7 +257,7 @@
   }
 
   defineOnce(
-    "adetx-checklist",
+    "jiku-checklist",
     class extends HTMLElement {
       connectedCallback() {
         const toolbar = this.querySelector("[data-checklist-toolbar]");
@@ -384,7 +384,7 @@
   );
 
   defineOnce(
-    "adetx-permission-matrix",
+    "jiku-permission-matrix",
     class extends HTMLElement {
       selectedRole = "";
       compareRole = "";
@@ -489,7 +489,7 @@
   );
 
   defineOnce(
-    "adetx-code-tabs",
+    "jiku-code-tabs",
     class extends HTMLElement {
       connectedCallback() {
         const tabs = [...this.querySelectorAll("[data-tab-trigger]")];
@@ -567,9 +567,9 @@
   if (
     typeof document !== "undefined" &&
     typeof document.addEventListener === "function" &&
-    !window.__adetxBidirectionalHoverBound
+    !window.__jikuBidirectionalHoverBound
   ) {
-    window.__adetxBidirectionalHoverBound = true;
+    window.__jikuBidirectionalHoverBound = true;
     let activeScope = null;
 
     function clearLinkedHover(scope) {
@@ -650,7 +650,7 @@
         if (screenId) {
           event.preventDefault();
           document.dispatchEvent(
-            new CustomEvent("adetx:screen-flow-goto", {
+            new CustomEvent("jiku:screen-flow-goto", {
               detail: { screenId, scrollIntoView: true },
             }),
           );
@@ -658,11 +658,11 @@
         return;
       }
       const refBtn = event.target.closest("a[data-mock-spec-ref]");
-      if (refBtn && globalThis.__adetxInspector?.openSpecRef) {
+      if (refBtn && globalThis.__jikuInspector?.openSpecRef) {
         const specRef = refBtn.getAttribute("data-mock-spec-ref");
         if (specRef) {
           event.preventDefault();
-          void globalThis.__adetxInspector
+          void globalThis.__jikuInspector
             .openSpecRef(specRef, { contextRoot: refBtn, push: false })
             .then((opened) => {
               if (!opened && refBtn.getAttribute("href")) {
@@ -689,7 +689,7 @@
     }
     canvas.dataset.diagramSvgTemplate = svgTemplate;
     delete canvas.dataset.mermaidPaletteKey;
-    globalThis.__adetxDrawDiagrams?.();
+    globalThis.__jikuDrawDiagrams?.();
   }
 
   function applyDiagramZoom(frame, zoom, labelEl) {
@@ -746,7 +746,7 @@
   }
 
   defineOnce(
-    "adetx-data-model",
+    "jiku-data-model",
     class extends HTMLElement {
       data = null;
       currentView = "diagram";
@@ -782,7 +782,7 @@
         this.addEventListener("click", this.handleClick);
         this.addEventListener("input", this.handleInput);
         this.addEventListener("change", this.handleChange);
-        this.addEventListener("adetx:diagram-rendered", this.syncAfterRender);
+        this.addEventListener("jiku:diagram-rendered", this.syncAfterRender);
         window.addEventListener("resize", this.handleResize);
         requestAnimationFrame(this.handleResize);
       }
@@ -793,7 +793,7 @@
         this.removeEventListener("input", this.handleInput);
         this.removeEventListener("change", this.handleChange);
         this.removeEventListener(
-          "adetx:diagram-rendered",
+          "jiku:diagram-rendered",
           this.syncAfterRender,
         );
         window.removeEventListener("resize", this.handleResize);
@@ -888,7 +888,7 @@
         try {
           const payload = JSON.parse(script.textContent || "");
           const item = payload?.nodes?.[tableName];
-          if (item) globalThis.__adetxInspector?.openItem(item, { figure });
+          if (item) globalThis.__jikuInspector?.openItem(item, { figure });
         } catch {
           // ignore malformed payload
         }
@@ -1308,17 +1308,17 @@
   );
 
   defineOnce(
-    "adetx-logical-er",
+    "jiku-logical-er",
     class extends HTMLElement {
       connectedCallback() {
         const toolbar = this.querySelector("[data-ler-toolbar]");
         if (toolbar) toolbar.hidden = false;
         this.addEventListener("input", this.handleInput);
-        this.addEventListener("adetx:diagram-rendered", this.syncSearch);
+        this.addEventListener("jiku:diagram-rendered", this.syncSearch);
       }
       disconnectedCallback() {
         this.removeEventListener("input", this.handleInput);
-        this.removeEventListener("adetx:diagram-rendered", this.syncSearch);
+        this.removeEventListener("jiku:diagram-rendered", this.syncSearch);
       }
       handleInput = (event) => {
         if (!(event.target instanceof HTMLInputElement)) return;
@@ -1363,7 +1363,7 @@
   );
 
   defineOnce(
-    "adetx-crud-matrix",
+    "jiku-crud-matrix",
     class extends HTMLElement {
       data = null;
       selectedResource = "";
@@ -1409,7 +1409,7 @@
           const item = key ? this.data?.pairs?.[key] : null;
           if (item) {
             event.preventDefault();
-            globalThis.__adetxInspector?.openItem(item, { push: false });
+            globalThis.__jikuInspector?.openItem(item, { push: false });
           }
         }
       };
@@ -1435,7 +1435,7 @@
   );
 
   defineOnce(
-    "adetx-system-structure",
+    "jiku-system-structure",
     class extends HTMLElement {
       mode = "diff";
       deliveryFilter = "";
@@ -1460,14 +1460,14 @@
         if (toolbar) toolbar.hidden = false;
         this.addEventListener("click", this.handleClick);
         this.addEventListener("input", this.handleInput);
-        this.addEventListener("adetx:diagram-rendered", this.syncAll);
+        this.addEventListener("jiku:diagram-rendered", this.syncAll);
       }
 
       disconnectedCallback() {
         this.stopPlay();
         this.removeEventListener("click", this.handleClick);
         this.removeEventListener("input", this.handleInput);
-        this.removeEventListener("adetx:diagram-rendered", this.syncAll);
+        this.removeEventListener("jiku:diagram-rendered", this.syncAll);
       }
 
       stopPlay() {
@@ -1673,7 +1673,7 @@
   );
 
   defineOnce(
-    "adetx-swimlane",
+    "jiku-swimlane",
     class extends HTMLElement {
       selectedActor = "";
       activeHandoffIdx = -1;
@@ -1684,13 +1684,13 @@
         this.addEventListener("click", this.handleClick);
         this.addEventListener("mouseover", this.handleHover);
         this.addEventListener("mouseleave", this.handleLeave);
-        this.addEventListener("adetx:diagram-rendered", this.syncAll);
+        this.addEventListener("jiku:diagram-rendered", this.syncAll);
       }
       disconnectedCallback() {
         this.removeEventListener("click", this.handleClick);
         this.removeEventListener("mouseover", this.handleHover);
         this.removeEventListener("mouseleave", this.handleLeave);
-        this.removeEventListener("adetx:diagram-rendered", this.syncAll);
+        this.removeEventListener("jiku:diagram-rendered", this.syncAll);
       }
       getHandoffRows() {
         return [...this.querySelectorAll("tr[data-handoff-idx]")];
@@ -1837,7 +1837,7 @@
   );
 
   defineOnce(
-    "adetx-job-flow",
+    "jiku-job-flow",
     class extends HTMLElement {
       data = null;
       active = false;
@@ -1878,7 +1878,7 @@
         this.addEventListener("click", this.handleClick);
         this.addEventListener("input", this.handleInput);
         this.addEventListener("keydown", this.handleKeyDown);
-        this.addEventListener("adetx:diagram-rendered", this.syncAfterRender);
+        this.addEventListener("jiku:diagram-rendered", this.syncAfterRender);
         document.addEventListener("click", this.handleDocumentClick);
         window.addEventListener("resize", this.handleResize);
         requestAnimationFrame(this.handleResize);
@@ -1890,7 +1890,7 @@
         this.removeEventListener("input", this.handleInput);
         this.removeEventListener("keydown", this.handleKeyDown);
         this.removeEventListener(
-          "adetx:diagram-rendered",
+          "jiku:diagram-rendered",
           this.syncAfterRender,
         );
         document.removeEventListener("click", this.handleDocumentClick);
@@ -2939,7 +2939,7 @@
   );
 
   defineOnce(
-    "adetx-deployment",
+    "jiku-deployment",
     class extends HTMLElement {
       diffs = {};
       selectedEnv = "";
@@ -2968,14 +2968,14 @@
         this.addEventListener("click", this.handleClick);
         this.addEventListener("input", this.handleInput);
         this.addEventListener("change", this.syncEnv);
-        this.addEventListener("adetx:diagram-rendered", this.syncEnv);
+        this.addEventListener("jiku:diagram-rendered", this.syncEnv);
       }
 
       disconnectedCallback() {
         this.removeEventListener("click", this.handleClick);
         this.removeEventListener("input", this.handleInput);
         this.removeEventListener("change", this.syncEnv);
-        this.removeEventListener("adetx:diagram-rendered", this.syncEnv);
+        this.removeEventListener("jiku:diagram-rendered", this.syncEnv);
       }
 
       handleInput = (event) => {
@@ -3100,7 +3100,7 @@
   );
 
   defineOnce(
-    "adetx-record-layout",
+    "jiku-record-layout",
     class extends HTMLElement {
       connectedCallback() {
         this.addEventListener("pointerover", this.handleHover);
@@ -3140,7 +3140,7 @@
   );
 
   defineOnce(
-    "adetx-data-mapping",
+    "jiku-data-mapping",
     class extends HTMLElement {
       connectedCallback() {
         const toolbar = this.querySelector("[data-mapping-toolbar]");
@@ -3220,7 +3220,7 @@
   );
 
   defineOnce(
-    "adetx-requirements",
+    "jiku-requirements",
     class extends HTMLElement {
       connectedCallback() {
         const toolbar = this.querySelector("[data-req-toolbar]");
@@ -3317,7 +3317,7 @@
   );
 
   defineOnce(
-    "adetx-state-simulator",
+    "jiku-state-simulator",
     class extends HTMLElement {
       model = null;
       currentView = "diagram";
@@ -3341,13 +3341,13 @@
         this.resetState();
         this.applyView(this.dataset.defaultView || "diagram");
         this.addEventListener("click", this.handleClick);
-        this.addEventListener("adetx:diagram-rendered", this.syncSvgHighlight);
+        this.addEventListener("jiku:diagram-rendered", this.syncSvgHighlight);
       }
 
       disconnectedCallback() {
         this.removeEventListener("click", this.handleClick);
         this.removeEventListener(
-          "adetx:diagram-rendered",
+          "jiku:diagram-rendered",
           this.syncSvgHighlight,
         );
       }
@@ -3620,7 +3620,7 @@
   );
 
   defineOnce(
-    "adetx-decision-table",
+    "jiku-decision-table",
     class extends HTMLElement {
       model = null;
       wildcards = new Set([
@@ -3806,7 +3806,7 @@
   );
 
   defineOnce(
-    "adetx-acceptance-cases",
+    "jiku-acceptance-cases",
     class extends HTMLElement {
       cases = [];
       selectedId = "";
@@ -3892,7 +3892,7 @@
   );
 
   defineOnce(
-    "adetx-api-operation",
+    "jiku-api-operation",
     class extends HTMLElement {
       connectedCallback() {
         for (const el of this.querySelectorAll(
@@ -3926,7 +3926,7 @@
   );
 
   defineOnce(
-    "adetx-use-case",
+    "jiku-use-case",
     class extends HTMLElement {
       activeStep = -1;
 
@@ -4301,7 +4301,7 @@
   }
 
   defineOnce(
-    "adetx-field-playground",
+    "jiku-field-playground",
     class extends HTMLElement {
       rules = [];
       built = false;
@@ -4371,7 +4371,7 @@
           const card = document.createElement("div");
           card.className = "field-pg-item";
           card.dataset.pgIndex = String(rule.index);
-          const controlId = `adetx-field-pg-${this.uid}-${rule.index}`;
+          const controlId = `jiku-field-pg-${this.uid}-${rule.index}`;
           const msgId = `${controlId}-msg`;
           const isOptionGroup =
             rule.inputKind === "select" && Boolean(rule.options?.length);
@@ -4607,7 +4607,7 @@
   // PR 3/5: SLO Error Budget Simulator
   // -------------------------------------------------------------------------
   defineOnce(
-    "adetx-slo-targets",
+    "jiku-slo-targets",
     class extends HTMLElement {
       budgets = [];
 
@@ -4771,7 +4771,7 @@
   // PR 3/5: Config Definitions Env Diff Matrix & .env Generator
   // -------------------------------------------------------------------------
   defineOnce(
-    "adetx-config-definitions",
+    "jiku-config-definitions",
     class extends HTMLElement {
       data = { environments: [], dotenvByEnv: {} };
       currentView = "list";
@@ -4874,7 +4874,7 @@
   // PR 3/5: Compare Weighted Scorecard (side_by_side)
   // -------------------------------------------------------------------------
   defineOnce(
-    "adetx-compare",
+    "jiku-compare",
     class extends HTMLElement {
       criteria = [
         { label: "実装コストの低さ", weight: 3, left: 3, right: 3 },
@@ -5014,7 +5014,7 @@
   // PR 3/5: Acceptance Criteria QA Verification Mode & Markdown Report
   // -------------------------------------------------------------------------
   defineOnce(
-    "adetx-acceptance-qa",
+    "jiku-acceptance-qa",
     class extends HTMLElement {
       qaActive = false;
 
@@ -5118,7 +5118,7 @@
   // PR 3/5: Report Layout Preview (Sample/Source toggle & CSV Output)
   // -------------------------------------------------------------------------
   defineOnce(
-    "adetx-report-layout",
+    "jiku-report-layout",
     class extends HTMLElement {
       connectedCallback() {
         const toolbar = this.querySelector("[data-report-toolbar]");
@@ -5181,7 +5181,7 @@
   // PR 4/5: Data Flow Block (Interactive Stage Diff Player & PII Highlight)
   // -------------------------------------------------------------------------
   defineOnce(
-    "adetx-data-flow",
+    "jiku-data-flow",
     class extends HTMLElement {
       steps = [];
       activeIdx = 0;

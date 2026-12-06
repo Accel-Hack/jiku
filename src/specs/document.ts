@@ -298,9 +298,39 @@ const diagramAnnotationRecord = v.intersect([
   noReservedRecordKeys,
 ]);
 
+export const defaultDiagramTonePrefix = "jiku";
+export const diagramTonePrefixMaxLength = 32;
+export const diagramTonePrefixPattern = /^[A-Za-z][A-Za-z0-9_-]*$/;
+export const diagramToneNames = [
+  "info",
+  "success",
+  "warning",
+  "danger",
+  "muted",
+  "accent",
+] as const;
+export type DiagramToneName = (typeof diagramToneNames)[number];
+
+const diagramTonePrefix = v.pipe(
+  text,
+  v.maxLength(
+    diagramTonePrefixMaxLength,
+    `tone_prefix は ${diagramTonePrefixMaxLength} 文字以内で指定してください。`,
+  ),
+  v.regex(
+    diagramTonePrefixPattern,
+    "tone_prefix は英字で始まる英数字・ハイフン・下線で指定してください。",
+  ),
+  v.description(
+    "Mermaid のテーマ適応クラス接頭辞（既定: jiku → jiku-info / jiku-warning 等）。",
+  ),
+);
+
 const diagram = v.pipe(
   v.strictObject({
-    ...base,
+    ...baseWithDisplay({
+      tone_prefix: v.optional(diagramTonePrefix),
+    }),
     type: v.literal("diagram"),
     source: v.pipe(
       text,

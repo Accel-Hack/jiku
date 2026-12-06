@@ -272,7 +272,7 @@ function ArchitectureLogicalBlock({
     ...unzonedRoots.flatMap(renderComponent),
   ];
   return createElement(
-    "adetx-system-structure",
+    "jiku-system-structure",
     { className: "system-structure-explorer" },
     <>
       {hasOrder && (
@@ -500,7 +500,7 @@ function SwimlaneBlock({ block }: { block: BlockOf<"swimlane"> }) {
   );
   const showToolbar = actors.length > 1 || block.handoffs.length > 0;
   return createElement(
-    "adetx-swimlane",
+    "jiku-swimlane",
     { className: "swimlane-explorer" },
     <>
       {showToolbar && (
@@ -624,7 +624,7 @@ function LogicalErBlock({
   const hasDesc = block.entities.some((e) => e.description !== undefined);
   const hasAttrs = block.entities.some((e) => e.attributes?.length);
   return createElement(
-    "adetx-logical-er",
+    "jiku-logical-er",
     { className: "logical-er-explorer" },
     <>
       <div
@@ -867,7 +867,7 @@ function JobFlowBlock({
   }
 
   return createElement(
-    "adetx-job-flow",
+    "jiku-job-flow",
     {
       className: "job-flow-explorer",
       "data-default-view": defaultView,
@@ -1828,7 +1828,7 @@ function ArchitectureEnvironmentsBlock({
       : {};
 
   return createElement(
-    "adetx-deployment",
+    "jiku-deployment",
     { className: "deployment-explorer" },
     <>
       {hasMultipleEnvs && (

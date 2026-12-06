@@ -19,10 +19,10 @@ import {
 
 describe("block-enhancements", () => {
   test("extractRunbookVariables finds unique ${VAR} and <VAR> tokens and substitutes safely", () => {
-    const cmd = "adetx deploy --tenant ${TENANT_ID} --tag <RELEASE_TAG>";
+    const cmd = "jiku deploy --tenant ${TENANT_ID} --tag <RELEASE_TAG>";
     const steps = [
       { command: cmd },
-      { command: "adetx verify --tenant ${TENANT_ID} --env <ENV_NAME>" },
+      { command: "jiku verify --tenant ${TENANT_ID} --env <ENV_NAME>" },
       { command: undefined },
     ];
     const vars = extractRunbookVariables(steps);
@@ -37,7 +37,7 @@ describe("block-enhancements", () => {
         TENANT_ID: "ws_42",
         RELEASE_TAG: "v2.1.0",
       }),
-    ).toBe("adetx deploy --tenant ws_42 --tag v2.1.0");
+    ).toBe("jiku deploy --tenant ws_42 --tag v2.1.0");
 
     // Blank value keeps original placeholder intact
     expect(
@@ -45,7 +45,7 @@ describe("block-enhancements", () => {
         TENANT_ID: "  ",
         RELEASE_TAG: "v2.1.0",
       }),
-    ).toBe("adetx deploy --tenant ${TENANT_ID} --tag v2.1.0");
+    ).toBe("jiku deploy --tenant ${TENANT_ID} --tag v2.1.0");
   });
 
   test("parseFieldValidationRule & evaluateFieldValue check email, length, regex, integer range, and required", () => {

@@ -17,7 +17,7 @@ export type SpecLintRule =
 /** Markdown blocks longer than this are reported by the oversized_markdown rule. */
 export const oversizedMarkdownThreshold = 8000;
 
-// Keep CLI and MCP diagnostics identical on engines without locale data.
+// Keep JS and native lint diagnostics identical on engines without locale data.
 function formatCharacterCount(length: number): string {
   return String(length).replace(/\B(?=(\d{3})+$)/g, ",");
 }

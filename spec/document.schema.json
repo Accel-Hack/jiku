@@ -501,6 +501,13 @@
                     "type": "string",
                     "minLength": 1,
                     "description": "ページ内目次で同じ見出しの下にまとめるグループ名。"
+                  },
+                  "tone_prefix": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 32,
+                    "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+                    "description": "Mermaid のテーマ適応クラス接頭辞（既定: jiku → jiku-info / jiku-warning 等）。"
                   }
                 },
                 "required": [],

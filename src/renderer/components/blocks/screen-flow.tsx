@@ -1685,7 +1685,7 @@ export function ScreenFlowBlock({
       : undefined;
 
   return createElement(
-    "adetx-screen-flow",
+    "jiku-screen-flow",
     {
       key: JSON.stringify([scope, block]),
       "data-history-key": `flow:${prefix}`,

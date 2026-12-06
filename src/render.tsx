@@ -17,7 +17,12 @@ import { createHash } from "node:crypto";
 import { readFile, realpath, writeFile } from "node:fs/promises";
 import { dirname, extname, join, resolve } from "node:path";
 import { formatBlockJiku, parseSpecJiku } from "@jiku-lang/jiku/spec-blocks";
-import { parseSpecDocument, type SpecDocument } from "@jiku-lang/jiku/document";
+import {
+  diagramTonePrefixMaxLength,
+  diagramTonePrefixPattern,
+  parseSpecDocument,
+  type SpecDocument,
+} from "@jiku-lang/jiku/document";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { ComponentProps } from "react";
 import {
@@ -211,6 +216,7 @@ export async function renderFile(
     HtmlShell = StandaloneDocument,
     logoSource,
     brandName,
+    diagramTonePrefix,
     showSource = false,
     diagramStyle = defaultDiagramStyle,
     View = DocumentView,
@@ -225,6 +231,7 @@ export async function renderFile(
     HtmlShell?: ComponentType<HtmlShellProps>;
     logoSource?: string;
     brandName?: string;
+    diagramTonePrefix?: string;
     showSource?: boolean;
     diagramStyle?: DiagramStyle;
     View?: typeof DocumentView;
@@ -243,6 +250,16 @@ export async function renderFile(
     extname(output).toLowerCase() !== ".html"
   )
     throw new Error("出力には別の .html ファイルを指定してください。");
+  if (
+    diagramTonePrefix !== undefined &&
+    (diagramTonePrefix.length === 0 ||
+      diagramTonePrefix.length > diagramTonePrefixMaxLength ||
+      !diagramTonePrefixPattern.test(diagramTonePrefix))
+  ) {
+    throw new Error(
+      `diagramTonePrefix は英字で始まる英数字・ハイフン・下線（${diagramTonePrefixMaxLength} 文字以内）で指定してください: ${diagramTonePrefix}`,
+    );
+  }
   assertSafeExternalSpecLinks(externalSpecLinks);
   const rawInput = await readFile(input, "utf8");
   const inputExt = extname(input).toLowerCase();
@@ -277,6 +294,7 @@ export async function renderFile(
         resources={{
           logoSource,
           brandName,
+          diagramTonePrefix,
           imageSource(asset) {
             const src = images.get(asset);
             if (!src) throw new Error(`画像がありません: ${asset}`);
@@ -301,22 +319,43 @@ export async function renderFile(
   );
   return { policy };
 }
+
+function parseCliOptions(options: readonly string[]): {
+  showSource: boolean;
+  diagramTonePrefix?: string;
+} | null {
+  let showSource = false;
+  let diagramTonePrefix: string | undefined;
+  for (let i = 0; i < options.length; i += 1) {
+    const option = options[i];
+    if (option === "--show-source") {
+      showSource = true;
+    } else if (option === "--tone-prefix") {
+      const next = options[i + 1];
+      if (next === undefined || diagramTonePrefix !== undefined) return null;
+      diagramTonePrefix = next;
+      i += 1;
+    } else if (option?.startsWith("--tone-prefix=")) {
+      if (diagramTonePrefix !== undefined) return null;
+      diagramTonePrefix = option.slice("--tone-prefix=".length);
+    } else {
+      return null;
+    }
+  }
+  return { showSource, diagramTonePrefix };
+}
+
 if (import.meta.main) {
   const [input, output, ...options] = Bun.argv.slice(2);
-  if (
-    !input ||
-    !output ||
-    options.some((option) => option !== "--show-source")
-  ) {
+  const parsed = input && output ? parseCliOptions(options) : null;
+  if (!input || !output || !parsed) {
     console.error(
-      "bun run render:spec <input.jiku> <output.html> [--show-source]",
+      "bun run render:spec <input.jiku> <output.html> [--show-source] [--tone-prefix <prefix>]",
     );
     process.exit(2);
   }
   try {
-    await renderFile(input, output, {
-      showSource: options.includes("--show-source"),
-    });
+    await renderFile(input, output, parsed);
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
     process.exit(1);

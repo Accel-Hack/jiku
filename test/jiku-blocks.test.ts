@@ -1115,7 +1115,7 @@ outcome_columns = ["結果1"]
     expect(reparsed).toEqual(doc);
     expect(formatSpecJiku(reparsed)).toBe(formatted);
 
-    // Ensure pipe AST statement types are exported from @adetx/schema/jiku barrel
+    // Ensure pipe AST statement types are exported from @jiku-lang/jiku/spec-blocks barrel
     const pipeAst = validateSpecJiku(
       `[spec BT] "T"\n[[table #t]] "T"\n| "A" |\n| --- |\n`,
     ).ast;

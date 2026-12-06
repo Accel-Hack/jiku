@@ -8,7 +8,7 @@ use std::{
     process::ExitCode,
 };
 
-const USAGE: &str = "使い方: adetx-lint [--no-cache] [--] <.jiku ファイルまたはディレクトリ>...";
+const USAGE: &str = "使い方: jiku-lint [--no-cache] [--] <.jiku ファイルまたはディレクトリ>...";
 
 fn at_path(path: &Path, error: io::Error) -> String {
     format!("{}: {error}", path.display())
@@ -155,7 +155,7 @@ fn run() -> Result<ExitCode, String> {
         } else if options && arg == "--no-cache" {
             use_cache = false;
         } else if options && arg == "--version" {
-            println!("adetx-lint {}", env!("CARGO_PKG_VERSION"));
+            println!("jiku-lint {}", env!("CARGO_PKG_VERSION"));
             return Ok(ExitCode::SUCCESS);
         } else if options && arg.as_encoded_bytes().starts_with(b"-") && arg != "-" {
             return Err(USAGE.to_owned());

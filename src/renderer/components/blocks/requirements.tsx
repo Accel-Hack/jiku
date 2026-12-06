@@ -23,7 +23,7 @@ export function AcceptanceCriteriaBlock({
   resolveLink: ResolveLink;
 }) {
   return createElement(
-    "adetx-acceptance-qa",
+    "jiku-acceptance-qa",
     {
       className: "ac-qa-explorer",
       "data-qa-title": block.title,
@@ -202,7 +202,7 @@ export function AcceptanceCriteriaBlock({
             >
               {scenario.cases
                 ? createElement(
-                    "adetx-acceptance-cases",
+                    "jiku-acceptance-cases",
                     { className: "ac-scenario-cases" },
                     inner,
                   )
@@ -237,7 +237,7 @@ export function FieldDefinitionsBlock({
     parseFieldValidationRule(field, index),
   );
   return createElement(
-    "adetx-field-playground",
+    "jiku-field-playground",
     { className: "field-definitions-explorer" },
     <>
       <script
