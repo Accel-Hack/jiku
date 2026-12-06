@@ -87,6 +87,11 @@ test.skipIf(process.platform === "win32")(
     );
     await symlink(good, linkPath);
 
+    expect(await formatSpecs(dir, { check: true })).toMatchObject({
+      files: 1,
+      unformatted: [good],
+      errors: [],
+    });
     const linkRes = await formatSpecs(linkPath);
     expect(linkRes.errors).toHaveLength(1);
     expect(linkRes.errors[0]).toContain("通常ファイル以外");
