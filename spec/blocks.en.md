@@ -84,7 +84,7 @@ hit_policy = first
 
 ## Block reference
 
-Every page has a unique key, title, version 1, and at least one ordered block. Each block needs `type`, a page-unique `id`, and `title`. Keys and IDs start with a letter and continue with letters, digits, underscores, or hyphens. Optional page metadata includes `description`, `type`, `group_key`, `parent_key`, `sort_order`, `doc_status`, and `source_commit`. See the [metadata table](lowering.en.md#3-page-metadata-and-shared-constraints), [schema](document.schema.json), and [examples of all 38 types](../examples/authoring-catalog.jiku).
+Every page has a unique key, title, version 1, and at least one ordered block. Each block needs `type`, a page-unique `id`, and `title`. Keys and IDs start with a letter and continue with letters, digits, underscores, or hyphens. Optional page metadata includes `description`, `type`, `group_key`, `parent_key`, `sort_order`, `doc_status`, `source_commit`, and `lang` (content language as a BCP 47 tag). See the [metadata table](lowering.en.md#3-page-metadata-and-shared-constraints), [schema](document.schema.json), and [examples of all 38 types](../examples/authoring-catalog.jiku).
 
 - Use snake_case for keys. Use `title` for a display label and `name` for technical identifiers such as SQL columns or HTTP parameters where the schema specifies it.
 - `architecture`, `data_model`, `data_flow`, and `state_transitions` have a `mode` discriminator. `record_layout` has a `format` discriminator. Each variant has its own schema.

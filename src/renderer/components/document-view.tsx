@@ -525,6 +525,7 @@ export function DocumentView({
   return (
     <div
       className={blockSource ? "spec-document source-catalog" : "spec-document"}
+      lang={spec.lang}
     >
       <DocumentCover
         actions={coverActions}

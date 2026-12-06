@@ -14,6 +14,7 @@ The terms **MUST**, **MUST NOT**, **SHOULD**, **SHOULD NOT**, and **MAY** have t
 | [Lowering](lowering.en.md) | Sections 1–7, including all block mappings, lint rules, and embedded languages (input files moved to tooling) | — |
 | [References](references.en.md) | Sections 1–7: reference syntax, resolution, and projects | — |
 | [Tooling](tooling.en.md) | Sections 1–7: exit status, diagnostic output, input sets, formatting, checking, and editor integration | — |
+| [I18n](i18n.en.md) | Sections 1–5: specification language, diagnostic codes, source language, UI, and locale independence | — |
 | [Blocks](blocks.en.md) | Schema constraints, Layer 2 diagnostics, and invisible-character checks | Tutorials, examples, block selection, and HTML presentation |
 | This document | Sections 1–7 | Section 8 |
 
@@ -189,6 +190,7 @@ These are the minimum requirements for an implementation that turns a spec page 
 - **R-12 Alternative text.** Images MUST pass the alternative text written in the source to assistive technology, for example through `alt`.
 - **R-13 Diagram alternatives.** A diagram SHOULD offer an alternative for readers who cannot see it: a heading, a tabular view of the source, or the source itself.
 - **R-14 Cues beyond color.** Errors, warnings, and similar distinctions SHOULD NOT be conveyed by color alone; use labels or symbols as well.
+- **R-15 Content language.** When a page has `lang`, the element containing the page content MUST carry that language (the `lang` attribute in HTML). The display tool's own UI language is specified separately ([i18n section 4](i18n.en.md#4-user-interface-of-display-tools)).
 
 ## 7. Media type
 

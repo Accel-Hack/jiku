@@ -105,3 +105,17 @@ test("relative links between spec documents point to existing files and headings
   }
   expect(hits).toEqual([]);
 });
+
+test("every diagnostic code reported by the reference implementation is documented", () => {
+  const srcDir = resolve(import.meta.dir, "../src");
+  const codes = new Set<string>();
+  for (const file of new Bun.Glob("**/*.{ts,tsx}").scanSync(srcDir)) {
+    const text = readFileSync(resolve(srcDir, file), "utf8");
+    for (const m of text.matchAll(/(?<!Symbol\()"(JIKU_[A-Z0-9_]+)"/g)) codes.add(m[1]!);
+  }
+  const docs = specFiles.map((f) => readFileSync(resolve(specDir, f), "utf8")).join("\n");
+  const undocumented = [...codes].filter((code) => !docs.includes(code)).sort();
+  expect(codes.size).toBeGreaterThan(100);
+  expect(undocumented).toEqual([]);
+  for (const code of codes) expect(code).toMatch(/^JIKU_[A-Z0-9_]+$/);
+});

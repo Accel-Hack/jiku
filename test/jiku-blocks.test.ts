@@ -1052,3 +1052,21 @@ test("job joins keep matching attributes and single-job exit conditions", () => 
     expect(parseSpecJiku(formatSpecJiku(doc))).toEqual(doc);
   }
 });
+
+test("lang is a BCP 47 tag that round-trips and rejects malformed tags", async () => {
+  const { formatSpecJiku, parseSpecJiku, validateSpecJiku } = await import(
+    "@jiku-lang/jiku/spec-blocks"
+  );
+  const page = (lang: string) =>
+    `[spec L-1] "言語"\nversion = 1\nlang = "${lang}"\n\n[[markdown #a]] "A"\nbody = "x"\n`;
+  for (const tag of ["ja", "en-US", "zh-Hant-TW", "es-419", "de-CH-1996"]) {
+    const doc = parseSpecJiku(page(tag));
+    expect(doc.lang).toBe(tag);
+    expect(parseSpecJiku(formatSpecJiku(doc))).toEqual(doc);
+  }
+  for (const tag of ["", "japanese", "en_US", "en-", "x-private"]) {
+    const result = validateSpecJiku(page(tag));
+    expect(result.valid).toBe(false);
+    expect(result.diagnostics.some((d) => d.path === "lang")).toBe(true);
+  }
+});
