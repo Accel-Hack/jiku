@@ -1,0 +1,179 @@
+import { writeFile } from "node:fs/promises";
+import { parseSpecDocument, type SpecDocument } from "@jiku-lang/jiku/document";
+import { formatSpecJiku, parseSpecJiku } from "@jiku-lang/jiku/spec-blocks";
+import { blockOutline } from "@jiku-lang/jiku/block-outline";
+
+import { readUtf8File } from "./inputs";
+
+type Block = SpecDocument["blocks"][number];
+
+/** A byte order mark at the start of a file is not part of its content. */
+const stripBom = (text: string) => text.replace(/^\uFEFF/, "");
+
+/**
+ * Block-level edits of one local .jiku file. A long body is read from a file,
+ * so it never has to be copied by hand into a tool argument. The file is
+ * rewritten as canonical Jiku (the same output as `fmt`).
+ */
+async function readPage(file: string): Promise<SpecDocument> {
+  try {
+    return parseSpecJiku(await readUtf8File(file));
+  } catch (error) {
+    throw new Error(
+      `${file}: ${error instanceof Error ? error.message : error}`,
+    );
+  }
+}
+
+async function writePage(file: string, page: unknown) {
+  // Re-validated as a whole page, then checked like `fmt` does.
+  const jiku = formatSpecJiku(parseSpecDocument(page));
+  parseSpecJiku(jiku);
+  await writeFile(file, jiku, "utf8");
+}
+
+function findBlock(file: string, page: SpecDocument, id: string): number {
+  const index = page.blocks.findIndex((block) => block.id === id);
+  if (index < 0) {
+    throw new Error(
+      `${file}: ブロック ${id} が見つかりません（ある ID: ${page.blocks.map((block) => block.id).join(", ")}）。`,
+    );
+  }
+  return index;
+}
+
+export async function listBlocks(file: string) {
+  return blockOutline(await readPage(file));
+}
+
+/** The body of a markdown block, or the block as JSON for any other type. */
+export async function getBlock(
+  file: string,
+  id: string,
+  options: { json?: boolean } = {},
+): Promise<string> {
+  const page = await readPage(file);
+  const block = page.blocks[findBlock(file, page, id)] as Block;
+  if (block.type === "markdown" && !options.json) return block.body;
+  return `${JSON.stringify(block, null, 2)}\n`;
+}
+
+export type SetBlockOptions = {
+  /** File holding the markdown body. */
+  bodyFile?: string;
+  /** File holding the whole block as JSON. */
+  jsonFile?: string;
+  /** The markdown body itself (for callers that cannot write a file). */
+  body?: string;
+  /** The whole block itself. */
+  block?: unknown;
+  title?: string;
+  after?: string;
+  before?: string;
+};
+
+export async function setBlock(
+  file: string,
+  id: string,
+  options: SetBlockOptions,
+): Promise<"added" | "replaced"> {
+  const sources = [
+    options.bodyFile,
+    options.jsonFile,
+    options.body,
+    options.block,
+  ].filter((source) => source !== undefined).length;
+  if (sources !== 1) {
+    throw new Error("--body または --json のどちらか一方を指定してください。");
+  }
+  if (options.after !== undefined && options.before !== undefined) {
+    throw new Error("--after と --before は同時に指定できません。");
+  }
+  const page = await readPage(file);
+  const existing = page.blocks.findIndex((block) => block.id === id);
+  let next: unknown;
+  if (options.jsonFile !== undefined || options.block !== undefined) {
+    if (options.title !== undefined) {
+      throw new Error(
+        "--title は --body と併せて指定してください（--json ではブロックの JSON に書きます）。",
+      );
+    }
+    const source = options.jsonFile ?? "block";
+    if (options.jsonFile !== undefined) {
+      try {
+        next = JSON.parse(stripBom(await readUtf8File(options.jsonFile)));
+      } catch (error) {
+        throw new Error(
+          `${options.jsonFile}: JSON として読み取れません（${error instanceof Error ? error.message : error}）。`,
+        );
+      }
+    } else {
+      next = options.block;
+    }
+    const jsonId = (next as { id?: unknown } | null)?.id;
+    if (jsonId !== id) {
+      throw new Error(
+        `${source}: ブロックの id（${typeof jsonId === "string" ? jsonId : "未指定"}）が、指定した ${id} と違います。`,
+      );
+    }
+  } else {
+    const body =
+      options.body ?? stripBom(await readUtf8File(options.bodyFile as string));
+    const current = existing >= 0 ? page.blocks[existing] : undefined;
+    if (current && current.type !== "markdown") {
+      throw new Error(
+        `${file}: ブロック ${id} は markdown ではありません（type: ${current.type}）。--json でブロック全体を指定してください。`,
+      );
+    }
+    const title = options.title ?? current?.title;
+    if (title === undefined) {
+      throw new Error(
+        `${file}: ブロック ${id} は新しく追加するので、--title を指定してください。`,
+      );
+    }
+    // Other fields of an existing block are kept as they are.
+    next = { ...current, id, type: "markdown", title, body };
+  }
+  const blocks: unknown[] = [...page.blocks];
+  const anchor = options.after ?? options.before;
+  if (existing >= 0 && anchor === undefined) {
+    blocks[existing] = next;
+  } else {
+    if (existing >= 0) blocks.splice(existing, 1);
+    if (anchor === undefined) {
+      blocks.push(next);
+    } else {
+      if (anchor === id) {
+        throw new Error("--after / --before に同じブロックは指定できません。");
+      }
+      const at = (blocks as Block[]).findIndex((block) => block.id === anchor);
+      if (at < 0) {
+        throw new Error(`${file}: ブロック ${anchor} が見つかりません。`);
+      }
+      blocks.splice(options.after !== undefined ? at + 1 : at, 0, next);
+    }
+  }
+  try {
+    await writePage(file, { ...page, blocks });
+  } catch (error) {
+    throw new Error(
+      `${file}: ${error instanceof Error ? error.message : error}`,
+    );
+  }
+  return existing >= 0 ? "replaced" : "added";
+}
+
+export async function removeBlock(file: string, id: string) {
+  const page = await readPage(file);
+  const index = findBlock(file, page, id);
+  try {
+    await writePage(file, {
+      ...page,
+      blocks: page.blocks.filter((_, at) => at !== index),
+    });
+  } catch (error) {
+    throw new Error(
+      `${file}: ${error instanceof Error ? error.message : error}`,
+    );
+  }
+}

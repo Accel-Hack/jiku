@@ -1,0 +1,109 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { join, resolve } from "node:path";
+import invalidSyntax from "../../spec/conformance/invalid.json";
+import { lintSpecs } from "../../src/tools/lint";
+
+const binary = resolve(process.argv[2] ?? "");
+const work = resolve(".work");
+mkdirSync(work, { recursive: true });
+const dir = mkdtempSync(join(work, "lint-parity-"));
+const cache = join(dir, "cache");
+const options = {
+  cwd: dir,
+  encoding: "utf8",
+  env: { ...process.env, PATH: "", ADETX_LINT_CACHE_DIR: cache },
+} as const;
+
+async function compare(paths: string[], flags: string[] = []) {
+  const { files, errors, warnings } = await lintSpecs(paths);
+  const result = spawnSync(binary, [...flags, ...paths], options);
+  assert.ifError(result.error);
+  const expectedStderr = [
+    ...warnings.map((w) => `警告: ${w}\n`),
+    ...errors.map((e) => `エラー: ${e}\n`),
+  ].join("");
+  assert.equal(
+    result.stderr,
+    Buffer.from(expectedStderr, "utf8").toString("utf8"),
+  );
+  assert.equal(result.status, errors.length ? 1 : 0);
+  assert.equal(
+    result.stdout,
+    `${files} ファイル、エラー ${errors.length} 件、警告 ${warnings.length} 件\n`,
+  );
+}
+
+try {
+  await compare(
+    [resolve(import.meta.dir, "../../examples"), resolve(import.meta.dir, "../../examples/spec-catalog")],
+    ["--no-cache"],
+  );
+  const invalidDir = join(dir, "invalid");
+  mkdirSync(invalidDir);
+  for (const fixture of invalidSyntax.cases) {
+    writeFileSync(join(invalidDir, `${fixture.id}.jiku`), fixture.input);
+  }
+  await compare([invalidDir]);
+  const a = join(dir, "A.jiku");
+  const b = join(dir, "B.jiku");
+  writeFileSync(
+    a,
+    '[spec A] "参照"\n[[markdown #body]] "本文"\nbody = "[本文](spec://B#body) [別ページ](spec://Missing) [欠落](spec://A#missing)"',
+  );
+  const page = '[spec B] "対象"\n[[markdown #body]] "本文"\nbody = "内容"';
+  writeFileSync(b, page);
+  await compare([dir, a, b]); // overlapping directory and explicit inputs
+  await compare([dir]); // every page cached
+  const relative = spawnSync(binary, ["."], options);
+  const explicit = spawnSync(binary, ["A.jiku", "B.jiku"], options);
+  assert.equal(relative.stderr, explicit.stderr);
+  const parent = spawnSync(binary, ["invalid/.."], options);
+  assert.equal(parent.stderr, explicit.stderr);
+  assert.equal(parent.stdout, explicit.stdout);
+  assert.equal(parent.status, explicit.status);
+  // Invalid UTF-8 inside a string must not be silently accepted as U+FFFD.
+  writeFileSync(
+    b,
+    Buffer.concat([Buffer.from(page.slice(0, -1)), Buffer.from([0xff, 0x22])]),
+  );
+  await compare([dir]);
+  writeFileSync(b, page.replace("#body", "#gone"));
+  await compare([dir]); // an unchanged page's reference became a warning
+  for (const slot of readdirSync(cache))
+    writeFileSync(join(cache, slot), "truncated");
+  await compare([dir]); // corrupt cache is a miss
+  writeFileSync(b, page.replace("spec B", "spec A"));
+  await compare([dir]); // duplicate key suppresses diagnostics from the second copy
+  writeFileSync(b, '[spec B] "仕様違反"\n[[markdown #body]] "本文"\nbody = 42');
+  await compare([dir]);
+  writeFileSync(b, '[spec B] "構文違反"\n[[markdown');
+  await compare([dir]);
+  writeFileSync(
+    b,
+    '[spec B] "推奨項目"\n[[api_operation #list]] "一覧"\nmethod = GET\npath = "/items"\n[response "200"] "成功"',
+  );
+  await compare([b]); // warnings alone exit successfully
+  writeFileSync(
+    b,
+    page.replace('"本文"', '"\\ud800"').replace("内容", "文".repeat(8001)),
+  );
+  await compare([b]); // include thousands separators without relying on host locales
+  rmSync(b);
+  await compare([dir]); // removed target, original page still cached
+  const empty = join(dir, "empty");
+  mkdirSync(empty);
+  const invalid = spawnSync(binary, [a, empty], options);
+  assert.equal(invalid.status, 1);
+  assert.equal(invalid.stdout, "");
+  assert.ok(invalid.stderr.includes(".jiku ファイルがありません"));
+} finally {
+  rmSync(dir, { recursive: true, force: true });
+}

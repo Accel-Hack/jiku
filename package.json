@@ -51,7 +51,16 @@
     "./renderer/interactive-blocks.js": "./src/renderer/interactive-blocks.js",
     "./renderer/spec-inspector.js": "./src/renderer/spec-inspector.js",
     "./renderer/document-lenses.js": "./src/renderer/document-lenses.js",
-    "./renderer/print.js": "./src/renderer/print.js"
+    "./renderer/print.js": "./src/renderer/print.js",
+    "./tools/block": "./src/tools/block.ts",
+    "./tools/inputs": "./src/tools/inputs.ts",
+    "./tools/convert": "./src/tools/convert.ts",
+    "./tools/fmt": "./src/tools/fmt.ts",
+    "./tools/lint": "./src/tools/lint.ts",
+    "./tools/lint-page": "./src/tools/lint-page.ts",
+    "./block-outline": "./src/specs/block-outline.ts",
+    "./native/Cargo.toml": "./native/Cargo.toml",
+    "./patch": "./src/specs/patch.ts"
   },
   "scripts": {
     "test": "bun test ./test",

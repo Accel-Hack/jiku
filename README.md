@@ -38,6 +38,10 @@ bun run render:spec examples/jiku-showcase.jiku showcase.html --show-source
 
 生成した HTML はブラウザーで直接開けます。React アプリに組み込むときは `@jiku-lang/jiku/renderer` の `DocumentView` に仕様ページと画像・リンクの解決関数を渡します。
 
+## オフラインツール
+
+複数ファイルの診断には [ネイティブ lint](native/README.md) を使えます。Bun や Node 向けのバンドラーでは `@jiku-lang/jiku/tools/lint` の `lintSpecs`、`tools/fmt` の `formatSpecs`、`tools/convert` の `convertSpec` を利用できます。
+
 ## 開発
 
 ```sh
