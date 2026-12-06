@@ -465,7 +465,7 @@ crud orders : RU
 <a name="layer-1-字句解析エラーjiku_lex_"></a>
 <a name="layer-1-構文解析エラーjiku_parse_"></a>
 
-Layer 1 の字句解析エラー（`JIKU_LEX_*`）および構文解析エラー（`JIKU_PARSE_*`）の一覧は、単一の正本として [spec/grammar.md の第 4 節](./grammar.md#4-診断コードcore-layer-1) に定義しています。
+Layer 1 の字句解析エラー（`JIKU_LEX_*`）および構文解析エラー（`JIKU_PARSE_*`）の一覧は、単一の正本として [spec/grammar.md の第 5 節](./grammar.md#5-診断コードcore-layer-1) に定義しています。
 
 #### Layer 2: 文書変換・ブロック意味検証・スキーマ検証（`JIKU_*`）
 
