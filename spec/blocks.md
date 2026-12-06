@@ -1,6 +1,6 @@
 # Jiku の仕様ページとブロック
 
-[最初の1ページ](#最初の1ページ) · [よく使うブロック](#よく使うブロック) · [全38種のリファレンス](#全38種のブロックリファレンス) · [検証と診断](#検証と診断)
+[最初の1ページ](#最初の1ページ) · [よく使うブロック](#よく使うブロック) · [全38種のリファレンス](#全38種のブロックリファレンス) · [検証と診断](#検証と診断) · [構文仕様](./grammar.md) · [Layer 2 変換仕様](./lowering.md)
 
 ## 最初の1ページ
 
@@ -129,7 +129,7 @@ hit_policy = first
 
 ### ブロックごとの入力項目
 
-各ページは `version = 1`、一意なキー、タイトル、1 個以上の順序付きブロックを持ちます。キーとブロック ID は英字で始まる英数字・ハイフン・下線です。ブロックごとに `type`、ページ内で一意な `id`、見出しの `title` が必要です。省略できるページのメタデータには `description`、`type`、`group_key`、`parent_key`、`sort_order`、`doc_status`、`source_commit` があります。型、文字数、許容値は [文書スキーマ](../src/specs/document.ts) に定義しています。
+各ページは `version = 1`、一意なキー、タイトル、1 個以上の順序付きブロックを持ちます。キーとブロック ID は英字で始まる英数字・ハイフン・下線です。ブロックごとに `type`、ページ内で一意な `id`、見出しの `title` が必要です。省略できるページのメタデータには `description`、`type`（最大 100 文字）、`group_key`（最大 64 文字または `null`）、`parent_key`（または `null`）、`sort_order`（安全整数）、`doc_status`（`draft` / `proposed` / `active` / `on_hold` / `deprecated` / `rejected` または `null`）、`source_commit`（最大 100 文字または `null`）があります。詳細な型・文字数・`.jiku` ⇔ JSON 写像は [Layer 2 変換仕様](./lowering.md) および [文書スキーマ](../src/specs/document.ts) を参照してください。
 
 #### 設計規約（全 38 種ブロック共通）
 
@@ -146,11 +146,11 @@ hit_policy = first
 | `table` | 1 件以上の `columns`（見出し）、`rows` は同じ列数の文字列配列（0 行可）。任意の `caption`。セル内はインライン Markdown（強調・インラインコード・リンク・用語リンク）を解釈し、`-` や `1.` や `Map<K, V>` のような記号・型表記はそのまま表示する（生 HTML・画像不可） | 見出しセル付きの表。画面幅を超えたら表内を横スクロールでき、セル内の `spec://` リンクや用語リンクも機能する。 |
 | `callout` | `tone` に `info`・`warning`・`danger`、`body` に Markdown（`![代替文](asset:...)` 可） | 補足・注意・重要を文字と色で識別する。 |
 | `screen_flow` | `screens` に画面（任意の `group`・`scope`［`local`・`shared`］・`path`・`kind`［`page`・`modal`・`drawer`・`dialog`］・`summary`・`roles`・`ref`・`progress`・画面キャプチャ `asset`・宣言的 `mock_actions`［`title`・`goto`］）、`transitions` に遷移元と遷移先（同一ブロック `to` または外部参照 `to_ref`・任意の `to_title`）・条件（任意の `action`・`tone`・`trigger`・`hotspot`［`x`・`y`・任意の `width`・`height`・`title`］）、任意の `groups`・`initial`・`journeys`・`display.view`（`overview`・`interactive`・`focus`・`matrix`） | グループマップ（抽象型）・グループ内／全グループマップ（ズーム対応）・紙芝居フォーカス・一覧表を切り替えられ、画面検索・共通ハブ絞込・ドロワー詳細・代表ジャーニー再生・モック操作で追跡できる。 |
-| `split_view` | 同一ページ内の `left`・`right` ブロック ID、任意の `description`・`display.ratio`（`equal`・`wide_left`・`wide_right`）・`display.link_by`（`annotation_number`・`field_id`・`none`） | 2 つのブロック（例: 注釈付き画像と画面項目定義）を左右 2 ペインで並べて表示し、番号や項目 ID で双方向に照合する。 |
+| `split_view` | 同一ページ内の `left`・`right` ブロック ID（`split_view` 自体のネスト不可）、任意の `description`・`display.ratio`（`equal`・`wide_left`・`wide_right`）・`display.link_by`（`annotation_number`・`field_id`・`none`） | 2 つのブロック（例: 注釈付き画像と画面項目定義）を左右 2 ペインで並べて表示し、番号や項目 ID で双方向に照合する。 |
 | `diagram` | `source` に Mermaid のフロー（`flowchart` / `graph`）・シーケンス・ER・ガント図（最大 20,000 文字、ディレクティブ `%%{` 禁止）。任意の `description`・`nodes`・`edges`（ノード／エッジ単位の `summary`・`badge`・`status`・`ref`・`details`） | 組み込み SVG レンダラーでインライン SVG として描画し、各ノード／エッジの識別子と補足メタデータをホバー・ドロワーで閲覧できる。構文エラー時は元の記法を表示する。 |
 | `links` | 1 件以上の `items`。各項目に `title`・`href`、任意の `description` | 外部の HTTP(S) 資料、`spec://ページキー`（任意の `#ブロックID`・`#ブロックID.項目ID`・`#ブロックID.テーブル.列` 付き）、または `code://相対パス` のコード参照を一覧にする。 |
 | `image` | `asset` に PNG・JPEG・WebP・SVG のファイル名（最大 128 文字）、`alt` に代替文。任意の `caption`・`annotations`（1〜200 件、一意な 1 以上の整数 `number`・0〜100 の `x`/`y`・`title`・`spec://` / `http(s)://` / `code://` 参照の `ref`） | 図版とキャプション。CLI は入力 Jiku の隣の `assets/` から読み込み、HTML に埋め込む。 |
-| `html` | `source` に画面モックの HTML、任意の `description` | スクリプト実行権限を持たない sandbox 付き iframe に描画する。インライン CSS と埋め込み画像を使用できる。 |
+| `html` | `source` に画面モックの HTML（`<meta>`・`<base>` タグ禁止）、任意の `description` | スクリプト実行権限を持たない sandbox 付き iframe に描画する。インライン CSS と埋め込み画像を使用できる。 |
 | `disclosure` | 1 件以上の `items`。各項目に `title`・Markdown の `body`、任意の真偽値 `open`（既定は閉じる） | 1 件なら単体の折りたたみ補足、2 件以上なら同一ブロック内で 1 項目ずつ排他開閉する FAQ アコーディオンとして表示する。 |
 | `checklist` | 任意の `kind`（`verify`［既定・確認リスト］ / `todo`［作業 TODO］）、1〜100 件の `items`（各項目に `title`、任意の `id`［指定時はブロック内一意］・`done`・`category`・`required`・`evidence`・`ref`） | `verify` は必須・分類・証跡付きの確認リスト（Pass/Fail/Blocked QA 検証モード＆Markdown レポート出力）、`todo` は作業項目と完了状態（仕様書本文およびプロジェクト TODO 一覧）を表示する。 |
 | `open_questions` | 1 件以上の `items`。各項目に `question`・`status`、任意の `context`（背景）・`interim`（暫定扱い）・`owner` | `open`・`in_progress`・`resolved` を日本語の状態ラベルと背景・暫定扱いと一緒に表示する。 |
@@ -441,7 +441,7 @@ crud orders : RU
 | API | 用途 |
 | --- | --- |
 | `parseSpecJiku(source)` | 厳格パース＆全 38 種 Valibot 検証（未決 `?` 残存・構文エラー・ドメイン不変条件違反は行・列・パス付きエラーと修正ヒントで拒否） |
-| `validateSpecJiku(source, { allowTbd? })` | 構造化診断（`valid`, `document?`, `ast`, `diagnostics[]`, `tbdItems[]`, `references[]`）を返す。`allowTbd: true` で執筆中の下書き検証が可能 |
+| `validateSpecJiku(source, { allowTbd? })` | 構造化診断（`valid`, `document?`, `ast`, `diagnostics[]`, `tbdItems[]`, `references[]`）を返す。`allowTbd: true` では `?` を `JIKU_UNRESOLVED_TBD` にせず省略して収集する（必須項目・表セルは `JIKU_SCHEMA_INVALID`。詳細は [Layer 2 変換仕様](./lowering.md#21-未決リテラル-tbd)） |
 | `formatSpecJiku(doc)` / `formatBlockJiku(block)` | `SpecDocument` / `Block` を正規形 `.jiku` 文字列へ決定論的シリアライズ |
 | `diffSpecJiku(before, after)` | 2 つの `.jiku` 文書間の AST セマンティック差分（改題・移動・未決解決・影響参照）を算出 |
 
@@ -471,7 +471,7 @@ Layer 1 の字句解析エラー（`JIKU_LEX_*`）および構文解析エラー
 
 | カテゴリ | コード群 | 概要 |
 | --- | --- | --- |
-| 文書境界・TBD・Valibot 検証 | `JIKU_MAX_LENGTH`, `JIKU_MISSING_HEADER`, `JIKU_MAX_DEPTH`, `JIKU_UNRESOLVED_TBD`, `JIKU_SCHEMA_INVALID`, `JIKU_SCHEMA_HINT`（info） | 100 万文字超過、`[spec KEY]` 欠落、変換ネスト超過、厳格モード（`allowTbd: false`）での未決 `?` 拒否（`allowTbd: true` 時は `tbdItems[]` へのみ収集）、全 38 種ブロックの Valibot ＆不変条件検証（未定義キー・`__proto__` 等も独自プロパティ安全化の上で `JIKU_SCHEMA_INVALID` で拒否） |
+| 文書境界・TBD・Valibot 検証 | `JIKU_MAX_LENGTH`, `JIKU_MISSING_HEADER`, `JIKU_MAX_DEPTH`, `JIKU_UNRESOLVED_TBD`, `JIKU_SCHEMA_INVALID`, `JIKU_SCHEMA_HINT`（info） | 100 万文字超過、`[spec KEY]` 欠落、変換ネスト超過（64 階層）、厳格モード（`allowTbd: false`）での未決 `?` 拒否（`allowTbd: true` 時は `tbdItems[]` へ収集して該当項目を省略）、全 38 種ブロックの Valibot ＆不変条件検証（未定義キー・`__proto__` 等も独自プロパティ安全化の上で `JIKU_SCHEMA_INVALID` で拒否） |
 | 構造・型・モード整合性 | `JIKU_DUPLICATE_KEY`, `JIKU_PATH_CONFLICT`, `JIKU_CONFLICTING_ATTR`, `JIKU_INVALID_TYPE`, `JIKU_MODE_MISMATCH`, `JIKU_UNEXPECTED_STATEMENT`, `JIKU_UNEXPECTED_SECTION`, `JIKU_UNKNOWN_SECTION`, `JIKU_RESPONSE_STATUS`, `JIKU_HOTSPOT_TUPLE` | キー重複・パス衝突・構造属性衝突・型不一致・`mode` とセクションの不整合・未対応セクション／ステートメント・HTTP ステータス／hotspot 形式不備 |
 | 親セクション欠落（孤立子セクション） | `JIKU_ORPHAN_CASE`, `JIKU_ORPHAN_HEADER`, `JIKU_ORPHAN_ALERT`, `JIKU_ORPHAN_REPORT_FIELD`, `JIKU_ORPHAN_MOCK_ACTION`, `JIKU_ORPHAN_JOB_STEP`, `JIKU_ORPHAN_ENV_NODE`, `JIKU_ORPHAN_ENV_CONN` | 親セクション（`[scenario]` / `[response]` / `[target]` / `[section]` / `[screen]` / `[job]` / `[env]` 等）なしで子セクションを宣言した |
 | グラフ・エッジ意味検証 | `JIKU_STATE_EDGE_FROM`, `JIKU_STATE_EDGE_TO`, `JIKU_STATE_EDGE_EVENT`, `JIKU_SCREEN_EDGE_FROM`, `JIKU_SCREEN_EDGE_TO`, `JIKU_JOB_TRIGGER_FROM`, `JIKU_JOB_TRIGGER_TO`, `JIKU_ARCH_EDGE`, `JIKU_SWIMLANE_EDGE`, `JIKU_DATAFLOW_EDGE` | 各図表ブロックで許容されないエッジ始点・終点・イベント形式 |
@@ -489,7 +489,7 @@ Layer 1 の字句解析エラー（`JIKU_LEX_*`）および構文解析エラー
 
 ### 不可視文字の lint（invisible_character）
 
-設計品質 lint（[lint.ts](../src/specs/lint.ts)）は、不可視文字を `invisible_character` として検出する。他の lint と同じソフト警告で、保存はブロックしない。
+設計品質 lint（[lint.ts](../src/specs/lint.ts)）は全 10 ルールの非ブロッキング警告を検査します（一覧は [Layer 2 変換仕様の第 6 節](./lowering.md#6-設計品質-lint-ルール全-10-種)）。そのうち `invisible_character` の対象文字は以下のとおりです。
 
 | 対象の文字 | コードポイント |
 | --- | --- |
