@@ -1,8 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 230 106" role="img">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 237 106" role="img">
   <title>jiku</title>
   <g fill="#2449B9">
     <path fill-rule="evenodd" d="M6 0h90q6 0 6 6v90q0 6-6 6H6q-6 0-6-6V6q0-6 6-6z  M21 12h12v11H21z M22 30h23v10H33v22h10v10H33v5q0 12-12 12H11V79h6q5 0 5-5z  M69 12h12v11H69z M56 30h25v42H56V62h13V40H56z"/>
-    <path d="M112 11h15v38l20-23h19l-24 27 25 30h-20l-20-25v25h-15z"/>
-    <path d="M172 26h15v32q0 12 11 12t11-12V26h15v57h-14v-7q-6 8-16 8-22 0-22-25z"/>
+    <!-- 角印の一辺は102。角印の右端と k の左端の間をその1/6（17）空ける。 -->
+    <g transform="translate(119 0)">
+      <path d="M0 11h15v38l20-23h19l-24 27 25 30h-20l-20-25v25h-15z"/>
+      <path d="M60 26h15v32q0 12 11 12t11-12V26h15v57h-14v-7q-6 8-16 8-22 0-22-25z"/>
+    </g>
   </g>
 </svg>
