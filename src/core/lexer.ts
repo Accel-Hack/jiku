@@ -65,10 +65,13 @@ export function normalizeJikuSource(source: string): string {
 }
 
 export function lexJiku(source: string): LexResult {
+  return lexNormalizedJiku(normalizeJikuSource(source));
+}
+
+export function lexNormalizedJiku(input: string): LexResult {
   const tokens: JikuToken[] = [];
   const diagnostics: JikuDiagnostic[] = [];
 
-  const input = normalizeJikuSource(source);
   const len = input.length;
   const ident = /[A-Za-z_](?:[A-Za-z0-9_]|-(?!>))*/y;
   // biome-ignore lint/suspicious/noControlCharactersInRegex: C0 controls and DEL terminate Jiku references.

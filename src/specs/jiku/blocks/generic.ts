@@ -26,6 +26,7 @@ import {
   makeBlockNode,
   prop,
   recordSpan,
+  setNestedPath,
   TBD_SENTINEL,
 } from "./shared";
 import {
@@ -498,7 +499,7 @@ function jikuToApiOperation(
   !Array.isArray(obj.responses)
     ? { ...(obj.responses as Record<string, Record<string, unknown>>) }
     : {};
-  let lastResponseKey: string | null = null;
+  let lastResponse: { path: string; value: Record<string, unknown> } | undefined;
 
   for (const sec of node.sections) {
     const kind = sec.kind ?? "";
@@ -517,7 +518,7 @@ function jikuToApiOperation(
       if (sec.title !== undefined) rb.description = sec.title;
       recordSpan(ctx, rbPath, sec.span);
       applyEntriesAndProperties(rb, sec.attrs, sec.statements, ctx, rbPath);
-      obj.request_body = rb;
+      setNestedPath(obj, ["request_body"], rb, ctx, basePath, sec.span);
     } else if (kind === "response") {
       const statusKey = sec.key ?? sec.id;
       if (!statusKey) {
@@ -535,11 +536,12 @@ function jikuToApiOperation(
       if (sec.title !== undefined) res.description = sec.title;
       recordSpan(ctx, rPath, sec.span);
       applyEntriesAndProperties(res, sec.attrs, sec.statements, ctx, rPath);
-      defineProp(responses, statusKey, res);
-      lastResponseKey = statusKey;
+      setNestedPath(
+        responses, [statusKey], res, ctx, `${basePath}.responses`, sec.span,
+      );
+      lastResponse = { path: rPath, value: res };
     } else if (kind === "header") {
-      const res = lastResponseKey ? responses[lastResponseKey] : undefined;
-      if (!lastResponseKey || !res) {
+      if (!lastResponse) {
         addConvertError(
           ctx,
           "JIKU_ORPHAN_HEADER",
@@ -549,10 +551,11 @@ function jikuToApiOperation(
         );
         continue;
       }
+      const res = lastResponse.value;
       const headers = Array.isArray(res.headers)
         ? (res.headers as Record<string, unknown>[])
         : [];
-      const hPath = `${basePath}.responses.${lastResponseKey}.headers.${headers.length}`;
+      const hPath = `${lastResponse.path}.headers.${headers.length}`;
       const hdr: Record<string, unknown> = {};
       if (sec.key !== undefined) hdr.name = sec.key;
       else if (sec.id !== undefined) hdr.name = sec.id;

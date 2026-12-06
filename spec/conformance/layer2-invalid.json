@@ -281,6 +281,51 @@
       "expectedCodes": [
         "JIKU_SCHEMA_INVALID"
       ]
+    },
+    {
+      "id": "l2-job-and-match-any",
+      "description": "A match attribute cannot reverse an AND join.",
+      "allowTbd": false,
+      "input": "[spec A] \"A\"\n[[job_flow #jobs]] \"Jobs\"\n[job #a] \"A\"\n[job #b] \"B\"\n[job #c] \"C\"\n[triggers]\na & b -> c { match = any }\n",
+      "expectedCodes": [
+        "JIKU_CONFLICTING_ATTR"
+      ]
+    },
+    {
+      "id": "l2-job-or-match-all",
+      "description": "A match attribute cannot reverse an OR join.",
+      "allowTbd": false,
+      "input": "[spec A] \"A\"\n[[job_flow #jobs]] \"Jobs\"\n[job #a] \"A\"\n[job #b] \"B\"\n[job #c] \"C\"\n[triggers]\na | b -> c { match = all }\n",
+      "expectedCodes": [
+        "JIKU_CONFLICTING_ATTR"
+      ]
+    },
+    {
+      "id": "l2-duplicate-response",
+      "description": "The second response for the same status cannot replace the first.",
+      "allowTbd": false,
+      "input": "[spec A] \"A\"\n[[api_operation #api]] \"API\"\nmethod = GET\npath = \"/\"\n[response \"200\"] \"First\"\n[response \"200\"] \"Second\"\n",
+      "expectedCodes": [
+        "JIKU_DUPLICATE_KEY"
+      ]
+    },
+    {
+      "id": "l2-duplicate-request-body",
+      "description": "A request_body property and section declare the same singleton.",
+      "allowTbd": false,
+      "input": "[spec A] \"A\"\n[[api_operation #api]] \"API\"\nmethod = GET\npath = \"/\"\nrequest_body = { description = \"First\" }\n[request_body] \"Second\"\n",
+      "expectedCodes": [
+        "JIKU_DUPLICATE_KEY"
+      ]
+    },
+    {
+      "id": "l2-reserved-blocks",
+      "description": "Page properties cannot replace the array built from block declarations.",
+      "allowTbd": false,
+      "input": "[spec A] \"A\"\nblocks = []\n[[markdown #m]] \"M\"\nbody = \"ok\"\n",
+      "expectedCodes": [
+        "JIKU_DUPLICATE_KEY"
+      ]
     }
   ]
 }

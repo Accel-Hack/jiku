@@ -3,6 +3,8 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { convertSpec, convertSpecFile } from "@jiku-lang/jiku/tools/convert";
+import { diffSpecJiku, parseSpecJiku } from "@jiku-lang/jiku/spec-blocks";
+import { evaluateDecisionTable } from "../src/renderer/simulators";
 import { formatSpecs } from "@jiku-lang/jiku/tools/fmt";
 
 let dir: string;
@@ -95,4 +97,33 @@ test("conversion errors preserve an existing output for invalid UTF-8 and legacy
   );
   await expect(convertSpecFile(legacy, output)).rejects.toThrow("legacy.json:");
   expect(await readFile(output, "utf8")).toBe("original");
+});
+
+test("converting and formatting a reviewed first-match table preserves the new priority", async () => {
+  const source = '[spec A] "Access" { doc_status = draft }\n' +
+    '[[decision_table #access]] "Access"\nhit_policy = first\n' +
+    '| "Role" => |\n| --- => --- |\n';
+  const rules = ['| "guest" => "allow" |', '| "guest" => "deny" |'];
+  const before = source + rules.join("\n");
+  const edited = source.replace("draft", "active") + [...rules].reverse().join("\n");
+  const diff = diffSpecJiku(before, edited);
+  expect(diff.headerChanged).toBe(true);
+  expect(diff.blockChanges.map((change) => change.id)).toEqual(["access"]);
+
+  const file = join(dir, "access.jiku");
+  const json = join(dir, "access.json");
+  const restored = join(dir, "restored.jiku");
+  await writeFile(file, edited);
+  await convertSpecFile(file, json);
+  await convertSpecFile(json, restored);
+  expect((await formatSpecs(restored, { check: true })).unchanged).toBe(1);
+
+  for (const [page, outcome] of [
+    [before, "allow"],
+    [await readFile(restored, "utf8"), "deny"],
+  ] as const) {
+    const block = parseSpecJiku(page).blocks[0];
+    if (block?.type !== "decision_table") throw new Error("missing decision table");
+    expect(evaluateDecisionTable(block, ["guest"]).outcomes).toEqual([[outcome]]);
+  }
 });

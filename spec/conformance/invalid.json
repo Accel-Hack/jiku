@@ -871,6 +871,18 @@
           "col": 1
         }
       ]
+    },
+    {
+      "id": "lex-second-bom",
+      "description": "Only one leading BOM is stripped, including when a bare SQL type follows.",
+      "input": "﻿﻿[spec A] \"A\"\n[[data_model #db]] \"DB\"\nmode = physical\n[table #t]\npk = [id]\ncol id : uuid!\n",
+      "expectedDiagnostics": [
+        {
+          "code": "JIKU_LEX_UNEXPECTED_CHAR",
+          "line": 1,
+          "col": 1
+        }
+      ]
     }
   ]
 }

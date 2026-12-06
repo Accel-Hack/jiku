@@ -9,6 +9,7 @@ import {
 } from "node:fs";
 import { join, resolve } from "node:path";
 import invalidSyntax from "../../spec/conformance/invalid.json";
+import invalidPages from "../../spec/conformance/layer2-invalid.json";
 import { lintSpecs } from "../../src/tools/lint";
 
 const binary = resolve(process.argv[2] ?? "");
@@ -48,7 +49,7 @@ try {
   );
   const invalidDir = join(dir, "invalid");
   mkdirSync(invalidDir);
-  for (const fixture of invalidSyntax.cases) {
+  for (const fixture of [...invalidSyntax.cases, ...invalidPages.cases]) {
     writeFileSync(join(invalidDir, `${fixture.id}.jiku`), fixture.input);
   }
   await compare([invalidDir]);

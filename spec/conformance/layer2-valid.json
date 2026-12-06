@@ -341,6 +341,42 @@
           }
         ]
       }
+    },
+    {
+      "id": "l2-empty-indexes-and-foreign-keys",
+      "description": "Explicitly empty optional arrays survive physical table formatting and reparsing.",
+      "input": "[spec A] \"A\"\n[[data_model #db]] \"DB\"\nmode = physical\n[table #t]\npk = [id]\ncol id : uuid!\nindexes = []\nforeign_keys = []\n",
+      "allowTbd": false,
+      "expectedDocument": {
+        "version": 1,
+        "spec_key": "A",
+        "title": "A",
+        "blocks": [
+          {
+            "type": "data_model",
+            "id": "db",
+            "title": "DB",
+            "mode": "physical",
+            "tables": [
+              {
+                "name": "t",
+                "primary_key": [
+                  "id"
+                ],
+                "columns": [
+                  {
+                    "name": "id",
+                    "type": "uuid",
+                    "nullable": false
+                  }
+                ],
+                "indexes": [],
+                "foreign_keys": []
+              }
+            ]
+          }
+        ]
+      }
     }
   ]
 }

@@ -361,6 +361,29 @@
           }
         ]
       }
+    },
+    {
+      "id": "canonical-nested-rule-raw-list-and-crud",
+      "description": "A nested condition stays distinct from a block header, a short fenced list item formats in one pass, and quoted CRUD operations remain one token.",
+      "input": "[[custom #s]] \"S\"\n[ [1], 2] => [3]\nx = [\"\"\"\nabc\n\"\"\"\n]\ncrud item : \"C R\"\n",
+      "canonical": "[[custom #s]] \"S\"\n[ [1], 2] => [3]\nx = [\"abc\"]\ncrud item : \"C R\"\n",
+      "expected": {
+        "header": null,
+        "propertyKeys": [],
+        "blocks": [
+          {
+            "type": "custom",
+            "id": "s",
+            "title": "S",
+            "statementKinds": [
+              "rule",
+              "property",
+              "crud"
+            ],
+            "sections": []
+          }
+        ]
+      }
     }
   ]
 }

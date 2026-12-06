@@ -2,6 +2,8 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { maxSpecJikuLength } from "@jiku-lang/jiku/document";
+import { formatSpecJiku, parseSpecJiku } from "@jiku-lang/jiku/spec-blocks";
 import { formatSpecs } from "@jiku-lang/jiku/tools/fmt";
 
 let dir: string;
@@ -124,4 +126,30 @@ test("formatSpecs formats every file from several inputs once", async () => {
   expect(result.files).toBe(2);
   expect(result.changed.sort()).toEqual([first, second]);
   expect(result.errors).toEqual([]);
+});
+
+test("formatSpecs only writes canonical documents that fit the input limit", async () => {
+  const file = join(dir, "limit.jiku");
+  const prefix = '[spec A] "A"\n[[table #t]] "T"\n| "col" |\n| --- |\n| "';
+  const suffix = '" |\n';
+  const canonicalOverhead = formatSpecJiku(parseSpecJiku(prefix + suffix)).length
+    - prefix.length - suffix.length;
+  expect(canonicalOverhead).toBeGreaterThan(0);
+  const input = (length: number) =>
+    prefix + "a".repeat(length - prefix.length - suffix.length) + suffix;
+
+  const oversized = input(maxSpecJikuLength);
+  await writeFile(file, oversized);
+  for (const check of [true, false]) {
+    const result = await formatSpecs(file, { check });
+    expect(result.errors).toHaveLength(1);
+    expect(result.errors[0]).toContain("100 万文字");
+    expect(result.changed).toEqual([]);
+    expect(await readFile(file, "utf8")).toBe(oversized);
+  }
+
+  await writeFile(file, input(maxSpecJikuLength - canonicalOverhead));
+  expect((await formatSpecs(file)).changed).toEqual([file]);
+  expect((await readFile(file, "utf8")).length).toBe(maxSpecJikuLength);
+  expect((await formatSpecs(file, { check: true })).unchanged).toBe(1);
 });

@@ -83,12 +83,12 @@ type JikuSemanticDiff = {
 };
 ```
 
-- **ヘッダ差分（`headerChanges`）**: `specKey` 変化（`spec_key: <old> -> <new>`）、`title` 変化（`title: "<old>" -> "<new>"`）、トップレベル `properties` の正規化行差分。1 件以上あれば `headerChanged = true`。
+- **ヘッダ差分（`headerChanges`）**: `specKey` 変化（`spec_key: <old> -> <new>`）、`title` 変化（`title: "<old>" -> "<new>"`）、ヘッダのインライン属性とトップレベル `properties` を合わせた正規化属性行の差分（同じ属性をヘッダから次行へ移した場合は同値）。1 件以上あれば `headerChanged = true`。
 - **ブロック対応付け**: 不変の `block.id` をキーとして `before` / `after` を対応付けます。走査順は `[...newIds, ...oldIds]` の重複除去順。`blockOrderChanged` は ID 列の長さまたは各位置の ID が異なる場合に `true`。
   - 片側のみに存在すれば `action: "added"` または `"removed"`。
   - 両側に存在する場合、`renamed`（`title` 変化）・`typeChanged`（`type` 変化）・`moved`（0-based インデックス変化）・`statementChanges`・`sectionChanges` のいずれかが非空なら `action: "modified"` を出力します。
   - ブロック／セクションの付属属性 `attrs` は存在時に擬似行 `@attrs = <inline object>` として `statementChanges` に含めます。
-- **ステートメント差分（`diffLineSets`）**: 各ステートメントを `formatJikuStatement` で正規化し、**多重集合（出現回数カウント付き）**として比較します。減少分を `- <line>`（`before` 出現順）、増加分を `+ <line>`（`after` 出現順）で出力します（順序入替のみでは差分になりません）。
+- **ステートメント差分（`diffLineSets`）**: ブロック・セクションごとに文を正規化します。表の行（`row`・`rule`・`pipe_row`・`pipe_sep`）以外は多重集合で比較し、減少を `- <line>`、増加を `+ <line>` で報告します。続いて表の行を出現順に比較し、一致する先頭・末尾を除いた旧行を `-`、新行を `+` で報告します。比較範囲が同じ長さのときは、同じ位置で一致する行も除きます。これにより `hit_policy = first` の優先順だけを交換した場合も変更が残ります。
 - **セクション同一性（`sectionIdentity` / `assignSectionKeys`）**: `kind = section.kind ?? "item"` として、次の優先順で基底キーを決定します。
   1. `section.id` あり → `${kind}#${section.id}`
   2. `section.key !== undefined` → `${kind}[${section.key}]`

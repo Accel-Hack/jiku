@@ -1,7 +1,7 @@
 import {
   type JikuToken,
   type JikuTokenKind,
-  lexJiku,
+  lexNormalizedJiku,
   normalizeJikuSource,
 } from "./lexer";
 import type {
@@ -1988,7 +1988,7 @@ class JikuParser {
 
 export function parseJikuCore(source: string): JikuParseResult {
   const normalizedSource = normalizeJikuSource(source);
-  const { tokens, diagnostics } = lexJiku(normalizedSource);
+  const { tokens, diagnostics } = lexNormalizedJiku(normalizedSource);
   const parser = new JikuParser(normalizedSource, tokens, diagnostics);
   return parser.parse();
 }
