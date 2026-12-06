@@ -1,63 +1,64 @@
-<p align="center">
+<a href="examples/hello-jiku.jiku">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/jiku-logo-dark.svg">
-    <img src="assets/jiku-logo.svg" alt="Jiku" width="170">
-  </picture>
-</p>
-
-<p align="center">Jiku は、文章・判定表・状態遷移をテキストで書ける仕様書フォーマットです。<br>
-ひとつの <code>.jiku</code> ファイルから、図表を含む HTML を生成できます。</p>
-
-<p align="center">
-  <a href="spec/grammar.md">言語仕様</a> ·
-  <a href="spec/blocks.md">ブロックの書き方</a> ·
-  <a href="spec/lowering.md">Layer 2 変換仕様</a> ·
-  <a href="spec/governance.md">適合性・運用仕様</a> ·
-  <a href="examples/spec-catalog/README.md">作例集</a>
-</p>
-
-<a href="examples/invitations.jiku">
-  <picture>
-    <source media="(max-width: 640px)" srcset="assets/invitation-preview-mobile.png">
-    <img src="assets/invitation-preview.png" width="936" alt="メンバー招待の作例の原稿と生成した状態遷移図。招待中から、宛先本人が承諾すると参加済みに、有効期限を過ぎると期限切れに移る。">
+    <source media="(max-width: 600px)" srcset="assets/adoption-mobile.png">
+    <img src="assets/adoption.png" width="1000" alt="Jiku、導入してる？ してる → 最高。まだ → 導入してください。導入した → 最高。">
   </picture>
 </a>
 
-## 作例をブラウザーで読む
+# Jiku
 
-リポジトリを取得し、Bun 1.4.3 でメンバー招待の仕様書を HTML に変換します。
+文章も、判定表も、状態遷移も、ひとつの `.jiku` ファイルに書けます。Git で原稿をレビューし、そのまま図表つきの HTML として読める仕様書フォーマットです。
 
-```sh
-git clone https://github.com/Accel-Hack/jiku.git
-cd jiku
-bun install --frozen-lockfile
-bun run render:spec examples/invitations.jiku invitations.html --show-source
-```
+[言語仕様](spec/grammar.md) ・ [ブロックの書き方](spec/blocks.md) ・ [作例集](examples/spec-catalog/README.md)
 
-`invitations.html` をブラウザーで開くと、判定表や状態遷移図と、そのもとになった原稿をオフラインで読めます。ほかの書き方は [38 種のブロックを使った原稿](examples/authoring-catalog.jiku) と [経費精算の仕様書カタログ](examples/spec-catalog/README.md) で見比べられます。
+## Jiku、導入してる？
 
-## Bun から仕様書を扱う
+**してる → 最高。**　**まだ → 導入してください。**
 
 ```sh
 bun add github:Accel-Hack/jiku
 ```
 
-特定の版を使うには、依存先を `github:Accel-Hack/jiku#<commit-sha>` で指定します。
+特定の版を使うには `github:Accel-Hack/jiku#<commit-sha>` を指定します。
 
-1 ファイルが 1 ページに対応し、各ブロックには ID が付きます。見出しを変えたりブロックを並べ替えたりしても、同じ ID で参照できます。
+## この図を手元で描く
+
+冒頭の図は [hello-jiku.jiku](examples/hello-jiku.jiku) から生成しました。矢印の先やセリフを変えると、そのまま図に反映されます。
+
+```jiku
+[spec HELLO] "Jiku、導入してる？"
+version = 1
+
+[[diagram #adoption]] "Jiku 導入フロー"
+source = """mermaid
+flowchart TD
+  ask{"Jiku、導入してる？"}
+  ask -->|してる| great["最高。"]
+  ask -->|まだ| install["導入してください。"]
+  install -->|導入した| great
+"""
+```
+
+Bun 1.4.3 で次のコマンドを実行し、生成された `hello-jiku.html` をブラウザーで開いてください。原稿も一緒に表示され、オフラインで読めます。
+
+```sh
+git clone https://github.com/Accel-Hack/jiku.git
+cd jiku
+bun install --frozen-lockfile
+bun run render:spec examples/hello-jiku.jiku hello-jiku.html --show-source
+```
+
+## コードから読む
 
 ```ts
 import { parseSpecJiku } from "@jiku-lang/jiku/spec-blocks";
 
-const page = parseSpecJiku(`[spec INV] "メンバー招待"
-version = 1
-
-[[markdown #expiry]] "有効期限"
-body = "招待リンクは発行から7日間有効です。"
-`);
-
-console.log(page.blocks[0]?.id); // expiry
+const source = await Bun.file("examples/hello-jiku.jiku").text();
+const page = parseSpecJiku(source);
+console.log(page.blocks[0]?.id); // adoption
 ```
+
+ブロックの ID は見出しを変えたり並べ替えたりしても参照に使えます。各ブロックの記述例は [38 種の作例](examples/authoring-catalog.jiku)、変換と互換性の規則は [Layer 2 変換仕様](spec/lowering.md) と [適合性・運用仕様](spec/governance.md) を参照してください。
 
 | やりたいこと | パッケージの入口 |
 | --- | --- |

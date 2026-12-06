@@ -1,0 +1,11 @@
+[spec HELLO] "Jiku、導入してる？"
+version = 1
+
+[[diagram #adoption]] "Jiku 導入フロー"
+source = """mermaid
+flowchart TD
+  ask{"Jiku、導入してる？"}
+  ask -->|してる| great["最高。"]
+  ask -->|まだ| install["導入してください。"]
+  install -->|導入した| great
+"""
