@@ -129,3 +129,46 @@ test("conformance suites declare the latest version in spec/CHANGELOG.jp.md", ()
     expect([file, suite.specVersion]).toEqual([file, latest]);
   }
 });
+
+test("tooling and i18n requirements carry unique IDs", () => {
+  for (const [file, prefix] of [
+    ["tooling.jp.md", "T"],
+    ["i18n.jp.md", "I"],
+  ] as const) {
+    const lines = proseLines(file);
+    const missing = lines.filter(
+      ({ text }) =>
+        /（\*\*(MUST|SHOULD)/.test(text) && !new RegExp(`\\*\\*${prefix}-\\d+\\*\\*`).test(text),
+    );
+    expect(missing.map(({ line }) => `${file}:${line}`)).toEqual([]);
+    const ids = lines.flatMap(({ text }) =>
+      [...text.matchAll(new RegExp(`\\*\\*(${prefix}-\\d+)\\*\\*`, "g"))].map((m) => m[1]!),
+    );
+    expect(new Set(ids).size).toBe(ids.length);
+  }
+});
+
+test("migration guide examples: old syntax is rejected, v1.0 syntax is valid", async () => {
+  const { validateSpecJiku } = await import("@jiku-lang/jiku/spec-blocks");
+  for (const [file, codesInLabel] of [
+    ["migration.jp.md", /v1\.0 では (.*)）/],
+    ["migration.en.md", /v1\.0 gives (.*)\)/],
+  ] as const) {
+    const md = readFileSync(resolve(specDir, file), "utf8");
+    const examples = [...md.matchAll(/```jiku\n\/\/ (.*)\n([\s\S]*?)```/g)];
+    expect(examples.length).toBeGreaterThan(3);
+    for (const [, label, body] of examples) {
+      const result = validateSpecJiku(`[spec M-1] "移行"\nversion = 1\n\n${body}`);
+      const codes = result.diagnostics.filter((d) => d.severity === "error").map((d) => d.code);
+      if (label === "v1.0") {
+        expect([file, label, codes]).toEqual([file, label, []]);
+      } else {
+        const expected = codesInLabel.exec(label!)?.[1]?.split(" / ") ?? [];
+        expect([file, label, expected.length > 0]).toEqual([file, label, true]);
+        for (const code of expected) {
+          expect([file, label, codes]).toEqual([file, label, expect.arrayContaining([code])]);
+        }
+      }
+    }
+  }
+});

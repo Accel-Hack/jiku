@@ -1,4 +1,5 @@
 {
+  "$id": "https://raw.githubusercontent.com/Accel-Hack/jiku/main/spec/document.schema.json",
   "type": "object",
   "properties": {
     "version": {

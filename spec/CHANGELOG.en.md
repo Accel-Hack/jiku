@@ -35,3 +35,5 @@ Before the public release of v1.0, gaps in the specification were filled and alt
 
 - Removed internal terms of the reference implementation from normative sections ([conformance section 1](governance.en.md#1-conformance)).
 - Added the internationalization policy ([i18n](i18n.en.md)) and design decisions and non-goals ([rationale](rationale.en.md)).
+- Added the migration guide from old notations ([migration](migration.en.md)) and requirement IDs (`R-`, `T-`, `I-`; [conformance, requirement IDs](governance.en.md#requirement-ids)).
+- Added `$id` to the static JSON Schema.
