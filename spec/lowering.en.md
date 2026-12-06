@@ -143,6 +143,10 @@ Use these IDs on architecture nodes and jobs.
 
 After schema validation, the design lint returns nonblocking warnings containing `rule`, `blockId`, `blockTitle`, `blockType`, optional `targetId`, and `message`. Invisible-character reports also contain `codePoint`, `path`, `index`, and `count`.
 
+- `targetId` is the ID of the element that triggered the warning: the `id` of the group, screen, node, job, stage, or step, and the state name for `state_deadlock`. For `state_cycle_without_terminal` it is the first state name of the cycle in ascending UTF-16 order, with one warning per cycle. `invisible_character` and `oversized_markdown` have no `targetId`.
+- `message` is for people and is not normative. Implementations choose its wording and language freely.
+- Warning order is not specified.
+
 | Rule | Condition |
 | --- | --- |
 | `unused_group` | A group in a screen flow, physical data model, or job flow has no members. |

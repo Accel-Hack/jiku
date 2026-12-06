@@ -184,7 +184,11 @@ Layer 2 変換（`validateSpecJiku` / `parseSpecJiku`）は、次の手順で実
 
 ## 6. 設計品質 lint ルール（全 10 種）
 
-設計品質 lint は、スキーマ検証を通過した `SpecDocument` に対して非ブロッキングのソフト警告を報告します。各警告は `{ rule, blockId, blockTitle, blockType, targetId?, message }`（`invisible_character` のみ追加で `codePoint`, `path`, `index`, `count`）を持ちます。
+設計品質 lint は、スキーマ検証を通過した `SpecDocument` に対して非ブロッキングのソフト警告を報告します。各警告は `{ rule, blockId, blockTitle, blockType, targetId?, message }` を持ち、`invisible_character` だけは `codePoint`, `path`, `index`, `count` も持ちます。
+
+- `targetId` は、発火の原因になった要素の ID です。グループ・画面・ノード・ジョブ・ステージ・手順はその `id`、`state_deadlock` は状態名です。`state_cycle_without_terminal` は循環する状態名を UTF-16 コード単位の昇順に並べた先頭の 1 つで、循環 1 つにつき警告は 1 件です。`invisible_character` と `oversized_markdown` には `targetId` がありません。
+- `message` は人が読むための文面であり、規範ではありません。実装は文面と言語を自由に選べます。
+- 警告の順序は規定しません。
 
 | `rule` | 対象ブロック | 発火条件 |
 | --- | --- | --- |

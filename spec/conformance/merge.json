@@ -1,0 +1,193 @@
+{
+  "specVersion": "1.0",
+  "cases": [
+    {
+      "id": "identical-proposal-and-current",
+      "description": "When proposal equals current, current is returned without conflicts.",
+      "base": "[spec M-001] \"仕様\"\nversion = 1\n\n[[markdown #a]] \"A\"\nbody = \"a0\"\n\n[[markdown #b]] \"B\"\nbody = \"b0\"\n\n",
+      "proposal": "[spec M-001] \"仕様\"\nversion = 1\n\n[[markdown #a]] \"A\"\nbody = \"a1\"\n\n[[markdown #b]] \"B\"\nbody = \"b0\"\n\n",
+      "current": "[spec M-001] \"仕様\"\nversion = 1\n\n[[markdown #a]] \"A\"\nbody = \"a1\"\n\n[[markdown #b]] \"B\"\nbody = \"b0\"\n\n",
+      "expected": {
+        "result": "[spec M-001] \"仕様\"\nversion = 1\n\n[[markdown #a]] \"A\"\nbody = \"\"\"markdown\na1\n\"\"\"\n\n[[markdown #b]] \"B\"\nbody = \"\"\"markdown\nb0\n\"\"\"\n",
+        "conflicts": []
+      }
+    },
+    {
+      "id": "current-unchanged",
+      "description": "When current equals base, proposal is returned without conflicts.",
+      "base": "[spec M-001] \"仕様\"\nversion = 1\n\n[[markdown #a]] \"A\"\nbody = \"a0\"\n\n[[markdown #b]] \"B\"\nbody = \"b0\"\n\n",
+      "proposal": "[spec M-001] \"仕様\"\nversion = 1\n\n[[markdown #a]] \"A\"\nbody = \"a1\"\n\n[[markdown #b]] \"B\"\nbody = \"b0\"\n\n",
+      "current": "[spec M-001] \"仕様\"\nversion = 1\n\n[[markdown #a]] \"A\"\nbody = \"a0\"\n\n[[markdown #b]] \"B\"\nbody = \"b0\"\n\n",
+      "expected": {
+        "result": "[spec M-001] \"仕様\"\nversion = 1\n\n[[markdown #a]] \"A\"\nbody = \"\"\"markdown\na1\n\"\"\"\n\n[[markdown #b]] \"B\"\nbody = \"\"\"markdown\nb0\n\"\"\"\n",
+        "conflicts": []
+      }
+    },
+    {
+      "id": "page-removed",
+      "description": "A page deleted on current while proposal changed it reports page-removed and keeps proposal.",
+      "base": "[spec M-001] \"仕様\"\nversion = 1\n\n[[markdown #a]] \"A\"\nbody = \"a0\"\n\n[[markdown #b]] \"B\"\nbody = \"b0\"\n\n",
+      "proposal": "[spec M-001] \"仕様\"\nversion = 1\n\n[[markdown #a]] \"A\"\nbody = \"a1\"\n\n[[markdown #b]] \"B\"\nbody = \"b0\"\n\n",
+      "current": null,
+      "expected": {
+        "result": "[spec M-001] \"仕様\"\nversion = 1\n\n[[markdown #a]] \"A\"\nbody = \"\"\"markdown\na1\n\"\"\"\n\n[[markdown #b]] \"B\"\nbody = \"\"\"markdown\nb0\n\"\"\"\n",
+        "conflicts": [
+          {
+            "kind": "page-removed"
+          }
+        ]
+      }
+    },
+    {
+      "id": "page-removed-unchanged-proposal",
+      "description": "A page deleted on current with an unchanged proposal merges without conflicts.",
+      "base": "[spec M-001] \"仕様\"\nversion = 1\n\n[[markdown #a]] \"A\"\nbody = \"a0\"\n\n[[markdown #b]] \"B\"\nbody = \"b0\"\n\n",
+      "proposal": "[spec M-001] \"仕様\"\nversion = 1\n\n[[markdown #a]] \"A\"\nbody = \"a0\"\n\n[[markdown #b]] \"B\"\nbody = \"b0\"\n\n",
+      "current": null,
+      "expected": {
+        "result": "[spec M-001] \"仕様\"\nversion = 1\n\n[[markdown #a]] \"A\"\nbody = \"\"\"markdown\na0\n\"\"\"\n\n[[markdown #b]] \"B\"\nbody = \"\"\"markdown\nb0\n\"\"\"\n",
+        "conflicts": []
+      }
+    },
+    {
+      "id": "page-created-both-sides",
+      "description": "A page created independently on both sides reports page-created.",
+      "base": null,
+      "proposal": "[spec M-001] \"仕様\"\nversion = 1\n\n[[markdown #a]] \"A\"\nbody = \"p\"\n\n",
+      "current": "[spec M-001] \"仕様\"\nversion = 1\n\n[[markdown #a]] \"A\"\nbody = \"c\"\n\n",
+      "expected": {
+        "result": "[spec M-001] \"仕様\"\nversion = 1\n\n[[markdown #a]] \"A\"\nbody = \"\"\"markdown\np\n\"\"\"\n",
+        "conflicts": [
+          {
+            "kind": "page-created"
+          }
+        ]
+      }
+    },
+    {
+      "id": "disjoint-block-edits",
+      "description": "Edits to different blocks on each side are combined.",
+      "base": "[spec M-001] \"仕様\"\nversion = 1\n\n[[markdown #a]] \"A\"\nbody = \"a0\"\n\n[[markdown #b]] \"B\"\nbody = \"b0\"\n\n",
+      "proposal": "[spec M-001] \"仕様\"\nversion = 1\n\n[[markdown #a]] \"A\"\nbody = \"a1\"\n\n[[markdown #b]] \"B\"\nbody = \"b0\"\n\n",
+      "current": "[spec M-001] \"仕様\"\nversion = 1\n\n[[markdown #a]] \"A\"\nbody = \"a0\"\n\n[[markdown #b]] \"B\"\nbody = \"b1\"\n\n",
+      "expected": {
+        "result": "[spec M-001] \"仕様\"\nversion = 1\n\n[[markdown #a]] \"A\"\nbody = \"\"\"markdown\na1\n\"\"\"\n\n[[markdown #b]] \"B\"\nbody = \"\"\"markdown\nb1\n\"\"\"\n",
+        "conflicts": []
+      }
+    },
+    {
+      "id": "title-conflict",
+      "description": "Diverging page titles report a title conflict and take the proposal.",
+      "base": "[spec M-001] \"仕様\"\nversion = 1\n\n[[markdown #a]] \"A\"\nbody = \"a0\"\n\n[[markdown #b]] \"B\"\nbody = \"b0\"\n\n",
+      "proposal": "[spec M-001] \"提案\"\nversion = 1\n\n[[markdown #a]] \"A\"\nbody = \"a0\"\n\n[[markdown #b]] \"B\"\nbody = \"b0\"\n\n",
+      "current": "[spec M-001] \"現行\"\nversion = 1\n\n[[markdown #a]] \"A\"\nbody = \"a0\"\n\n[[markdown #b]] \"B\"\nbody = \"b0\"\n\n",
+      "expected": {
+        "result": "[spec M-001] \"提案\"\nversion = 1\n\n[[markdown #a]] \"A\"\nbody = \"\"\"markdown\na0\n\"\"\"\n\n[[markdown #b]] \"B\"\nbody = \"\"\"markdown\nb0\n\"\"\"\n",
+        "conflicts": [
+          {
+            "kind": "title"
+          }
+        ]
+      }
+    },
+    {
+      "id": "order-conflict",
+      "description": "Both sides reordering existing blocks differently report an order conflict.",
+      "base": "[spec M-001] \"仕様\"\nversion = 1\n\n[[markdown #a]] \"A\"\nbody = \"a\"\n\n[[markdown #b]] \"B\"\nbody = \"b\"\n\n[[markdown #c]] \"C\"\nbody = \"c\"\n\n",
+      "proposal": "[spec M-001] \"仕様\"\nversion = 1\n\n[[markdown #b]] \"B\"\nbody = \"b\"\n\n[[markdown #a]] \"A\"\nbody = \"a\"\n\n[[markdown #c]] \"C\"\nbody = \"c\"\n\n",
+      "current": "[spec M-001] \"仕様\"\nversion = 1\n\n[[markdown #a]] \"A\"\nbody = \"a\"\n\n[[markdown #c]] \"C\"\nbody = \"c\"\n\n[[markdown #b]] \"B\"\nbody = \"b\"\n\n",
+      "expected": {
+        "result": "[spec M-001] \"仕様\"\nversion = 1\n\n[[markdown #b]] \"B\"\nbody = \"\"\"markdown\nb\n\"\"\"\n\n[[markdown #a]] \"A\"\nbody = \"\"\"markdown\na\n\"\"\"\n\n[[markdown #c]] \"C\"\nbody = \"\"\"markdown\nc\n\"\"\"\n",
+        "conflicts": [
+          {
+            "kind": "order"
+          }
+        ]
+      }
+    },
+    {
+      "id": "insert-after-surviving-anchor",
+      "description": "A block added on the secondary side is inserted after its preceding surviving block.",
+      "base": "[spec M-001] \"仕様\"\nversion = 1\n\n[[markdown #a]] \"A\"\nbody = \"a\"\n\n[[markdown #b]] \"B\"\nbody = \"b\"\n\n",
+      "proposal": "[spec M-001] \"仕様\"\nversion = 1\n\n[[markdown #a]] \"A\"\nbody = \"a\"\n\n[[markdown #p]] \"P\"\nbody = \"p\"\n\n[[markdown #b]] \"B\"\nbody = \"b\"\n\n",
+      "current": "[spec M-001] \"仕様\"\nversion = 1\n\n[[markdown #a]] \"A\"\nbody = \"a\"\n\n[[markdown #b]] \"B\"\nbody = \"b\"\n\n[[markdown #c]] \"C\"\nbody = \"c\"\n\n",
+      "expected": {
+        "result": "[spec M-001] \"仕様\"\nversion = 1\n\n[[markdown #a]] \"A\"\nbody = \"\"\"markdown\na\n\"\"\"\n\n[[markdown #p]] \"P\"\nbody = \"\"\"markdown\np\n\"\"\"\n\n[[markdown #b]] \"B\"\nbody = \"\"\"markdown\nb\n\"\"\"\n\n[[markdown #c]] \"C\"\nbody = \"\"\"markdown\nc\n\"\"\"\n",
+        "conflicts": []
+      }
+    },
+    {
+      "id": "structured-element-merge",
+      "description": "Terms added on both sides of a glossary are merged element by element.",
+      "base": "[spec M-001] \"仕様\"\nversion = 1\n\n[[glossary_items #terms]] \"用語\"\n\n[term #base] \"base\"\ndefinition = \"基準\"\n\n",
+      "proposal": "[spec M-001] \"仕様\"\nversion = 1\n\n[[glossary_items #terms]] \"用語\"\n\n[term #base] \"base\"\ndefinition = \"基準\"\n\n[term #p] \"p\"\ndefinition = \"提案\"\n\n",
+      "current": "[spec M-001] \"仕様\"\nversion = 1\n\n[[glossary_items #terms]] \"用語\"\n\n[term #base] \"base\"\ndefinition = \"基準\"\n\n[term #c] \"c\"\ndefinition = \"現行\"\n\n",
+      "expected": {
+        "result": "[spec M-001] \"仕様\"\nversion = 1\n\n[[glossary_items #terms]] \"用語\"\n\n[term #base] \"base\"\ndefinition = \"基準\"\n\n[term #p] \"p\"\ndefinition = \"提案\"\n\n[term #c] \"c\"\ndefinition = \"現行\"\n",
+        "conflicts": []
+      }
+    },
+    {
+      "id": "unstructured-block-conflict",
+      "description": "Diverging edits to a markdown block report a block conflict and keep the proposal.",
+      "base": "[spec M-001] \"仕様\"\nversion = 1\n\n[[markdown #a]] \"A\"\nbody = \"a0\"\n\n[[markdown #b]] \"B\"\nbody = \"b0\"\n\n",
+      "proposal": "[spec M-001] \"仕様\"\nversion = 1\n\n[[markdown #a]] \"A\"\nbody = \"p\"\n\n[[markdown #b]] \"B\"\nbody = \"b0\"\n\n",
+      "current": "[spec M-001] \"仕様\"\nversion = 1\n\n[[markdown #a]] \"A\"\nbody = \"c\"\n\n[[markdown #b]] \"B\"\nbody = \"b0\"\n\n",
+      "expected": {
+        "result": "[spec M-001] \"仕様\"\nversion = 1\n\n[[markdown #a]] \"A\"\nbody = \"\"\"markdown\np\n\"\"\"\n\n[[markdown #b]] \"B\"\nbody = \"\"\"markdown\nb0\n\"\"\"\n",
+        "conflicts": [
+          {
+            "kind": "block",
+            "blockId": "a"
+          }
+        ]
+      }
+    },
+    {
+      "id": "structured-element-conflict",
+      "description": "Element edits that cannot be combined report the block with the conflicting field and keep the proposal.",
+      "base": "[spec M-001] \"仕様\"\nversion = 1\n\n[[state_transitions #st]] \"状態\"\nmode = single\ninitial = \"a\"\nterminal = [\"c\"]\n\"a\" -> \"b\" : \"x\"\n\"b\" -> \"c\" : \"y\"\n",
+      "proposal": "[spec M-001] \"仕様\"\nversion = 1\n\n[[state_transitions #st]] \"状態\"\nmode = single\ninitial = \"a\"\nterminal = [\"c\"]\n\"a\" -> \"c\" : \"z\"\n",
+      "current": "[spec M-001] \"仕様\"\nversion = 1\n\n[[state_transitions #st]] \"状態\"\nmode = single\ninitial = \"a\"\nterminal = [\"c\"]\n\"a\" -> \"b\" : \"x\"\n\"b\" -> \"c\" : \"y\"\n\"b\" -> \"b\" : \"w\"\n",
+      "expected": {
+        "result": "[spec M-001] \"仕様\"\nversion = 1\n\n[[state_transitions #st]] \"状態\"\nmode = single\ninitial = a\nterminal = [c]\na -> c : \"z\"\n",
+        "conflicts": [
+          {
+            "kind": "block",
+            "blockId": "st",
+            "detail": [
+              "transitions"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "invalid-current",
+      "description": "A schema-invalid current reports invalid-source and keeps the proposal.",
+      "base": "[spec M-001] \"仕様\"\nversion = 1\n\n[[markdown #a]] \"A\"\nbody = \"a0\"\n\n[[markdown #b]] \"B\"\nbody = \"b0\"\n\n",
+      "proposal": "[spec M-001] \"仕様\"\nversion = 1\n\n[[markdown #a]] \"A\"\nbody = \"a1\"\n\n[[markdown #b]] \"B\"\nbody = \"b0\"\n\n",
+      "current": {
+        "version": 1,
+        "spec_key": "M-001",
+        "title": "仕様",
+        "blocks": [
+          {
+            "type": "markdown",
+            "id": "a",
+            "title": "A",
+            "body": ""
+          }
+        ]
+      },
+      "expected": {
+        "result": "[spec M-001] \"仕様\"\nversion = 1\n\n[[markdown #a]] \"A\"\nbody = \"\"\"markdown\na1\n\"\"\"\n\n[[markdown #b]] \"B\"\nbody = \"\"\"markdown\nb0\n\"\"\"\n",
+        "conflicts": [
+          {
+            "kind": "invalid-source"
+          }
+        ]
+      }
+    }
+  ]
+}

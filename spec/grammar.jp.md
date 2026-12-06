@@ -373,9 +373,11 @@ type JikuSectionNode = {
 | --- | --- | --- |
 | `valid.json` | `id`, `description`, `input`, `canonical`, `expected`（`header`, `propertyKeys`, `blocks[].{type, id, title, statementKinds, sections}`） | `diagnostics` が空、AST 骨子が `expected` と一致、正規出力が `canonical` と完全一致、再パース＋再フォーマットがべき等 |
 | `invalid.json` | `id`, `description`, `input`, `expectedDiagnostics[]`（`{ code, line, col }`） | 各期待診断の `code`・開始 `line`・開始 `col` を含む診断が出力されること（エラー回復による追加診断の併出は許容）。到達可能な全 70 コードを網羅（残り 15 コードは `parseStatement` の先読みガード配下の防御的コード） |
-| `diff.json` | `id`, `description`, `before`, `after`, `expected`（`headerChanged`, `blockOrderChanged`, `renamedBlocks`, `movedBlocks`, `statementChangesByBlock?`, `tbdChanges`, `impactedRefs`） | `diffJikuAst` の構造化差分出力が `expected` と一致すること |
+| `diff.json` | `id`, `description`, `before`, `after`, `expected`（[governance.md 第 3 節](./governance.jp.md#3-ast-semantic-diff-仕様) の `JikuSemanticDiff` 全体） | 構造化差分が `expected` と完全一致すること（配列の要素順を含む） |
 | `layer2-valid.json` | `id`, `description`, `input`, `allowTbd`, `expectedDocument`, `expectedTbdPaths?` | Layer 2 変換・参照解決・`allowTbd: true` 時の任意項目省略・`formatSpecJiku` 往復が `expectedDocument` と一致すること |
 | `layer2-invalid.json` | `id`, `description`, `input`, `allowTbd`, `expectedCodes[]` | `valid === false` かつ `expectedCodes` の診断コードがすべて含まれること |
+| `merge.json` | `id`, `description`, `base`, `proposal`, `current`, `expected`（`result`, `conflicts[]`） | 各版は `.jiku` 文字列、`SpecDocument` JSON オブジェクト（スキーマ違反の入力を表すため）、または `null`（`proposal` は `null` 不可）。マージ結果の正規形 `.jiku` が `result` と、競合一覧が `conflicts` と要素順を含めて一致すること |
+| `lint.json` | `id`, `description`, `input`, `expectedWarnings[]`（警告から `message` と `blockTitle` を除いたもの） | 警告の集合が順序を問わず一致すること。全 10 ルールを 1 回以上発火させる |
 
 ---
 

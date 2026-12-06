@@ -8,14 +8,8 @@ import type {
   JikuValue,
 } from "./types";
 
-export type JikuDiffAction =
-  | "added"
-  | "removed"
-  | "modified"
-  | "renamed"
-  | "moved"
-  | "resolved_tbd"
-  | "added_tbd";
+/** Section-level change kind. Block moves and TBD changes are reported in their own fields. */
+export type JikuDiffAction = "added" | "removed" | "modified" | "renamed";
 
 export type JikuSectionDiff = {
   key: string;
