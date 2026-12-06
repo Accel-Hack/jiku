@@ -170,7 +170,7 @@ hit_policy = first
 bun run render:spec examples/invitations.jiku INV-001.html --show-source
 ```
 
-図のノード・矢印・文字には仕様書と共通の配色と書体を使い、テーマ変更に連動して自動で再描画する。各図の下部バーから「ダーク表示」で図単体のライト／ダーク表示を切り替えられ、印刷時は常にライト配色へ自動で戻る。ノードに色を付けたい場合は固定色（`style` の直書き）ではなくテーマ適応クラス `adetx-info`・`adetx-success`・`adetx-warning`・`adetx-danger`・`adetx-muted`・`adetx-accent`（例: `class A adetx-warning`）を使うとライト・ダーク双方で可読な配色に切り替わる。横長の図は本文の幅に合わせて全体を表示する。「原寸表示」を押すと同じ場所で拡大し、図の内側を横スクロールしてラベルを読める。単体 HTML には描画に使う Mermaid も含まれるため、オフラインで開ける。HTML モックは隔離したフレームで表示し、モック内の JavaScript は実行しない。
+図のノード・矢印・文字には仕様書と共通の配色と書体を使い、テーマ変更に連動して自動で再描画する。各図の下部バーから「ダーク表示」で図単体のライト／ダーク表示を切り替えられ、印刷時は常にライト配色へ自動で戻る。ノードに色を付けたい場合は固定色（`style` の直書き）ではなく組み込みレンダラーのテーマ適応クラス（互換プレフィックス `adetx-`）`adetx-info`・`adetx-success`・`adetx-warning`・`adetx-danger`・`adetx-muted`・`adetx-accent`（例: `class A adetx-warning`）を使うとライト・ダーク双方で可読な配色に切り替わる。横長の図は本文の幅に合わせて全体を表示する。「原寸表示」を押すと同じ場所で拡大し、図の内側を横スクロールしてラベルを読める。単体 HTML には描画に使う Mermaid も含まれるため、オフラインで開ける。HTML モックは隔離したフレームで表示し、モック内の JavaScript は実行しない。
 
 ### 判定・状態遷移・開閉
 
@@ -201,7 +201,7 @@ bun run render:spec examples/invitations.jiku INV-001.html --show-source
 | `data_model` | `mode: physical` は `tables`（各要素に `name`・`columns`［`name`・`type`・`nullable`、`description` は推奨・省略可］・`primary_key`）。`mode: logical` は `entities`（一意な `id`・`title`、任意の `description`・`attributes`・`ref`）と `relations`（0 件以上、`from`・`to`・`title`・多重度 `from_count`・`to_count`） | 物理モードではカラム辞書・複合キー・索引・外部キーからグループマップ・ER 図・SQL DDL・TypeScript 型を生成。論理モードでは業務エンティティ間の多重度付き論理 ER 図とエンティティ表を生成。 |
 | `error_definition` | ブロックの `id` をコードとし、`cause`、`message`、`retry`（`audience`・`recovery` は推奨・省略可） | 発生条件、利用者・運用担当者への文言、再試行の条件、通知先・復旧手順（省略時は「未記載」）。 |
 
-- `api_operation` の `method` は `GET`・`POST`・`PUT`・`PATCH`・`DELETE`・`HEAD`・`OPTIONS`・`TRACE`、`path` は `/` 始まりとする。任意で操作の概要 `description`、認証・権限 `authentication`（推奨項目・省略時は「未記載」表示とソフト警告対象）、共通応答への参照一覧 `common_response_refs`（1〜200 件の `spec://`・`http(s)://`・`code://` 参照）、`parameters`（1〜200 件。各要素に `name`、`in`［`path`・`query`・`header`・`cookie`］、`type`、真偽値の `required`、任意の `description`・`example`。`in: path` は `required: true` 必須で、`(in, name)` は重複不可・`header` のみ大文字小文字を区別しない。また `path` 内の `{パラメータ}` プレースホルダー［空・ネスト・空白・重複不可］と `in: path` の `parameters` は 1 対 1 で完全一致させる）と `request_body`（1 件以上のメディア型を持つ `content` と任意の `description`・`required`）を指定できる。応答キーは 3 桁のステータス（100〜599）または `default`、各応答の `description` は必須で、任意で `content`、`headers`（1〜200 件。各要素に `name`・`type`、任意の `description`・`example`）、`error_ref` を指定できる。`content` の各エントリは `type/subtype` 形式のメディア型をキーとし、オブジェクトまたは真偽値の JSON Schema である `schema` と任意の JSON 値 `example` を持つ。手元の OpenAPI 定義から該当する JSON 部分を転記できる。対象は単一操作の表示。外部の `$ref` は文字列として表示する。`error_ref` および `common_response_refs` には `spec://ERR-001#EXP_CONFLICT` のほか `http(s)://`・`code://` を指定でき。単体 HTML の出力時には、同じページを指す `spec://` 参照のリンク先を検査する。
+- `api_operation` の `method` は `GET`・`POST`・`PUT`・`PATCH`・`DELETE`・`HEAD`・`OPTIONS`・`TRACE`、`path` は `/` 始まりとする。任意で操作の概要 `description`、認証・権限 `authentication`（推奨項目・省略時は「未記載」表示とソフト警告対象）、共通応答への参照一覧 `common_response_refs`（1〜200 件の `spec://`・`http(s)://`・`code://` 参照）、`parameters`（1〜200 件。各要素に `name`、`in`［`path`・`query`・`header`・`cookie`］、`type`、真偽値の `required`、任意の `description`・`example`。`in: path` は `required: true` 必須で、`(in, name)` は重複不可・`header` のみ大文字小文字を区別しない。また `path` 内の `{パラメータ}` プレースホルダー［空・ネスト・空白・重複不可］と `in: path` の `parameters` は 1 対 1 で完全一致させる）と `request_body`（1 件以上のメディア型を持つ `content` と任意の `description`・`required`）を指定できる。応答キーは 3 桁のステータス（100〜599）または `default`、各応答の `description` は必須で、任意で `content`、`headers`（1〜200 件。各要素に `name`・`type`、任意の `description`・`example`）、`error_ref` を指定できる。`content` の各エントリは `type/subtype` 形式のメディア型をキーとし、オブジェクトまたは真偽値の JSON Schema である `schema` と任意の JSON 値 `example` を持つ。手元の OpenAPI 定義から該当する JSON 部分を転記できる。対象は単一操作の表示。外部の `$ref` は文字列として表示する。`error_ref` および `common_response_refs` には `spec://ERR-001#EXP_CONFLICT` のほか `http(s)://`・`code://` を指定でき、単体 HTML 出力時や `lintSpecs` の参照検査対象になる。
 - `data_model`（`mode: physical`）のテーブルは任意の `description`・`group`（`groups` に定義した ID のみ許可）・`scope`（`local`［既定］・`shared`）を持ち、ブロック直下に任意の `groups`（1〜50 件、一意な `id`・`title`、任意の `description`）と `display.view`（`overview`・`diagram`・`tables`・`ddl`・`types`。2 グループ以上かつ 12 テーブル以上では省略時に自動で `overview`）を指定できる。テーブルは最大 200 件まで定義可能。カラムは `name`、`type`、`nullable` に加え、推奨・任意の `description`（省略時は「未記載」表示とソフト警告対象）と任意の `default`・`check`・重複のないアプリ側列挙値 `enum` を持つ。テーブル名、カラム名、索引名は英字で始まる英数字と下線とし、テーブル名・テーブル内のカラム名・索引名・外部キー定義はいずれも重複不可。主キーの列は NULL 不可。任意の `indexes` は名前、列の配列 `columns` または式索引 `expression` のいずれか一方（排他必須）、任意の `description`・部分索引条件 `where`・`unique` を持つ。`foreign_keys` は同じブロック内の `table` を参照し、`columns` と `references` は同じ長さとし、参照先の主キーまたは `where` のない列ベースの一意索引を構成する列を指定する。子と親の列は記載順に対応する。`foreign_keys` には任意で `on_update`・`on_delete`（`CASCADE`・`RESTRICT`・`NO ACTION`・`SET NULL`・`SET DEFAULT`）を指定できる。
 - `data_model`（`mode: logical`）は `entities`（一意な `id`、`title`、任意の `description`・主要属性配列 `attributes`・物理参照 `ref`）と `relations`（0 件以上、`from`・`to` は同ブロックの `entities` ID、`title`、多重度 `from_count`・`to_count`［`0..1`・`1`・`0..*`・`1..*`］）を指定する。
 - エラーの `retry` は `none`、`after_correction`、`after_recovery` から選ぶ。`audience` と `recovery` は推奨項目として省略できる（省略時は「未記載」と表示する）。コードを参照する側は、定義ページの `spec_key` とエラーの `id` を組み合わせる。
@@ -221,7 +221,7 @@ bun run render:spec examples/invitations.jiku INV-001.html --show-source
 - `runbook` の `trigger` は推奨項目として省略できる。各手順には任意で `command`・`output`（期待する出力）・`verify`（正常確認）・`caution`（注意）・`rollback`（ロールバック手順）・`on_fail_step`・`on_fail_ref` を指定できる。`on_fail_step` には同じブロック内の別の手順 ID を指定し、未定義 ID や自己参照は入力エラーになる。`prerequisites` を指定する場合は 1 件以上の文字列配列とする。
 - `use_case` の `preconditions`・`postconditions` は推奨項目として省略できる（指定する場合は 1 件以上の文字列配列）。`main_flow` の各要素には `actor` または `system` の少なくとも一方を指定する。任意の `extensions` は 1〜50 件（空配列不可）とし、各要素に `id`・`at_step`・`condition`・`outcome` と任意の `error_ref` を指定する。`extensions` の `id` は `main_flow` を含めてブロック内で一意とし、`at_step` には同じブロック内の基本手順 ID を指定する。
 - `slo_targets` の `targets[].category` は `performance`・`availability`・`reliability`・`security`・`audit`・`operability` から選び、`measurement` は推奨項目として省略できる。任意で `monitoring`・`runbook_ref` と 1〜200 件の `alerts`（各要素に `metric`・`threshold`・`duration`・`severity`・`notify` と任意の `runbook_ref`）を指定できる。
-- `event_contract.recovery_ref`、`job_flow.jobs[].error_ref` / `runbook_ref` / `ref`、`runbook.steps[].on_fail_ref`、`use_case.extensions[].error_ref`、`slo_targets.targets[].runbook_ref` / `alerts[].runbook_ref` は `spec://`・`http(s)://`・`code://` を指定でき、そのうち `spec://` 参照はレビュー提出時・承認時・関連資料取得時の参照検査を通す。
+- `event_contract.recovery_ref`、`job_flow.jobs[].error_ref` / `runbook_ref` / `ref`、`runbook.steps[].on_fail_ref`、`use_case.extensions[].error_ref`、`slo_targets.targets[].runbook_ref` / `alerts[].runbook_ref` は `spec://`・`http(s)://`・`code://` を指定でき、そのうち `spec://` 参照は `lintSpecs` や単体 HTML 出力時の参照検査対象になる。
 
 ### 横断コンポーネント（権限・判断・設定・確認・比較・コード）
 
@@ -232,7 +232,7 @@ bun run render:spec examples/invitations.jiku INV-001.html --show-source
 | `permission_matrix` | 1〜20件の `roles`（一意な `id`・`title`）、1〜100件の `actions`（`action`・全ロール分の `permissions`） | ロール×操作の権限マトリクス。`allow`（許可）・`conditional`（条件付き）・`deny`（不可）を文字と色で識別し、共通条件またはロール別条件を表示する。 |
 | `decision_record` | `status`、`decision`（`context`・`consequences` は推奨・省略可） | 設計判断（ADR）のステータス、背景、決定、影響、任意の代替案比較表と後継判断リンク。 |
 | `config_definitions` | 1〜100件の `items`（一意な `key`・`kind`・`type`・`required`、`description` は推奨・省略可） | 環境変数・機能フラグ・設定値の一覧。狭い画面では項目ごとに畳んで読む。 |
-| `checklist` | 1〜100件の `items`（各項目に `title`、任意の `id`・`done`・`category`・`required`・`evidence`・`ref`）、任意の `kind`（`verify`・`todo`） | `verify`（既定）は必須・任意・分類・確認証跡・関連仕様リンク付きの確認リスト、`todo` は完了状態付きの TODO リスト（`/todo` API 集計対象）。 |
+| `checklist` | 1〜100件の `items`（各項目に `title`、任意の `id`・`done`・`category`・`required`・`evidence`・`ref`）、任意の `kind`（`verify`・`todo`） | `verify`（既定）は必須・任意・分類・確認証跡・関連仕様リンク付きの確認リスト、`todo` は完了状態付きの TODO リスト（横断的な TODO 集計にも利用できる）。 |
 | `compare` | `mode`、`left`・`right`（各 `title` と Markdown の `body`） | 変更前／変更後、推奨／非推奨、案 A／案 B を 2 カラムで並べて比較する。 |
 | `code_tabs` | 1〜10件の `tabs`（一意な `title`・`code`） | 言語別・環境別のコードやコマンド例をラベル付きで表示する。 |
 
@@ -242,7 +242,7 @@ bun run render:spec examples/invitations.jiku INV-001.html --show-source
 - `checklist` の各項目には任意で `id`（指定時はブロック内一意）・`done`（真偽値、省略時は未完了）・`category`・`required`・`evidence`・`ref` を指定できる。`verify` モードで `required` を省略した場合は `true`（必須）として表示する。
 - `compare` の `mode` は `before_after`・`do_dont`・`side_by_side` から選ぶ。`left.body` と `right.body` は Markdown として描画し、本文中の `spec://` 参照も検査する。
 - `code_tabs` の各タブには任意で `language`・`caption` を指定できる。`language` は英数字と `_`・`+`・`#`・`.`・`-` のみ指定できる。
-- `permission_matrix.actions[].ref`、`decision_record.superseded_by`、`checklist.items[].ref`、`compare`・`markdown`・`callout`・`disclosure` 本文中および `table` セル内のリンク、`links.items[].href`、`image.annotations[].ref`、`acceptance_criteria.scenarios[].ref` / `cases[].requirement_ref`、`field_definitions.fields[].ref`、`state_transitions`（`single` / `multi` の `transitions[].ref`・`creation_transitions[].ref`）は、通常のリンクと同様にレビュー提出時・承認時・関連資料取得時の参照検査を通す。
+- `permission_matrix.actions[].ref`、`decision_record.superseded_by`、`checklist.items[].ref`、`compare`・`markdown`・`callout`・`disclosure` 本文中および `table` セル内のリンク、`links.items[].href`、`image.annotations[].ref`、`acceptance_criteria.scenarios[].ref` / `cases[].requirement_ref`、`field_definitions.fields[].ref`、`state_transitions`（`single` / `multi` の `transitions[].ref`・`creation_transitions[].ref`）は、通常のリンクと同様に `lintSpecs` や単体 HTML 出力時の参照検査対象になる。
 
 ### 状態遷移図の自動生成と対話操作
 
@@ -462,29 +462,10 @@ crud orders : RU
 
 すべての診断オブジェクト（`JikuDiagnostic`）は `{ code, severity, message, path?, span? }` の構造を持ち、`span` は 1-based の `line` / `col` と 0-based の `offset` を返します（リファレンス TypeScript 実装の `col` / `offset` は UTF-16 コード単位。`invalid.json` コンフォーマンスフィクスチャは他言語実装との互換性のためエラー位置手前を ASCII 文字で構成しています）。
 
-#### Layer 1: 字句解析エラー（`JIKU_LEX_*`）
+<a name="layer-1-字句解析エラーjiku_lex_"></a>
+<a name="layer-1-構文解析エラーjiku_parse_"></a>
 
-| コード | 発生条件 |
-| --- | --- |
-| `JIKU_LEX_FENCE_HEADER` | 生テキストフェンス開始行（`"""lang`）に言語ヒント以外の余分なトークンがある |
-| `JIKU_LEX_UNTERMINATED_FENCE` | 生テキストフェンスが EOF まで閉じられていない |
-| `JIKU_LEX_UNTERMINATED_ESCAPE` | 単一行文字列内の `\` が行末または EOF で途切れている |
-| `JIKU_LEX_INVALID_UNICODE` | `\uXXXX` エスケープの 16 進 4 桁が不正 |
-| `JIKU_LEX_INVALID_ESCAPE` | 未定義のエスケープシーケンス（`\"` / `\\` / `\/` / `\b` / `\f` / `\n` / `\r` / `\t` / `\uXXXX` 以外） |
-| `JIKU_LEX_UNTERMINATED_STRING` | 単一行文字列が改行または EOF までに `"` で閉じられていない |
-| `JIKU_LEX_CONTROL_CHAR` | 単一行文字列内に未エスケープの ASCII 制御文字（`U+0000`–`U+001F`）が含まれている |
-| `JIKU_LEX_LEADING_ZERO` | 数値リテラルの整数部に先頭ゼロ（`01`, `-01` 等）が含まれている |
-| `JIKU_LEX_UNEXPECTED_CHAR` | 字句規則に存在しない文字がリテラル外に出現した |
-
-#### Layer 1: 構文解析エラー（`JIKU_PARSE_*`）
-
-| カテゴリ | コード群 | 概要 |
-| --- | --- | --- |
-| 文書・ブロック・セクション | `JIKU_PARSE_SPEC_KEY`, `JIKU_PARSE_HEADER_CLOSE`, `JIKU_PARSE_SPEC_TITLE`, `JIKU_PARSE_BLOCK_TYPE`, `JIKU_PARSE_BLOCK_ID`, `JIKU_PARSE_BLOCK_CLOSE`, `JIKU_PARSE_BLOCK_TITLE`, `JIKU_PARSE_SECTION_EMPTY`, `JIKU_PARSE_SECTION_CLOSE`, `JIKU_PARSE_STRAY_SECTION`, `JIKU_PARSE_TOPLEVEL_STMT`, `JIKU_PARSE_STATEMENT`, `JIKU_PARSE_TRAILING_TOKENS` | ヘッダ・ブロック・セクション枠組の構文不備、ブロック前の孤立セクション／非属性文、行末の余剰トークン |
-| 属性・値・コンテナ・深度制限 | `JIKU_PARSE_IDENT`, `JIKU_PARSE_KEY`, `JIKU_PARSE_KEY_SEGMENT`, `JIKU_PARSE_PROP_EQ`, `JIKU_PARSE_NUMBER`, `JIKU_PARSE_VALUE`, `JIKU_PARSE_LIST_OPEN`, `JIKU_PARSE_LIST_SEP`, `JIKU_PARSE_LIST_CLOSE`, `JIKU_PARSE_OBJECT_OPEN`, `JIKU_PARSE_OBJECT_EQ`, `JIKU_PARSE_OBJECT_SEP`, `JIKU_PARSE_OBJECT_CLOSE`, `JIKU_PARSE_TUPLE_OPEN`, `JIKU_PARSE_TUPLE_SEP`, `JIKU_PARSE_TUPLE_CLOSE`, `JIKU_PARSE_MAX_DEPTH` | キーパス・値リテラル・`[...]`・`{...}`・`(...)` の構文不備およびネスト深度上限超過 |
-| 遷移・関連・ルール・経路 | `JIKU_PARSE_EDGE_NODE`, `JIKU_PARSE_EDGE_EXIT`, `JIKU_PARSE_JOIN_MIXED`, `JIKU_PARSE_EDGE_ARROW`, `JIKU_PARSE_EDGE_TO`, `JIKU_PARSE_EDGE_LABEL`, `JIKU_PARSE_CARDINALITY`, `JIKU_PARSE_REL_LPAREN`, `JIKU_PARSE_REL_RPAREN`, `JIKU_PARSE_REL_DASH`, `JIKU_PARSE_REL_TO`, `JIKU_PARSE_REL_COLON`, `JIKU_PARSE_REL_LABEL`, `JIKU_PARSE_RULE_ARROW`, `JIKU_PARSE_JOURNEY_HASH`, `JIKU_PARSE_JOURNEY_ID`, `JIKU_PARSE_JOURNEY_TITLE`, `JIKU_PARSE_JOURNEY_COLON`, `JIKU_PARSE_JOURNEY_STEP` | `->`（AND/OR 混在禁止）・`--`・`=>`・`journey` の構文不備 |
-| ER・状態・マトリクス文 | `JIKU_PARSE_COL_NAME`, `JIKU_PARSE_COL_COLON`, `JIKU_PARSE_COL_TYPE`, `JIKU_PARSE_COL_NULLABLE`, `JIKU_PARSE_GROUP_OPEN`, `JIKU_PARSE_GROUP_IDENT`, `JIKU_PARSE_GROUP_SEP`, `JIKU_PARSE_GROUP_CLOSE`, `JIKU_PARSE_INDEX_NAME`, `JIKU_PARSE_INDEX_EXPR`, `JIKU_PARSE_INDEX_BODY`, `JIKU_PARSE_FK_ARROW`, `JIKU_PARSE_FK_TARGET`, `JIKU_PARSE_STATE_NAME`, `JIKU_PARSE_STATE_DESC`, `JIKU_PARSE_CRUD_RESOURCE`, `JIKU_PARSE_CRUD_COLON`, `JIKU_PARSE_CRUD_OPS`, `JIKU_PARSE_CRUD_EMPTY`, `JIKU_PARSE_PERM_ROLE`, `JIKU_PARSE_PERM_EQ`, `JIKU_PARSE_PERM_LEVEL` | `col` / `index` / `fk` / `state` / `crud` / `perm` ディレクティブの構文不備 |
-| パイプ表・パイプ区切り行 | `JIKU_PARSE_PIPE_EMPTY`, `JIKU_PARSE_PIPE_SEP_CELL`, `JIKU_PARSE_PIPE_ARROW_DUP`, `JIKU_PARSE_PIPE_TRAILING`, `JIKU_PARSE_PIPE_CLOSE` | 空パイプ行、区切り行の非 `---` セル、`=>` 重複、閉じ `\|` 後の不正トークン、行末 `\|` 欠落 |
+Layer 1 の字句解析エラー（`JIKU_LEX_*`）および構文解析エラー（`JIKU_PARSE_*`）の一覧は、単一の正本として [spec/grammar.md の第 4 節](./grammar.md#4-診断コードcore-layer-1) に定義しています。
 
 #### Layer 2: 文書変換・ブロック意味検証・スキーマ検証（`JIKU_*`）
 

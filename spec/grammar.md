@@ -1,5 +1,7 @@
 # Jiku v1.0 の構文
 
+[設計原則](#1-設計原則なぜ-jiku-か) · [字句と型](#2-字句規則と型体系) · [EBNF と正規形](#3-ebnf-形式文法core-layer-1) · [診断コード](#4-診断コードcore-layer-1) · [ツール連携](#5-ツール連携参考) · [ブロック仕様](./blocks.md)
+
 1 ファイル（拡張子 `.jiku`、メディアタイプ `text/vnd.jiku`）が 1 ページを表します。文書バージョンは `version = 1` です。UTF-8 を使い、正規形の改行は LF です。仕様ページの入力上限は 1,000,000 文字です。
 
 ## 1. 設計原則（なぜ Jiku か）
@@ -215,15 +217,13 @@ Dash3         := "---" "-"* ;                      (* "--" は論理 ER 演算�
 
 ---
 
-### 7.1 `git diff` でのハンクヘッダ自動表示
+## 4. 診断コード（Core Layer 1）
 
-リポジトリルートの `.gitattributes` に `*.jiku diff=jiku` を設定済みです。ローカル Git で以下を 1 回設定すると、`git diff` の `@@` ヘッダに変更対象の `[[block #id]]` や `[section #id]` が自動表示されます。
+すべての診断オブジェクト（`JikuDiagnostic`）は `{ code, severity, message, path?, span? }` の構造を持ちます。`span` は 1-based の `line` / `col` と 0-based の `offset` を返します（リファレンス TypeScript 実装の `col` / `offset` は UTF-16 コード単位。`spec/conformance/invalid.json` フィクスチャは他言語実装との互換性のためエラー位置手前を ASCII 文字で構成しています）。
 
-```sh
-git config diff.jiku.xfuncname '^(\[\[?.+\]\]?)'
-```
+<a name="layer-1-字句解析エラーjiku_lex_"></a>
 
-#### Layer 1: 字句解析エラー（`JIKU_LEX_*`）
+### 4.1 字句解析エラー（`JIKU_LEX_*`）
 
 | コード | 発生条件 |
 | --- | --- |
@@ -237,7 +237,9 @@ git config diff.jiku.xfuncname '^(\[\[?.+\]\]?)'
 | `JIKU_LEX_LEADING_ZERO` | 数値リテラルの整数部に先頭ゼロ（`01`, `-01` 等）が含まれている |
 | `JIKU_LEX_UNEXPECTED_CHAR` | 字句規則に存在しない文字がリテラル外に出現した |
 
-#### Layer 1: 構文解析エラー（`JIKU_PARSE_*`）
+<a name="layer-1-構文解析エラーjiku_parse_"></a>
+
+### 4.2 構文解析エラー（`JIKU_PARSE_*`）
 
 | カテゴリ | コード群 | 概要 |
 | --- | --- | --- |
@@ -246,3 +248,19 @@ git config diff.jiku.xfuncname '^(\[\[?.+\]\]?)'
 | 遷移・関連・ルール・経路 | `JIKU_PARSE_EDGE_NODE`, `JIKU_PARSE_EDGE_EXIT`, `JIKU_PARSE_JOIN_MIXED`, `JIKU_PARSE_EDGE_ARROW`, `JIKU_PARSE_EDGE_TO`, `JIKU_PARSE_EDGE_LABEL`, `JIKU_PARSE_CARDINALITY`, `JIKU_PARSE_REL_LPAREN`, `JIKU_PARSE_REL_RPAREN`, `JIKU_PARSE_REL_DASH`, `JIKU_PARSE_REL_TO`, `JIKU_PARSE_REL_COLON`, `JIKU_PARSE_REL_LABEL`, `JIKU_PARSE_RULE_ARROW`, `JIKU_PARSE_JOURNEY_HASH`, `JIKU_PARSE_JOURNEY_ID`, `JIKU_PARSE_JOURNEY_TITLE`, `JIKU_PARSE_JOURNEY_COLON`, `JIKU_PARSE_JOURNEY_STEP` | `->`（AND/OR 混在禁止）・`--`・`=>`・`journey` の構文不備 |
 | ER・状態・マトリクス文 | `JIKU_PARSE_COL_NAME`, `JIKU_PARSE_COL_COLON`, `JIKU_PARSE_COL_TYPE`, `JIKU_PARSE_COL_NULLABLE`, `JIKU_PARSE_GROUP_OPEN`, `JIKU_PARSE_GROUP_IDENT`, `JIKU_PARSE_GROUP_SEP`, `JIKU_PARSE_GROUP_CLOSE`, `JIKU_PARSE_INDEX_NAME`, `JIKU_PARSE_INDEX_EXPR`, `JIKU_PARSE_INDEX_BODY`, `JIKU_PARSE_FK_ARROW`, `JIKU_PARSE_FK_TARGET`, `JIKU_PARSE_STATE_NAME`, `JIKU_PARSE_STATE_DESC`, `JIKU_PARSE_CRUD_RESOURCE`, `JIKU_PARSE_CRUD_COLON`, `JIKU_PARSE_CRUD_OPS`, `JIKU_PARSE_CRUD_EMPTY`, `JIKU_PARSE_PERM_ROLE`, `JIKU_PARSE_PERM_EQ`, `JIKU_PARSE_PERM_LEVEL` | `col` / `index` / `fk` / `state` / `crud` / `perm` ディレクティブの構文不備 |
 | パイプ表・パイプ区切り行 | `JIKU_PARSE_PIPE_EMPTY`, `JIKU_PARSE_PIPE_SEP_CELL`, `JIKU_PARSE_PIPE_ARROW_DUP`, `JIKU_PARSE_PIPE_TRAILING`, `JIKU_PARSE_PIPE_CLOSE` | 空パイプ行、区切り行の非 `---` セル、`=>` 重複、閉じ `\|` 後の不正トークン、行末 `\|` 欠落 |
+
+> Layer 2（文書変換・全 38 種ブロック意味検証・スキーマ検証）の診断コード一覧は [spec/blocks.md](./blocks.md#診断コード一覧) を参照してください。
+
+---
+
+## 5. ツール連携（参考）
+
+<a name="71-git-diff-でのハンクヘッダ自動表示"></a>
+
+### 5.1 `git diff` でのハンクヘッダ自動表示
+
+リポジトリルートの `.gitattributes` に `*.jiku diff=jiku` を設定済みです。ローカル Git で以下を 1 回設定すると、`git diff` の `@@` ヘッダに変更対象の `[[block #id]]` や `[section #id]` が自動表示されます。
+
+```sh
+git config diff.jiku.xfuncname '^(\[\[?.+\]\]?)'
+```
