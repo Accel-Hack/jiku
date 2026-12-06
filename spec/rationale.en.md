@@ -1,0 +1,94 @@
+# Jiku v1.0 design decisions and non-goals
+
+[English](rationale.en.md) · [日本語](rationale.jp.md)
+
+This document records what Jiku **does not do** and why. Before proposing a change to the specification, check the relevant entry here. A proposal that cannot show that the reason has changed is not adopted ([conformance section 2](governance.en.md#2-versions-compatibility-and-extensions)). This whole document is informative; the normative text for each decision is at the linked locations.
+
+The starting point is the six principles in [grammar section 1](grammar.en.md#1-design-principles). Every decision here protects these three properties.
+
+- **A file alone determines its meaning.** Reading one file tells you everything on one page, without looking at other files or the runtime environment.
+- **A diff is the review.** Changing one fact changes one line, and there is only one way to write the same meaning.
+- **People and AI edit by the same rules.** There is no ambiguity, and the formatter and validator produce deterministic results.
+
+## 1. Non-goals
+
+| Non-goal | Reason | Use instead |
+| --- | --- | --- |
+| A general configuration or data-exchange format | The syntax is specialized for specifications (references, unresolved values, relation operators, pipe tables), which adds rules that general data does not need | JSON, TOML, or YAML |
+| A programming or template language | Execution or evaluation would stop a file from determining its own meaning | Generate with an external script and commit the resulting `.jiku` |
+| Free-form typesetting | Columns, footnotes, and page numbers are not specification content | The `markdown` block (a CommonMark/GFM subset) and display tools |
+| User-defined schemas | A schema language would split the meaning of validation per project | Propose a standard block, or use an unvalidated `x-` extension block |
+| Embedding runtime values (dates, environment variables) | The same file would no longer give the same result every time | Write fixed values in metadata such as `source_commit` |
+| Free-form drawing | Coordinates and colors mean little in a diff review | Write relationships in syntax and leave layout to display tools |
+
+## 2. Features not adopted
+
+### 2.1 include / import
+
+- **Not done:** syntax that pulls another file's content into a page.
+- **Why:** a file would no longer determine its own meaning. Changing the included file would change another page's meaning without showing up in its diff. Rules for cycles and search paths would also be needed.
+- **Instead:** connect pages with `spec://` references ([references](references.en.md)). A reference does not import meaning; it is only checked as a link. Put shared terms on a `glossary` page and refer to it.
+
+### 2.2 Variables, constants, and macros
+
+- **Not done:** syntax that names a value for reuse, or text expansion.
+- **Why:** changing the value would change the meaning of every place that uses it through a one-line diff. Reviewers would have to reconstruct the expanded result in their heads.
+- **Instead:** write the value where it is used. When several places must share one value, give the block or element holding it an ID and refer to it with `&SPEC#id`.
+
+### 2.3 Expressions, conditionals, and loops
+
+- **Not done:** arithmetic, `if`, loops, and function calls.
+- **Why:** they need rules for evaluation order and type conversion, and matching results across implementations in other languages becomes costly. A specification should state either the result of a calculation or the rule itself.
+- **Instead:** write rules as data: business conditions in `decision_table`, state changes in `state_transitions`.
+
+### 2.4 Alternative notations for the same meaning
+
+- **Not done:** shorthand, alias keys, and accepting old syntax.
+- **Why:** several ways of writing make it harder to judge equivalence in a diff and to verify compatibility across implementations.
+- **Normative:** [conformance, one notation](governance.en.md#one-notation).
+
+### 2.5 Structure by indentation
+
+- **Not done:** expressing parent-child relationships by indentation depth.
+- **Why:** moving an element to another parent turns every moved line into a diff. Mixing spaces and tabs also causes errors.
+- **Instead:** column-zero declarations and dotted keys and IDs express hierarchy ([grammar section 1](grammar.en.md#1-design-principles) principle 1).
+
+### 2.6 Implicit type conversion
+
+- **Not done:** reading `NO` as false, `1.0` as a string, or time-like values as dates.
+- **Why:** values that differ from the author's intent would pass validation.
+- **Instead:** strings are always `"..."`, symbols are bare identifiers, and booleans are only `true` and `false`.
+
+### 2.7 Recursive directory collection
+
+- **Not done:** descending into subdirectories when a directory is given.
+- **Why:** unintended files (build outputs, backups) would enter the project, and `spec_key` duplicates and reference resolution would depend on file layout.
+- **Normative:** [tooling section 4.1](tooling.en.md#41-input-set). Name several directories explicitly as arguments.
+
+### 2.8 Language tags for parts of a page
+
+- **Not done:** syntax that changes the language of only part of a page.
+- **Why:** it is rarely needed, yet every string would need an attribute for it.
+- **Instead:** use the page-level `lang` ([i18n section 3](i18n.en.md#3-language-of-source-documents)). Split multilingual editions into one page per language.
+
+## 3. Key design decisions
+
+| Decision | Adopted | Rejected alternatives and why |
+| --- | --- | --- |
+| Block types | 38 standard types defined by the specification; `x-` extensions are not validated | Allowing any type leaves display, diff, and merge undefined. Only growing the standard set cannot meet project-specific needs |
+| Unresolved values | A first-class literal `? "note"` | Substituting an empty string or `null` cannot distinguish "no value" from "not decided yet" |
+| IDs | Immutable `#id` as syntax | Deriving IDs from headings breaks links and diff correspondence on a rename |
+| Tables | Pipe tables with strict values in each cell and no column alignment | Markdown tables have fragile escaping, and adjusting column widths turns every row into a diff |
+| Comments | No meaning; kept in the AST and canonical form; not in JSON | Dropping them on formatting loses working notes. Putting them in JSON mixes annotations with data |
+| Failed references between pages | An error within a page, a warning across pages | Making all of them errors blocks work while someone else is editing the target page |
+| Position unit | UTF-16 code units | Matches the reference implementation and the LSP default. Implementations using another unit state it ([conformance profiles](governance.en.md#conformance-profiles)) |
+| Two layers | Separate the generic Layer 1 from block-specific Layer 2 | A single layer could not reuse the parser, and adding a block would change the syntax |
+| Authoritative language of the specification | Japanese | The main language of the intended users and authors. The English edition is informative ([i18n section 1](i18n.en.md#1-language-of-the-specification)) |
+
+## 4. When to revisit a decision
+
+A proposal to revisit a decision here is accepted if it shows any of the following. The procedure follows [conformance section 2](governance.en.md#2-versions-compatibility-and-extensions).
+
+- A reason given here no longer holds (for example, diff tools can now treat indentation changes semantically).
+- There is a concrete specification that the alternatives given here cannot handle.
+- Normative draft text and conformance tests show that adopting it keeps the three properties above.

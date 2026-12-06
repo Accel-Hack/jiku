@@ -6,7 +6,7 @@ One UTF-8 `.jiku` file represents one page. Its media type is `text/vnd.jiku` an
 
 ## 1. Design principles
 
-Specifications combine prose, structured records such as API parameters and decision tables, and relationships such as state transitions or job dependencies. Six principles shape the format.
+Specifications combine prose, structured records such as API parameters and decision tables, and relationships such as state transitions or job dependencies. Six principles shape the format. [Design decisions and non-goals](rationale.en.md) lists the features Jiku does not adopt and why.
 
 1. **Flat framing.** In canonical form, pages (`[spec KEY]`), blocks (`[[type #id]]`), and child sections (`[kind #id]`) start at column zero. Input tolerates leading whitespace on ordinary lines. A closing raw fence starts at column zero. Dotted paths (`display.menu_group`) and IDs (`[step #job_id.step_id]`) express nesting while keeping moved blocks readable in a diff.
 2. **Stable identity.** Block and entity IDs survive renames and reordering. Links and review comments can continue to point at them, and AST diffs distinguish movement, renaming, and value changes.

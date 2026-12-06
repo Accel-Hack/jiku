@@ -19,6 +19,7 @@ Jiku 仕様書群におけるキーワード **MUST**（必須）・**MUST NOT**
 | [grammar.md](./grammar.jp.md) | 第 2 節（字句と型）・第 3 節（EBNF / 先読み / 境界条件 / 正規形）・第 4 節（AST / 適合スイート形式）・第 5 節（Layer 1 診断コード） | 第 1 節（設計原則・他フォーマット比較）・第 6 節（`git diff` 連携） |
 | [lowering.md](./lowering.jp.md) | 第 1〜5 節（値変換・TBD・参照解決・メタデータ・全 38 種ブロック写像・`service` ID）・第 6 節（lint ルール）・第 7 節（埋め込み言語。入力ファイルは tooling.md へ移した） | — |
 | [references.md](./references.jp.md) | 第 1〜7 節（参照の文法・解決・プロジェクト） | — |
+| [rationale.md](./rationale.jp.md) | — | 全節（非目標・採用しない機能・設計判断） |
 | [i18n.md](./i18n.jp.md) | 第 1〜5 節（仕様書の言語・診断コード・原稿の言語・UI・ロケール非依存） | — |
 | [tooling.md](./tooling.jp.md) | 第 1〜7 節（終了ステータス・診断の出力・入力集合・整形・検査・エディタ連携） | — |
 | [blocks.md](./blocks.jp.md) | ブロック別スキーマ制約・診断コード（Layer 2）・不可視文字 lint 対象表 | 最初の 1 ページ・記述例・使い分け表・HTML 表示説明 |

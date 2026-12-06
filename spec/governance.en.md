@@ -15,6 +15,7 @@ The terms **MUST**, **MUST NOT**, **SHOULD**, **SHOULD NOT**, and **MAY** have t
 | [References](references.en.md) | Sections 1–7: reference syntax, resolution, and projects | — |
 | [Tooling](tooling.en.md) | Sections 1–7: exit status, diagnostic output, input sets, formatting, checking, and editor integration | — |
 | [I18n](i18n.en.md) | Sections 1–5: specification language, diagnostic codes, source language, UI, and locale independence | — |
+| [Rationale](rationale.en.md) | — | All sections (non-goals, features not adopted, design decisions) |
 | [Blocks](blocks.en.md) | Schema constraints, Layer 2 diagnostics, and invisible-character checks | Tutorials, examples, block selection, and HTML presentation |
 | This document | Sections 1–7 | Section 8 |
 
