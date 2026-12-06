@@ -1,5 +1,7 @@
 # Jiku（軸）
 
+<img src="assets/jiku-logo.svg" alt="jiku" width="230">
+
 Jiku は仕様書をテキストで書き、ブロック ID を使って変更箇所を追跡できるファイル形式です。1 個の `.jiku` ファイルが 1 ページに対応します。
 
 ## 言語コア
