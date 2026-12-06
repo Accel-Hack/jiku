@@ -5,7 +5,38 @@
   "type": "module",
   "packageManager": "bun@1.4.3",
   "exports": {
-    "./core": "./src/core/index.ts"
+    "./core": "./src/core/index.ts",
+    "./spec-blocks": "./src/specs/jiku/index.ts",
+    "./merge": "./src/specs/merge/index.ts",
+    "./text": "./src/text.ts",
+    "./block-fields": "./src/specs/block-fields.ts",
+    "./catalog-blocks": "./src/specs/catalog-blocks.ts",
+    "./cloud-services": "./src/specs/cloud-services.ts",
+    "./contracts": "./src/specs/contracts.ts",
+    "./design-blocks": "./src/specs/design-blocks.ts",
+    "./directed-graph": "./src/specs/directed-graph.ts",
+    "./document": "./src/specs/document.ts",
+    "./patterns": "./src/specs/patterns.ts",
+    "./spec-uri": "./src/specs/spec-uri.ts",
+    "./markdown-images": "./src/specs/markdown-images.ts",
+    "./markdown-parser": "./src/specs/markdown-parser.ts",
+    "./references": "./src/specs/references.ts",
+    "./spec-link": "./src/specs/spec-link.ts",
+    "./inline-markdown": "./src/specs/inline-markdown.ts",
+    "./lint": "./src/specs/lint.ts",
+    "./missing-fields": "./src/specs/missing-fields.ts",
+    "./soft-warnings": "./src/specs/soft-warnings.ts",
+    "./presentation": "./src/specs/presentation.ts",
+    "./markdown": "./src/specs/markdown.ts",
+    "./document-json-schema": "./src/specs/document-json-schema.ts",
+    "./importers": "./src/specs/importers.ts",
+    "./block-labels": "./src/specs/block-labels.ts",
+    "./spec-metadata": "./src/specs/spec-metadata.ts",
+    "./group-key": "./src/specs/group-key.ts",
+    "./examples/*": "./examples/*",
+    "./asset": "./src/specs/asset.ts",
+    "./image-types": "./src/specs/image-types.ts",
+    "./importers/markdown": "./src/specs/importers/markdown.ts"
   },
   "scripts": {
     "test": "bun test ./test",
@@ -14,5 +45,17 @@
   "devDependencies": {
     "@types/bun": "1.4.5",
     "typescript": "7.0.2"
+  },
+  "dependencies": {
+    "@valibot/to-json-schema": "1.8.0",
+    "mdast-util-from-markdown": "2.1.0",
+    "mdast-util-gfm-autolink-literal": "2.1.2",
+    "mdast-util-gfm-table": "2.0.1",
+    "mdast-util-gfm-task-list-item": "2.0.1",
+    "micromark-extension-gfm-autolink-literal": "2.1.0",
+    "micromark-extension-gfm-table": "2.1.2",
+    "micromark-extension-gfm-task-list-item": "2.1.0",
+    "valibot": "1.5.0",
+    "yaml": "2.9.1"
   }
 }

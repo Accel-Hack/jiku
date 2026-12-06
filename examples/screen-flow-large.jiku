@@ -1,0 +1,2019 @@
+[spec PLATFORM-FLOW-200] "B2B受発注・業務統合プラットフォーム 画面遷移マップ（全200画面）"
+version = 1
+description = "10領域・200画面・約320遷移を収めた大規模画面遷移のサンプル仕様書です。領域マップ（抽象型）・領域内/全領域マップ（全部型）・紙芝居フォーカス・一覧表を切り替え、共通ハブの非表示や検索ジャンプを体験できます。"
+
+[[callout #guide]] "200画面の見方ガイド"
+tone = info
+body = """markdown
+1. **領域マップ（抽象型）**: まずは10領域のつながりと遷移本数を俯瞰します。領域カードをクリックすると内部マップへズームイン、矢印バッジをクリックすると領域間遷移の内訳が右ドロワーに開きます。
+2. **画面マップ（領域内 ⇔ 全領域）**: 領域単位では16〜24画面＋左右の他領域ポータルを明快に表示。「全領域（200画面）」へ切り替えると10領域クラスタを一括ズーム俯瞰できます。
+3. **紙芝居（フォーカス型）**: 選択中の1画面を中央に置き、左の遷移元・右の遷移先をクリックして迷子にならずに連続追跡できます。上部の検索欄から任意画面へ即ジャンプできます。
+"""
+
+[[screen_flow #platform-map]] "プラットフォーム全体画面遷移（10領域・200画面）"
+initial = home_dashboard
+
+[group #auth] "認証・アクセス制御" { description = "ログイン・SSO・二要素認証・パスキー・招待および共通エラー画面" }
+[group #home] "ホーム・共通ナビ" { description = "総合ダッシュボード・横断検索・通知・承認トレイ・個人設定" }
+[group #catalog] "商品・カタログ" { description = "商品検索・SKU比較・在庫照会・価格表・CSV一括取込" }
+[group #order] "発注・注文管理" { description = "カート・見積作成・社内承認・分割配送・定期発注・履歴" }
+[group #billing] "請求・決済" { description = "カード/3DS/掛け払い決済・請求書・入金消込・与信・返金" }
+[group #shipping] "出荷・物流" { description = "出荷指示・ピッキング・梱包検品・配送追跡・在庫・返品" }
+[group #customer] "顧客・取引先" { description = "取引先プロファイル・拠点・担当者・掛率契約・与信履歴" }
+[group #support] "サポート・問い合わせ" { description = "チケット対応・エスカレーション・SLA監視・FAQ管理" }
+[group #analytics] "売上・分析レポート" { description = "経営KPI・売上推移・LTV/離脱分析・カスタムレポート出力" }
+[group #admin] "システム管理・監査" { description = "組織・メンバー・権限・SSO/IP制限・APIキー・監査ログ・課金" }
+
+[screen #auth_login] "ログイン"
+group = auth
+scope = shared
+path = "/login"
+kind = page
+summary = "メール/パスワードまたはSSOでサインインする共通入口。"
+roles = ["購入者", "営業", "運用", "管理者"]
+progress = done
+preview.heading = "アカウントにサインイン"
+preview.body = "メールアドレスとパスワード、またはSSO・パスキーでログインします。"
+mock_actions = [
+  {
+    title = "サインイン",
+    goto = home_dashboard,
+    tone = primary,
+  },
+  {
+    title = "SSOでログイン",
+    goto = auth_sso_select,
+    tone = secondary,
+  },
+]
+
+[screen #auth_sso_select] "SSOプロバイダ選択"
+group = auth
+path = "/login/sso"
+kind = page
+summary = "組織ドメインからSAML/OIDC認証先を選択する。"
+roles = ["購入者", "営業", "運用", "管理者"]
+progress = done
+
+[screen #auth_sso_callback] "SSO認証コールバック"
+group = auth
+path = "/login/sso/callback"
+kind = page
+summary = "IdP応答を検証しセッションを確立する。"
+roles = ["購入者", "営業", "運用", "管理者"]
+progress = done
+
+[screen #auth_mfa_totp] "二要素認証コード入力"
+group = auth
+path = "/login/mfa"
+kind = page
+summary = "認証アプリの6桁コードで本人確認を行う。"
+roles = ["購入者", "営業", "運用", "管理者"]
+progress = done
+
+[screen #auth_mfa_recovery] "リカバリーコード入力"
+group = auth
+path = "/login/mfa/recovery"
+kind = page
+summary = "端末紛失時に使い捨てリカバリーコードで認証する。"
+roles = ["購入者", "営業", "運用", "管理者"]
+progress = done
+
+[screen #auth_passkey_prompt] "パスキー認証モーダル"
+group = auth
+kind = modal
+summary = "WebAuthn生体認証ダイアログを呼び出す。"
+roles = ["購入者", "営業", "運用", "管理者"]
+progress = done
+
+[screen #auth_password_forgot] "パスワード再設定申請"
+group = auth
+path = "/password/forgot"
+kind = page
+summary = "再設定リンクを登録メールアドレスへ送信する。"
+roles = ["購入者", "営業", "運用", "管理者"]
+progress = done
+
+[screen #auth_password_reset] "新しいパスワード設定"
+group = auth
+path = "/password/reset"
+kind = page
+summary = "トークン検証後に新しいパスワードを保存する。"
+roles = ["購入者", "営業", "運用", "管理者"]
+progress = done
+
+[screen #auth_account_locked] "アカウントロック案内"
+group = auth
+path = "/login/locked"
+kind = page
+summary = "連続失敗による一時ロックと解除手順を案内する。"
+roles = ["購入者", "営業", "運用", "管理者"]
+progress = done
+
+[screen #auth_invite_accept] "ワークスペース招待承諾"
+group = auth
+path = "/join"
+kind = page
+summary = "招待トークンを確認して所属組織へ参加する。"
+roles = ["購入者", "営業", "運用", "管理者"]
+progress = done
+
+[screen #auth_signup] "新規アカウント登録"
+group = auth
+path = "/signup"
+kind = page
+summary = "氏名・メール・パスワードを入力して登録する。"
+roles = ["購入者", "営業", "運用", "管理者"]
+progress = done
+
+[screen #auth_email_verify] "メールアドレス確認"
+group = auth
+path = "/signup/verify"
+kind = page
+summary = "確認メールのコード入力で本人確認を完了する。"
+roles = ["購入者", "営業", "運用", "管理者"]
+progress = done
+
+[screen #auth_onboarding_org] "初期組織セットアップ"
+group = auth
+path = "/onboarding/org"
+kind = page
+summary = "会社名・業種・通貨・タイムゾーンを初期設定する。"
+roles = ["管理者"]
+progress = in_progress
+
+[screen #auth_onboarding_team] "初期メンバー招待"
+group = auth
+path = "/onboarding/team"
+kind = page
+summary = "初回利用メンバーへ招待メールをまとめて送る。"
+roles = ["管理者"]
+progress = in_progress
+
+[screen #auth_sessions] "アクティブセッション一覧"
+group = auth
+path = "/account/sessions"
+kind = page
+summary = "ログイン中端末の一覧確認と強制サインアウトを行う。"
+roles = ["購入者", "営業", "運用", "管理者"]
+progress = done
+
+[screen #auth_security_mfa] "二要素認証セットアップ"
+group = auth
+path = "/account/security/mfa"
+kind = page
+summary = "QRコード読取とバックアップコード発行を行う。"
+roles = ["購入者", "営業", "運用", "管理者"]
+progress = done
+
+[screen #auth_passkey_manage] "パスキー管理"
+group = auth
+path = "/account/security/passkeys"
+kind = page
+summary = "登録済みパスキーの確認・名称変更・削除を行う。"
+roles = ["購入者", "営業", "運用", "管理者"]
+progress = in_progress
+
+[screen #auth_error_403] "権限不足エラー"
+group = auth
+scope = shared
+path = "/errors/403"
+kind = page
+summary = "操作権限がない旨と管理者への申請案内を表示する。"
+roles = ["購入者", "営業", "運用", "管理者"]
+progress = done
+
+[screen #auth_error_404] "ページ未検出 (404)"
+group = auth
+scope = shared
+path = "/errors/404"
+kind = page
+summary = "URLが存在しない場合の案内とホーム復帰リンクを表示する。"
+roles = ["購入者", "営業", "運用", "管理者"]
+progress = done
+
+[screen #auth_maintenance] "メンテナンス案内"
+group = auth
+scope = shared
+path = "/maintenance"
+kind = page
+summary = "計画停止・緊急メンテナンス時の終了予定時刻を案内する。"
+roles = ["購入者", "営業", "運用", "管理者"]
+progress = done
+
+[screen #home_dashboard] "総合ダッシュボード"
+group = home
+scope = shared
+path = "/"
+kind = page
+summary = "発注・承認・出荷・請求の主要指標と主要領域への入口を一覧する。"
+roles = ["購入者", "営業", "運用", "管理者"]
+progress = done
+preview.heading = "本日の業務サマリ"
+preview.body = "承認待ち 6件・出荷予定 18件・未消込請求 3件を確認し、各業務領域へ移動します。"
+mock_actions = [
+  {
+    title = "商品を探す",
+    goto = cat_list,
+    tone = primary,
+  },
+  {
+    title = "承認待ちトレイ",
+    goto = home_approvals,
+    tone = secondary,
+  },
+  {
+    title = "経営分析を見る",
+    goto = ana_exec_summary,
+    tone = secondary,
+  },
+]
+
+[screen #home_global_search] "グローバル検索モーダル"
+group = home
+scope = shared
+kind = modal
+summary = "商品・注文・請求書・取引先を横断インクリメンタル検索する。"
+roles = ["購入者", "営業", "運用", "管理者"]
+progress = done
+
+[screen #home_notif_drawer] "通知センタードロワー"
+group = home
+scope = shared
+kind = drawer
+summary = "承認依頼・配送遅延・メンション通知を未読管理する。"
+roles = ["購入者", "営業", "運用", "管理者"]
+progress = done
+
+[screen #home_notif_settings] "通知配信設定"
+group = home
+path = "/account/notifications"
+kind = page
+summary = "メール・Slack・アプリ内通知の種別別ON/OFFを設定する。"
+roles = ["購入者", "営業", "運用", "管理者"]
+progress = done
+
+[screen #home_approvals] "承認待ちトレイ"
+group = home
+path = "/approvals"
+kind = page
+summary = "見積・発注・返金・商品公開の承認依頼を一括確認する。"
+roles = ["運用", "管理者"]
+progress = done
+
+[screen #home_approval_detail] "承認依頼詳細ドロワー"
+group = home
+kind = drawer
+summary = "稟議内容・金額・差分を確認して承認または差し戻す。"
+roles = ["運用", "管理者"]
+progress = done
+
+[screen #home_approval_reject] "承認差し戻し理由ダイアログ"
+group = home
+kind = dialog
+summary = "差し戻し理由のコメントを必須入力して確定する。"
+roles = ["運用", "管理者"]
+progress = done
+
+[screen #home_tasks] "マイタスク一覧"
+group = home
+path = "/tasks"
+kind = page
+summary = "自分に割り当てられた対応タスクと期限を一覧する。"
+roles = ["購入者", "営業", "運用", "管理者"]
+progress = in_progress
+
+[screen #home_favorites] "お気に入りショートカット"
+group = home
+path = "/favorites"
+kind = page
+summary = "よく使う商品・取引先・レポートのブックマークを管理する。"
+roles = ["購入者", "営業", "運用", "管理者"]
+progress = done
+
+[screen #home_activity] "最近の操作アクティビティ"
+group = home
+path = "/activity"
+kind = page
+summary = "直近の閲覧・更新履歴から対象画面へ素早く戻る。"
+roles = ["購入者", "営業", "運用", "管理者"]
+progress = done
+
+[screen #home_announcements] "システムお知らせ一覧"
+group = home
+path = "/announcements"
+kind = page
+summary = "リリースノートや運用連絡を新着順に表示する。"
+roles = ["購入者", "営業", "運用", "管理者"]
+progress = done
+
+[screen #home_announcement_detail] "お知らせ詳細"
+group = home
+path = "/announcements/:id"
+kind = page
+summary = "お知らせ本文と関連ヘルプリンクを表示する。"
+roles = ["購入者", "営業", "運用", "管理者"]
+progress = done
+
+[screen #home_profile] "個人プロフィール設定"
+group = home
+path = "/account/profile"
+kind = page
+summary = "表示名・アイコン・部署・連絡先を編集する。"
+roles = ["購入者", "営業", "運用", "管理者"]
+progress = done
+
+[screen #home_display_prefs] "表示・テーマ設定"
+group = home
+path = "/account/display"
+kind = page
+summary = "配色テーマ・文字サイズ・タイムゾーン・言語を設定する。"
+roles = ["購入者", "営業", "運用", "管理者"]
+progress = done
+
+[screen #home_shortcuts_modal] "キーボードショートカット一覧"
+group = home
+kind = modal
+summary = "Cmd+K検索や一覧移動のショートカットキー一覧を表示する。"
+roles = ["購入者", "営業", "運用", "管理者"]
+progress = done
+
+[screen #home_workspace_switch] "ワークスペース切替モーダル"
+group = home
+kind = modal
+summary = "所属する複数組織ワークスペースを切り替える。"
+roles = ["購入者", "営業", "運用", "管理者"]
+progress = done
+
+[screen #cat_list] "商品カタログ一覧"
+group = catalog
+path = "/catalog"
+kind = page
+summary = "カテゴリ・価格帯・在庫状況で商品を検索・比較する。"
+roles = ["購入者", "営業"]
+progress = done
+preview.heading = "B2B商品カタログ"
+preview.body = "契約単価とリアルタイム在庫を見ながら発注対象の商品を探します。"
+mock_actions = [
+  {
+    title = "商品詳細を見る",
+    goto = cat_detail,
+    tone = primary,
+  },
+  {
+    title = "条件で絞り込む",
+    goto = cat_filter_drawer,
+    tone = secondary,
+  },
+]
+
+[screen #cat_filter_drawer] "詳細条件フィルタドロワー"
+group = catalog
+kind = drawer
+summary = "メーカー・納期・最小発注数量・規格で絞り込む。"
+roles = ["購入者", "営業"]
+progress = done
+
+[screen #cat_detail] "商品詳細"
+group = catalog
+path = "/catalog/:sku"
+kind = page
+summary = "仕様・ボリュームディスカウント単価・在庫・関連資料を表示する。"
+roles = ["購入者", "営業"]
+progress = done
+preview.heading = "産業用ラベルプリンタ LP-900"
+preview.body = "法人特別単価 ¥48,000（10台以上で5%割引）。東京・大阪倉庫に即時出荷在庫あり。"
+mock_actions = [
+  {
+    title = "カートへ追加",
+    goto = cat_quote_add_modal,
+    tone = primary,
+  },
+  {
+    title = "拠点在庫を確認",
+    goto = cat_stock_modal,
+    tone = secondary,
+  },
+]
+
+[screen #cat_variant_compare] "SKU・仕様比較表"
+group = catalog
+path = "/catalog/compare"
+kind = page
+summary = "最大4商品のスペック・単価・リードタイムを横並び比較する。"
+roles = ["購入者", "営業"]
+progress = done
+
+[screen #cat_stock_modal] "拠点別在庫確認モーダル"
+group = catalog
+kind = modal
+summary = "東日本・西日本倉庫の引当可能数と次回入庫予定を確認する。"
+roles = ["購入者", "営業"]
+progress = done
+
+[screen #cat_quote_add_modal] "見積・カート追加確認モーダル"
+group = catalog
+kind = modal
+summary = "数量・希望納期を指定してカートまたは見積書へ追加する。"
+roles = ["購入者", "営業"]
+progress = done
+
+[screen #cat_create] "新規商品登録"
+group = catalog
+path = "/catalog/new"
+kind = page
+summary = "基本情報・SKU・JAN・税率区分を新規登録する。"
+roles = ["運用", "管理者"]
+progress = done
+
+[screen #cat_edit] "商品情報編集"
+group = catalog
+path = "/catalog/:sku/edit"
+kind = page
+summary = "登録済み商品の説明・単価・最小ロットを更新する。"
+roles = ["運用", "管理者"]
+progress = done
+
+[screen #cat_media_manager] "商品画像・資料管理"
+group = catalog
+path = "/catalog/:sku/media"
+kind = page
+summary = "商品写真・仕様書PDF・安全データシートを管理する。"
+roles = ["運用", "管理者"]
+progress = in_progress
+
+[screen #cat_categories] "カテゴリ階層管理"
+group = catalog
+path = "/catalog/categories"
+kind = page
+summary = "大中小カテゴリのツリー構造と表示順を管理する。"
+roles = ["運用", "管理者"]
+progress = done
+
+[screen #cat_category_modal] "カテゴリ編集モーダル"
+group = catalog
+kind = modal
+summary = "カテゴリ名・スラッグ・親カテゴリを編集する。"
+roles = ["運用", "管理者"]
+progress = done
+
+[screen #cat_price_lists] "価格表一覧"
+group = catalog
+path = "/catalog/price-lists"
+kind = page
+summary = "標準価格表・業界別価格表・シーズン価格表を一覧管理する。"
+roles = ["運用", "管理者"]
+progress = done
+
+[screen #cat_price_matrix] "ランク別価格マトリクス"
+group = catalog
+path = "/catalog/price-lists/:id"
+kind = page
+summary = "顧客ランク×数量帯の単価テーブルを一括編集する。"
+roles = ["運用", "管理者"]
+progress = in_progress
+
+[screen #cat_campaign_list] "キャンペーン・割引一覧"
+group = catalog
+path = "/catalog/campaigns"
+kind = page
+summary = "期間限定割引やまとめ買いキャンペーンを一覧管理する。"
+roles = ["運用", "管理者"]
+progress = in_progress
+
+[screen #cat_campaign_edit] "キャンペーン条件編集"
+group = catalog
+path = "/catalog/campaigns/:id"
+kind = page
+summary = "対象SKU・割引率・適用期間・併用可否を設定する。"
+roles = ["運用", "管理者"]
+progress = todo
+
+[screen #cat_bundle_list] "セット商品構成一覧"
+group = catalog
+path = "/catalog/bundles"
+kind = page
+summary = "複数SKUを束ねたセット商品を一覧表示する。"
+roles = ["運用", "管理者"]
+progress = in_progress
+
+[screen #cat_bundle_edit] "セット構成編集"
+group = catalog
+path = "/catalog/bundles/:id"
+kind = page
+summary = "構成SKUと必要数量・セット割引価格を編集する。"
+roles = ["運用", "管理者"]
+progress = todo
+
+[screen #cat_import_upload] "商品CSV一括取込"
+group = catalog
+path = "/catalog/import"
+kind = page
+summary = "テンプレート準拠の商品マスタCSVをアップロードする。"
+roles = ["運用", "管理者"]
+progress = done
+
+[screen #cat_import_preview] "CSV取込バリデーション確認"
+group = catalog
+path = "/catalog/import/preview"
+kind = page
+summary = "型エラー・重複SKU・差分件数を実行前にプレビュー確認する。"
+roles = ["運用", "管理者"]
+progress = done
+
+[screen #cat_import_result] "CSV取込結果レポート"
+group = catalog
+path = "/catalog/import/result"
+kind = page
+summary = "新規登録・更新・スキップ件数とエラーCSV出力を表示する。"
+roles = ["運用", "管理者"]
+progress = done
+
+[screen #cat_publish_review] "商品公開承認申請"
+group = catalog
+path = "/catalog/:sku/review"
+kind = page
+summary = "価格変更や新規商品の公開承認を上長へ申請する。"
+roles = ["運用", "管理者"]
+progress = in_progress
+
+[screen #cat_archive_dialog] "商品非公開・廃番確認"
+group = catalog
+kind = dialog
+summary = "進行中の定期発注への影響を確認して廃番確定する。"
+roles = ["運用", "管理者"]
+progress = done
+
+[screen #ord_cart] "発注カート確認"
+group = order
+path = "/orders/cart"
+kind = page
+summary = "カート内明細・契約掛率適用後の小計・消費税・送料を確認する。"
+roles = ["購入者", "営業"]
+progress = done
+preview.heading = "発注カート（3品目）"
+preview.body = "小計 ¥240,000 + 消費税 ¥24,000 = 合計 ¥264,000。見積書として保存するか、配送先指定へ進めます。"
+mock_actions = [
+  {
+    title = "配送先指定へ進む",
+    goto = ord_checkout_shipping,
+    tone = primary,
+  },
+  {
+    title = "見積書として保存",
+    goto = ord_quote_create,
+    tone = secondary,
+  },
+]
+
+[screen #ord_quote_list] "見積書一覧"
+group = order
+path = "/quotes"
+kind = page
+summary = "発行済み・有効期限内の見積書をステータス別に一覧する。"
+roles = ["購入者", "営業"]
+progress = done
+
+[screen #ord_quote_create] "見積書作成"
+group = order
+path = "/quotes/new"
+kind = page
+summary = "明細・値引調整・有効期限・備考を入力して見積を作成する。"
+roles = ["購入者", "営業"]
+progress = done
+
+[screen #ord_quote_detail] "見積書詳細・PDF出力"
+group = order
+path = "/quotes/:id"
+kind = page
+summary = "見積内容の確認・PDFダウンロード・顧客共有リンク発行を行う。"
+roles = ["購入者", "営業"]
+progress = done
+
+[screen #ord_quote_convert] "見積から本発注へ変換モーダル"
+group = order
+kind = modal
+summary = "見積有効期限と在庫を再確認して発注カートへ取り込む。"
+roles = ["購入者", "営業"]
+progress = done
+
+[screen #ord_checkout_shipping] "配送先・希望納期指定"
+group = order
+path = "/orders/checkout/shipping"
+kind = page
+summary = "登録拠点から納品先と希望着日・荷受条件を選択する。"
+roles = ["購入者", "営業"]
+progress = done
+
+[screen #ord_checkout_split] "分割配送スケジュール指定"
+group = order
+path = "/orders/checkout/split"
+kind = page
+summary = "複数拠点や分納日程ごとに数量を割り振る。"
+roles = ["購入者", "営業"]
+progress = in_progress
+
+[screen #ord_checkout_approval] "社内承認ルート選択"
+group = order
+path = "/orders/checkout/approval"
+kind = page
+summary = "金額規程に応じた承認者ルートと稟議メモを指定する。"
+roles = ["購入者", "営業"]
+progress = done
+
+[screen #ord_checkout_confirm] "発注内容最終確認"
+group = order
+path = "/orders/checkout/confirm"
+kind = page
+summary = "明細・配送先・承認ルート・決済条件を最終確認する。"
+roles = ["購入者", "営業"]
+progress = done
+preview.heading = "発注の最終確認"
+preview.body = "内容に問題がなければ決済手段選択へ進み、発注を確定してください。"
+mock_actions = [
+  {
+    title = "決済手段を選ぶ",
+    goto = bil_payment_method,
+    tone = primary,
+  },
+  {
+    title = "カートへ戻る",
+    goto = ord_cart,
+    tone = secondary,
+  },
+]
+
+[screen #ord_checkout_complete] "発注受付完了"
+group = order
+path = "/orders/checkout/complete"
+kind = page
+summary = "採番された注文番号と出荷予定日・注文請書リンクを表示する。"
+roles = ["購入者", "営業"]
+progress = done
+
+[screen #ord_list] "注文履歴一覧"
+group = order
+path = "/orders"
+kind = page
+summary = "期間・ステータス・取引先・注文番号で全注文を検索一覧する。"
+roles = ["購入者", "営業", "運用", "管理者"]
+progress = done
+
+[screen #ord_detail] "注文詳細"
+group = order
+path = "/orders/:id"
+kind = page
+summary = "注文明細・決済状態・出荷進捗・関連請求書を統合表示する。"
+roles = ["購入者", "営業", "運用", "管理者"]
+progress = done
+
+[screen #ord_timeline_drawer] "注文ステータス履歴ドロワー"
+group = order
+kind = drawer
+summary = "受付→承認→決済→出荷→納品の監査タイムラインを表示する。"
+roles = ["購入者", "営業", "運用", "管理者"]
+progress = done
+
+[screen #ord_modify_request] "注文数量・納期変更申請"
+group = order
+path = "/orders/:id/modify"
+kind = page
+summary = "出荷着手前の注文に対して数量や着日変更を申請する。"
+roles = ["購入者", "営業"]
+progress = in_progress
+
+[screen #ord_cancel_dialog] "注文キャンセル確認ダイアログ"
+group = order
+kind = dialog
+summary = "キャンセル理由と返金・与信戻し条件を確認して確定する。"
+roles = ["購入者", "営業", "運用", "管理者"]
+progress = done
+
+[screen #ord_reorder_modal] "前回注文の再発注確認"
+group = order
+kind = modal
+summary = "最新価格と在庫差分を確認して同じ明細をカート投入する。"
+roles = ["購入者", "営業"]
+progress = done
+
+[screen #ord_recurring_list] "定期発注契約一覧"
+group = order
+path = "/orders/recurring"
+kind = page
+summary = "毎月・隔週の自動発注スケジュールを一覧管理する。"
+roles = ["購入者", "営業"]
+progress = in_progress
+
+[screen #ord_recurring_edit] "定期発注スケジュール編集"
+group = order
+path = "/orders/recurring/:id"
+kind = page
+summary = "配送サイクル・数量・次回スキップ設定を変更する。"
+roles = ["購入者", "営業"]
+progress = todo
+
+[screen #ord_recurring_pause] "定期発注一時停止確認"
+group = order
+kind = dialog
+summary = "停止期間と再開予定日を指定して確認する。"
+roles = ["購入者", "営業"]
+progress = todo
+
+[screen #ord_bulk_upload] "発注CSV一括アップロード"
+group = order
+path = "/orders/bulk"
+kind = page
+summary = "SKU・数量・納品先コードのCSVから大量発注を取り込む。"
+roles = ["購入者", "営業"]
+progress = done
+
+[screen #ord_bulk_errors] "一括発注エラー修正画面"
+group = order
+path = "/orders/bulk/errors"
+kind = page
+summary = "在庫不足や廃番SKUの行だけをインライン修正して再投入する。"
+roles = ["購入者", "営業"]
+progress = done
+
+[screen #ord_backorder_list] "入荷待ち・分納一覧"
+group = order
+path = "/orders/backorders"
+kind = page
+summary = "欠品により分納扱いとなった未出荷明細の入荷予定を追跡する。"
+roles = ["購入者", "営業", "運用", "管理者"]
+progress = in_progress
+
+[screen #ord_po_document] "注文請書・発注書プレビュー"
+group = order
+kind = modal
+summary = "社印付き注文請書PDFをプレビュー・印刷する。"
+roles = ["購入者", "営業", "運用", "管理者"]
+progress = done
+
+[screen #ord_export_modal] "注文データCSV出力設定"
+group = order
+kind = modal
+summary = "出力項目・文字コード・期間を指定してダウンロードする。"
+roles = ["運用", "管理者"]
+progress = done
+
+[screen #bil_payment_method] "決済手段選択"
+group = billing
+path = "/billing/pay/method"
+kind = page
+summary = "法人カード・掛け払い（請求書）・銀行振込から決済方法を選ぶ。"
+roles = ["購入者", "営業"]
+progress = done
+preview.heading = "お支払い方法の選択"
+preview.body = "与信残高内の掛け払い、または法人クレジットカード決済を選択できます。"
+mock_actions = [
+  {
+    title = "掛け払いで決済",
+    goto = bil_invoice_credit_check,
+    tone = primary,
+  },
+  {
+    title = "カードで支払う",
+    goto = bil_card_entry,
+    tone = secondary,
+  },
+]
+
+[screen #bil_card_entry] "クレジットカード決済入力"
+group = billing
+path = "/billing/pay/card"
+kind = page
+summary = "トークン化入力フォームでカード情報または登録済みカードを選ぶ。"
+roles = ["購入者", "営業"]
+progress = done
+
+[screen #bil_3ds_challenge] "3Dセキュア本人認証"
+group = billing
+path = "/billing/pay/3ds"
+kind = page
+summary = "カード発行会社のEMV 3-D Secure認証画面へ遷移する。"
+roles = ["購入者", "営業"]
+progress = done
+
+[screen #bil_invoice_credit_check] "掛け払い与信即時審査"
+group = billing
+path = "/billing/pay/credit-check"
+kind = page
+summary = "取引先の残与信枠と支払遅延有無をリアルタイム照会する。"
+roles = ["購入者", "営業"]
+progress = done
+
+[screen #bil_bank_transfer_guide] "銀行振込口座案内"
+group = billing
+path = "/billing/pay/bank"
+kind = page
+summary = "注文固有のバーチャル口座番号と振込期限を案内する。"
+roles = ["購入者", "営業"]
+progress = done
+
+[screen #bil_payment_failed] "決済エラー・再試行案内"
+group = billing
+path = "/billing/pay/failed"
+kind = page
+summary = "オーソリ拒否や与信超過の原因と別決済手段への切替を案内する。"
+roles = ["購入者", "営業"]
+progress = done
+
+[screen #bil_invoice_list] "請求書一覧"
+group = billing
+path = "/billing/invoices"
+kind = page
+summary = "締日・入金状態・取引先別に発行済み請求書を一覧する。"
+roles = ["経理", "運用", "管理者"]
+progress = done
+
+[screen #bil_invoice_detail] "請求書詳細"
+group = billing
+path = "/billing/invoices/:id"
+kind = page
+summary = "対象注文一覧・インボイス登録番号・入金消込状況を表示する。"
+roles = ["経理", "運用", "管理者"]
+progress = done
+
+[screen #bil_invoice_pdf] "請求書PDFプレビューモーダル"
+group = billing
+kind = modal
+summary = "適格請求書PDFのプレビューと一括ダウンロードを行う。"
+roles = ["経理", "運用", "管理者"]
+progress = done
+
+[screen #bil_invoice_resend] "請求書メール再送確認"
+group = billing
+kind = dialog
+summary = "送付先経理メールアドレスを確認して請求書を再送する。"
+roles = ["経理", "運用", "管理者"]
+progress = done
+
+[screen #bil_reconcile_list] "入金消込一覧"
+group = billing
+path = "/billing/reconcile"
+kind = page
+summary = "銀行ファームバンキング明細と未消込請求書を突き合わせる。"
+roles = ["経理", "運用", "管理者"]
+progress = in_progress
+
+[screen #bil_reconcile_match] "入金明細・請求書マッチング"
+group = billing
+path = "/billing/reconcile/:id"
+kind = page
+summary = "振込手数料差額や一部入金を調整して消込確定する。"
+roles = ["経理", "運用", "管理者"]
+progress = in_progress
+
+[screen #bil_overdue_list] "未収・延滞アラート一覧"
+group = billing
+path = "/billing/overdue"
+kind = page
+summary = "支払期日超過の請求書を滞留日数別に優先表示する。"
+roles = ["経理", "運用", "管理者"]
+progress = done
+
+[screen #bil_dunning_send] "督促通知送信確認モーダル"
+group = billing
+kind = modal
+summary = "督促ステージに応じた文面プレビューを確認して送信する。"
+roles = ["経理", "運用", "管理者"]
+progress = in_progress
+
+[screen #bil_credit_limit] "与信枠・利用残高照会"
+group = billing
+path = "/billing/credit"
+kind = page
+summary = "取引先ごとの与信限度額・未請求残高・使用率を表示する。"
+roles = ["経理", "運用", "管理者"]
+progress = done
+
+[screen #bil_credit_increase] "与信枠増額申請フォーム"
+group = billing
+path = "/billing/credit/increase"
+kind = page
+summary = "希望限度額と決算資料を添付して与信審査を依頼する。"
+roles = ["経理", "運用", "管理者"]
+progress = in_progress
+
+[screen #bil_receipt_issue] "領収書発行・再発行"
+group = billing
+path = "/billing/receipts/:id"
+kind = page
+summary = "入金済み請求に対する電子領収書PDFを発行する。"
+roles = ["経理", "運用", "管理者"]
+progress = done
+
+[screen #bil_refund_list] "返金・クレジットノート一覧"
+group = billing
+path = "/billing/refunds"
+kind = page
+summary = "キャンセル・返品に伴う返金処理と相殺伝票を一覧管理する。"
+roles = ["経理", "運用", "管理者"]
+progress = done
+
+[screen #bil_refund_create] "返金処理起票"
+group = billing
+path = "/billing/refunds/new"
+kind = page
+summary = "対象注文・返金額・返金経路（カード取消/振込）を入力する。"
+roles = ["経理", "運用", "管理者"]
+progress = in_progress
+
+[screen #bil_refund_approve] "返金実行承認ダイアログ"
+group = billing
+kind = dialog
+summary = "二重確認のうえ返金APIまたは振込データ作成を実行する。"
+roles = ["経理", "運用", "管理者"]
+progress = in_progress
+
+[screen #bil_tax_summary] "インボイス税率別集計"
+group = billing
+path = "/billing/tax-summary"
+kind = page
+summary = "月次の8%/10%消費税額と適格請求書発行件数を集計する。"
+roles = ["経理", "運用", "管理者"]
+progress = todo
+
+[screen #bil_accounting_export] "会計仕訳データ出力"
+group = billing
+path = "/billing/accounting-export"
+kind = page
+summary = "弥生・freee・SAP向けの売上/入金仕訳CSVを生成する。"
+roles = ["経理", "運用", "管理者"]
+progress = todo
+
+[screen #shp_queue] "出荷指示一覧"
+group = shipping
+path = "/shipping/queue"
+kind = page
+summary = "倉庫別・優先度別に当日出荷対象の指示を一覧管理する。"
+roles = ["運用", "管理者"]
+progress = done
+
+[screen #shp_detail] "出荷指示詳細"
+group = shipping
+path = "/shipping/:id"
+kind = page
+summary = "出荷明細・梱包サイズ・配送業者・特記事項を表示する。"
+roles = ["運用", "管理者"]
+progress = done
+
+[screen #shp_picking_list] "ピッキングリスト生成"
+group = shipping
+path = "/shipping/:id/picking"
+kind = page
+summary = "ロケーション順に最適化したピッキング指示書を出力する。"
+roles = ["運用", "管理者"]
+progress = done
+
+[screen #shp_packing_scan] "梱包バーコード検品"
+group = shipping
+path = "/shipping/:id/pack"
+kind = page
+summary = "ハンディ/カメラでJANスキャンし誤出荷を防止する。"
+roles = ["運用", "管理者"]
+progress = done
+
+[screen #shp_label_print] "送り状・納品書発行モーダル"
+group = shipping
+kind = modal
+summary = "配送業者APIで追跡番号を採番し送り状ラベルを印刷する。"
+roles = ["運用", "管理者"]
+progress = done
+
+[screen #shp_dispatch_confirm] "出荷完了確定ダイアログ"
+group = shipping
+kind = dialog
+summary = "集荷引渡し完了を確定し顧客へ出荷通知メールを送る。"
+roles = ["運用", "管理者"]
+progress = done
+
+[screen #shp_tracking] "配送追跡ステータス詳細"
+group = shipping
+path = "/shipping/:id/tracking"
+kind = page
+summary = "配送業者の最新スキャン履歴と到着予定日時を表示する。"
+roles = ["購入者", "営業", "運用", "管理者"]
+progress = done
+preview.heading = "配送追跡 #TRK-882410"
+preview.body = "ステータス：最寄りの配送センターを通過。本日 14:00〜16:00 配達予定です。"
+mock_actions = [
+  {
+    title = "遅延を問い合わせる",
+    goto = sup_ticket_create,
+    tone = danger,
+  },
+]
+
+[screen #shp_delay_alert] "配送遅延・異常対応画面"
+group = shipping
+path = "/shipping/delays"
+kind = page
+summary = "天候・住所不備・不在持ち戻りの異常案件を一覧対応する。"
+roles = ["運用", "管理者"]
+progress = in_progress
+
+[screen #shp_inventory_list] "倉庫在庫一覧"
+group = shipping
+path = "/inventory"
+kind = page
+summary = "全SKUの理論在庫・引当済・有効在庫を一覧監視する。"
+roles = ["運用", "管理者"]
+progress = done
+
+[screen #shp_inventory_detail] "倉庫別在庫推移・引当詳細"
+group = shipping
+path = "/inventory/:sku"
+kind = page
+summary = "入出庫履歴とどの注文に引当済みかを詳細表示する。"
+roles = ["運用", "管理者"]
+progress = done
+
+[screen #shp_stock_adjust] "在庫数手動調整モーダル"
+group = shipping
+kind = modal
+summary = "破損・サンプル払出の理由コード付きで在庫増減を記録する。"
+roles = ["運用", "管理者"]
+progress = done
+
+[screen #shp_stocktake_list] "棚卸セッション一覧"
+group = shipping
+path = "/inventory/stocktake"
+kind = page
+summary = "定期棚卸の実施状況と差異金額サマリを一覧する。"
+roles = ["運用", "管理者"]
+progress = in_progress
+
+[screen #shp_stocktake_entry] "棚卸実数カウント入力"
+group = shipping
+path = "/inventory/stocktake/:id"
+kind = page
+summary = "ロケーション別に実在庫を入力し差異を自動算出する。"
+roles = ["運用", "管理者"]
+progress = in_progress
+
+[screen #shp_inbound_list] "入庫予定一覧"
+group = shipping
+path = "/inventory/inbound"
+kind = page
+summary = "仕入先からの入荷予定日・ASN情報を一覧管理する。"
+roles = ["運用", "管理者"]
+progress = done
+
+[screen #shp_inbound_receive] "入庫検収登録"
+group = shipping
+path = "/inventory/inbound/:id"
+kind = page
+summary = "入荷検品数とロット/使用期限を登録して有効在庫へ反映する。"
+roles = ["運用", "管理者"]
+progress = done
+
+[screen #shp_shortage_alert] "安全在庫割れ・欠品アラート"
+group = shipping
+path = "/inventory/shortages"
+kind = page
+summary = "発注点を下回ったSKUを一覧し補充手配へ繋ぐ。"
+roles = ["運用", "管理者"]
+progress = done
+
+[screen #shp_return_list] "返品受付一覧"
+group = shipping
+path = "/shipping/returns"
+kind = page
+summary = "不良品・誤注文のRMA返品受付ステータスを一覧管理する。"
+roles = ["運用", "管理者"]
+progress = done
+
+[screen #shp_return_inspect] "返品検品・再入庫判定"
+group = shipping
+path = "/shipping/returns/:id"
+kind = page
+summary = "返送品の状態を検品し良品再入庫または廃棄・返金へ繋ぐ。"
+roles = ["運用", "管理者"]
+progress = in_progress
+
+[screen #shp_carriers] "配送業者・運賃マスタ"
+group = shipping
+path = "/shipping/carriers"
+kind = page
+summary = "ヤマト・佐川・チャーター便の連携APIと運賃表を管理する。"
+roles = ["管理者"]
+progress = done
+
+[screen #shp_warehouses] "倉庫・拠点マスタ"
+group = shipping
+path = "/shipping/warehouses"
+kind = page
+summary = "出荷拠点の住所・締切時刻・稼働カレンダーを管理する。"
+roles = ["管理者"]
+progress = done
+
+[screen #cus_list] "取引先一覧"
+group = customer
+path = "/customers"
+kind = page
+summary = "法人顧客をランク・営業担当・与信状態・ステータスで検索一覧する。"
+roles = ["運用", "管理者"]
+progress = done
+
+[screen #cus_detail] "取引先詳細プロファイル"
+group = customer
+path = "/customers/:id"
+kind = page
+summary = "基本情報・契約プラン・直近注文・未収残高・問い合わせを集約表示する。"
+roles = ["運用", "管理者"]
+progress = done
+
+[screen #cus_create_step1] "取引先登録：基本情報"
+group = customer
+path = "/customers/new/basic"
+kind = page
+summary = "法人番号・社名・所在地・業種を入力する。"
+roles = ["運用", "管理者"]
+progress = done
+
+[screen #cus_create_step2] "取引先登録：請求・与信条件"
+group = customer
+path = "/customers/new/billing"
+kind = page
+summary = "締日・支払サイト・初期与信限度額・担当営業を設定する。"
+roles = ["運用", "管理者"]
+progress = done
+
+[screen #cus_create_confirm] "取引先登録：確認完了"
+group = customer
+path = "/customers/new/confirm"
+kind = page
+summary = "登録内容を確認し顧客コード採番と初期招待を完了する。"
+roles = ["運用", "管理者"]
+progress = done
+
+[screen #cus_edit] "取引先情報編集"
+group = customer
+path = "/customers/:id/edit"
+kind = page
+summary = "社名変更・所在地・請求書送付先などのマスタを更新する。"
+roles = ["運用", "管理者"]
+progress = done
+
+[screen #cus_branches] "拠点・配送先住所一覧"
+group = customer
+path = "/customers/:id/branches"
+kind = page
+summary = "取引先の支店・工場・倉庫など複数納品先を管理する。"
+roles = ["運用", "管理者"]
+progress = done
+
+[screen #cus_branch_modal] "配送先住所編集モーダル"
+group = customer
+kind = modal
+summary = "納品先住所・荷受時間・フォークリフト有無を編集する。"
+roles = ["運用", "管理者"]
+progress = done
+
+[screen #cus_contacts] "取引先担当者一覧"
+group = customer
+path = "/customers/:id/contacts"
+kind = page
+summary = "発注担当・経理担当・承認者のアカウント一覧を管理する。"
+roles = ["運用", "管理者"]
+progress = done
+
+[screen #cus_contact_invite] "取引先バイヤー招待モーダル"
+group = customer
+kind = modal
+summary = "取引先側ログインアカウントの招待リンクを発行する。"
+roles = ["運用", "管理者"]
+progress = done
+
+[screen #cus_contracts] "契約・掛率プラン一覧"
+group = customer
+path = "/customers/:id/contracts"
+kind = page
+summary = "適用中の価格表・基本掛率・契約更新日を確認する。"
+roles = ["運用", "管理者"]
+progress = done
+
+[screen #cus_contract_edit] "契約単価・特別掛率設定"
+group = customer
+path = "/customers/:id/contracts/:cid"
+kind = page
+summary = "特定SKUの個別契約単価と有効期間を設定する。"
+roles = ["運用", "管理者"]
+progress = in_progress
+
+[screen #cus_credit_history] "取引先与信・取引履歴"
+group = customer
+path = "/customers/:id/credit"
+kind = page
+summary = "過去の与信審査結果・限度額推移・支払遅延履歴を確認する。"
+roles = ["経理", "運用", "管理者"]
+progress = done
+
+[screen #cus_notes_drawer] "商談・対応メモドロワー"
+group = customer
+kind = drawer
+summary = "営業とサポートが共有する顧客対応メモを時系列表示する。"
+roles = ["運用", "管理者"]
+progress = done
+
+[screen #cus_tags] "顧客セグメント・タグ管理"
+group = customer
+path = "/customers/segments"
+kind = page
+summary = "業種・規模・VIPランクなどのセグメント定義を管理する。"
+roles = ["運用", "管理者"]
+progress = in_progress
+
+[screen #cus_approval_rules] "取引先別承認フロー設定"
+group = customer
+path = "/customers/:id/approvals"
+kind = page
+summary = "購入金額しきい値ごとの顧客側社内承認ルールを設定する。"
+roles = ["運用", "管理者"]
+progress = todo
+
+[screen #cus_kyc_docs] "反社チェック・登記書類確認"
+group = customer
+path = "/customers/:id/kyc"
+kind = page
+summary = "新規取引審査の登記簿・反社照会エビデンスを保管確認する。"
+roles = ["経理", "運用", "管理者"]
+progress = in_progress
+
+[screen #cus_merge_modal] "重複取引先統合ウィザード"
+group = customer
+kind = modal
+summary = "名寄せ対象2社を選択し注文・請求履歴を統合する。"
+roles = ["管理者"]
+progress = todo
+
+[screen #cus_suspend_dialog] "取引停止確認ダイアログ"
+group = customer
+kind = dialog
+summary = "未収や契約終了に伴い新規発注ロックを確認確定する。"
+roles = ["管理者"]
+progress = done
+
+[screen #cus_import] "取引先マスタ一括取込"
+group = customer
+path = "/customers/import"
+kind = page
+summary = "既存CRMからエクスポートした取引先CSVを一括取り込む。"
+roles = ["管理者"]
+progress = done
+
+[screen #sup_inbox] "問い合わせチケット一覧"
+group = support
+path = "/support/tickets"
+kind = page
+summary = "未対応・対応中・SLA切迫の問い合わせチケットをキュー管理する。"
+roles = ["運用", "管理者"]
+progress = done
+
+[screen #sup_ticket_detail] "チケット詳細スレッド"
+group = support
+path = "/support/tickets/:id"
+kind = page
+summary = "顧客との往復履歴・関連注文・出荷情報を1画面で確認する。"
+roles = ["運用", "管理者"]
+progress = done
+preview.heading = "チケット #SUP-4092：配送遅延の確認"
+preview.body = "関連注文 #ORD-2026-1180 の配送遅延について、顧客から納品予定と補償の相談を受付中。"
+mock_actions = [
+  {
+    title = "返金連携を起票",
+    goto = sup_refund_trigger,
+    tone = primary,
+  },
+  {
+    title = "顧客へ返信",
+    goto = sup_reply_composer,
+    tone = secondary,
+  },
+]
+
+[screen #sup_ticket_create] "新規問い合わせ起票"
+group = support
+path = "/support/tickets/new"
+kind = page
+summary = "カテゴリ・優先度・関連注文番号を指定して問い合わせを作成する。"
+roles = ["購入者", "営業", "運用", "管理者"]
+progress = done
+
+[screen #sup_reply_composer] "顧客返信・添付作成ドロワー"
+group = support
+kind = drawer
+summary = "テンプレート差込とファイル添付で顧客へ返信を送信する。"
+roles = ["運用", "管理者"]
+progress = done
+
+[screen #sup_internal_note] "社内メモ・相談ドロワー"
+group = support
+kind = drawer
+summary = "顧客に非公開で倉庫・経理メンバーへメンション相談する。"
+roles = ["運用", "管理者"]
+progress = done
+
+[screen #sup_escalate_modal] "担当部門エスカレーション設定"
+group = support
+kind = modal
+summary = "物流・経理・開発チームへ担当グループと優先度を引き継ぐ。"
+roles = ["運用", "管理者"]
+progress = done
+
+[screen #sup_link_order_modal] "関連注文・出荷紐づけモーダル"
+group = support
+kind = modal
+summary = "問い合わせに注文IDや出荷追跡番号を関連付ける。"
+roles = ["運用", "管理者"]
+progress = done
+
+[screen #sup_refund_trigger] "サポート起点返金依頼モーダル"
+group = support
+kind = modal
+summary = "補償や返品に伴う返金起票を経理の請求領域へ連携する。"
+roles = ["運用", "管理者"]
+progress = in_progress
+
+[screen #sup_sla_alerts] "SLA期限超過アラート一覧"
+group = support
+path = "/support/sla"
+kind = page
+summary = "一次応答・解決SLAの残り時間が少ない案件を警告表示する。"
+roles = ["運用", "管理者"]
+progress = in_progress
+
+[screen #sup_macros] "定型返信テンプレート管理"
+group = support
+path = "/support/macros"
+kind = page
+summary = "よくある回答文とタグ付与をまとめたマクロを一覧管理する。"
+roles = ["運用", "管理者"]
+progress = done
+
+[screen #sup_macro_edit] "テンプレート編集"
+group = support
+path = "/support/macros/:id"
+kind = page
+summary = "差し込み変数付きの定型文と自動アクションを編集する。"
+roles = ["運用", "管理者"]
+progress = done
+
+[screen #sup_kb_list] "FAQ・ナレッジ記事一覧"
+group = support
+path = "/support/kb"
+kind = page
+summary = "公開ヘルプと社内対応マニュアルを検索一覧する。"
+roles = ["購入者", "営業", "運用", "管理者"]
+progress = done
+
+[screen #sup_kb_edit] "FAQ記事エディタ"
+group = support
+path = "/support/kb/:id/edit"
+kind = page
+summary = "MarkdownでFAQ記事を執筆・公開ステータス管理する。"
+roles = ["運用", "管理者"]
+progress = in_progress
+
+[screen #sup_incident_report] "障害・不具合報告フォーム"
+group = support
+path = "/support/incidents/new"
+kind = page
+summary = "再現手順・影響範囲・ログIDをまとめて開発へ起票する。"
+roles = ["運用", "管理者"]
+progress = done
+
+[screen #sup_csat_summary] "顧客満足度アンケート集計"
+group = support
+path = "/support/csat"
+kind = page
+summary = "クローズ後アンケートの評価分布と自由記述を確認する。"
+roles = ["運用", "管理者"]
+progress = in_progress
+
+[screen #sup_routing_rules] "自動振り分けルール設定"
+group = support
+path = "/support/routing"
+kind = page
+summary = "件名・顧客ランク・カテゴリに応じた自動アサイン規則を定義する。"
+roles = ["管理者"]
+progress = todo
+
+[screen #sup_close_dialog] "チケットクローズ確認"
+group = support
+kind = dialog
+summary = "解決区分・原因タグを選んでチケット完了を確定する。"
+roles = ["運用", "管理者"]
+progress = done
+
+[screen #sup_export_modal] "問い合わせ履歴CSV出力"
+group = support
+kind = modal
+summary = "期間・担当・カテゴリ指定で対応ログをCSV出力する。"
+roles = ["運用", "管理者"]
+progress = done
+
+[screen #ana_exec_summary] "経営KPIサマリ"
+group = analytics
+path = "/analytics/executive"
+kind = page
+summary = "GMV・粗利率・稼働取引先数・未収率をリアルタイム俯瞰する。"
+roles = ["管理者"]
+progress = done
+
+[screen #ana_revenue_trend] "売上・粗利推移分析"
+group = analytics
+path = "/analytics/revenue"
+kind = page
+summary = "日次/月次/四半期別の売上・粗利・前年比トレンドを比較する。"
+roles = ["管理者"]
+progress = done
+
+[screen #ana_product_rank] "商品・カテゴリ別売上ランキング"
+group = analytics
+path = "/analytics/products"
+kind = page
+summary = "売れ筋SKU・粗利貢献・返品率の高い商品をランキング分析する。"
+roles = ["運用", "管理者"]
+progress = done
+
+[screen #ana_customer_ltv] "取引先別LTV・リピート分析"
+group = analytics
+path = "/analytics/customers"
+kind = page
+summary = "コホート別の継続発注率と累積取引額を可視化する。"
+roles = ["運用", "管理者"]
+progress = in_progress
+
+[screen #ana_churn_risk] "離脱・発注減少リスク一覧"
+group = analytics
+path = "/analytics/churn-risk"
+kind = page
+summary = "直近発注頻度が急減した重要取引先をアラート抽出する。"
+roles = ["運用", "管理者"]
+progress = in_progress
+
+[screen #ana_funnel] "見積→発注コンバージョン分析"
+group = analytics
+path = "/analytics/funnel"
+kind = page
+summary = "カタログ閲覧→見積作成→承認→本発注の歩留まりを可視化する。"
+roles = ["運用", "管理者"]
+progress = done
+
+[screen #ana_inventory_turn] "在庫回転率・滞留在庫分析"
+group = analytics
+path = "/analytics/inventory-turnover"
+kind = page
+summary = "回転日数と長期滞留SKUの評価損リスクを把握する。"
+roles = ["運用", "管理者"]
+progress = in_progress
+
+[screen #ana_shipping_sla] "配送リードタイム・遅延分析"
+group = analytics
+path = "/analytics/shipping-sla"
+kind = page
+summary = "倉庫別・配送業者別の納期遵守率と遅延要因を分析する。"
+roles = ["運用", "管理者"]
+progress = done
+
+[screen #ana_support_kpi] "問い合わせ応答・解決率分析"
+group = analytics
+path = "/analytics/support-kpi"
+kind = page
+summary = "初回応答時間・平均解決時間・カテゴリ別件数推移を表示する。"
+roles = ["運用", "管理者"]
+progress = done
+
+[screen #ana_budget_vs_actual] "予算実績対比レポート"
+group = analytics
+path = "/analytics/budget"
+kind = page
+summary = "事業部・営業チーム別の予算達成率と着地見込みを比較する。"
+roles = ["管理者"]
+progress = todo
+
+[screen #ana_custom_list] "カスタムレポート一覧"
+group = analytics
+path = "/analytics/custom"
+kind = page
+summary = "保存済みの独自集計ビューとスケジュール配信設定を一覧する。"
+roles = ["運用", "管理者"]
+progress = in_progress
+
+[screen #ana_custom_builder] "カスタムレポートビルダー"
+group = analytics
+path = "/analytics/custom/new"
+kind = page
+summary = "軸・指標・フィルタをドラッグ選択して独自集計を作成する。"
+roles = ["運用", "管理者"]
+progress = todo
+
+[screen #ana_custom_preview] "カスタムレポート実行プレビュー"
+group = analytics
+path = "/analytics/custom/:id"
+kind = page
+summary = "作成した集計クエリの表・グラフ結果をプレビューする。"
+roles = ["運用", "管理者"]
+progress = todo
+
+[screen #ana_schedule_modal] "定期配信スケジュール設定"
+group = analytics
+kind = modal
+summary = "毎週月曜や月初にメール/Slackへレポート自動配信を設定する。"
+roles = ["運用", "管理者"]
+progress = in_progress
+
+[screen #ana_export_jobs] "エクスポートジョブ履歴"
+group = analytics
+path = "/analytics/exports"
+kind = page
+summary = "大容量CSV/Parquet出力の進捗確認と再ダウンロードを行う。"
+roles = ["運用", "管理者"]
+progress = done
+
+[screen #ana_data_freshness] "DWH同期・データ鮮度モニタ"
+group = analytics
+path = "/analytics/freshness"
+kind = page
+summary = "分析基盤バッチの最終同期時刻と遅延警告を確認する。"
+roles = ["管理者"]
+progress = done
+
+[screen #ana_drilldown_drawer] "明細レコードドリルダウン"
+group = analytics
+kind = drawer
+summary = "グラフの1点をクリックして構成元の注文・取引先明細を確認する。"
+roles = ["運用", "管理者"]
+progress = in_progress
+
+[screen #ana_share_dialog] "レポート共有リンク発行"
+group = analytics
+kind = dialog
+summary = "閲覧権限と有効期限を指定して社内共有URLを発行する。"
+roles = ["運用", "管理者"]
+progress = done
+
+[screen #adm_org_settings] "組織基本設定"
+group = admin
+path = "/admin/organization"
+kind = page
+summary = "会社情報・ロゴ・適格請求書登録番号・ドメインを管理する。"
+roles = ["管理者"]
+progress = done
+
+[screen #adm_members] "メンバー管理一覧"
+group = admin
+path = "/admin/members"
+kind = page
+summary = "社内ユーザーの所属・ロール・二要素認証有効化状態を一覧する。"
+roles = ["管理者"]
+progress = done
+
+[screen #adm_member_invite] "メンバー招待モーダル"
+group = admin
+kind = modal
+summary = "メールアドレスと初期ロールを指定して招待を送信する。"
+roles = ["管理者"]
+progress = done
+
+[screen #adm_member_role_dialog] "ロール変更確認ダイアログ"
+group = admin
+kind = dialog
+summary = "権限昇格・降格時の影響範囲を確認して確定する。"
+roles = ["管理者"]
+progress = done
+
+[screen #adm_roles_matrix] "カスタムロール・権限マトリクス"
+group = admin
+path = "/admin/roles"
+kind = page
+summary = "領域ごとの閲覧・作成・承認・エクスポート権限を細かく定義する。"
+roles = ["管理者"]
+progress = done
+
+[screen #adm_sso_config] "SSO / SAML IdP設定"
+group = admin
+path = "/admin/security/sso"
+kind = page
+summary = "Okta・Entra ID連携のメタデータXML・証明書・強制SSOを設定する。"
+roles = ["管理者"]
+progress = done
+
+[screen #adm_ip_allowlist] "IPアドレス許可リスト"
+group = admin
+path = "/admin/security/ip"
+kind = page
+summary = "社内VPNや拠点固定IPのCIDR許可範囲を管理する。"
+roles = ["管理者"]
+progress = done
+
+[screen #adm_api_keys] "APIキー管理一覧"
+group = admin
+path = "/admin/api-keys"
+kind = page
+summary = "外部連携・MCP用APIキーのスコープ・最終利用日時・失効を管理する。"
+roles = ["管理者"]
+progress = done
+
+[screen #adm_api_key_create] "APIキー新規発行モーダル"
+group = admin
+kind = modal
+summary = "名称・権限スコープ・有効期限を選んでシークレットを一度だけ表示する。"
+roles = ["管理者"]
+progress = done
+
+[screen #adm_webhooks] "Webhookエンドポイント一覧"
+group = admin
+path = "/admin/webhooks"
+kind = page
+summary = "注文確定・出荷完了イベントの通知先URLと署名鍵を管理する。"
+roles = ["管理者"]
+progress = in_progress
+
+[screen #adm_webhook_logs] "Webhook配信ログ・再送"
+group = admin
+path = "/admin/webhooks/:id/logs"
+kind = page
+summary = "HTTP応答・リトライ履歴の確認と手動再送を行う。"
+roles = ["管理者"]
+progress = in_progress
+
+[screen #adm_integrations] "外部サービス連携一覧"
+group = admin
+path = "/admin/integrations"
+kind = page
+summary = "Slack・基幹ERP・決済代行・会計ソフトとの接続状態を確認する。"
+roles = ["管理者"]
+progress = done
+
+[screen #adm_slack_connect] "Slackワークスペース連携"
+group = admin
+path = "/admin/integrations/slack"
+kind = page
+summary = "通知チャンネルマッピングと承認ボット連携を設定する。"
+roles = ["管理者"]
+progress = done
+
+[screen #adm_erp_sync] "基幹ERPマスタ連携設定"
+group = admin
+path = "/admin/integrations/erp"
+kind = page
+summary = "商品・在庫・仕訳の双方向同期スケジュールとマッピングを設定する。"
+roles = ["管理者"]
+progress = todo
+
+[screen #adm_audit_logs] "監査ログ一覧"
+group = admin
+path = "/admin/audit"
+kind = page
+summary = "ログイン・権限変更・データ出力・承認操作を改ざん防止記録から検索する。"
+roles = ["管理者"]
+progress = done
+
+[screen #adm_audit_detail] "監査ログ詳細ドロワー"
+group = admin
+kind = drawer
+summary = "変更前後JSON差分・IP・UserAgent・リクエストIDを表示する。"
+roles = ["管理者"]
+progress = done
+
+[screen #adm_billing_plan] "契約プラン・利用上限管理"
+group = admin
+path = "/admin/plan"
+kind = page
+summary = "現在の利用シート数・APIコール数・プラン比較を表示する。"
+roles = ["管理者"]
+progress = done
+
+[screen #adm_plan_upgrade] "プラン変更確認モーダル"
+group = admin
+kind = modal
+summary = "アップグレード後の月額見積と日割り精算を確認する。"
+roles = ["管理者"]
+progress = done
+
+[screen #adm_data_retention] "データ保持ポリシー設定"
+group = admin
+path = "/admin/retention"
+kind = page
+summary = "ログ保管年数・退会顧客データの匿名化ルールを設定する。"
+roles = ["管理者"]
+progress = todo
+
+[screen #adm_system_health] "システム稼働・ジョブ監視"
+group = admin
+path = "/admin/health"
+kind = page
+summary = "APIレイテンシ・非同期キュー・定期バッチ実行状態を監視する。"
+roles = ["管理者"]
+progress = done
+
+[transitions]
+auth_login -> auth_sso_select : "「SSOでログイン」を選択" { action = "SSOでログイン", hotspot = { x = 82, y = 22, title = "SSOでログイン" } }
+auth_login -> auth_mfa_totp : "メール/PW認証成功・MFA有効" { trigger = auto }
+auth_login -> auth_passkey_prompt : "「パスキーでログイン」押下" { action = "パスキー認証", hotspot = { x = 82, y = 36, title = "パスキー認証" } }
+auth_login -> auth_password_forgot : "パスワード忘れリンク押下" { action = "パスワード再設定", tone = secondary }
+auth_login -> auth_signup : "新規アカウント作成押下" { action = "新規登録", tone = secondary }
+auth_login -> auth_account_locked : "連続5回認証失敗" { trigger = system, tone = error }
+auth_sso_select -> auth_sso_callback : "IdP認証完了後にリダイレクト" { trigger = external }
+auth_sso_select -> auth_login : "メールログインへ戻る" { tone = secondary }
+auth_sso_callback -> auth_onboarding_org : "初回ログインかつ組織未設定" { trigger = auto }
+auth_sso_callback -> auth_error_403 : "組織へのアクセス権なし" { trigger = auto, tone = error }
+auth_mfa_totp -> auth_mfa_recovery : "認証端末が使えない場合" { action = "リカバリーコードを使う", tone = secondary }
+auth_mfa_totp -> auth_account_locked : "MFAコード連続失敗" { trigger = system, tone = error }
+auth_mfa_recovery -> auth_security_mfa : "復旧後にMFA再登録を案内" { trigger = auto }
+auth_passkey_prompt -> auth_login : "パスキー認証キャンセル・失敗" { trigger = system, tone = error }
+auth_password_forgot -> auth_password_reset : "メール内リセットリンクを開く" { trigger = external }
+auth_password_reset -> auth_login : "再設定完了後にログインへ" { trigger = auto }
+auth_account_locked -> auth_password_forgot : "本人確認によるロック解除" { action = "パスワード再設定で解除" }
+auth_invite_accept -> auth_signup : "未登録メールアドレスの場合" { trigger = auto }
+auth_invite_accept -> auth_login : "既存アカウントで未ログインの場合" { trigger = auto }
+auth_signup -> auth_email_verify : "仮登録送信"
+auth_email_verify -> auth_onboarding_org : "メール確認完了（新規組織）" { trigger = external }
+auth_onboarding_org -> auth_onboarding_team : "組織情報保存" { action = "次へ：メンバー招待" }
+auth_sessions -> auth_security_mfa : "セキュリティ設定タブ切替"
+auth_security_mfa -> auth_passkey_manage : "パスキー設定へ進む" { action = "パスキーを登録" }
+auth_error_403 -> auth_login : "別アカウントでログインし直す" { action = "アカウント切替", tone = secondary }
+auth_maintenance -> auth_login : "メンテナンス終了後に再読込" { trigger = browser, tone = secondary }
+home_dashboard -> home_global_search : "Cmd+K または検索欄クリック" { action = "横断検索を開く", hotspot = { x = 78, y = 16, title = "横断検索" } }
+home_dashboard -> home_notif_drawer : "ヘッダー通知ベル押下" { action = "通知を開く", hotspot = { x = 90, y = 16, title = "通知" } }
+home_dashboard -> home_approvals : "承認待ちウィジェット押下" { action = "承認待ちトレイ" }
+home_dashboard -> home_tasks : "マイタスクカード押下" { action = "タスク一覧" }
+home_dashboard -> home_favorites : "お気に入りタブ押下"
+home_dashboard -> home_activity : "最近の操作をもっと見る"
+home_dashboard -> home_announcements : "お知らせ一覧を開く"
+home_dashboard -> home_profile : "アカウントメニュー→個人設定"
+home_dashboard -> home_shortcuts_modal : "「?」キー押下" { trigger = browser, tone = secondary }
+home_dashboard -> home_workspace_switch : "左上ワークスペース名押下" { action = "組織を切替" }
+home_dashboard -> auth_login : "30分無操作によるセッション失効" { trigger = timer, tone = secondary }
+home_dashboard -> auth_maintenance : "緊急メンテナンス検知（HTTP 503）" { trigger = system, tone = error }
+home_notif_drawer -> home_notif_settings : "通知設定アイコン押下" { action = "通知設定" }
+home_notif_drawer -> home_approval_detail : "承認依頼通知をクリック"
+home_approvals -> home_approval_detail : "承認行をクリック" { action = "詳細を確認" }
+home_approval_detail -> home_approval_reject : "「差し戻す」押下" { action = "差し戻す", tone = error }
+home_approval_reject -> home_approvals : "差し戻し確定後に一覧へ戻る" { tone = secondary }
+home_announcements -> home_announcement_detail : "お知らせ見出しをクリック"
+home_profile -> home_display_prefs : "表示・テーマタブを選択"
+home_profile -> home_notif_settings : "通知設定タブを選択"
+home_workspace_switch -> home_dashboard : "切替先ワークスペースを選択"
+cat_list -> cat_filter_drawer : "詳細絞込ボタン押下" { action = "条件で絞り込む" }
+cat_list -> cat_detail : "商品カードをクリック" { action = "商品詳細を見る" }
+cat_list -> cat_variant_compare : "複数商品にチェックして比較押下" { action = "仕様を比較" }
+cat_list -> cat_create : "新規商品登録ボタン押下" { action = "商品を登録" }
+cat_list -> cat_categories : "カテゴリ管理タブ選択"
+cat_list -> cat_price_lists : "価格表管理タブ選択"
+cat_list -> cat_campaign_list : "キャンペーン管理タブ選択"
+cat_list -> cat_bundle_list : "セット商品タブ選択"
+cat_list -> cat_import_upload : "CSV一括取込ボタン押下" { action = "CSV取込" }
+cat_filter_drawer -> cat_list : "絞込条件を適用" { tone = secondary }
+cat_detail -> cat_stock_modal : "「拠点別在庫を確認」押下" { action = "在庫を確認" }
+cat_detail -> cat_quote_add_modal : "「カート・見積へ追加」押下" { action = "カートへ追加" }
+cat_detail -> cat_edit : "編集ボタン押下（運用ロール）" { action = "商品情報を編集" }
+cat_detail -> cat_media_manager : "画像・資料タブを開く"
+cat_detail -> cat_archive_dialog : "廃番・非公開メニュー押下" { tone = error }
+cat_variant_compare -> cat_detail : "比較表から商品名をクリック"
+cat_create -> cat_publish_review : "下書き保存後に公開申請" { action = "公開承認を申請" }
+cat_edit -> cat_publish_review : "価格改定を承認申請"
+cat_edit -> cat_media_manager : "画像・資料を追加"
+cat_categories -> cat_category_modal : "カテゴリ追加・編集押下"
+cat_price_lists -> cat_price_matrix : "価格表行をクリック"
+cat_campaign_list -> cat_campaign_edit : "キャンペーン作成・編集"
+cat_bundle_list -> cat_bundle_edit : "セット構成を編集"
+cat_import_upload -> cat_import_preview : "CSVファイル検証開始" { action = "検証へ進む" }
+cat_import_preview -> cat_import_result : "エラー確認後に取込実行" { action = "取込を確定" }
+cat_import_preview -> cat_import_upload : "エラー行が多いため再アップロード" { tone = error }
+cat_publish_review -> cat_detail : "申請完了後に商品詳細へ戻る" { tone = secondary }
+cat_archive_dialog -> cat_list : "非公開確定後に一覧へ戻る" { tone = secondary }
+ord_cart -> ord_quote_create : "「見積書として保存」押下" { action = "見積書を作成" }
+ord_cart -> ord_checkout_shipping : "「発注手続きへ進む」押下" { action = "配送先指定へ" }
+ord_quote_list -> ord_quote_create : "新規見積作成押下" { action = "見積作成" }
+ord_quote_list -> ord_quote_detail : "見積行をクリック"
+ord_quote_create -> ord_quote_detail : "見積を発行保存" { action = "見積を確定" }
+ord_quote_detail -> ord_quote_convert : "「この見積で発注する」押下" { action = "本発注へ変換" }
+ord_quote_convert -> ord_cart : "在庫確認OKでカートへ展開"
+ord_checkout_shipping -> ord_checkout_split : "「分割配送を設定」ON" { action = "分割配送を指定" }
+ord_checkout_shipping -> ord_checkout_approval : "社内承認が必要な金額帯" { action = "承認ルートへ" }
+ord_checkout_shipping -> ord_checkout_confirm : "承認不要かつ単一配送" { action = "最終確認へ" }
+ord_checkout_split -> ord_checkout_approval : "分納設定完了・承認要"
+ord_checkout_split -> ord_checkout_confirm : "分納設定完了・承認不要"
+ord_checkout_approval -> ord_checkout_confirm : "承認ルート確定" { action = "最終確認へ" }
+ord_checkout_confirm -> ord_checkout_complete : "決済不要（承認待ち起票）または決済完了復帰"
+ord_checkout_confirm -> ord_cart : "明細を修正するため戻る" { tone = secondary }
+ord_checkout_complete -> ord_detail : "注文番号リンクを押下" { action = "注文詳細を確認" }
+ord_checkout_complete -> ord_po_document : "「注文請書を表示」押下" { action = "注文請書PDF" }
+ord_list -> ord_detail : "注文行をクリック"
+ord_list -> ord_quote_list : "見積書タブへ切替"
+ord_list -> ord_recurring_list : "定期発注タブへ切替"
+ord_list -> ord_bulk_upload : "CSV一括発注ボタン押下" { action = "一括発注" }
+ord_list -> ord_backorder_list : "分納・入荷待ちタブ選択"
+ord_list -> ord_export_modal : "CSV出力ボタン押下"
+ord_detail -> ord_timeline_drawer : "「ステータス履歴」押下" { action = "履歴を開く" }
+ord_detail -> ord_modify_request : "「数量・納期変更」押下" { action = "変更を申請" }
+ord_detail -> ord_cancel_dialog : "「注文をキャンセル」押下" { action = "キャンセル", tone = error }
+ord_detail -> ord_reorder_modal : "「同じ内容で再発注」押下" { action = "再発注" }
+ord_detail -> ord_po_document : "「注文請書を見る」押下"
+ord_reorder_modal -> ord_cart : "再発注明細をカートに追加"
+ord_recurring_list -> ord_recurring_edit : "契約行をクリック"
+ord_recurring_edit -> ord_recurring_pause : "一時停止ボタン押下" { tone = secondary }
+ord_bulk_upload -> ord_bulk_errors : "バリデーションエラー行あり" { tone = error }
+ord_bulk_upload -> ord_checkout_confirm : "全行検証通過で最終確認へ"
+ord_bulk_errors -> ord_checkout_confirm : "エラー修正完了して確認へ"
+ord_backorder_list -> ord_detail : "元注文リンクを開く"
+bil_payment_method -> bil_card_entry : "「クレジットカード」を選択" { action = "カードで支払う" }
+bil_payment_method -> bil_invoice_credit_check : "「掛け払い（請求書）」を選択" { action = "掛け払いで決済" }
+bil_payment_method -> bil_bank_transfer_guide : "「銀行振込」を選択" { action = "振込口座を発行" }
+bil_card_entry -> bil_3ds_challenge : "3DS認証が必要なカード"
+bil_card_entry -> bil_payment_failed : "カード与信エラー" { tone = error }
+bil_3ds_challenge -> bil_payment_failed : "3DS認証失敗・タイムアウト" { tone = error }
+bil_invoice_credit_check -> bil_payment_failed : "与信残高不足・取引停止中" { tone = error }
+bil_payment_failed -> bil_payment_method : "別の決済手段でやり直す" { action = "決済手段を選び直す", tone = secondary }
+bil_payment_failed -> bil_credit_increase : "与信不足時に増額申請へ" { action = "与信増額を申請" }
+bil_invoice_list -> bil_invoice_detail : "請求書行をクリック"
+bil_invoice_list -> bil_reconcile_list : "入金消込タブ選択"
+bil_invoice_list -> bil_overdue_list : "未収・延滞タブ選択"
+bil_invoice_list -> bil_credit_limit : "与信枠照会タブ選択"
+bil_invoice_list -> bil_refund_list : "返金一覧タブ選択"
+bil_invoice_list -> bil_tax_summary : "インボイス集計タブ選択"
+bil_invoice_list -> bil_accounting_export : "会計仕訳出力ボタン押下"
+bil_invoice_detail -> bil_invoice_pdf : "「PDFプレビュー」押下" { action = "PDF表示" }
+bil_invoice_detail -> bil_invoice_resend : "「請求書を再送」押下" { tone = secondary }
+bil_invoice_detail -> bil_receipt_issue : "入金済み請求で「領収書発行」押下" { action = "領収書を発行" }
+bil_reconcile_list -> bil_reconcile_match : "未消込入金行を選択"
+bil_reconcile_match -> bil_invoice_detail : "消込完了後に請求書を確認"
+bil_overdue_list -> bil_dunning_send : "督促送信ボタン押下" { action = "督促を送信", tone = error }
+bil_overdue_list -> bil_invoice_detail : "該当請求書を開く"
+bil_credit_limit -> bil_credit_increase : "「増額申請」押下" { action = "与信増額申請" }
+bil_refund_list -> bil_refund_create : "新規返金起票ボタン押下" { action = "返金を起票" }
+bil_refund_create -> bil_refund_approve : "返金内容確認後に承認確認へ" { action = "返金承認へ" }
+bil_refund_approve -> bil_refund_list : "返金実行完了後に一覧へ戻る" { tone = secondary }
+shp_queue -> shp_detail : "出荷指示行をクリック"
+shp_queue -> shp_delay_alert : "遅延アラートバッジ押下" { tone = error }
+shp_queue -> shp_inventory_list : "倉庫在庫タブへ切替"
+shp_queue -> shp_return_list : "返品受付タブへ切替"
+shp_queue -> shp_carriers : "配送業者マスタを開く"
+shp_queue -> shp_warehouses : "倉庫拠点マスタを開く"
+shp_detail -> shp_picking_list : "ピッキング開始押下" { action = "ピッキングリスト" }
+shp_picking_list -> shp_packing_scan : "ピッキング完了して梱包検品へ" { action = "梱包検品へ" }
+shp_packing_scan -> shp_label_print : "全点スキャン一致" { action = "送り状を発行" }
+shp_packing_scan -> shp_shortage_alert : "実在庫不足を検知" { tone = error }
+shp_label_print -> shp_dispatch_confirm : "ラベル印刷完了" { action = "出荷を確定" }
+shp_dispatch_confirm -> shp_tracking : "出荷確定後に追跡画面へ" { action = "配送追跡を見る" }
+shp_delay_alert -> shp_tracking : "遅延荷物の追跡詳細を確認"
+shp_inventory_list -> shp_inventory_detail : "SKU行をクリック"
+shp_inventory_list -> shp_stocktake_list : "棚卸タブへ切替"
+shp_inventory_list -> shp_inbound_list : "入庫予定タブへ切替"
+shp_inventory_list -> shp_shortage_alert : "欠品アラートフィルタ押下" { tone = error }
+shp_inventory_detail -> shp_stock_adjust : "「在庫数を調整」押下" { action = "手動調整" }
+shp_stocktake_list -> shp_stocktake_entry : "棚卸セッションを開始"
+shp_inbound_list -> shp_inbound_receive : "入庫検収を開始"
+shp_shortage_alert -> shp_inbound_list : "補充入庫予定を確認"
+shp_return_list -> shp_return_inspect : "返品検品を開始"
+shp_return_inspect -> shp_inventory_detail : "良品判定で再入庫反映"
+cus_list -> cus_detail : "取引先行をクリック"
+cus_list -> cus_create_step1 : "新規取引先登録ボタン押下" { action = "取引先を登録" }
+cus_list -> cus_tags : "セグメント管理を開く"
+cus_list -> cus_merge_modal : "2社選択して名寄せ統合押下"
+cus_list -> cus_import : "CSV一括取込押下"
+cus_create_step1 -> cus_create_step2 : "基本情報入力完了" { action = "次へ：請求・与信" }
+cus_create_step2 -> cus_create_confirm : "請求条件入力完了" { action = "確認画面へ" }
+cus_create_confirm -> cus_detail : "登録完了後に取引先詳細へ"
+cus_detail -> cus_edit : "「基本情報を編集」押下"
+cus_detail -> cus_branches : "配送先拠点タブ選択"
+cus_detail -> cus_contacts : "担当者タブ選択"
+cus_detail -> cus_contracts : "契約・掛率タブ選択"
+cus_detail -> cus_credit_history : "与信履歴タブ選択"
+cus_detail -> cus_notes_drawer : "対応メモボタン押下" { action = "対応メモを開く" }
+cus_detail -> cus_approval_rules : "承認フロー設定タブ選択"
+cus_detail -> cus_kyc_docs : "KYC・反社確認タブ選択"
+cus_detail -> cus_suspend_dialog : "「取引を停止」押下" { tone = error }
+cus_branches -> cus_branch_modal : "拠点追加・編集押下"
+cus_contacts -> cus_contact_invite : "バイヤー招待ボタン押下" { action = "担当者を招待" }
+cus_contracts -> cus_contract_edit : "契約単価編集を押下"
+sup_inbox -> sup_ticket_detail : "チケット行をクリック"
+sup_inbox -> sup_ticket_create : "新規起票ボタン押下" { action = "問い合わせ起票" }
+sup_inbox -> sup_sla_alerts : "SLAアラートタブ選択" { tone = error }
+sup_inbox -> sup_macros : "テンプレート管理を開く"
+sup_inbox -> sup_kb_list : "FAQ管理を開く"
+sup_inbox -> sup_csat_summary : "満足度集計タブ選択"
+sup_inbox -> sup_routing_rules : "自動振り分け設定を開く"
+sup_inbox -> sup_export_modal : "CSV出力押下"
+sup_ticket_create -> sup_ticket_detail : "起票完了"
+sup_ticket_detail -> sup_reply_composer : "「顧客へ返信」押下" { action = "返信を作成" }
+sup_ticket_detail -> sup_internal_note : "「社内メモ」押下" { action = "社内相談" }
+sup_ticket_detail -> sup_escalate_modal : "「エスカレーション」押下" { action = "部門移管" }
+sup_ticket_detail -> sup_link_order_modal : "「注文を紐づけ」押下"
+sup_ticket_detail -> sup_refund_trigger : "「返金を依頼」押下" { action = "返金連携" }
+sup_ticket_detail -> sup_incident_report : "システム不具合として開発起票" { tone = error }
+sup_ticket_detail -> sup_close_dialog : "「クローズ」押下" { action = "解決済みにする" }
+sup_sla_alerts -> sup_ticket_detail : "警告チケットを開く"
+sup_macros -> sup_macro_edit : "テンプレート編集押下"
+sup_kb_list -> sup_kb_edit : "記事編集押下"
+ana_exec_summary -> ana_revenue_trend : "売上KPIカードをクリック"
+ana_exec_summary -> ana_product_rank : "商品ランキングを見る"
+ana_exec_summary -> ana_customer_ltv : "顧客LTV分析を見る"
+ana_exec_summary -> ana_churn_risk : "離脱リスク警告をクリック" { tone = error }
+ana_exec_summary -> ana_funnel : "コンバージョン分析を見る"
+ana_exec_summary -> ana_inventory_turn : "在庫回転率を見る"
+ana_exec_summary -> ana_shipping_sla : "配送SLAレポートを見る"
+ana_exec_summary -> ana_support_kpi : "サポートKPIを見る"
+ana_exec_summary -> ana_budget_vs_actual : "予実比較を開く"
+ana_exec_summary -> ana_custom_list : "カスタムレポート一覧へ"
+ana_exec_summary -> ana_export_jobs : "エクスポート履歴を開く"
+ana_exec_summary -> ana_data_freshness : "データ同期ステータス確認"
+ana_revenue_trend -> ana_drilldown_drawer : "月次バーをクリックして明細確認"
+ana_revenue_trend -> ana_share_dialog : "共有リンクを発行"
+ana_custom_list -> ana_custom_builder : "新規レポート作成押下" { action = "レポート作成" }
+ana_custom_list -> ana_custom_preview : "保存済みレポートを開く"
+ana_custom_builder -> ana_custom_preview : "クエリ実行プレビュー"
+ana_custom_preview -> ana_schedule_modal : "定期配信を設定" { action = "定期配信" }
+ana_custom_preview -> ana_share_dialog : "共有リンク発行"
+adm_org_settings -> adm_members : "メンバー管理タブ選択"
+adm_org_settings -> adm_roles_matrix : "ロール権限設定タブ選択"
+adm_org_settings -> adm_sso_config : "SSOセキュリティ設定タブ選択"
+adm_org_settings -> adm_ip_allowlist : "IP制限設定タブ選択"
+adm_org_settings -> adm_api_keys : "APIキー管理タブ選択"
+adm_org_settings -> adm_webhooks : "Webhook設定タブ選択"
+adm_org_settings -> adm_integrations : "外部連携タブ選択"
+adm_org_settings -> adm_audit_logs : "監査ログタブ選択"
+adm_org_settings -> adm_billing_plan : "契約プランタブ選択"
+adm_org_settings -> adm_data_retention : "データ保持ポリシー選択"
+adm_org_settings -> adm_system_health : "システム稼働監視を開く"
+adm_members -> adm_member_invite : "「メンバーを招待」押下" { action = "メンバー招待" }
+adm_members -> adm_member_role_dialog : "行のロール変更を選択"
+adm_api_keys -> adm_api_key_create : "「APIキーを発行」押下" { action = "キー発行" }
+adm_webhooks -> adm_webhook_logs : "配信ログを確認"
+adm_integrations -> adm_slack_connect : "Slack連携を設定"
+adm_integrations -> adm_erp_sync : "基幹ERP同期を設定"
+adm_audit_logs -> adm_audit_detail : "監査イベント行をクリック"
+adm_billing_plan -> adm_plan_upgrade : "「プラン変更」押下" { action = "アップグレード" }
+auth_login -> home_dashboard : "認証完了（MFA不要）" { action = "サインイン" }
+auth_sso_callback -> home_dashboard : "SSO認証成功"
+auth_mfa_totp -> home_dashboard : "MFA検証成功" { action = "認証して進む" }
+auth_passkey_prompt -> home_dashboard : "パスキー認証成功"
+auth_invite_accept -> home_dashboard : "ログイン済みで参加確定" { action = "参加する" }
+auth_onboarding_team -> home_dashboard : "初期セットアップ完了" { action = "ダッシュボードへ" }
+auth_error_404 -> home_dashboard : "ホームへ戻る" { action = "ホームへ戻る", tone = secondary }
+home_dashboard -> cat_list : "左メニュー「商品カタログ」" { action = "商品を探す" }
+home_dashboard -> ord_list : "左メニュー「発注・注文」" { action = "注文一覧" }
+home_dashboard -> bil_invoice_list : "左メニュー「請求・決済」" { action = "請求書一覧" }
+home_dashboard -> shp_queue : "左メニュー「出荷・物流」" { action = "出荷管理" }
+home_dashboard -> cus_list : "左メニュー「取引先」" { action = "取引先一覧" }
+home_dashboard -> sup_inbox : "左メニュー「サポート」" { action = "問い合わせ" }
+home_dashboard -> ana_exec_summary : "左メニュー「分析レポート」" { action = "分析を見る" }
+home_dashboard -> adm_org_settings : "左メニュー「システム管理」" { action = "管理設定" }
+home_global_search -> cat_detail : "検索候補の商品を選択"
+home_global_search -> ord_detail : "検索候補の注文を選択"
+home_global_search -> cus_detail : "検索候補の取引先を選択"
+home_global_search -> bil_invoice_detail : "検索候補の請求書を選択"
+home_profile -> auth_sessions : "セキュリティ・セッション管理へ"
+home_approval_detail -> ord_detail : "発注承認の元注文を確認"
+home_approval_detail -> bil_refund_approve : "返金承認へ進む"
+cat_quote_add_modal -> ord_cart : "「カートを見る」を押下" { action = "カート確認へ" }
+cat_quote_add_modal -> ord_quote_create : "「そのまま見積書作成」を押下" { action = "見積書作成へ" }
+cat_stock_modal -> shp_inventory_detail : "倉庫在庫詳細へドリルダウン（運用ロール）"
+ord_checkout_confirm -> bil_payment_method : "「決済へ進む」押下" { action = "決済手段を選ぶ" }
+ord_detail -> shp_tracking : "追跡番号リンクを押下" { action = "配送状況を確認" }
+ord_detail -> bil_invoice_detail : "紐づく請求書リンクを押下" { action = "請求書を見る" }
+ord_detail -> sup_ticket_create : "「この注文について問い合わせ」押下" { action = "問い合わせる" }
+ord_cancel_dialog -> bil_refund_create : "決済済み注文のキャンセル確定で返金起票へ"
+ord_checkout_shipping -> cus_branch_modal : "新規配送先を取引先へ追加"
+bil_card_entry -> ord_checkout_complete : "オーソリ即時成功" { action = "決済を確定" }
+bil_3ds_challenge -> ord_checkout_complete : "3DS認証＆決済完了"
+bil_invoice_credit_check -> ord_checkout_complete : "与信枠OKで注文確定" { action = "掛け払いで確定" }
+bil_bank_transfer_guide -> ord_checkout_complete : "口座発行完了して受付画面へ"
+bil_invoice_detail -> ord_detail : "請求明細の注文番号をクリック"
+bil_credit_limit -> cus_credit_history : "取引先の与信推移詳細を開く"
+bil_overdue_list -> cus_detail : "延滞取引先のプロファイルを開く"
+shp_detail -> ord_detail : "元注文詳細を確認"
+shp_tracking -> sup_ticket_create : "「配送トラブルを問い合わせ」押下" { action = "遅延を相談する", tone = error }
+shp_delay_alert -> sup_ticket_detail : "関連する顧客問い合わせチケットを開く"
+shp_return_inspect -> bil_refund_create : "返品検品OKで返金起票へ連携" { action = "返金手続きへ" }
+shp_inventory_detail -> cat_detail : "商品カタログ詳細を開く"
+cus_detail -> ord_list : "この取引先の注文履歴を見る"
+cus_detail -> bil_invoice_list : "この取引先の請求一覧を見る"
+cus_detail -> sup_inbox : "この取引先の問い合わせ一覧を見る"
+cus_contract_edit -> cat_price_matrix : "基準価格表を参照する"
+cus_contact_invite -> auth_invite_accept : "招待メール送信後のバイヤー受諾入口" { tone = secondary }
+sup_ticket_detail -> ord_detail : "紐づいた注文詳細を確認"
+sup_ticket_detail -> shp_tracking : "紐づいた配送追跡を確認"
+sup_ticket_detail -> cus_detail : "問い合わせ元取引先を確認"
+sup_refund_trigger -> bil_refund_create : "返金金額と理由を引き継いで経理へ起票" { action = "返金起票画面へ" }
+ana_churn_risk -> cus_detail : "リスク取引先の詳細を開いてフォロー"
+ana_product_rank -> cat_detail : "注目SKUの詳細を確認"
+ana_shipping_sla -> shp_delay_alert : "遅延原因の個別案件を確認"
+ana_support_kpi -> sup_sla_alerts : "SLA違反チケットを確認"
+ana_drilldown_drawer -> ord_detail : "明細から該当注文へジャンプ"
+adm_sso_config -> auth_sso_select : "SSOログインテストを実行" { tone = secondary }
+adm_member_invite -> auth_invite_accept : "招待メールの参加フローへ" { tone = secondary }
+adm_system_health -> ana_data_freshness : "DWHバッチ遅延の詳細を確認"
+adm_roles_matrix -> auth_error_403 : "権限不足時の表示画面仕様を確認" { tone = secondary }
+bil_accounting_export -> &API-001 : "外部会計システム連携仕様を確認" { action = "API仕様を見る", tone = secondary, to_title = "会計連携API仕様 (API-001)" }
+adm_erp_sync -> &JOB-001 : "マスタ同期バッチ設計仕様を参照" { action = "バッチ仕様を見る", tone = secondary, to_title = "基幹ERP夜間同期バッチ (JOB-001)" }
+
+[journeys]
+journey #purchase_flow "新規発注〜決済〜配送追跡" : home_dashboard -> cat_list -> cat_detail -> cat_quote_add_modal -> ord_cart -> ord_checkout_shipping -> ord_checkout_approval -> ord_checkout_confirm -> bil_payment_method -> bil_invoice_credit_check -> ord_checkout_complete -> ord_detail -> shp_tracking { description = "商品探索からカート・承認・掛け払い決済・出荷追跡までの主要業務導線" }
+journey #delay_to_refund "配送遅延相談〜返金承認" : shp_tracking -> sup_ticket_create -> sup_ticket_detail -> sup_refund_trigger -> bil_refund_create -> bil_refund_approve -> bil_refund_list { description = "配送追跡からサポート起票・経理返金承認までの領域横断フロー" }
+journey #sso_admin_setup "SSOログイン〜権限・監査確認" : auth_login -> auth_sso_select -> auth_sso_callback -> home_dashboard -> adm_org_settings -> adm_roles_matrix { description = "SSOサインインから管理者設定・監査ログ確認までの管理導線" }

@@ -1,0 +1,34 @@
+[spec JOB-001] "未承認申請のリマインド登録"
+version = 1
+description = "架空の経費精算システムの記入例。実行時刻、抽出条件、途中失敗からの再開を確認する。"
+
+[[job_flow #execution]] "実行条件"
+
+[job #execution] "実行条件"
+schedule = "月〜金の 09:00（祝日も対象）"
+timezone = "Asia/Tokyo"
+sla = "09:15 JST までに完了"
+target = "申請中、かつ提出・再提出から実行基準時刻まで48時間以上"
+inputs = "基準となる業務日。再実行も同じ日の 09:00 を基準にする"
+outputs = "通知キューに登録。送信は別処理が担当"
+dependencies = ["申請 DB が利用可能であること", "登録後の配送は通知ワーカーが担当すること"]
+run_key = "run_id"
+idempotency = "同じ業務日を指定して先頭から再実行できる。各申請は登録時に現在も申請中であることを確認し、既存の（申請 ID、業務日）はスキップする。"
+monitoring = ["抽出・登録・スキップ件数を、既存通知と承認済み除外に分けて記録する", "途中失敗時は業務日と失敗理由を記録し、運用担当者に通知する"]
+error_ref = &ERR-001#REMINDER_WRITE_FAILED
+runbook_ref = &OPS-001#replay
+
+[[callout #retry]] "途中で失敗したときの再実行方針"
+tone = info
+body = "途中失敗からの再開は同じ業務日を指定して先頭から実行する。複合主キーによる一意制約は[データ定義](spec://DB-001#model)、手順は[復旧手順](spec://OPS-001#replay)を参照する。"
+
+[[links #related]] "関連する仕様"
+
+[link] "通知キューの一意制約" { href = &DB-001#model }
+[link] "運用時の復旧手順" { href = &ERR-001#REMINDER_WRITE_FAILED }
+[link] "キュー登録後の配送契約" { href = &EVT-001#delivery }
+[link] "再実行の運用手順" { href = &OPS-001#replay }
+
+[[links #catalog]] "仕様書カタログ"
+
+[link] "12種類の仕様書一覧" { href = &CATALOG }

@@ -1,0 +1,14 @@
+[spec GUIDE-001] "レビュー運用ガイド"
+version = 1
+description = "プロジェクトで仕様を共有し、下書きから承認まで進めるためのガイドです。"
+
+[[markdown #workflow]] "レビューの目的"
+body = """markdown
+チームで仕様の認識をそろえ、実装に進む前に未決事項を確認します。
+レビューでは対象のセクションを指定し、担当者が確認できる形で指摘を残します。
+
+"""
+
+[[links #references]] "レビュー手順"
+
+[link] "担当者と操作" { href = &REV-001#permissions, description = "レビューに参加するロールと承認権限を確認できます。" }

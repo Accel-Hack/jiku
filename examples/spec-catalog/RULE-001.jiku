@@ -1,0 +1,68 @@
+[spec RULE-001] "経費承認の業務ルール・権限"
+version = 1
+description = "架空の経費精算システムの記入例。本人承認の禁止と、状態・権限・版番号の判定順を揃える。"
+
+[[decision_table #approval]] "誰が承認できるか"
+| "操作者" | "申請状態" | "表示した版" => |
+| --- | --- | --- => --- |
+| "申請者本人または割当外" | "任意" | "任意" => "403。更新しない" |
+| "割当担当者かつ申請者と別人" | "申請中以外" | "任意" => "409。更新しない" |
+| "割当担当者かつ申請者と別人" | "申請中" | "古い" => "409。更新しない" |
+| "割当担当者かつ申請者と別人" | "申請中" | "一致" => "承認を確定し、版を1増やす" |
+
+[[permission_matrix #rbac]] "ロール別の操作権限"
+
+[role #applicant] "申請者" { description = "経費申請を作成・再提出する利用者" }
+[role #approver] "割当担当者" { description = "割り当てられた他者の申請を確認・承認する担当者" }
+[role #operator] "運用担当者" { description = "通知バッチ・配送障害の復旧を担当" }
+
+[action] "下書きを作成・提出する"
+resource = "経費申請"
+perm applicant = allow
+perm approver = deny
+perm operator = deny
+
+[action] "申請を承認・差し戻しする"
+resource = "経費申請"
+perm applicant = deny
+perm approver = conditional
+perm operator = deny
+condition = "申請者本人以外かつ「申請中」で表示中の版が最新であること"
+ref = &RULE-001#approval
+
+[action] "リマインド登録・配送を再実行する"
+resource = "通知キュー"
+perm applicant = deny
+perm approver = deny
+perm operator = allow
+ref = &OPS-001#replay
+
+[[decision_record #adr-lock]] "版番号による楽観ロックで同時承認を防ぐ"
+status = accepted
+date = "2026-04-01"
+context = "担当者が申請詳細を表示している間に内容や状態が変わった場合、古い確認内容のまま承認が確定すると誤承認になる。"
+decision = "申請ごとに整数 version を管理し、承認 API に expected_version を必須指定させて条件付き更新を行う。"
+consequences = [
+  "承認 API は expected_version 不一致時に 409 を返す",
+  "画面側は再読込後に最新内容を確認してから再承認する動線を持つ",
+]
+
+[alternative] "画面表示中に行ロックを保持する"
+pros = "閲覧中の変更そのものを遮断できる"
+cons = "HTTP 接続をまたいだロック管理とタイムアウト処理が複雑化する"
+reason = "Web 画面の確認操作には適さないため見送り"
+
+[[markdown #scope]] "判定するタイミング"
+body = """markdown
+画面を開いたときに操作可否を示す。保存時には現在の割当・状態・版を改めて照合する。表示後の割当変更も有効になる。
+"""
+
+[[links #related]] "関連する仕様"
+
+[link] "呼び出し側の表示条件" { href = &UI-001#actions }
+[link] "保存に使う API" { href = &API-001#request }
+[link] "権限と競合の確認ケース" { href = &TEST-001#permission }
+
+[[links #catalog]] "仕様書カタログ"
+
+[link] "12種類の仕様書一覧" { href = &CATALOG }

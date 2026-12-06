@@ -1,0 +1,59 @@
+[spec TEST-001] "承認・通知のテスト仕様"
+version = 1
+description = "架空の経費精算システムの記入例。実行前の確認項目。条件と期待結果を対応する仕様へ結び付ける。"
+
+[[acceptance_criteria #permission]] "権限と承認成功"
+
+[scenario] "割当担当者が承認できる"
+given = "申請者と別人の担当者、申請中、版3"
+when = "版3で承認する"
+then = "HTTP 200。承認者・日時を保存し、版4になる"
+ref = &RULE-001#approval
+
+[scenario] "自分の申請を承認できない"
+given = "申請者本人がログインしている"
+when = "承認 API を呼ぶ"
+then = "HTTP 403。承認情報・版は変わらない"
+ref = &ERR-001#EXP_FORBIDDEN
+
+[[acceptance_criteria #conflict]] "更新競合と再確認"
+
+[scenario] "古い版での承認"
+given = "担当者が版3を表示した後、DBは版4になった"
+when = "版3で承認する"
+then = "HTTP 409。再読込の案内を表示し、DBの版は4のまま"
+ref = &ERR-001#EXP_CONFLICT
+
+[[acceptance_criteria #reminder]] "境界・再実行・配送"
+
+[scenario] "48時間ちょうど"
+given = "09:00基準で提出から48時間。申請中"
+when = "登録を実行する"
+then = "対象になる。48時間未満の比較用申請は対象外"
+
+[scenario] "途中失敗からの再実行"
+given = "同じ日の一部の通知が登録済み"
+when = "同じ業務日で再実行する"
+then = "同じ申請・業務日のキューは1件"
+
+[scenario] "配送の重複"
+given = "同じ event_id が2回到着する"
+when = "両方を消費する"
+then = "通知先に届く通知は1件"
+
+[[checklist #quality]] "非機能テストの実施記録"
+
+[item #api-latency] "API 応答時間（95パーセンタイル 500ms 以下）" { category = "性能", required = true, evidence = "負荷条件、p95、計測日時", ref = &NFR-001#targets }
+[item #reminder-throughput] "1万件の通知登録が 09:15 JST までに完了する" { category = "信頼性", required = true, evidence = "開始・終了時刻、処理件数", ref = &JOB-001#execution }
+[item #audit-trace] "成功した承認の全件で申請ID・操作者・日時・版を追跡できる" { category = "監査", required = true, evidence = "申請IDごとの操作・時刻・版", ref = &NFR-001#targets }
+
+[[links #related]] "関連する仕様"
+
+[link] "権限の判定表" { href = &RULE-001#approval }
+[link] "競合のエラー定義" { href = &ERR-001#EXP_CONFLICT }
+[link] "再実行の前提" { href = &JOB-001#retry }
+[link] "性能・監査の合格基準" { href = &NFR-001#targets }
+
+[[links #catalog]] "仕様書カタログ"
+
+[link] "12種類の仕様書一覧" { href = &CATALOG }

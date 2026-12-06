@@ -1,0 +1,62 @@
+[spec EVT-001] "未承認リマインドの配送イベント"
+version = 1
+description = "架空の経費精算システムの記入例。生成元・配送先、再送、到着順を定める。"
+
+[[event_contract #delivery]] "メッセージ契約"
+event_name = "expense.reminder.requested.v1"
+producer = "通知キュー"
+consumer = "通知ワーカー"
+delivery_guarantee = at_least_once
+ordering = unordered
+idempotency_key = "event_id"
+deduplication = "同じ event_id を同じ配送として扱う。通知先に渡す冪等キーも同じ値。"
+out_of_order = "配送前に申請状態を再確認。すでに承認済みなら送信をスキップ。"
+retry_policy = "タイムアウト時は同じ event_id で 1 分後・5 分後に再送し、3 回目も失敗したら運用に通知する。"
+recovery_ref = &OPS-001#dispatch
+payload.schema = {
+  type = "object",
+  required = ["type", "event_id", "expense_id", "reminder_date"],
+  properties = {
+    type = {
+      type = "string",
+      const = "expense.reminder.requested.v1",
+    },
+    event_id = {
+      type = "string",
+      format = "uuid",
+    },
+    expense_id = {
+      type = "string",
+      format = "uuid",
+    },
+    reminder_date = {
+      type = "string",
+      format = "date",
+    },
+  },
+}
+payload.example = {
+  type = "expense.reminder.requested.v1",
+  event_id = "f3b33097-7758-48ab-ad2b-1d2bab360fd8",
+  expense_id = "a0d43052-324c-4e93-b21a-71add2d932c8",
+  reminder_date = "2026-04-08",
+}
+
+[[state_transitions #retries]] "配送の完了と再送"
+mode = single
+initial = pending
+terminal = [sent, skipped, failed]
+pending -> sent : "送信成功"
+pending -> skipped : "承認済みのため送信をスキップ"
+pending -> pending : "タイムアウト。同じ event_id で1分、5分後に再送"
+pending -> failed : "3回目も失敗。運用に通知" { ref = &OPS-001#dispatch }
+
+[[links #related]] "関連する仕様"
+
+[link] "通知登録バッチ" { href = &JOB-001#execution }
+[link] "重複防止キーの定義" { href = &DB-001#model }
+[link] "配送の復旧条件" { href = &OPS-001#dispatch }
+
+[[links #catalog]] "仕様書カタログ"
+
+[link] "12種類の仕様書一覧" { href = &CATALOG }

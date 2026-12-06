@@ -1,0 +1,57 @@
+[spec NFR-001] "承認と通知の非機能要件"
+version = 1
+description = "架空の経費精算システムの記入例。架空の目標値に対して測定条件と合格基準を定義する。"
+
+[[slo_targets #targets]] "目標と測定方法"
+
+[target] "承認 API の応答"
+category = performance
+objective = "95パーセンタイル 500ms 以下"
+measurement = "同時20利用者、10分間、認証済みの正常な承認を測定"
+monitoring = "API ゲートウェイのレイテンシ集計"
+
+[target] "未承認リマインドの通知登録"
+category = reliability
+objective = "09:15 JST までに完了"
+measurement = "対象1万件の業務日を本番相当の DB で実行"
+monitoring = "バッチ完了ログの記録時刻と件数"
+runbook_ref = &OPS-001#triage
+
+[target] "承認操作の監査追跡"
+category = audit
+objective = "成功した承認の全件で申請ID・操作者・日時・版を追跡できる"
+measurement = "異なる担当者による競合を含む100件の承認操作を実施して検証"
+monitoring = "監査イベントの欠損チェック"
+
+[[config_definitions #config]] "運用設定値と環境変数"
+
+[config "AUDIT_LOG_RETENTION_DAYS"]
+kind = setting
+type = "integer"
+required = false
+default = "90"
+description = "運用ログの保持日数（サンプル上の設計値）"
+impact = "次回の定期削除バッチから反映"
+
+[config "REMINDER_WEBHOOK_SECRET"]
+kind = env
+type = "string"
+required = true
+secret = true
+restart_required = true
+description = "通知先連携の署名シークレット"
+impact = "更新時は通知ワーカーの再起動が必要"
+
+[[markdown #retention]] "監査と保存期間"
+body = """markdown
+運用ログの保持は90日とし、閲覧は運用担当者に限定する。ログには金額や申請理由を含めず、申請ID、run_id、件数、結果で照合する。この期間はサンプル上の設計値。
+"""
+
+[[links #related]] "関連する仕様"
+
+[link] "09:15 を過ぎたときの対応" { href = &OPS-001#triage }
+[link] "性能と監査の確認項目" { href = &TEST-001#quality }
+
+[[links #catalog]] "仕様書カタログ"
+
+[link] "12種類の仕様書一覧" { href = &CATALOG }

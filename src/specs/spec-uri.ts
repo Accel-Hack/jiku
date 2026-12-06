@@ -1,0 +1,95 @@
+import { noControlChars } from "../text";
+
+export const specKeyCharPattern = /[A-Za-z0-9_-]/;
+export const specKeyPatternSource = "[A-Za-z][A-Za-z0-9_-]*";
+export const specKeyPattern = new RegExp(`^${specKeyPatternSource}$`);
+
+export const specUriScheme = "spec://";
+export const codeUriScheme = "code://";
+export const specReferenceSource = `${specUriScheme}${specKeyPatternSource}(?:#${specKeyPatternSource}(?:\\.${specKeyPatternSource}){0,2})?`;
+export const specReference = new RegExp(`^${specReferenceSource}$`);
+
+export type SpecReference = { href: string; key: string; anchor?: string };
+
+export function formatSpecReference(key: string, anchor?: string): string {
+  return anchor ? `${specUriScheme}${key}#${anchor}` : `${specUriScheme}${key}`;
+}
+
+export function parseSpecReference(href: string): SpecReference | undefined {
+  if (!specReference.test(href)) return undefined;
+  const target = href.slice(specUriScheme.length);
+  const fragment = target.indexOf("#");
+  if (fragment === -1) return { href, key: target };
+  return {
+    href,
+    key: target.slice(0, fragment),
+    anchor: target.slice(fragment + 1),
+  };
+}
+
+const maxCodeReferenceLength = 500;
+const codeReference = new RegExp(
+  `^${codeUriScheme}([^\\s#\\\\]+)(?:#L([1-9]\\d*)(?:-L([1-9]\\d*))?)?$`,
+);
+
+export type CodeReference = {
+  href: string;
+  path: string;
+  startLine?: number;
+  endLine?: number;
+};
+
+const encodedTraversalPattern = /(?:%2e|%2f|%5c|%00)/i;
+const windowsDriveSegment = /^[A-Za-z]:$/;
+
+export function parseCodeReference(href: string): CodeReference | undefined {
+  if (href.length > maxCodeReferenceLength || !noControlChars(href)) {
+    return undefined;
+  }
+  const match = codeReference.exec(href);
+  if (!match) return undefined;
+  const path = match[1];
+  if (!path || encodedTraversalPattern.test(path)) return undefined;
+  const segments = path.split("/");
+  if (
+    segments.some((seg) => !seg || seg === "." || seg === "..") ||
+    windowsDriveSegment.test(segments[0] ?? "")
+  ) {
+    return undefined;
+  }
+  if (match[2] === undefined) return { href, path };
+  const startLine = Number(match[2]);
+  const endLine = match[3] !== undefined ? Number(match[3]) : undefined;
+  if (
+    !Number.isSafeInteger(startLine) ||
+    (endLine !== undefined &&
+      (!Number.isSafeInteger(endLine) || endLine < startLine))
+  ) {
+    return undefined;
+  }
+  return endLine !== undefined
+    ? { href, path, startLine, endLine }
+    : { href, path, startLine };
+}
+
+export function formatCodeReference(ref: CodeReference): string {
+  if (ref.startLine === undefined) return ref.path;
+  return ref.endLine !== undefined
+    ? `${ref.path}#L${ref.startLine}-L${ref.endLine}`
+    : `${ref.path}#L${ref.startLine}`;
+}
+
+export function isHttpReference(href: string): boolean {
+  if (!noControlChars(href) || !/^https?:\/\//i.test(href)) {
+    return false;
+  }
+  return URL.canParse(href);
+}
+
+export function isExtendedReference(href: string): boolean {
+  return (
+    specReference.test(href) ||
+    isHttpReference(href) ||
+    parseCodeReference(href) !== undefined
+  );
+}

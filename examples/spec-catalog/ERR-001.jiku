@@ -1,0 +1,34 @@
+[spec ERR-001] "経費承認・リマインドのエラー一覧"
+version = 1
+description = "架空の経費精算システムの記入例。コードから発生条件・表示文言・再試行条件・運用手順を引く。"
+
+[[error_definition #EXP_FORBIDDEN]] "承認権限がない"
+cause = "認証済みの操作者が割当担当者ではない、または申請者本人。"
+message = "この申請を承認する権限がありません。"
+retry = none
+audience = "承認画面を操作した利用者"
+recovery = "割当担当者に確認を依頼する。"
+
+[[error_definition #EXP_CONFLICT]] "表示時点から申請が変わった"
+cause = "権限はあるが版が一致しない、または申請中ではない。"
+message = "申請の状態が変わりました。最新の内容を確認してください。"
+retry = after_correction
+audience = "承認画面を操作した利用者"
+recovery = "再読込して確認する。すでに承認済みなら操作を終了する。"
+
+[[error_definition #REMINDER_WRITE_FAILED]] "通知キューに登録できない"
+cause = "通知キューへの書き込みが完了しなかった。"
+message = "未承認リマインドの登録に失敗しました。"
+retry = after_recovery
+audience = "当番の運用担当者"
+recovery = "run_id と業務日で失敗区間を確認し、復旧後に元の業務日で再実行する。"
+
+[[links #related]] "関連する仕様"
+
+[link] "403・409 の応答" { href = &API-001#request }
+[link] "再確認画面" { href = &UI-001#preview }
+[link] "通知登録の復旧手順" { href = &OPS-001#replay }
+
+[[links #catalog]] "仕様書カタログ"
+
+[link] "12種類の仕様書一覧" { href = &CATALOG }

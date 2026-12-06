@@ -1,0 +1,62 @@
+[spec OPS-001] "リマインド障害の復旧手順"
+version = 1
+description = "架空の経費精算システムの記入例。アラートから再実行と復旧判定までを当番担当者がたどる。"
+
+[[table #triage]] "最初の切り分け"
+| "トリガー" | "確認するもの" | "進む手順" |
+| --- | --- | --- |
+| "09:15 JSTまでに完了記録がない／キュー書込失敗" | "業務日・run_id・登録数・DB接続状態" | "登録ジョブを復旧" |
+| "配送が3回失敗" | "event_id・配送先の応答・最終状態" | "配送ワーカーを復旧" |
+
+[[runbook #replay]] "登録ジョブを復旧"
+trigger = "09:15 JST までに完了記録がない、または通知キューへの書き込みに失敗した"
+prerequisites = ["対象の業務日と run_id、失敗時点の登録件数を確認済み", "申請 DB への接続と書き込みが正常に復旧している"]
+
+[step #verify-stopped] "元のジョブが停止していることを確認"
+action = "元の業務日と run_id を特定し、当該ジョブが二重実行されないよう停止していることを確認する。"
+command = "jobctl status --job expense-reminder --date 2026-04-08"
+verify = "対象 run_id のステータスが failed または stopped である"
+on_fail_step = escalate
+
+[step #rerun-job] "元の業務日でジョブを再実行"
+action = "DB の書き込みが再開できたことを確認し、元の業務日を指定して先頭から再実行する。"
+command = "jobctl run --job expense-reminder --date 2026-04-08"
+verify = "完了記録が出力され、抽出・登録・スキップ件数が想定と一致する"
+on_fail_step = escalate
+on_fail_ref = &ERR-001#REMINDER_WRITE_FAILED
+
+[step #confirm-recovery] "重複がないことを確認して復旧を記録"
+action = "同じ申請と業務日の重複が 0 件であることを確認し、インシデント記録に復旧時刻と件数を残す。"
+verify = "通知キューに重複レコードがなく、未処理の失敗アラートが残っていない"
+
+[step #escalate] "当番責任者へ引き継ぐ"
+action = "停止確認や再実行で異常が解消しない場合は再実行を保留し、run_id とログを添えて当番責任者に引き継ぐ。"
+
+[[runbook #dispatch]] "配送ワーカーを復旧"
+trigger = "通知配送が 3 回連続で失敗し delivery_state が failed になった"
+prerequisites = ["配送先の外部サービスが復旧していることを確認済み"]
+
+[step #inspect-failed] "失敗した event_id と最新状態を照合"
+action = "failed 状態の event_id と対象申請の最新状態を確認し、すでに承認済みの案件は再送対象から除外する。"
+command = "notifyctl list --state failed --date 2026-04-08"
+verify = "再送対象の event_id 一覧と冪等キーが確認できている"
+on_fail_step = hold-dispatch
+
+[step #redispatch] "同じ冪等キーで再配送"
+action = "配送対象に残ったイベントを元の event_id（冪等キー）のまま再配送する。"
+command = "notifyctl replay --state failed --date 2026-04-08"
+verify = "対象の delivery_state がすべて sent または skipped になる"
+on_fail_step = hold-dispatch
+
+[step #hold-dispatch] "再送を保留し当番責任者へ引き継ぐ"
+action = "送信結果が追跡できず重複防止を確認できないときは再送を保留し、当番責任者に引き継ぐ。"
+
+[[links #related]] "関連する仕様"
+
+[link] "バッチの抽出・再実行条件" { href = &JOB-001#retry }
+[link] "運用エラーの定義" { href = &ERR-001#REMINDER_WRITE_FAILED }
+[link] "配送契約" { href = &EVT-001#delivery }
+
+[[links #catalog]] "仕様書カタログ"
+
+[link] "12種類の仕様書一覧" { href = &CATALOG }

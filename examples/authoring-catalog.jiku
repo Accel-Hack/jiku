@@ -1,0 +1,898 @@
+[spec INV-CATALOG] "仕様 Jiku 全38種の作例"
+version = 1
+description = "架空のメンバー招待を題材に、本文から画面、業務ルール、API、運用までを1ページにまとめました。各作例の下で入力 Jiku を開けます。"
+
+[[markdown #invite-guide]] "本文｜招待を開く"
+display.menu_group = "資料の組み立て方"
+body = """markdown
+この架空のチームでは、管理者が招待を送り、宛先の本人が有効期限内に参加します。
+
+1. 招待メールのリンクを開く。
+2. 宛先とアカウントを確認する。
+3. **参加する** を押す。
+
+[参加の判定表](spec://INV-CATALOG#invite-decisions)で境界条件を、[画面遷移図](spec://INV-CATALOG#invite-map)で操作を確認できます。
+"""
+
+[[table #summary-table]] "一覧表｜招待の期限と操作"
+display.menu_group = "資料の組み立て方"
+| "タイミング" | "利用者ができること" | "担当" |
+| --- | --- | --- |
+| "発行時" | "招待メールを受け取る" | "宛先本人" |
+| "発行から48時間未満" | "確認画面で参加を承諾する" | "宛先本人" |
+| "48時間以降" | "新しい招待を発行する" | "管理者" |
+
+[[callout #expiry-warning]] "注意書き｜期限の境界"
+display.menu_group = "資料の組み立て方"
+tone = warning
+body = "発行からちょうど **48時間** が経過した招待は期限切れです。確認画面を開いたままの場合も、承諾時点で判定します。"
+
+[[glossary_items #invite-terms]] "用語集｜招待に登場する人"
+display.menu_group = "資料の組み立て方"
+
+[term #viewer] "閲覧者"
+definition = "プロジェクトの仕様書を読む権限を持つメンバー。"
+aliases = ["Viewer"]
+
+[[links #related]] "参照リンク｜仕様の読み方"
+display.menu_group = "資料の組み立て方"
+
+[link] "画面から読む" { href = &INV-CATALOG#invite-map, description = "プレビューで参加完了までたどれます。" }
+[link] "実装から読む" { href = &INV-CATALOG#accept-api, description = "承諾操作に対する成功・失敗の応答を確認します。" }
+[link] "運用から読む" { href = &INV-CATALOG#recovery }
+
+[[disclosure #invite-note]] "折りたたみ｜宛先が違う場合"
+display.menu_group = "資料の組み立て方"
+
+[item] "宛先が違うときの案内を開く" { open = false }
+body = "招待先のメールアドレスでログインし直してください。"
+
+[[disclosure #invite-faq]] "FAQ｜招待に関する質問"
+display.menu_group = "資料の組み立て方"
+
+[item] "期限が切れたらどうする？"
+body = "管理者に招待の再発行を依頼します。"
+
+[item] "参加後に何ができる？"
+body = "付与されたロールによって異なります。[閲覧者](#term:invite-terms:viewer)はプロジェクトの仕様書を読めます。"
+
+[[html #invite-screen]] "HTMLモック｜招待の発行フォーム"
+display.menu_group = "画面・操作・図"
+description = "閲覧者を招待する入力例。"
+source = """html
+<style>
+  body { margin:16px; color:#183e35; font:15px/1.5 system-ui }
+  label { display:grid; grid-template-columns:7em minmax(0,1fr); align-items:center; gap:6px; margin-bottom:8px; font-weight:600 }
+  input,select,button { font:inherit; border-radius:5px; padding:7px 10px }
+  input,select { border:1px solid #8ca79b; width:100%; box-sizing:border-box; min-width:0 }
+  button { margin-top:12px; border:0; color:white; background:#18563f }
+</style>
+<label>招待先メールアドレス<input type="email" value="reader@example.test"></label>
+<label>参加時のロール<select><option value="viewer" selected>閲覧者</option><option value="editor">編集者</option></select></label>
+<button type="button">招待リンクを発行</button>
+
+"""
+
+[[image #annotated-screen]] "画面注釈｜番号を選んで項目定義へ"
+display.menu_group = "画面・操作・図"
+asset = &asset:invitation-form.png
+alt = "メールアドレスと参加時のロールを入力する招待の発行フォーム"
+caption = "画面の番号を選ぶと対応する項目の定義に移動します。"
+
+[annotation] "メールアドレスの定義" { number = 1, x = 83, y = 15, ref = &INV-CATALOG#invite-fields.email }
+[annotation] "参加時のロールの定義" { number = 2, x = 83, y = 49, ref = &INV-CATALOG#invite-fields.role }
+
+[[field_definitions #invite-fields]] "項目定義｜メールアドレスとロール"
+display.menu_group = "画面・操作・図"
+
+[field #email] "メールアドレス"
+type = "email"
+required = true
+region = "招待先"
+example = "reader@example.test"
+visible_when = "招待作成時"
+editable_when = "送信前"
+source = "管理者の入力"
+action = "発行前に形式を検証"
+constraint = "メール形式、254文字以内"
+error = "メールアドレスを確認してください"
+
+[field #role] "参加時のロール"
+type = "enum"
+required = true
+region = "権限設定"
+example = "閲覧者"
+constraint = "閲覧者または編集者"
+
+[[screen_flow #invite-map]] "画面遷移図｜招待から参加完了まで"
+display.menu_group = "画面・操作・図"
+initial = confirm
+
+[screen #invite] "招待リンク受付"
+preview.heading = "招待を確認しています"
+preview.body = "有効期限とログイン中のメールアドレスを確認します。"
+
+[screen #confirm] "参加確認"
+preview.heading = "プロジェクトへの招待"
+preview.body = "閲覧者としてプロジェクトに参加します。"
+
+[screen #account] "アカウント切り替え"
+preview.heading = "アカウントを確認してください"
+preview.body = "招待先のメールアドレスでログインし直してください。"
+
+[screen #expired] "期限切れの案内"
+preview.heading = "この招待は期限切れです"
+preview.body = "管理者に招待リンクの再発行を依頼してください。"
+
+[screen #joined] "参加完了"
+preview.heading = "プロジェクトに参加しました"
+preview.body = "プロジェクトの仕様書を閲覧できます。"
+
+[transitions]
+invite -> confirm : "期限内・宛先が一致" { trigger = auto }
+invite -> account : "期限内・宛先が不一致" { trigger = auto }
+invite -> expired : "期限切れ" { trigger = timer, tone = error }
+account -> confirm : "宛先本人で再ログイン・期限内" { action = "宛先のアカウントでログイン", trigger = ui }
+confirm -> joined : "「参加する」を押す" { action = "参加する", trigger = ui }
+
+[[diagram #invite-flow]] "フロー図｜期限による分岐"
+display.menu_group = "画面・操作・図"
+source = """mermaid
+flowchart TD
+  A[招待を開く] --> B{有効期限内か}
+  B -->|はい| C[参加を確認]
+  B -->|いいえ| D[再発行を依頼]
+
+"""
+
+[[diagram #invite-sequence]] "シーケンス図｜承諾時の通信"
+display.menu_group = "画面・操作・図"
+source = """mermaid
+sequenceDiagram
+  actor U as 利用者
+  participant W as Web画面
+  participant A as API
+  U->>W: 参加する
+  W->>A: 招待を承諾
+  A-->>W: プロジェクトID
+  W-->>U: プロジェクト詳細を表示
+
+"""
+
+[[diagram #invite-entities]] "ER図｜招待とプロジェクト"
+display.menu_group = "画面・操作・図"
+source = """mermaid
+erDiagram
+  PROJECT ||--o{ INVITATION : issues
+  PROJECT {
+    string id PK
+    string name
+  }
+  INVITATION {
+    string id PK
+    string project_id FK
+    string email
+  }
+
+"""
+
+[[diagram #schedule]] "ガントチャート｜設計から確認まで"
+display.menu_group = "画面・操作・図"
+description = "設計、実装、受け入れ確認を順に進める。"
+source = """mermaid
+gantt
+  dateFormat YYYY-MM-DD
+  axisFormat %m/%d
+  tickInterval 1day
+  todayMarker off
+  section メンバー招待
+  仕様設計       :design, 2026-12-01, 2d
+  画面とAPIの実装 :build, after design, 3d
+  受け入れ確認    :verify, after build, 2d
+
+"""
+
+[[image #sample]] "画像｜仕様レビューでの指摘"
+display.menu_group = "画面・操作・図"
+asset = &asset:review-comment.png
+alt = "レビュー担当者が「承認できるロールを明記してください」と指摘したコメント"
+caption = "セクションの不変 ID に結びつけたレビューコメントの例"
+
+[[use_case #join-usecase]] "ユースケース｜本人が参加する"
+display.menu_group = "要件・ルール・設計判断"
+actor = "招待された利用者"
+preconditions = ["本人宛ての招待が発行されている"]
+postconditions = ["参加が記録され、プロジェクトの資料を開ける"]
+
+[step #open]
+actor = "招待リンクを開く"
+system = "プロジェクト名と参加ロールを表示する"
+
+[step #accept]
+actor = "参加を承諾する"
+system = "宛先と期限を検査し参加を記録する"
+
+[extension #late]
+at_step = accept
+condition = "操作中に期限を超えた"
+outcome = "再発行の案内を表示する"
+error_ref = &INV-CATALOG#INV_EXPIRED
+
+[[decision_table #invite-decisions]] "判定表｜期限と宛先の組み合わせ"
+display.menu_group = "要件・ルール・設計判断"
+| "有効期限" | "ログイン中の宛先" => |
+| --- | --- => --- |
+| "期限内" | "一致" => "参加を許可" |
+| "期限内" | "不一致" => "アカウントの切り替えを案内" |
+| "期限切れ" | "任意" => "再発行を案内" |
+
+[[state_transitions #invite-states]] "状態遷移図と表｜招待のライフサイクル"
+display.menu_group = "要件・ルール・設計判断"
+mode = single
+initial = "招待中"
+terminal = ["参加済み", "期限切れ"]
+"招待中" -> "参加済み" : "宛先本人が承諾"
+"招待中" -> "期限切れ" : "有効期限を経過"
+
+[[permission_matrix #roles]] "権限表｜誰がどの操作をできるか"
+display.menu_group = "要件・ルール・設計判断"
+
+[role #recipient] "招待先の利用者"
+[role #admin] "管理者"
+
+[action] "招待を発行する"
+perm recipient = deny
+perm admin = allow
+
+[action] "自分宛ての招待を承諾する"
+perm recipient = conditional
+perm admin = conditional
+condition = "有効期限内かつログイン中のアドレスと宛先が一致"
+ref = &INV-CATALOG#invite-decisions
+
+[[acceptance_criteria #invite-criteria]] "受け入れ条件｜操作と期待結果"
+display.menu_group = "要件・ルール・設計判断"
+
+[scenario] "宛先本人が参加できる"
+given = "有効な招待があり、宛先のアカウントでログイン済み"
+when = "「参加する」を押す"
+then = "プロジェクト詳細に自分のロールが表示される"
+
+[scenario] "期限切れの招待"
+given = "招待の有効期限を過ぎている"
+when = "招待リンクを開く"
+then = "参加できない理由が表示される"
+
+[case #at-limit]
+input."経過時間" = "48時間"
+expected = "期限切れを表示"
+requirement_ref = &INV-CATALOG#req.expiry
+
+[case #after-limit]
+input."経過時間" = "48時間1秒"
+expected = "期限切れを表示"
+requirement_ref = &INV-CATALOG#req.expiry
+
+[[decision_record #adr]] "設計判断｜承諾時にも期限を検査する"
+display.menu_group = "要件・ルール・設計判断"
+status = accepted
+context = "確認画面を開いてから承諾するまでに有効期限を超えることがある。"
+decision = "承諾を確定する時点でサーバーが期限を再検査する。"
+consequences = ["古い画面にも期限切れの案内が必要になる"]
+
+[alternative] "画面表示時だけ期限を検査する"
+pros = "判定が1回で済む"
+cons = "古いタブで承諾できる"
+reason = "期限の境界で期待どおりにならない"
+
+[[compare #copy-compare]] "変更前・変更後｜案内文の比較"
+display.menu_group = "要件・ルール・設計判断"
+mode = before_after
+
+[left] "変更前"
+body = "エラーが発生しました。"
+
+[right] "変更後"
+body = "招待の期限が切れました。**管理者に新しいリンクの発行を依頼してください。**"
+
+[[checklist #todo]] "TODO｜招待機能のリリース準備"
+display.menu_group = "要件・ルール・設計判断"
+kind = todo
+
+[item] "期限切れリンクの案内文をレビューする"
+[item] "招待メールをテスト送信する" { done = true }
+
+[[open_questions #questions]] "未決事項｜次のレビューで決めること"
+display.menu_group = "要件・ルール・設計判断"
+
+[question] "期限切れの前に通知するか"
+status = open
+owner = "プロダクト担当"
+
+[question] "期限切れの文言に次の操作を含めるか"
+status = resolved
+owner = "設計担当"
+
+[[api_operation #accept-api]] "API定義｜招待を承諾する"
+display.menu_group = "API・データ・設定"
+method = POST
+path = "/invitations/{id}/accept"
+authentication = "宛先本人のセッション"
+
+[param "id"] { in = path, type = "string", required = true, example = "inv-42" }
+[param "If-Match"] { in = header, type = "string", required = false, description = "表示時点の版" }
+
+[response "200"] "参加を記録"
+content."application/json".schema = {
+  type = "object",
+  properties = {
+    status = {
+      type = "string",
+    },
+  },
+}
+content."application/json".example = {
+  status = "joined",
+}
+
+[header "ETag"] { type = "string", example = "\"v2\"" }
+
+[response "410"] "招待の期限切れ"
+error_ref = &INV-CATALOG#INV_EXPIRED
+content."text/plain".schema = {
+  type = "string",
+}
+content."text/plain".example = "招待の期限が切れています"
+
+[[error_definition #INV_EXPIRED]] "エラー定義｜期限切れ"
+display.menu_group = "API・データ・設定"
+cause = "承諾時刻が招待の有効期限以降"
+message = "招待の期限が切れました。管理者に再発行を依頼してください。"
+retry = after_correction
+audience = "招待先の利用者"
+recovery = "新しい招待リンクから参加する。"
+
+[[data_model #data]] "データモデル｜テーブルとキーから生成するER図"
+display.menu_group = "API・データ・設定"
+mode = physical
+
+[group #core] "プロジェクト基盤" { description = "全機能から参照される共通マスタ" }
+[group #invite] "招待管理" { description = "招待発行・承諾の業務トランザクション" }
+
+[table #project] { group = core, scope = shared }
+pk = [id]
+col id : uuid! "プロジェクトID"
+
+[table #invitation] { group = invite }
+pk = [id]
+col id : uuid! "招待ID"
+col project_id : uuid! "招待先プロジェクト"
+col expires_at : timestamp! { default = "CURRENT_TIMESTAMP + INTERVAL '48 hours'", check = "expires_at > created_at" } "承諾できる期限"
+col created_at : timestamp! { default = "CURRENT_TIMESTAMP" } "発行日時"
+fk (project_id) -> project(id) { on_delete = CASCADE, on_update = RESTRICT }
+
+[[event_contract #event]] "イベント契約｜参加完了を通知する"
+display.menu_group = "API・データ・設定"
+event_name = "invitation.accepted"
+producer = "招待サービス"
+consumer = "通知サービス"
+delivery_guarantee = at_least_once
+ordering = per_key
+idempotency_key = "event_id"
+deduplication = "処理済み event_id は再処理しない"
+recovery_ref = &INV-CATALOG#recovery
+payload.schema = {
+  type = "object",
+  required = ["event_id", "invitation_id"],
+}
+payload.example = {
+  event_id = "evt-17",
+  invitation_id = "inv-42",
+}
+
+[[config_definitions #config]] "設定一覧｜期限と通知"
+display.menu_group = "API・データ・設定"
+
+[config "INVITATION_TTL_HOURS"]
+kind = env
+type = "integer"
+required = true
+default = "48"
+values.dev = "1"
+values.prod = "48"
+description = "発行から失効までの時間"
+impact = "変更後に発行した招待に適用"
+
+[config "INVITATION_REMINDER"]
+kind = flag
+type = "boolean"
+required = false
+default = "false"
+values.dev = "true"
+values.prod = "false"
+description = "期限前通知を有効にする"
+
+[[code_tabs #wire]] "コードタブ｜同じ応答をJSONとYAMLで読む"
+display.menu_group = "API・データ・設定"
+
+[tab] "JSON"
+language = json
+code = """json
+{
+  "status": "joined"
+}
+"""
+
+[tab] "YAML"
+language = yaml
+code = "status: joined"
+
+[[job_flow #expiry-job]] "バッチ仕様｜期限切れを集計する"
+display.menu_group = "運用・確認"
+
+[job #expiry-job] "バッチ仕様｜期限切れを集計する"
+schedule = "毎時00分"
+timezone = "Asia/Tokyo"
+target = "前の1時間に期限を超えた招待"
+outputs = "プロジェクト別の期限切れ件数"
+idempotency = "時間帯とプロジェクトIDをキーに集計結果を上書きする"
+monitoring = ["未集計の時間帯", "処理時間"]
+runbook_ref = &INV-CATALOG#recovery
+
+[step #expiry-job.aggregate] "失効件数の集計"
+inputs = "対象時間帯の招待"
+outputs = "プロジェクト別の失効件数"
+commit_unit = "プロジェクト単位"
+restart_key = "業務時刻とプロジェクトID"
+exit_codes = ["0 成功", "8 更新失敗"]
+
+[[slo_targets #slo]] "非機能目標｜承諾操作の応答時間"
+display.menu_group = "運用・確認"
+
+[target] "承諾 API の応答時間"
+category = performance
+objective = "月間の95パーセンタイルが500ms以内"
+measurement = "サーバーが要求を受信してから応答を返すまで"
+monitoring = "遅延とエラー率を5分間隔で集計"
+runbook_ref = &INV-CATALOG#recovery
+
+[alert]
+metric = "api_latency_p95"
+threshold = "500ms 超"
+duration = "10分"
+severity = "警告"
+notify = "当番担当者"
+runbook_ref = &INV-CATALOG#latency-response
+
+[[runbook #recovery]] "復旧手順｜集計が遅れたとき"
+display.menu_group = "運用・確認"
+trigger = "期限切れ件数が2時間連続で未集計"
+prerequisites = ["対象プロジェクトと未集計の時間帯を特定する"]
+
+[step #inspect] "集計記録を確認する"
+action = "最終完了時刻を確認する"
+command = "SELECT MAX(finished_at) FROM invitation_expiry_runs WHERE project_id = '${PROJECT_ID}';"
+verify = "欠落した時間帯が一意に決まる"
+on_fail_step = escalate
+
+[step #rerun] "対象時間帯を再集計する"
+action = "運用画面で対象時間帯を選択して再実行する"
+verify = "時間帯ごとの結果が1件になる"
+
+[step #escalate] "不明な時間帯を担当者に引き継ぐ"
+action = "最後に成功した時刻と実行記録を添えて連絡する"
+
+[[checklist #done]] "確認リスト｜公開前のレビュー"
+display.menu_group = "運用・確認"
+
+[item #boundary] "期限の直前と期限ちょうどで結果を確認した" { required = true, evidence = "境界値テストの記録", ref = &INV-CATALOG#invite-decisions }
+[item #copy] "期限切れ画面に再発行の案内がある" { required = true, ref = &INV-CATALOG#invite-map }
+[item #review] "追加の通知案をレビューした" { required = false }
+
+[[requirements #req]] "要件追跡表｜期限を過ぎた招待は承諾できない"
+display.menu_group = "設計書の作例"
+
+[req #expiry]
+goal = "発行から48時間経過した招待の承諾を防ぐ"
+source = "ワークスペース管理者"
+scope = "招待 API と確認画面"
+priority = "必須"
+design_refs = [&INV-CATALOG#data.invitation.expires_at, &INV-CATALOG#accept-api]
+test_refs = [&INV-CATALOG#invite-criteria]
+
+[req #digest]
+goal = "管理者が日別の失効件数を確認できる"
+source = "運用チーム"
+scope = "日報"
+priority = "次期"
+design_refs = [&INV-CATALOG#report]
+
+[[architecture #structure]] "論理構成図｜招待 API の責務と接続先"
+display.menu_group = "設計書の作例"
+mode = logical
+
+[node #web] "管理画面"
+kind = service
+service = generic.browser
+zone = "ブラウザー"
+responsibility = "招待の発行と確認"
+
+[node #api] "招待 API"
+kind = compute
+service = aws.ecs
+zone = "サービス"
+responsibility = "本人と有効期限の検証"
+
+[node #db] "招待 DB"
+kind = database
+service = aws.aurora
+zone = "サービス"
+responsibility = "招待と参加記録の保存"
+
+[node #queue] "通知キュー"
+kind = queue
+service = aws.sqs
+zone = "サービス"
+responsibility = "参加完了イベントの非同期配送"
+
+[connections]
+web -> api : "参加を要求" { transport = sync, ref = &INV-CATALOG#accept-api }
+api -> db : "招待を照合" { transport = sync }
+api -> queue : "参加完了を投入" { transport = async, ref = &INV-CATALOG#event }
+
+[[architecture #infra]] "配置図｜本番・検証の通信経路"
+display.menu_group = "設計書の作例"
+mode = environments
+
+[env] "本番"
+
+[node #prod] "本番ネットワーク"
+service = aws.vpc
+
+[node #app] "アプリゾーン"
+parent = prod
+
+[node #api] "API"
+parent = app
+service = aws.ecs
+zone = "ap-northeast-1a/c"
+spec = "1 vCPU / 2 GB"
+instances = 2
+ref = &INV-CATALOG#structure.api
+
+[node #db] "DB"
+parent = prod
+service = aws.aurora
+zone = "Multi-AZ"
+spec = "db.r6g.large"
+ref = &INV-CATALOG#structure.db
+
+[connections]
+api -> db : "PostgreSQL TLS" { port = "5432", transport = sync }
+
+[env] "検証"
+
+[node #test] "検証ネットワーク"
+service = aws.vpc
+
+[node #api] "API"
+parent = test
+service = aws.ecs
+zone = "ap-northeast-1a"
+spec = "0.5 vCPU / 1 GB"
+instances = 1
+ref = &INV-CATALOG#structure.api
+
+[node #db] "DB"
+parent = test
+service = aws.aurora
+zone = "Single-AZ"
+spec = "db.t4g.medium"
+ref = &INV-CATALOG#structure.db
+
+[connections]
+api -> db : "PostgreSQL TLS" { port = "5432", transport = sync }
+
+[[swimlane #handoff]] "業務フロー｜管理者と招待先の引き渡し"
+display.menu_group = "設計書の作例"
+
+[step #issue] "招待を発行" { actor = "管理者" }
+[step #accept] "内容を確認" { actor = "招待先" }
+[step #reissue] "再発行" { actor = "管理者" }
+
+[handoffs]
+issue -> accept : "招待リンク"
+accept -> reissue : "再発行依頼" { condition = "期限切れ" }
+
+[[data_model #entities]] "論理 ER 図｜プロジェクトが招待を発行する"
+display.menu_group = "設計書の作例"
+mode = logical
+
+[entity #project] "プロジェクト" { ref = &INV-CATALOG#data.project }
+[entity #invitation] "招待" { ref = &INV-CATALOG#data.invitation }
+
+[relations]
+project (1) -- (0..*) invitation : "発行する"
+
+[[job_flow #nightly]] "ジョブネット｜照合と集計が両方成功したら日報を配布"
+display.menu_group = "設計書の作例"
+
+[job #count] "期限切れ集計"
+ref = &INV-CATALOG#expiry-job
+
+[job #check] "総件数の照合"
+
+[job #deliver] "日報配布"
+ref = &INV-CATALOG#report
+
+[job #alert] "当番に通知"
+ref = &INV-CATALOG#recovery
+
+[triggers]
+count & check -> deliver
+count:failure | check:failure -> alert
+
+[[job_flow #nightly-schedule]] "ジョブスケジュール｜フェーズ別タイムラインと SLA・キュー連携"
+display.menu_group = "設計書の作例"
+display.view = timeline
+
+[group #collect] "集計・照合フェーズ" { schedule = "01:00–02:00" }
+[group #notify] "配布・通知フェーズ" { schedule = "02:00–03:00" }
+
+[job #exp_collect] "期限切れ抽出"
+group = collect
+kind = batch
+service = aws.ecs
+start_time = "01:00"
+duration_min = 30
+cron = "0 1 * * *"
+sla = "01:45完了"
+ref = &INV-CATALOG#expiry-job
+
+[job #total_verify] "件数突合チェック"
+group = collect
+kind = batch
+service = aws.stepfunctions
+start_time = "01:15"
+duration_min = 25
+cron = "15 1 * * *"
+sla = "02:00完了"
+
+[job #report_build] "日報レポート生成"
+group = notify
+kind = batch
+service = aws.lambda
+start_time = "02:00"
+duration_min = 20
+sla = "02:45完了"
+ref = &INV-CATALOG#report
+
+[job #notify_queue] "通知配信キュー"
+group = notify
+kind = queue
+service = aws.sqs
+schedule = "常時待機"
+
+[job #notify_dlq] "配信失敗 DLQ"
+group = notify
+kind = dlq
+service = generic.dlq
+schedule = "常時監視"
+ref = &INV-CATALOG#recovery
+
+[triggers]
+exp_collect & total_verify -> report_build
+report_build -> notify_queue
+exp_collect:failure | total_verify:failure | report_build:failure -> notify_dlq
+
+[[impact_analysis #impact]] "影響範囲調査｜招待期限の変更"
+display.menu_group = "設計書の作例"
+origin = &INV-CATALOG#data.invitation.expires_at
+
+[finding]
+target = &INV-CATALOG#accept-api
+relation = "期限を読む"
+status = affected
+reason = "承諾時刻と期限を比較する"
+action = "新期限で境界値を確認"
+test_ref = &INV-CATALOG#invite-criteria
+
+[finding]
+target = &INV-CATALOG#invite-fields.email
+relation = "入力"
+status = unaffected
+reason = "メールアドレスの形式検証は期限を使わない"
+
+[finding]
+target = &INV-CATALOG#report
+via = [&INV-CATALOG#expiry-job]
+relation = "集計結果を表示"
+status = unverified
+reason = "翌日分への繰越を調査中"
+
+[[crud_matrix #crud]] "CRUD 表｜発行・集計とデータの関係"
+display.menu_group = "設計書の作例"
+
+[resource #project] "プロジェクト" { ref = &INV-CATALOG#data.project }
+[resource #invitation] "招待" { ref = &INV-CATALOG#data.invitation }
+
+[function #issue] "招待の発行"
+crud project : R
+crud invitation : C
+
+[function #accept] "招待の承諾" { ref = &INV-CATALOG#accept-api }
+crud invitation : RU
+
+[[record_layout #exchange]] "ファイル仕様｜失効件数の固定長レコード"
+display.menu_group = "設計書の作例"
+format = fixed
+encoding = "US-ASCII"
+unit = bytes
+sample = "P017003"
+
+[field] "project_id" { type = "英数字", start = 1, length = 4 }
+[field] "expired_count" { type = "数字", start = 5, length = 3, description = "左をゼロ埋め" }
+
+[[record_layout #csv]] "CSV 仕様｜旧招待システムからの取込"
+display.menu_group = "設計書の作例"
+format = delimited
+encoding = "UTF-8"
+delimiter = ","
+quote = "\""
+null_value = "\\N"
+sample = "P017,2026-11-01,09:30:00"
+
+[field] "project_id" { type = "文字列" }
+[field] "issued" { type = "ISO日付" }
+[field] "time" { type = "時刻" }
+
+[[data_flow #migration]] "データ移行｜旧発行日時から新しい期限を生成"
+display.menu_group = "設計書の作例"
+mode = mapping
+
+[mapping]
+sources = ["issued", "time"]
+source_refs = [&INV-CATALOG#csv]
+target = "invitation.expires_at"
+target_ref = &INV-CATALOG#data.invitation.expires_at
+transform = "旧日時を JST として結合し、48時間を加算して UTC に変換"
+on_missing = "移行対象から隔離して件数を記録"
+verify = "旧発行時刻との差が48時間であること"
+before = "2026-11-01 / 09:30:00"
+after = "2026-11-03T00:30:00Z"
+
+[[data_flow #invitation-data-flow]] "データ遷移｜招待データの発行から監査出力まで"
+display.menu_group = "設計書の作例"
+mode = pipeline
+entity = "招待データ（Invitation）"
+
+[stage #form] "招待フォーム入力"
+kind = input
+format = "FormData"
+summary = "管理者が画面から宛先メールアドレスとロールを入力"
+fields = ["email", "role", "note"]
+pii = true
+sample = {
+  email = "  Alice@Example.com ",
+  role = "editor",
+  note = "設計レビュー参加用",
+}
+ref = &INV-CATALOG#invite-fields
+
+[stage #api] "招待発行 API"
+kind = api
+format = "JSON Request"
+summary = "メールアドレスを小文字トリムし、使い捨てトークンを生成"
+fields = ["email", "role", "token_plain", "expires_at"]
+transforms = [
+  "email を小文字化・前後空白除去",
+  "256bit の平文トークン token_plain を生成",
+  "現在時刻 + 48時間 を expires_at に設定",
+  "画面メモ note は保持せず破棄",
+]
+pii = true
+encrypted = true
+sample = {
+  email = "alice@example.com",
+  role = "editor",
+  token_plain = "inv_live_9f3a...",
+  expires_at = "2026-11-03T00:30:00Z",
+}
+ref = &INV-CATALOG#accept-api
+
+[stage #db] "招待テーブル永続化"
+kind = store
+format = "PostgreSQL Row"
+summary = "平文トークンを保存せず SHA-256 ハッシュのみ永続化"
+fields = [
+  "invitation_id",
+  "email",
+  "role",
+  "token_hash",
+  "status",
+  "expires_at",
+]
+transforms = [
+  "token_plain を SHA-256 で token_hash へ変換し平文を破棄",
+  "初期状態 status = pending と採番 ID を付与",
+]
+pii = true
+encrypted = true
+sample = {
+  invitation_id = "inv-42",
+  email = "alice@example.com",
+  role = "editor",
+  token_hash = "sha256:8e1b...",
+  status = "pending",
+  expires_at = "2026-11-03T00:30:00Z",
+}
+ref = &INV-CATALOG#data
+
+[stage #queue] "メール送信イベント"
+kind = queue
+format = "Domain Event"
+summary = "非同期ワーカーへ通知イベントを配送し招待リンクを送信"
+fields = ["invitation_id", "email", "role", "expires_at"]
+transforms = ["token_hash を除外し送信に必要な項目のみ抽出"]
+pii = true
+encrypted = true
+sample = {
+  invitation_id = "inv-42",
+  email = "alice@example.com",
+  role = "editor",
+  expires_at = "2026-11-03T00:30:00Z",
+}
+ref = &INV-CATALOG#event
+
+[stage #audit] "監査ログ出力"
+kind = output
+format = "NDJSON Audit Log"
+summary = "PII をマスクして長期保管用の監査ログへ出力"
+fields = ["invitation_id", "email_domain", "role", "status"]
+transforms = ["email をマスクしドメイン部 email_domain のみ保持", "expires_at を省略し操作結果のみ記録"]
+sample = {
+  invitation_id = "inv-42",
+  email_domain = "example.com",
+  role = "editor",
+  status = "pending",
+}
+ref = &INV-CATALOG#report
+
+[flows]
+form -> api : "POST /invitations" { protocol = "HTTPS" }
+api -> db : "INSERT invitations" { protocol = "SQL" }
+db -> queue : "InvitationCreated" { protocol = "Async Queue", tone = async }
+db -> audit : "監査イベント記録" { protocol = "Stream", tone = async }
+
+[[report_layout #report]] "帳票仕様｜プロジェクト別の失効日報"
+display.menu_group = "設計書の作例"
+page_break = "プロジェクトが変わったら改ページ"
+
+[section] "プロジェクト" { kind = header }
+
+[field #project] "対象" { source = "project_id", example = "P017" }
+
+[section] "日別内訳" { kind = detail }
+
+[field #day] "業務日" { source = "business_date", format = "YYYY/MM/DD", example = "2026/11/01" }
+[field #count] "失効数" { source = "expired_count", example = "3件" }
+
+[section] "プロジェクト計" { kind = summary }
+
+[field #total] "合計" { source = "expired_count", format = "整数＋件", aggregate = "プロジェクト内の失効数の合計", example = "3件", ref = &INV-CATALOG#expiry-job }
+
+[[runbook #latency-response]] "遅延対応｜承諾 API の警報を確認"
+display.menu_group = "運用・確認"
+trigger = "承諾 API の p95 が10分以上しきい値を超過"
+
+[step #inspect] "遅延区間の特定"
+action = "承諾 API と DB の処理時間を比較する"
+verify = "遅延のある区間と対象時間が特定できる"
+
+[[split_view #invite-form-split]] "招待画面と画面項目の2ペイン連動"
+display.menu_group = "画面・操作・図"
+display.ratio = wide_left
+display.link_by = annotation_number
+left = annotated-screen
+right = invite-fields
+description = "注釈付き画面モックと画面項目定義を左右に並べて照合する。"

@@ -16,6 +16,12 @@ if (diagnostics.length === 0) console.log(formatJikuCore(ast));
 
 [構文と EBNF](spec/grammar.md) · [言語非依存の適合テストデータ](spec/conformance/)
 
+## 仕様ページ
+
+`@jiku-lang/jiku/spec-blocks` の `parseSpecJiku` と `formatSpecJiku` は原稿と検証済みの仕様ページを相互変換します。`validateSpecJiku` は診断位置と未決項目を返します。`@jiku-lang/jiku/merge` は共通の祖先を持つ 2 つの版をマージします。
+
+[ブロックの書き方と診断](spec/blocks.md) · [38 種の作例](examples/authoring-catalog.jiku) · [経費精算の仕様書カタログ](examples/spec-catalog/README.md)
+
 ## 開発
 
 ```sh
