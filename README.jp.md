@@ -18,6 +18,7 @@
   <a href="spec/tooling.jp.md">ツール連携仕様</a> ·
   <a href="spec/i18n.jp.md">国際化と言語</a> ·
   <a href="spec/rationale.jp.md">設計判断と非目標</a> ·
+  <a href="spec/CHANGELOG.jp.md">仕様の変更履歴</a> ·
   <a href="spec/governance.jp.md">適合性・運用仕様</a> ·
   <a href="examples/spec-catalog/README.jp.md">作例集</a>
 </p>

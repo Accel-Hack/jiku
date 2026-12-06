@@ -119,3 +119,13 @@ test("every diagnostic code reported by the reference implementation is document
   expect(undocumented).toEqual([]);
   for (const code of codes) expect(code).toMatch(/^JIKU_[A-Z0-9_]+$/);
 });
+
+test("conformance suites declare the latest version in spec/CHANGELOG.jp.md", () => {
+  const changelog = readFileSync(resolve(specDir, "CHANGELOG.jp.md"), "utf8");
+  const latest = /^## \[(\d+\.\d+)\]/m.exec(changelog)?.[1];
+  expect(latest).toBeDefined();
+  for (const file of new Bun.Glob("*.json").scanSync(resolve(specDir, "conformance"))) {
+    const suite = JSON.parse(readFileSync(resolve(specDir, "conformance", file), "utf8"));
+    expect([file, suite.specVersion]).toEqual([file, latest]);
+  }
+});

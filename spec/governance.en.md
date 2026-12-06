@@ -16,6 +16,7 @@ The terms **MUST**, **MUST NOT**, **SHOULD**, **SHOULD NOT**, and **MAY** have t
 | [Tooling](tooling.en.md) | Sections 1–7: exit status, diagnostic output, input sets, formatting, checking, and editor integration | — |
 | [I18n](i18n.en.md) | Sections 1–5: specification language, diagnostic codes, source language, UI, and locale independence | — |
 | [Rationale](rationale.en.md) | — | All sections (non-goals, features not adopted, design decisions) |
+| [CHANGELOG](CHANGELOG.en.md) | — | All sections (record of revisions) |
 | [Blocks](blocks.en.md) | Schema constraints, Layer 2 diagnostics, and invisible-character checks | Tutorials, examples, block selection, and HTML presentation |
 | This document | Sections 1–7 | Section 8 |
 
@@ -73,7 +74,58 @@ A block outside the standard set can use a type name starting with `x-`, optiona
 - An extension block may contain only property statements and sections with a kind (`[kind ...]`). Any other statement gives `JIKU_UNEXPECTED_STATEMENT`, and a section without a kind gives `JIKU_UNEXPECTED_SECTION`.
 - Values in an extension block are not references or assets. They are excluded from reference existence checks, impact analysis, lint, and element-level merge (merge treats the whole block as one unit for conflicts).
 - A renderer MUST NOT omit an extension block ([section 6](#6-renderer-requirements) R-2). Without a dedicated view it shows the heading and the content as written.
-- Avoiding namespace collisions is the author's responsibility. An extension block that becomes widely used is promoted to a standard block through the revision process.
+- Avoiding namespace collisions is the author's responsibility. An extension block that becomes widely used is promoted to a standard block by the [revision process](#revision-process).
+
+### Revision process
+
+Revisions of the language specification go through three stages: proposal, review, and adoption. Each revision is recorded in the [CHANGELOG](CHANGELOG.en.md).
+
+#### Kinds of revision and versions
+
+| Kind | Examples | Version |
+| --- | --- | --- |
+| Documentation | Fixing typos, adding explanations or examples | Unchanged |
+| Addition | Adding optional fields, standard blocks, `service` IDs, lint rules, or diagnostic codes | Minor version (`1.0` → `1.1`); the document `version = 1` stays |
+| Change | Clarifying normative text, changing a diagnostic's severity | Minor version. A change that rejects existing valid documents is treated as breaking |
+| Breaking change | Removing or replacing syntax, changing canonical form, adding required fields | Major version (`2.0`) and the document `version` |
+
+Before the public release (a version marked "unreleased" in the [CHANGELOG](CHANGELOG.en.md)), breaking changes may happen within the same version.
+
+#### Proposal
+
+Proposals are filed as repository issues (template "仕様の改訂提案", specification change proposal). A proposal MUST include:
+
+1. Motivation: a concrete source example that the current specification cannot express or that is easy to get wrong.
+2. Relation to the [rationale](rationale.en.md): if it touches a non-goal or a rejected alternative, why it meets the conditions for revisiting the decision (rationale section 4).
+3. The kind of revision (table above) and the impact on existing documents and implementations.
+4. Draft normative text and an outline of the conformance tests to add.
+
+#### Review and adoption
+
+- Adoption MUST bring the normative text, the conformance tests (`spec/conformance/`), the reference implementation, and the CHANGELOG entry together in **one change (pull request)**. A change missing any of them is not adopted.
+- When only normative text changes without touching the reference implementation, show that the reference implementation passes the new conformance tests.
+- Review confirms that the normative text can be settled without reading the reference implementation (section 1) and that diagnostic codes follow [i18n section 2](i18n.en.md#2-diagnostic-codes-and-messages).
+
+#### Adding a standard block
+
+A change that adds a standard block MUST include all of:
+
+- How to write it, its schema constraints, and its diagnostic codes in [blocks](blocks.en.md)
+- Its mapping in [lowering section 4](lowering.en.md#4-mappings-for-the-38-block-types), including the updated block count
+- The anchor target table in [references section 3](references.en.md#3-spec-uris), if its elements have IDs
+- Whether it takes part in element-level merge (section 4)
+- A regenerated static JSON Schema and conformance cases in `layer2-valid.json` and `layer2-invalid.json`
+- Display by the reference renderer that satisfies R-2
+
+Adding a `service` ID includes updating the table in [lowering section 5](lowering.en.md#5-built-in-service-ids) and the conformance tests.
+
+#### Promoting an extension block
+
+Promoting an `x-` extension block to a standard block requires, in addition to the steps above:
+
+- The standard type name is the name without `x-` and the namespace.
+- After promotion, the original `x-` block remains valid as an extension block (the `x-` rules do not change).
+- The CHANGELOG records the migration steps (how the `x-` block's attributes correspond to the standard block's fields).
 
 ## 3. AST semantic diff
 
