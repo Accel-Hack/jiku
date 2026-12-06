@@ -167,11 +167,7 @@ After schema validation, the design lint returns nonblocking warnings containing
 
 ### Input files and encoding
 
-[References section 7](references.en.md#7-projects-and-resolution-rules) defines projects, `spec_key` uniqueness, and `spec://` resolution. This section describes how the reference implementation's tools build the input set and read files.
-
-Tools accept files and directories. Collect only immediate `.jiku` files in filename order. An empty input directory is an error. Deduplicate via `realpath` across arguments, except that `fmt` treats explicit symlinks as separate entries. Input is decoded as strict UTF-8; invalid bytes are an error, never replaced. The BOM is kept at decoding and removed once before lexing.
-
-The renderer reads images from `assets/<filename>` beside the source file. Code URIs hold repository-relative paths and render as inert badges. The renderer does not check their existence.
+[Tooling section 4](tooling.en.md#4-input-set-and-reading-files) defines how the input set is built from files and directories, deduplication, strict UTF-8 reading, and where `assets/` lives. [References section 7](references.en.md#7-projects-and-resolution-rules) defines projects and reference resolution.
 
 ### Embedded languages
 

@@ -105,6 +105,11 @@ try {
   assert.equal(invalid.status, 1);
   assert.equal(invalid.stdout, "");
   assert.ok(invalid.stderr.includes(".jiku ファイルがありません"));
+  const usage = spawnSync(binary, [], options);
+  assert.equal(usage.status, 2);
+  assert.equal(usage.stdout, "");
+  const unknownOption = spawnSync(binary, ["--unknown", a], options);
+  assert.equal(unknownOption.status, 2);
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }

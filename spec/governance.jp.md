@@ -4,7 +4,7 @@
 
 [適合性と RFC 2119](#1-適合性conformanceと規範的用語) · [バージョニングと拡張性](#2-バージョニング互換性拡張性ポリシー) · [AST Semantic Diff](#3-ast-semantic-diff-仕様) · [3-way Merge](#4-3-way-merge-仕様) · [セキュリティ](#5-セキュリティ考慮事項security-considerations) · [表示要件](#6-表示renderer要件) · [メディアタイプ](#7-メディアタイプ情報) · [用語集](#8-用語集glossary)
 
-本書は、Jiku v1.0 の言語仕様セット（[grammar.md](./grammar.jp.md)・[lowering.md](./lowering.jp.md)・[references.md](./references.jp.md)・[blocks.md](./blocks.jp.md)）に対する適合性要件、互換性ポリシー、差分／マージの意味論、セキュリティ考慮事項、メディアタイプ情報、および共通語彙を定めます。
+本書は、Jiku v1.0 の言語仕様セット（[grammar.md](./grammar.jp.md)・[lowering.md](./lowering.jp.md)・[references.md](./references.jp.md)・[tooling.md](./tooling.jp.md)・[blocks.md](./blocks.jp.md)）に対する適合性要件、互換性ポリシー、差分／マージの意味論、セキュリティ考慮事項、メディアタイプ情報、および共通語彙を定めます。
 
 ---
 
@@ -17,8 +17,9 @@ Jiku 仕様書群におけるキーワード **MUST**（必須）・**MUST NOT**
 | 文書 | 規範的（Normative） | 参考（Informative） |
 | --- | --- | --- |
 | [grammar.md](./grammar.jp.md) | 第 2 節（字句と型）・第 3 節（EBNF / 先読み / 境界条件 / 正規形）・第 4 節（AST / 適合スイート形式）・第 5 節（Layer 1 診断コード） | 第 1 節（設計原則・他フォーマット比較）・第 6 節（`git diff` 連携） |
-| [lowering.md](./lowering.jp.md) | 第 1〜5 節（値変換・TBD・参照解決・メタデータ・全 38 種ブロック写像・`service` ID）・第 6 節（lint ルール）・第 7 節（入力ファイル・埋め込み言語） | — |
+| [lowering.md](./lowering.jp.md) | 第 1〜5 節（値変換・TBD・参照解決・メタデータ・全 38 種ブロック写像・`service` ID）・第 6 節（lint ルール）・第 7 節（埋め込み言語。入力ファイルは tooling.md へ移した） | — |
 | [references.md](./references.jp.md) | 第 1〜7 節（参照の文法・解決・プロジェクト） | — |
+| [tooling.md](./tooling.jp.md) | 第 1〜7 節（終了ステータス・診断の出力・入力集合・整形・検査・エディタ連携） | — |
 | [blocks.md](./blocks.jp.md) | ブロック別スキーマ制約・診断コード（Layer 2）・不可視文字 lint 対象表 | 最初の 1 ページ・記述例・使い分け表・HTML 表示説明 |
 | [governance.md](./governance.jp.md)（本書） | 第 1〜7 節 | 第 8 節（用語集） |
 
@@ -33,7 +34,7 @@ Jiku 仕様書群におけるキーワード **MUST**（必須）・**MUST NOT**
 
 ### 1.2 準拠プロファイル
 
-実装は次の 7 プロファイル単位で準拠を宣言できます。各プロファイルの適合テストデータは `spec/conformance/` にあり、形式は [grammar.md 第 4.2 節](./grammar.jp.md#42-コンフォーマンススイート形式specconformance) に定めます。
+実装は次の 8 プロファイル単位で準拠を宣言できます。各プロファイルの適合テストデータは `spec/conformance/` にあり、形式は [grammar.md 第 4.2 節](./grammar.jp.md#42-コンフォーマンススイート形式specconformance) に定めます。
 
 1. **Layer 1 Core Parser**: [grammar.md](./grammar.jp.md) 第 2〜5 節に従い、`spec/conformance/valid.json` の全ケースをエラー 0 件で期待 AST へ解析し、`spec/conformance/invalid.json` の全ケースで期待診断（`code`・開始 `line`・開始 `col`）を報告すること（**MUST**）。
    - **エラー回復**: 不正入力時に行末スキップ等で後続の診断を続けて報告することは **MAY**（任意）であり、`invalid.json` は期待診断以外の追加診断の併出を許容します。ただしネスト深度上限超過時を含め、未捕捉例外・スタックオーバーフローで異常終了してはなりません（**MUST NOT**）。
@@ -44,6 +45,7 @@ Jiku 仕様書群におけるキーワード **MUST**（必須）・**MUST NOT**
 5. **Layer 2 3-way Merge**: Layer 2 Spec Validator に加えて本書第 4 節に従い、`spec/conformance/merge.json` の全ケースで、マージ結果の正規形 `.jiku` と競合一覧（要素順を含む）が期待値と一致すること（**MUST**）。
 6. **Layer 2 Design Lint**: Layer 2 Spec Validator に加えて [lowering.md 第 6 節](./lowering.jp.md#6-設計品質-lint-ルール全-10-種) に従い、`spec/conformance/lint.json` の全ケースで警告の集合が期待値と一致すること（**MUST**）。警告の順序と `message` の文面は比較しません。
 7. **Renderer**: Layer 2 Spec Validator に加えて本書[第 6 節](#6-表示renderer要件)の MUST 要件をすべて満たすこと（**MUST**）。参照実装の確認テストは `test/renderer-profile.test.tsx` です。
+8. **Tooling**: Layer 2 Spec Validator に加えて [tooling.md](./tooling.jp.md) の MUST 要件をすべて満たすこと（**MUST**）。整形ツールは Layer 1 Canonical Formatter、検査ツールは Layer 2 Design Lint にも準拠します。参照実装の確認テストは `test/tools-fmt.test.ts`・`test/tools-lint.test.ts` と、ネイティブ lint との互換性テスト `native/test/compatibility.ts` です。
 
 ---
 
