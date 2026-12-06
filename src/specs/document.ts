@@ -87,6 +87,46 @@ export { specReference } from "./spec-uri";
 
 export const specTypeMaxLength = 100;
 export const defaultSpecType = "spec";
+/** The `version` every document carries (governance.md 2.1). */
+export const specDocumentVersion = 1;
+
+/**
+ * Optional page metadata in canonical `.jiku` order. The `.jiku` conversion,
+ * three-way merge and page patches all derive their field lists from here.
+ * - `form`: how the value is written in `.jiku`.
+ * - `default`: the value an omitted field compares as in merge. A field with a
+ *   default may be `null`; a field without one is removed by a `null` patch.
+ */
+export const pageMetadataFields = {
+  type: { form: "symbol", default: defaultSpecType },
+  group_key: { form: "symbol", default: null },
+  parent_key: { form: "symbol", default: null },
+  sort_order: { form: "number", default: 0 },
+  doc_status: { form: "symbol", default: null },
+  source_commit: { form: "string", default: null },
+  description: { form: "string" },
+  lang: { form: "string" },
+} as const satisfies Record<
+  string,
+  { form: "symbol" | "string" | "number"; default?: string | number | null }
+>;
+export type PageMetadataKey = keyof typeof pageMetadataFields;
+export const pageMetadataKeys = Object.keys(
+  pageMetadataFields,
+) as PageMetadataKey[];
+/** Metadata keys that have a merge default. */
+export type DefaultedPageMetadataKey = {
+  [K in PageMetadataKey]: (typeof pageMetadataFields)[K] extends {
+    default: unknown;
+  }
+    ? K
+    : never;
+}[PageMetadataKey];
+export function hasPageMetadataDefault(
+  key: PageMetadataKey,
+): key is DefaultedPageMetadataKey {
+  return "default" in pageMetadataFields[key];
+}
 export const constitutionSpecType = "constitution";
 export const glossarySpecType = "glossary";
 export const maxSpecJikuLength = 1_000_000;
@@ -1328,7 +1368,7 @@ export const specLangPattern =
 
 const documentEntries = {
   version: v.pipe(
-    v.literal(1),
+    v.literal(specDocumentVersion),
     v.description("仕様スキーマのバージョン（1 固定）。"),
   ),
   spec_key: v.pipe(

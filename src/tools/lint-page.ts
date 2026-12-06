@@ -1,7 +1,8 @@
 import {
-  formatJikuDiagnostic,
-  validateSpecJiku,
+  JikuSpecError,
+  parseSpecJiku,
 } from "@jiku-lang/jiku/spec-blocks";
+import type { SpecDocument } from "@jiku-lang/jiku/document";
 import { collectSpecSoftWarnings } from "@jiku-lang/jiku/soft-warnings";
 import {
   collectSpecImageAssets,
@@ -35,20 +36,13 @@ export function lintRuleCode(rule: string): string {
 
 /** Page-local checks with stable diagnostic codes. */
 export function inspectLintPageDiagnostics(source: string): LintPageResult {
-  const result = validateSpecJiku(source, { allowTbd: false });
-  if (!result.valid || !result.document) {
-    const shown = result.diagnostics.filter(
-      (d) =>
-        d.severity === "error" ||
-        (d.severity === "info" && d.code === "JIKU_SCHEMA_HINT"),
-    );
-    return {
-      ok: false,
-      errors: result.diagnostics.filter((d) => d.severity === "error"),
-      message: shown.map(formatJikuDiagnostic).join("\n"),
-    };
+  let page: SpecDocument;
+  try {
+    page = parseSpecJiku(source);
+  } catch (error) {
+    if (!(error instanceof JikuSpecError)) throw error;
+    return { ok: false, errors: error.diagnostics, message: error.message };
   }
-  const page = result.document;
   const { missingFields, lintWarnings } = collectSpecSoftWarnings(page);
   const warnings: LintPageDiagnostic[] = [];
   const missing = formatMissingFieldsWarning(missingFields, page.doc_status);
