@@ -1,0 +1,3 @@
+# Jiku (.jiku) specification files: enable block/section hunk headers in git diff.
+# Pair with: git config diff.jiku.xfuncname '^(\[\[?.+\]\]?)'
+*.jiku diff=jiku text eol=lf

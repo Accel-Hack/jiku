@@ -1,0 +1,87 @@
+{
+  "specVersion": "1.0",
+  "suite": "jiku-core-diff",
+  "description": "Language-agnostic Jiku v1.0 AST semantic diff conformance fixtures.",
+  "cases": [
+    {
+      "id": "01-rename-and-reorder",
+      "description": "Tracks block rename and reorder independently via immutable #id.",
+      "before": "[spec D-001] \"仕様v1\"\nversion = 1\n\n[[markdown #intro]] \"はじめに\"\nbody = \"旧\"\n\n[[markdown #details]] \"詳細\"\nbody = \"詳細本文\"\n",
+      "after": "[spec D-001] \"仕様v2\"\nversion = 1\n\n[[markdown #details]] \"詳細\"\nbody = \"詳細本文\"\n\n[[markdown #intro]] \"概要\"\nbody = \"旧\"\n",
+      "expected": {
+        "headerChanged": true,
+        "blockOrderChanged": true,
+        "renamedBlocks": [{ "id": "intro", "from": "はじめに", "to": "概要" }],
+        "movedBlocks": [
+          { "id": "details", "fromIndex": 1, "toIndex": 0 },
+          { "id": "intro", "fromIndex": 0, "toIndex": 1 }
+        ],
+        "tbdChanges": [],
+        "impactedRefs": []
+      }
+    },
+    {
+      "id": "02-pipe-row-single-line-and-tbd-resolution",
+      "description": "Single cell edit in a pipe table produces a 1-line statement diff, resolves TBDs, and reports impacted references.",
+      "before": "[spec D-002] \"権限と判定\"\nversion = 1\n\n[[table #perm]] \"権限\"\n| \"ロール\" | \"承認\" |\n| --- | --- |\n| \"Editor\" | ? \"承認権限確認中\" |\n| \"Admin\" | \"可\" |\n\n[[decision_table #rule]] \"判定\"\n| \"条件\" => \"結果\" |\n| --- => --- |\n| \"期限切れ\" => ? \"挙動未決\" | { ref = &ERR-001#EXPIRED }\n",
+      "after": "[spec D-002] \"権限と判定\"\nversion = 1\n\n[[table #perm]] \"権限\"\n| \"ロール\" | \"承認\" |\n| --- | --- |\n| \"Editor\" | \"不可\" |\n| \"Admin\" | \"可\" |\n\n[[decision_table #rule]] \"判定\"\n| \"条件\" => \"結果\" |\n| --- => --- |\n| \"期限切れ\" => \"再発行案内\" | { ref = &ERR-001#EXPIRED }\n",
+      "expected": {
+        "headerChanged": false,
+        "blockOrderChanged": false,
+        "renamedBlocks": [],
+        "movedBlocks": [],
+        "statementChangesByBlock": {
+          "perm": [
+            "- | \"Editor\" | ? \"承認権限確認中\" |",
+            "+ | \"Editor\" | \"不可\" |"
+          ],
+          "rule": [
+            "- | \"期限切れ\" => ? \"挙動未決\" | { ref = &ERR-001#EXPIRED }",
+            "+ | \"期限切れ\" => \"再発行案内\" | { ref = &ERR-001#EXPIRED }"
+          ]
+        },
+        "tbdChanges": [
+          {
+            "path": "#perm.pipe_row[2][1]",
+            "action": "resolved",
+            "fromNote": "承認権限確認中",
+            "resolvedValue": "\"不可\""
+          },
+          {
+            "path": "#rule.pipe_row[2].outcomes[0]",
+            "action": "resolved",
+            "fromNote": "挙動未決",
+            "resolvedValue": "\"再発行案内\""
+          }
+        ],
+        "impactedRefs": ["ERR-001#EXPIRED"]
+      }
+    },
+    {
+      "id": "03-tbd-added-and-updated",
+      "description": "Detects newly introduced TBDs and updated TBD notes.",
+      "before": "[spec D-003] \"未決変化\"\nversion = 1\n\n[[error_definition #E1]] \"エラー\"\ncause = \"上限超過\"\nrecovery = ? \"SRE確認中\"\n",
+      "after": "[spec D-003] \"未決変化\"\nversion = 1\n\n[[error_definition #E1]] \"エラー\"\ncause = ? \"条件再調査\"\nrecovery = ? \"SREとPM確認中\"\n",
+      "expected": {
+        "headerChanged": false,
+        "blockOrderChanged": false,
+        "renamedBlocks": [],
+        "movedBlocks": [],
+        "tbdChanges": [
+          {
+            "path": "#E1.cause",
+            "action": "added",
+            "toNote": "条件再調査"
+          },
+          {
+            "path": "#E1.recovery",
+            "action": "updated",
+            "fromNote": "SRE確認中",
+            "toNote": "SREとPM確認中"
+          }
+        ],
+        "impactedRefs": []
+      }
+    }
+  ]
+}
