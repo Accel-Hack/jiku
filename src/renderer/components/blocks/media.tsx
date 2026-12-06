@@ -1,0 +1,235 @@
+import { type BlockOf, sanitizeHtmlMockSource } from "@jiku-lang/jiku/document";
+import { parseSpecReference } from "@jiku-lang/jiku/spec-link";
+import { Button, Link } from "@jiku-lang/jiku/ui";
+import { renderMermaidSourceToSvgTemplate } from "../../diagram-renderer";
+import { useDiagramStyle } from "../../diagram-style-context";
+import {
+  buildDiagramInspectorPayload,
+  type DiagramInspectorPayload,
+  serializeJsonForScript,
+} from "../../inspector-model";
+import { extractHtmlMockActions } from "../../screen-flow-model";
+import {
+  externalLinkProps,
+  type ResolveLink,
+  resolveExtendedRef,
+} from "../reader-links";
+
+export function ImageBlock({
+  block,
+  src,
+  resolveLink,
+}: {
+  block: BlockOf<"image">;
+  src: string;
+  resolveLink: ResolveLink;
+}) {
+  const image = <img className="attachment" src={src} alt={block.alt} />;
+  return (
+    <figure>
+      {block.annotations ? (
+        <div className="annotated-image-frame">
+          <div className="annotated-image">
+            {image}
+            {block.annotations.map((a) => {
+              const resolved = resolveExtendedRef(a.ref, resolveLink);
+              if (resolved.kind === "code" || resolved.kind === "unsafe") {
+                const suffix =
+                  resolved.kind === "code" ? ` (${resolved.formatted})` : "";
+                return (
+                  <span
+                    key={a.number}
+                    role="img"
+                    className="annotation-code"
+                    style={{ left: `${a.x}%`, top: `${a.y}%` }}
+                    title={`${a.title}${suffix}`}
+                    aria-label={`${a.number} ${a.title}${suffix}`}
+                    data-annot-num={String(a.number)}
+                  >
+                    {a.number}
+                  </span>
+                );
+              }
+              const external = resolved.kind === "http";
+              const specRef =
+                !external && parseSpecReference(a.ref) ? a.ref : undefined;
+              return (
+                <Link
+                  key={a.number}
+                  data-annot-num={String(a.number)}
+                  data-spec-ref={specRef}
+                  href={resolved.href}
+                  style={{ left: `${a.x}%`, top: `${a.y}%` }}
+                  title={external ? `${a.title} (${a.ref})` : a.title}
+                  aria-label={`${a.number} ${a.title}`}
+                  {...externalLinkProps(external)}
+                >
+                  {a.number}
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+      ) : (
+        image
+      )}
+      {block.caption && <figcaption>{block.caption}</figcaption>}
+    </figure>
+  );
+}
+const defaultMermaidLabelPattern = /["#%&;<>`\\|]/g;
+
+// Numeric entity escapes are swapped for single PUA glyphs before Mermaid parses
+// a generated diagram (when `generatedLabels` is enabled) and restored into SVG
+// text nodes afterward, preserving exact authored punctuation without triggering
+// Mermaid grammar, markdown strings, or HTML tag stripping.
+export function encodeMermaidLabel(
+  value: string,
+  pattern: RegExp = defaultMermaidLabelPattern,
+) {
+  return value
+    .replace(/[\r\n\t\u2028\u2029]+/g, " ")
+    .replace(pattern, (c) => `#${c.charCodeAt(0)};`)
+    .replace(/(direction)\s+(?=(?:TB|TD|BT|RL|LR))/gi, "$1#32;");
+}
+
+export function DiagramBlock({
+  block,
+  generatedLabels = false,
+  svgTemplate,
+  inspector,
+  resolveLink,
+}: {
+  block: BlockOf<"diagram">;
+  generatedLabels?: boolean;
+  svgTemplate?: string;
+  inspector?: DiagramInspectorPayload;
+  resolveLink?: ResolveLink;
+}) {
+  const diagramStyle = useDiagramStyle();
+  const resolvedSvgTemplate =
+    svgTemplate !== undefined
+      ? svgTemplate
+      : renderMermaidSourceToSvgTemplate(block.source, diagramStyle);
+  const resolvedInspector =
+    inspector ??
+    (block.nodes || block.edges
+      ? buildDiagramInspectorPayload(block, resolveLink ?? ((href) => href))
+      : undefined);
+  return (
+    <figure
+      key={JSON.stringify([
+        diagramStyle,
+        block.source,
+        block.description ?? block.title,
+      ])}
+      className="diagram"
+      data-diagram-style={diagramStyle}
+      data-diagram-kind={block.source.trimStart().split(/\s+/, 1)[0]}
+    >
+      <section className="diagram-canvas" aria-label={block.title}>
+        <pre
+          data-mermaid=""
+          data-diagram-svg={resolvedSvgTemplate || undefined}
+          data-generated-labels={generatedLabels ? "" : undefined}
+          data-alt={block.description ?? block.title}
+        >
+          {block.source}
+        </pre>
+      </section>
+      {resolvedInspector && (
+        <script
+          type="application/json"
+          data-diagram-inspector=""
+          // biome-ignore lint/security/noDangerouslySetInnerHtml: serializeJsonForScript escapes <, >, and line separators.
+          dangerouslySetInnerHTML={{
+            __html: serializeJsonForScript(resolvedInspector),
+          }}
+        />
+      )}
+      <figcaption>
+        {block.description && <span>{block.description}</span>}
+        <div className="diagram-actions">
+          <Button
+            icon="palette"
+            type="button"
+            className="diagram-theme"
+            hidden
+            aria-pressed="false"
+            aria-label="図のダーク表示を切り替え"
+          >
+            ダーク表示
+          </Button>
+          <Button
+            icon="expand"
+            type="button"
+            className="diagram-size"
+            hidden
+            aria-pressed="false"
+          >
+            原寸表示
+          </Button>
+        </div>
+      </figcaption>
+    </figure>
+  );
+}
+
+const HTML_MOCK_CSP_POLICY =
+  "default-src 'none'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'";
+
+export function HtmlBlock({
+  block,
+  resolveLink,
+}: {
+  block: BlockOf<"html">;
+  resolveLink?: ResolveLink;
+}) {
+  const safeSource = sanitizeHtmlMockSource(block.source);
+  const actions = extractHtmlMockActions(safeSource);
+  return (
+    <figure className="html-mock-figure">
+      <iframe
+        title={block.title}
+        sandbox=""
+        referrerPolicy="no-referrer"
+        srcDoc={`<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${HTML_MOCK_CSP_POLICY}">${safeSource}`}
+      />
+      {actions.length > 0 && (
+        <nav
+          className="html-mock-actions"
+          aria-label="モック内の宣言的アクション"
+        >
+          <span className="html-mock-actions-label">モック操作</span>
+          {actions.map((action, idx) =>
+            action.goto ? (
+              <Button
+                key={`goto-${idx}-${action.goto}`}
+                icon="next"
+                type="button"
+                className="filter-pill"
+                data-mock-goto={action.goto}
+              >
+                {action.label}
+              </Button>
+            ) : action.specRef ? (
+              <Link
+                key={`ref-${idx}-${action.specRef}`}
+                icon="specs"
+                className="filter-pill"
+                data-mock-spec-ref={action.specRef}
+                data-spec-ref={action.specRef}
+                href={
+                  resolveLink ? resolveLink(action.specRef) : action.specRef
+                }
+              >
+                {action.label}
+              </Link>
+            ) : null,
+          )}
+        </nav>
+      )}
+      {block.description && <figcaption>{block.description}</figcaption>}
+    </figure>
+  );
+}

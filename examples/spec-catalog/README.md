@@ -16,3 +16,13 @@
 | [非機能要件](NFR-001.jiku) | 性能目標、測定条件、監査ログの保持 |
 | [運用・復旧手順](OPS-001.jiku) | アラートの切り分け、再実行、復旧判定 |
 | [テスト仕様](TEST-001.jiku) | 権限・競合・境界・再実行の期待結果と確認項目 |
+
+リポジトリのルートで次を実行し、出力先の `CATALOG.html` をブラウザーで開く。画面仕様の「承認ボタンが呼ぶ API」から API の 409 応答、エラーの対処手順までをたどれる。HTML を配布するときは出力したディレクトリごと渡す。
+
+```sh
+mkdir -p .work/expense-specs
+for src in examples/spec-catalog/*.jiku; do
+  name=$(basename "$src" .jiku)
+  bun run render:spec "$src" ".work/expense-specs/$name.html"
+done
+```

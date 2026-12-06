@@ -36,15 +36,35 @@
     "./examples/*": "./examples/*",
     "./asset": "./src/specs/asset.ts",
     "./image-types": "./src/specs/image-types.ts",
-    "./importers/markdown": "./src/specs/importers/markdown.ts"
+    "./importers/markdown": "./src/specs/importers/markdown.ts",
+    "./renderer": "./src/renderer/index.ts",
+    "./ui": "./src/ui/controls.tsx",
+    "./ui/controls.css": "./src/ui/controls.css",
+    "./glossary-text": "./src/specs/glossary-text.ts",
+    "./diagram-style": "./src/diagram-style.ts",
+    "./render": "./src/render.tsx",
+    "./renderer/typography.css": "./src/renderer/typography.css",
+    "./renderer/document.css": "./src/renderer/document.css",
+    "./renderer/screen-flow.js": "./src/renderer/screen-flow.js",
+    "./renderer/diagrams.js": "./src/renderer/diagrams.js",
+    "./renderer/reader-hints.js": "./src/renderer/reader-hints.js",
+    "./renderer/interactive-blocks.js": "./src/renderer/interactive-blocks.js",
+    "./renderer/spec-inspector.js": "./src/renderer/spec-inspector.js",
+    "./renderer/document-lenses.js": "./src/renderer/document-lenses.js",
+    "./renderer/print.js": "./src/renderer/print.js"
   },
   "scripts": {
     "test": "bun test ./test",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "render:spec": "bun src/render.tsx"
   },
   "devDependencies": {
     "@types/bun": "1.4.5",
-    "typescript": "7.0.2"
+    "typescript": "7.0.2",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   },
   "dependencies": {
     "@valibot/to-json-schema": "1.8.0",
@@ -56,6 +76,13 @@
     "micromark-extension-gfm-table": "2.1.2",
     "micromark-extension-gfm-task-list-item": "2.1.0",
     "valibot": "1.5.0",
-    "yaml": "2.9.1"
+    "yaml": "2.9.1",
+    "@dagrejs/dagre": "3.1.4",
+    "@mermaid-js/tiny": "12.3.0",
+    "react-markdown": "10.1.0"
+  },
+  "peerDependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   }
 }
