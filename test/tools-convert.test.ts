@@ -1,0 +1,98 @@
+import { afterEach, beforeEach, expect, test } from "bun:test";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { convertSpec, convertSpecFile } from "@jiku-lang/jiku/tools/convert";
+import { formatSpecs } from "@jiku-lang/jiku/tools/fmt";
+
+let dir: string;
+beforeEach(async () => {
+  dir = await mkdtemp(join(tmpdir(), "jiku-convert-"));
+});
+afterEach(async () => {
+  await rm(dir, { recursive: true, force: true });
+});
+
+test("a JSON page becomes canonical Jiku and converts back to the same JSON", async () => {
+  const page = {
+    version: 1,
+    spec_key: "REQ",
+    title: "要件",
+    blocks: [{ type: "markdown", id: "body", title: "概要", body: "内容" }],
+  };
+  const json = join(dir, "REQ.json");
+  const jiku = join(dir, "REQ.jiku");
+  await writeFile(json, "\uFEFF" + JSON.stringify(page));
+  await convertSpecFile(json, jiku);
+  expect(await readFile(jiku, "utf8")).toContain('[spec REQ] "要件"');
+  expect(await formatSpecs(jiku, { check: true })).toMatchObject({
+    unformatted: [],
+    unchanged: 1,
+    errors: [],
+  });
+  expect(JSON.parse(await convertSpec(jiku))).toEqual(page);
+});
+
+test("invalid input is rejected with the file name and no other extension is accepted", async () => {
+  const broken = join(dir, "broken.json");
+  await writeFile(broken, "{");
+  await expect(convertSpec(broken)).rejects.toThrow("broken.json: JSON");
+  const invalid = join(dir, "invalid.json");
+  await writeFile(
+    invalid,
+    JSON.stringify({ version: 1, spec_key: "1REQ", title: "要件", blocks: [] }),
+  );
+  await expect(convertSpec(invalid)).rejects.toThrow("invalid.json: ");
+  const unformatted = join(dir, "bad.jiku");
+  await writeFile(unformatted, '[spec REQ] "要件"\n[[markdown #body]] "概要"');
+  await expect(convertSpec(unformatted)).rejects.toThrow("bad.jiku: ");
+  const notes = join(dir, "notes.md");
+  await writeFile(notes, "notes");
+  await expect(convertSpec(notes)).rejects.toThrow(".jiku または .json");
+});
+
+test("conversion errors preserve an existing output for invalid UTF-8 and legacy page types", async () => {
+  const output = join(dir, "converted");
+  await writeFile(output, "original");
+  for (const [name, text] of [
+    [
+      "bad.jiku",
+      '[spec REQ] "Page"\n[[markdown #body]] "Summary"\nbody = "CONTENT"',
+    ],
+    [
+      "bad.json",
+      JSON.stringify({
+        version: 1,
+        spec_key: "REQ",
+        title: "Page",
+        blocks: [
+          { type: "markdown", id: "body", title: "Summary", body: "CONTENT" },
+        ],
+      }),
+    ],
+  ] as const) {
+    const bytes = Buffer.from(text);
+    bytes[bytes.indexOf("CONTENT")] = 0xff;
+    const file = join(dir, name);
+    await writeFile(file, bytes);
+    await expect(convertSpecFile(file, output)).rejects.toThrow(
+      name + ": UTF-8",
+    );
+    expect(await readFile(output, "utf8")).toBe("original");
+  }
+  const legacy = join(dir, "legacy.json");
+  await writeFile(
+    legacy,
+    JSON.stringify({
+      version: 1,
+      spec_key: "REQ",
+      type: "x".repeat(101),
+      title: "Page",
+      blocks: [
+        { type: "markdown", id: "body", title: "Summary", body: "text" },
+      ],
+    }),
+  );
+  await expect(convertSpecFile(legacy, output)).rejects.toThrow("legacy.json:");
+  expect(await readFile(output, "utf8")).toBe("original");
+});
