@@ -27,6 +27,10 @@ export type BlockManifestEntry = {
   readonly statements: readonly BlockStatementKind[];
   readonly elementMerge: ElementMergeSupport;
   readonly elementMergeVariants?: readonly string[];
+  readonly orderedProperties?: ReadonlyArray<{
+    readonly sectionKind: string;
+    readonly prefix: string;
+  }>;
 };
 
 /**
@@ -207,6 +211,7 @@ export const blockManifest = [
     loweringCategory: "nested_map",
     statements: ["property"],
     elementMerge: "none",
+    orderedProperties: [{ sectionKind: "case", prefix: "input" }],
   },
   {
     type: "api_operation",
@@ -281,6 +286,7 @@ export const blockManifest = [
     loweringCategory: "diagram_matrix",
     statements: ["property"],
     elementMerge: "all",
+    orderedProperties: [{ sectionKind: "function", prefix: "access" }],
   },
   {
     type: "permission_matrix",

@@ -1,6 +1,8 @@
 export {
   type JikuBlockDiff,
   type JikuDiffAction,
+  type JikuDiffOptions,
+  type JikuOrderedPropertyClassifier,
   type JikuSectionDiff,
   type JikuSemanticDiff,
   type JikuTbdChange,
