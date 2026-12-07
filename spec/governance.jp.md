@@ -32,14 +32,16 @@ Jiku 仕様書群におけるキーワード **MUST**（必須）・**MUST NOT**
 
 ### 1.2 準拠プロファイル
 
-実装は次の 4 プロファイル単位で準拠を宣言できます。
+実装は次の 6 プロファイル単位で準拠を宣言できます。各プロファイルの適合テストデータは `spec/conformance/` にあり、形式は [grammar.md 第 4.2 節](./grammar.jp.md#42-コンフォーマンススイート形式specconformance) に定めます。
 
 1. **Layer 1 Core Parser**: [grammar.md](./grammar.jp.md) 第 2〜5 節に従い、`spec/conformance/valid.json` の全ケースをエラー 0 件で期待 AST へ解析し、`spec/conformance/invalid.json` の全ケースで期待診断（`code`・開始 `line`・開始 `col`）を報告すること（**MUST**）。
    - **エラー回復**: 不正入力時に行末スキップ等で後続の診断を続けて報告することは **MAY**（任意）であり、`invalid.json` は期待診断以外の追加診断の併出を許容します。ただしネスト深度上限超過時を含め、未捕捉例外・スタックオーバーフローで異常終了してはなりません（**MUST NOT**）。
    - **位置単位**: 参照実装の `col` / `offset` は UTF-16 コード単位です。他言語実装が UTF-8 バイト数または Unicode スカラー値数を用いる場合、その単位を明示しなければなりません（**MUST**）。
 2. **Layer 1 Canonical Formatter**: [grammar.md 第 3.5 節](./grammar.jp.md#35-正規形規約canonical-formatting-rules) に従い、`valid.json` の `canonical` とバイト単位で一致し、任意の有効文書に対して `format(parse(format(doc))) === format(doc)`（べき等性）を満たすこと（**MUST**）。
-3. **Layer 1 AST Semantic Diff**: 本書第 3 節に従い、`spec/conformance/diff.json` の全ケースで期待差分と一致すること（**MUST**）。
+3. **Layer 1 AST Semantic Diff**: 本書第 3 節に従い、`spec/conformance/diff.json` の全ケースで差分結果（`JikuSemanticDiff`）全体が期待値と一致すること（**MUST**）。配列の要素順も比較対象です。
 4. **Layer 2 Spec Validator**: Layer 1 Core Parser に加えて [lowering.md](./lowering.jp.md) の全変換・スキーマ・不変条件検証および `spec/conformance/layer2-valid.json` / `layer2-invalid.json` を満たし、`allowTbd: false` 時に未決 `?` を `JIKU_UNRESOLVED_TBD` で拒否すること（**MUST**）。
+5. **Layer 2 3-way Merge**: Layer 2 Spec Validator に加えて本書第 4 節に従い、`spec/conformance/merge.json` の全ケースで、マージ結果の正規形 `.jiku` と競合一覧（要素順を含む）が期待値と一致すること（**MUST**）。
+6. **Layer 2 Design Lint**: Layer 2 Spec Validator に加えて [lowering.md 第 6 節](./lowering.jp.md#6-設計品質-lint-ルール全-10-種) に従い、`spec/conformance/lint.json` の全ケースで警告の集合が期待値と一致すること（**MUST**）。警告の順序と `message` の文面は比較しません。
 
 ---
 
@@ -92,7 +94,36 @@ type JikuSemanticDiff = {
   tbdChanges: JikuTbdChange[];
   impactedRefs: string[];
 };
+
+type JikuBlockDiff = {
+  id: string;
+  type: string; // after 側の種別（removed では before 側）
+  action: "added" | "removed" | "modified";
+  renamed?: { from: string; to: string };
+  typeChanged?: { from: string; to: string };
+  moved?: { fromIndex: number; toIndex: number };
+  statementChanges: string[];
+  sectionChanges: JikuSectionDiff[];
+};
+
+type JikuSectionDiff = {
+  key: string; // 下記「セクション同一性」のキー
+  action: "added" | "removed" | "modified" | "renamed";
+  fromTitle?: string;
+  toTitle?: string;
+  statementChanges: string[];
+};
+
+type JikuTbdChange = {
+  path: string;
+  action: "added" | "resolved" | "updated";
+  fromNote?: string;
+  toNote?: string;
+  resolvedValue?: string;
+};
 ```
+
+省略可能なフィールドは、値がないときキーごと省略します（`null` や `undefined` を値として出力しません）。
 
 - **ヘッダ差分（`headerChanges`）**: `specKey` 変化（`spec_key: <old> -> <new>`）、`title` 変化（`title: "<old>" -> "<new>"`）、ヘッダのインライン属性とトップレベル `properties` を合わせた正規化属性行の差分（同じ属性をヘッダから次行へ移した場合は同値）。1 件以上あれば `headerChanged = true`。
 - **ブロック対応付け**: 不変の `block.id` をキーとして `before` / `after` を対応付けます。走査順は `[...newIds, ...oldIds]` の重複除去順。`blockOrderChanged` は ID 列の長さまたは各位置の ID が異なる場合に `true`。

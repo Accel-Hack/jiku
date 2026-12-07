@@ -4,10 +4,14 @@ import { join, resolve } from "node:path";
 import {
   diffJikuAst,
   formatJikuCore,
+  type JikuSemanticDiff,
   parseJikuCore,
 } from "@jiku-lang/jiku/core";
+import type { SpecDocument } from "@jiku-lang/jiku/document";
+import { collectSpecLintWarnings, type SpecLintWarning } from "@jiku-lang/jiku/lint";
+import { mergeSpecDocuments, type SpecMergeConflict } from "@jiku-lang/jiku/merge";
 import { documentJsonSchema } from "@jiku-lang/jiku/document-json-schema";
-import { formatSpecJiku, validateSpecJiku } from "@jiku-lang/jiku/spec-blocks";
+import { formatSpecJiku, parseSpecJiku, validateSpecJiku } from "@jiku-lang/jiku/spec-blocks";
 
 const SPEC_DIR = resolve(import.meta.dir, "../spec");
 const FIXTURES_DIR = resolve(SPEC_DIR, "conformance");
@@ -72,21 +76,25 @@ type DiffFixtureCase = {
   description: string;
   before: string;
   after: string;
-  expected: {
-    headerChanged: boolean;
-    blockOrderChanged: boolean;
-    renamedBlocks: Array<{ id: string; from: string; to: string }>;
-    movedBlocks: Array<{ id: string; fromIndex: number; toIndex: number }>;
-    statementChangesByBlock?: Record<string, string[]>;
-    tbdChanges: Array<{
-      path: string;
-      action: "added" | "resolved" | "updated";
-      fromNote?: string;
-      toNote?: string;
-      resolvedValue?: string;
-    }>;
-    impactedRefs: string[];
-  };
+  expected: JikuSemanticDiff;
+};
+
+type MergeSource = string | Record<string, unknown> | null;
+
+type MergeFixtureCase = {
+  id: string;
+  description: string;
+  base: MergeSource;
+  proposal: Exclude<MergeSource, null>;
+  current: MergeSource;
+  expected: { result: string; conflicts: SpecMergeConflict[] };
+};
+
+type LintFixtureCase = {
+  id: string;
+  description: string;
+  input: string;
+  expectedWarnings: Array<Omit<SpecLintWarning, "message" | "blockTitle">>;
 };
 
 function loadJson<T>(filename: string): T {
@@ -199,46 +207,67 @@ describe("Jiku v1.0 language-agnostic conformance suite: diff", () => {
       const after = parseJikuCore(c.after);
       expect(before.diagnostics).toEqual([]);
       expect(after.diagnostics).toEqual([]);
+      expect(diffJikuAst(before.ast, after.ast)).toEqual(c.expected);
+    });
+  }
+});
 
-      const diff = diffJikuAst(before.ast, after.ast);
-      expect(diff.headerChanged).toBe(c.expected.headerChanged);
-      expect(diff.blockOrderChanged).toBe(c.expected.blockOrderChanged);
+describe("Jiku v1.0 language-agnostic conformance suite: merge", () => {
+  const suite = loadJson<{
+    specVersion: string;
+    cases: MergeFixtureCase[];
+  }>("merge.json");
+  const toDocument = (source: MergeSource) =>
+    source === null
+      ? null
+      : typeof source === "string"
+        ? parseSpecJiku(source)
+        : (source as unknown as SpecDocument);
 
-      const renamedBlocks = diff.blockChanges.flatMap((b) =>
-        b.renamed ? [{ id: b.id, from: b.renamed.from, to: b.renamed.to }] : [],
+  test("declares specVersion 1.0 and covers every conflict kind", () => {
+    expect(suite.specVersion).toBe("1.0");
+    const kinds = new Set(
+      suite.cases.flatMap((c) => c.expected.conflicts.map((x) => x.kind)),
+    );
+    for (const kind of ["page-created", "page-removed", "invalid-source", "title", "order", "block"]) {
+      expect(kinds.has(kind as SpecMergeConflict["kind"])).toBe(true);
+    }
+  });
+
+  for (const c of suite.cases) {
+    test(`${c.id}: ${c.description}`, () => {
+      const merged = mergeSpecDocuments(
+        toDocument(c.base),
+        toDocument(c.proposal)!,
+        toDocument(c.current),
       );
-      expect(renamedBlocks).toEqual(c.expected.renamedBlocks);
+      expect(formatSpecJiku(merged.result)).toBe(c.expected.result);
+      expect(merged.conflicts).toEqual(c.expected.conflicts);
+    });
+  }
+});
 
-      const movedBlocks = diff.blockChanges.flatMap((b) =>
-        b.moved
-          ? [
-              {
-                id: b.id,
-                fromIndex: b.moved.fromIndex,
-                toIndex: b.moved.toIndex,
-              },
-            ]
-          : [],
-      );
-      expect(movedBlocks).toEqual(c.expected.movedBlocks);
+describe("Jiku v1.0 language-agnostic conformance suite: lint", () => {
+  const suite = loadJson<{
+    specVersion: string;
+    cases: LintFixtureCase[];
+  }>("lint.json");
+  const sortKey = (w: object) => JSON.stringify(w);
+  const normalize = (warnings: object[]) =>
+    warnings.map((w) => JSON.parse(sortKey(w))).sort((a, b) => (sortKey(a) < sortKey(b) ? -1 : 1));
 
-      if (c.expected.statementChangesByBlock) {
-        for (const [blockId, expectedLines] of Object.entries(
-          c.expected.statementChangesByBlock,
-        )) {
-          const blk = diff.blockChanges.find((b) => b.id === blockId);
-          expect(blk?.statementChanges).toEqual(expectedLines);
-        }
-      }
+  test("declares specVersion 1.0 and covers all 10 rules", () => {
+    expect(suite.specVersion).toBe("1.0");
+    const rules = new Set(suite.cases.flatMap((c) => c.expectedWarnings.map((w) => w.rule)));
+    expect(rules.size).toBe(10);
+  });
 
-      const sortTbds = <T extends { path: string }>(arr: T[]) =>
-        [...arr].sort((a, b) => a.path.localeCompare(b.path));
-      expect(sortTbds(diff.tbdChanges)).toEqual(
-        sortTbds(c.expected.tbdChanges),
+  for (const c of suite.cases) {
+    test(`${c.id}: ${c.description}`, () => {
+      const warnings = collectSpecLintWarnings(parseSpecJiku(c.input)).map(
+        ({ message: _message, blockTitle: _title, ...rest }) => rest,
       );
-      expect([...diff.impactedRefs].sort()).toEqual(
-        [...c.expected.impactedRefs].sort(),
-      );
+      expect(normalize(warnings)).toEqual(normalize(c.expectedWarnings));
     });
   }
 });

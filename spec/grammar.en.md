@@ -305,7 +305,9 @@ Each [fixture](conformance/) has `specVersion: "1.0"` and a `cases` array. Cases
 | --- | --- |
 | `valid.json` | Parse `input` with empty diagnostics. Match the expected header, property keys, block types, IDs, titles, statement kinds, and sections. Match `canonical` byte for byte and check idempotence. |
 | `invalid.json` | Include every `expectedDiagnostics` code, starting line, and column. Recovery may add diagnostics. Fixtures cover all 70 reachable codes. The other 15 are defensive checks behind lookahead guards. |
-| `diff.json` | Compare `before` and `after` and match header and order changes, renamed or moved blocks, statement changes, TBDs, and affected references. |
+| `diff.json` | Compare `before` and `after`; the structured diff MUST equal `expected`, the whole `JikuSemanticDiff` of [governance section 3](governance.en.md#3-ast-semantic-diff), including array order. |
+| `merge.json` | `base`, `proposal`, and `current` are `.jiku` strings, `SpecDocument` JSON objects (to express schema-invalid input), or `null` (`proposal` cannot be `null`). The canonical `.jiku` of the result MUST equal `result`, and the conflicts MUST equal `conflicts` in order. |
+| `lint.json` | The warnings of `input`, without `message` and `blockTitle`, MUST equal `expectedWarnings[]` as a set. Every one of the ten rules fires at least once. |
 | `layer2-valid.json` | With the specified `allowTbd`, match `expectedDocument`, optional `expectedTbdPaths`, reference resolution, and the round trip through `formatSpecJiku`. |
 | `layer2-invalid.json` | Require `valid === false` and a diagnostic for every entry in `expectedCodes`. |
 

@@ -26,10 +26,14 @@ The normative text alone defines the required inputs, outputs, and diagnostics. 
 
 ### Conformance profiles
 
+Implementations declare conformance per profile. The fixtures for each profile live in `spec/conformance/`; their format is defined in [grammar section 4.2](grammar.en.md#conformance-fixtures).
+
 1. **Layer 1 Core Parser.** Implementations MUST satisfy grammar sections 2–5, parse every `valid.json` case into the expected AST without errors, and report each expected code, starting line, and starting column in `invalid.json`. Recovery MAY yield additional diagnostics. Invalid input, including excessive nesting, MUST NOT cause an uncaught exception or stack overflow. The reference implementation counts UTF-16 code units. An implementation using UTF-8 bytes or Unicode scalar values MUST document its units.
 2. **Layer 1 Canonical Formatter.** Output MUST match the `canonical` fixture byte for byte and satisfy `format(parse(format(doc))) === format(doc)` for every valid document.
-3. **Layer 1 AST Semantic Diff.** The diff MUST match each case in [diff.json](conformance/diff.json) according to section 3.
+3. **Layer 1 AST Semantic Diff.** The whole diff result (`JikuSemanticDiff`) MUST equal the expected value of every case in [diff.json](conformance/diff.json), following section 3. Array order is compared too.
 4. **Layer 2 Spec Validator.** In addition to the core parser profile, the implementation MUST satisfy the lowering rules, schema, invariants, and both `layer2-*.json` suites. With `allowTbd: false` it MUST reject `?` with `JIKU_UNRESOLVED_TBD`.
+5. **Layer 2 3-way Merge.** In addition to the Layer 2 validator, the canonical `.jiku` of the merge result and the conflict list (including order) MUST equal the expected values of every case in [merge.json](conformance/merge.json), following section 4.
+6. **Layer 2 Design Lint.** In addition to the Layer 2 validator, the set of warnings MUST equal the expected set of every case in [lint.json](conformance/lint.json), following [lowering section 6](lowering.en.md#6-design-lint-rules). Warning order and `message` text are not compared.
 
 ## 2. Versions, compatibility, and extensions
 
@@ -54,7 +58,47 @@ Layer 1 MUST accept arbitrary block types, sections, and property keys, allowing
 
 ## 3. AST semantic diff
 
-`diffJikuAst` and `diffSpecJiku` compute a deterministic `JikuSemanticDiff` from the before and after ASTs. [Reference implementation](../src/core/diff.ts)
+The diff computes a deterministic `JikuSemanticDiff` from the before and after ASTs. Reference implementation: `diffJikuAst` / `diffSpecJiku`.
+
+```ts
+type JikuSemanticDiff = {
+  headerChanged: boolean;
+  headerChanges: string[];
+  blockOrderChanged: boolean;
+  blockChanges: JikuBlockDiff[];
+  tbdChanges: JikuTbdChange[];
+  impactedRefs: string[];
+};
+
+type JikuBlockDiff = {
+  id: string;
+  type: string; // the after type (the before type for removed)
+  action: "added" | "removed" | "modified";
+  renamed?: { from: string; to: string };
+  typeChanged?: { from: string; to: string };
+  moved?: { fromIndex: number; toIndex: number };
+  statementChanges: string[];
+  sectionChanges: JikuSectionDiff[];
+};
+
+type JikuSectionDiff = {
+  key: string; // the section identity below
+  action: "added" | "removed" | "modified" | "renamed";
+  fromTitle?: string;
+  toTitle?: string;
+  statementChanges: string[];
+};
+
+type JikuTbdChange = {
+  path: string;
+  action: "added" | "resolved" | "updated";
+  fromNote?: string;
+  toNote?: string;
+  resolvedValue?: string;
+};
+```
+
+An optional field without a value is omitted together with its key (never written as `null` or `undefined`).
 
 - **Header.** `headerChanges` records `spec_key: <old> -> <new>`, `title: "<old>" -> "<new>"`, and normalized attribute-line changes. Inline header attributes and top-level properties form one set. `headerChanged` is true when the list is nonempty.
 - **Blocks.** Match stable `block.id` values in deduplicated order from the new ID list followed by the old list. `blockOrderChanged` compares both length and position. Report `added` or `removed` for IDs present on one side. For matched IDs report `modified` when the title (`renamed`), type (`typeChanged`), zero-based position (`moved`), statements, or sections change. Include block and section attributes as a synthetic `@attrs = <inline object>` statement.

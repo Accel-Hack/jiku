@@ -1,7 +1,5 @@
 {
   "specVersion": "1.0",
-  "suite": "jiku-core-diff",
-  "description": "Language-agnostic Jiku v1.0 AST semantic diff conformance fixtures.",
   "cases": [
     {
       "id": "01-rename-and-reorder",
@@ -10,11 +8,37 @@
       "after": "[spec D-001] \"仕様v2\"\nversion = 1\n\n[[markdown #details]] \"詳細\"\nbody = \"詳細本文\"\n\n[[markdown #intro]] \"概要\"\nbody = \"旧\"\n",
       "expected": {
         "headerChanged": true,
+        "headerChanges": [
+          "title: \"仕様v1\" -> \"仕様v2\""
+        ],
         "blockOrderChanged": true,
-        "renamedBlocks": [{ "id": "intro", "from": "はじめに", "to": "概要" }],
-        "movedBlocks": [
-          { "id": "details", "fromIndex": 1, "toIndex": 0 },
-          { "id": "intro", "fromIndex": 0, "toIndex": 1 }
+        "blockChanges": [
+          {
+            "id": "details",
+            "type": "markdown",
+            "action": "modified",
+            "moved": {
+              "fromIndex": 1,
+              "toIndex": 0
+            },
+            "statementChanges": [],
+            "sectionChanges": []
+          },
+          {
+            "id": "intro",
+            "type": "markdown",
+            "action": "modified",
+            "renamed": {
+              "from": "はじめに",
+              "to": "概要"
+            },
+            "moved": {
+              "fromIndex": 0,
+              "toIndex": 1
+            },
+            "statementChanges": [],
+            "sectionChanges": []
+          }
         ],
         "tbdChanges": [],
         "impactedRefs": []
@@ -27,19 +51,30 @@
       "after": "[spec D-002] \"権限と判定\"\nversion = 1\n\n[[table #perm]] \"権限\"\n| \"ロール\" | \"承認\" |\n| --- | --- |\n| \"Editor\" | \"不可\" |\n| \"Admin\" | \"可\" |\n\n[[decision_table #rule]] \"判定\"\n| \"条件\" => \"結果\" |\n| --- => --- |\n| \"期限切れ\" => \"再発行案内\" | { ref = &ERR-001#EXPIRED }\n",
       "expected": {
         "headerChanged": false,
+        "headerChanges": [],
         "blockOrderChanged": false,
-        "renamedBlocks": [],
-        "movedBlocks": [],
-        "statementChangesByBlock": {
-          "perm": [
-            "- | \"Editor\" | ? \"承認権限確認中\" |",
-            "+ | \"Editor\" | \"不可\" |"
-          ],
-          "rule": [
-            "- | \"期限切れ\" => ? \"挙動未決\" | { ref = &ERR-001#EXPIRED }",
-            "+ | \"期限切れ\" => \"再発行案内\" | { ref = &ERR-001#EXPIRED }"
-          ]
-        },
+        "blockChanges": [
+          {
+            "id": "perm",
+            "type": "table",
+            "action": "modified",
+            "statementChanges": [
+              "- | \"Editor\" | ? \"承認権限確認中\" |",
+              "+ | \"Editor\" | \"不可\" |"
+            ],
+            "sectionChanges": []
+          },
+          {
+            "id": "rule",
+            "type": "decision_table",
+            "action": "modified",
+            "statementChanges": [
+              "- | \"期限切れ\" => ? \"挙動未決\" | { ref = &ERR-001#EXPIRED }",
+              "+ | \"期限切れ\" => \"再発行案内\" | { ref = &ERR-001#EXPIRED }"
+            ],
+            "sectionChanges": []
+          }
+        ],
         "tbdChanges": [
           {
             "path": "#perm.pipe_row[2][1]",
@@ -54,7 +89,9 @@
             "resolvedValue": "\"再発行案内\""
           }
         ],
-        "impactedRefs": ["ERR-001#EXPIRED"]
+        "impactedRefs": [
+          "ERR-001#EXPIRED"
+        ]
       }
     },
     {
@@ -64,20 +101,33 @@
       "after": "[spec D-003] \"未決変化\"\nversion = 1\n\n[[error_definition #E1]] \"エラー\"\ncause = ? \"条件再調査\"\nrecovery = ? \"SREとPM確認中\"\n",
       "expected": {
         "headerChanged": false,
+        "headerChanges": [],
         "blockOrderChanged": false,
-        "renamedBlocks": [],
-        "movedBlocks": [],
-        "tbdChanges": [
+        "blockChanges": [
           {
-            "path": "#E1.cause",
-            "action": "added",
-            "toNote": "条件再調査"
-          },
+            "id": "E1",
+            "type": "error_definition",
+            "action": "modified",
+            "statementChanges": [
+              "- cause = \"上限超過\"",
+              "- recovery = ? \"SRE確認中\"",
+              "+ cause = ? \"条件再調査\"",
+              "+ recovery = ? \"SREとPM確認中\""
+            ],
+            "sectionChanges": []
+          }
+        ],
+        "tbdChanges": [
           {
             "path": "#E1.recovery",
             "action": "updated",
             "fromNote": "SRE確認中",
             "toNote": "SREとPM確認中"
+          },
+          {
+            "path": "#E1.cause",
+            "action": "added",
+            "toNote": "条件再調査"
           }
         ],
         "impactedRefs": []
@@ -90,19 +140,24 @@
       "after": "[spec A] \"A\"\n[[decision_table #d]] \"D\"\nhit_policy = first\n| \"condition\" => |\n| --- => --- |\n| \"true\" => \"deny\" |\n| \"true\" => \"allow\" |\n",
       "expected": {
         "headerChanged": false,
+        "headerChanges": [],
         "blockOrderChanged": false,
-        "renamedBlocks": [],
-        "movedBlocks": [],
+        "blockChanges": [
+          {
+            "id": "d",
+            "type": "decision_table",
+            "action": "modified",
+            "statementChanges": [
+              "- | \"true\" => \"allow\" |",
+              "- | \"true\" => \"deny\" |",
+              "+ | \"true\" => \"deny\" |",
+              "+ | \"true\" => \"allow\" |"
+            ],
+            "sectionChanges": []
+          }
+        ],
         "tbdChanges": [],
-        "impactedRefs": [],
-        "statementChangesByBlock": {
-          "d": [
-            "- | \"true\" => \"allow\" |",
-            "- | \"true\" => \"deny\" |",
-            "+ | \"true\" => \"deny\" |",
-            "+ | \"true\" => \"allow\" |"
-          ]
-        }
+        "impactedRefs": []
       }
     },
     {
@@ -112,9 +167,217 @@
       "after": "[spec A] \"A\" { doc_status = active }\n[[markdown #m]] \"M\"\nbody = \"ok\"\n",
       "expected": {
         "headerChanged": true,
+        "headerChanges": [
+          "- doc_status = draft",
+          "+ doc_status = active"
+        ],
         "blockOrderChanged": false,
-        "renamedBlocks": [],
-        "movedBlocks": [],
+        "blockChanges": [],
+        "tbdChanges": [],
+        "impactedRefs": []
+      }
+    },
+    {
+      "id": "block-added-and-removed",
+      "description": "Added and removed blocks are reported and their references are collected in UTF-16 order.",
+      "before": "[spec D-100] \"D\"\nversion = 1\n\n[[markdown #old]] \"旧\"\nbody = \"x\"\n\n[[links #refs]] \"参照\"\n\n[link #a] \"A\"\nurl = &Z-001#top\n",
+      "after": "[spec D-100] \"D\"\nversion = 1\n\n[[links #refs]] \"参照\"\n\n[link #a] \"A\"\nurl = &Z-001#top\n\n[[links #more]] \"追加\"\n\n[link #b] \"B\"\nurl = &B-001#x\n\n[link #c] \"C\"\nurl = &A-001\n",
+      "expected": {
+        "headerChanged": false,
+        "headerChanges": [],
+        "blockOrderChanged": true,
+        "blockChanges": [
+          {
+            "id": "refs",
+            "type": "links",
+            "action": "modified",
+            "moved": {
+              "fromIndex": 1,
+              "toIndex": 0
+            },
+            "statementChanges": [],
+            "sectionChanges": []
+          },
+          {
+            "id": "more",
+            "type": "links",
+            "action": "added",
+            "statementChanges": [],
+            "sectionChanges": [
+              {
+                "key": "link#b",
+                "action": "added",
+                "toTitle": "B",
+                "statementChanges": [
+                  "+ url = &B-001#x"
+                ]
+              },
+              {
+                "key": "link#c",
+                "action": "added",
+                "toTitle": "C",
+                "statementChanges": [
+                  "+ url = &A-001"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "old",
+            "type": "markdown",
+            "action": "removed",
+            "statementChanges": [
+              "- body = \"x\""
+            ],
+            "sectionChanges": []
+          }
+        ],
+        "tbdChanges": [],
+        "impactedRefs": [
+          "A-001",
+          "B-001#x",
+          "Z-001#top"
+        ]
+      }
+    },
+    {
+      "id": "type-changed",
+      "description": "Changing a block type with the same id reports typeChanged.",
+      "before": "[spec D-100] \"D\"\nversion = 1\n\n[[markdown #note]] \"メモ\"\nbody = \"x\"\n",
+      "after": "[spec D-100] \"D\"\nversion = 1\n\n[[callout #note]] \"メモ\"\nbody = \"x\"\n",
+      "expected": {
+        "headerChanged": false,
+        "headerChanges": [],
+        "blockOrderChanged": false,
+        "blockChanges": [
+          {
+            "id": "note",
+            "type": "callout",
+            "action": "modified",
+            "typeChanged": {
+              "from": "markdown",
+              "to": "callout"
+            },
+            "statementChanges": [],
+            "sectionChanges": []
+          }
+        ],
+        "tbdChanges": [],
+        "impactedRefs": []
+      }
+    },
+    {
+      "id": "section-renamed",
+      "description": "A section whose title alone changes is reported as renamed.",
+      "before": "[spec D-100] \"D\"\nversion = 1\n\n[[glossary_items #g]] \"用語\"\n\n[term #a] \"旧名\"\ndefinition = \"定義\"\n",
+      "after": "[spec D-100] \"D\"\nversion = 1\n\n[[glossary_items #g]] \"用語\"\n\n[term #a] \"新名\"\ndefinition = \"定義\"\n",
+      "expected": {
+        "headerChanged": false,
+        "headerChanges": [],
+        "blockOrderChanged": false,
+        "blockChanges": [
+          {
+            "id": "g",
+            "type": "glossary_items",
+            "action": "modified",
+            "statementChanges": [],
+            "sectionChanges": [
+              {
+                "key": "term#a",
+                "action": "renamed",
+                "fromTitle": "旧名",
+                "toTitle": "新名",
+                "statementChanges": []
+              }
+            ]
+          }
+        ],
+        "tbdChanges": [],
+        "impactedRefs": []
+      }
+    },
+    {
+      "id": "duplicate-section-keys",
+      "description": "Sections with the same kind and title get #2 suffixes in order.",
+      "before": "[spec D-100] \"D\"\nversion = 1\n\n[[x_custom #c]] \"独自\"\n\n[note] \"同名\"\nv = 1\n\n[note] \"同名\"\nv = 2\n",
+      "after": "[spec D-100] \"D\"\nversion = 1\n\n[[x_custom #c]] \"独自\"\n\n[note] \"同名\"\nv = 1\n\n[note] \"同名\"\nv = 3\n",
+      "expected": {
+        "headerChanged": false,
+        "headerChanges": [],
+        "blockOrderChanged": false,
+        "blockChanges": [
+          {
+            "id": "c",
+            "type": "x_custom",
+            "action": "modified",
+            "statementChanges": [],
+            "sectionChanges": [
+              {
+                "key": "note:\"同名\"#2",
+                "action": "modified",
+                "statementChanges": [
+                  "- v = 2",
+                  "+ v = 3"
+                ]
+              }
+            ]
+          }
+        ],
+        "tbdChanges": [],
+        "impactedRefs": []
+      }
+    },
+    {
+      "id": "header-attr-moved-is-equal",
+      "description": "Moving a header attribute to a top-level property is not a change.",
+      "before": "[spec D-100] \"D\" { doc_status = draft }\nversion = 1\n",
+      "after": "[spec D-100] \"D\"\nversion = 1\ndoc_status = draft\n",
+      "expected": {
+        "headerChanged": false,
+        "headerChanges": [],
+        "blockOrderChanged": false,
+        "blockChanges": [],
+        "tbdChanges": [],
+        "impactedRefs": []
+      }
+    },
+    {
+      "id": "property-reorder-is-equal",
+      "description": "Reordering non-table statements is not a change because they compare as a multiset.",
+      "before": "[spec D-100] \"D\"\nversion = 1\n\n[[x_custom #c]] \"独自\"\na = 1\nb = 2\n",
+      "after": "[spec D-100] \"D\"\nversion = 1\n\n[[x_custom #c]] \"独自\"\nb = 2\na = 1\n",
+      "expected": {
+        "headerChanged": false,
+        "headerChanges": [],
+        "blockOrderChanged": false,
+        "blockChanges": [],
+        "tbdChanges": [],
+        "impactedRefs": []
+      }
+    },
+    {
+      "id": "table-row-swap",
+      "description": "Swapping table rows reports both rows because table rows compare in order.",
+      "before": "[spec D-100] \"D\"\nversion = 1\n\n[[table #t]] \"表\"\n| \"k\" | \"v\" |\n| --- | --- |\n| \"a\" | 1 |\n| \"b\" | 2 |\n",
+      "after": "[spec D-100] \"D\"\nversion = 1\n\n[[table #t]] \"表\"\n| \"k\" | \"v\" |\n| --- | --- |\n| \"b\" | 2 |\n| \"a\" | 1 |\n",
+      "expected": {
+        "headerChanged": false,
+        "headerChanges": [],
+        "blockOrderChanged": false,
+        "blockChanges": [
+          {
+            "id": "t",
+            "type": "table",
+            "action": "modified",
+            "statementChanges": [
+              "- | \"a\" | 1 |",
+              "- | \"b\" | 2 |",
+              "+ | \"b\" | 2 |",
+              "+ | \"a\" | 1 |"
+            ],
+            "sectionChanges": []
+          }
+        ],
         "tbdChanges": [],
         "impactedRefs": []
       }
