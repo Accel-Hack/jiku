@@ -1,5 +1,6 @@
 import * as v from "valibot";
 import {
+  type Block,
   type SpecBlock,
   describeSpecDocumentValidationIssues,
   documentSchema,
@@ -10,6 +11,7 @@ import {
   type SpecDocument,
   specDocumentVersion,
 } from "../document";
+import { blockManifestByType } from "../block-manifest";
 import { jikuBlockToJs, blockToJikuNode } from "./blocks/generic";
 import {
   type JikuRefItem,
@@ -23,6 +25,7 @@ import {
   recordSpan,
 } from "./blocks/shared";
 import {
+  type JikuOrderedPropertyClassifier,
   type JikuSemanticDiff,
   diffJikuAst,
   formatJikuBlockNode,
@@ -281,11 +284,30 @@ export function formatBlockJiku(block: SpecBlock): string {
   return formatJikuBlockNode(blockToJikuNode(block));
 }
 
+const orderedSpecPropertyGroup: JikuOrderedPropertyClassifier = (
+  context,
+  stmt,
+) => {
+  if (context.sectionKind === undefined || stmt.key.length < 2) return undefined;
+  const rules = blockManifestByType.get(context.blockType as Block["type"])
+    ?.orderedProperties;
+  if (!rules) return undefined;
+  const prefix = stmt.key[0];
+  return rules.some(
+    (rule) =>
+      rule.sectionKind === context.sectionKind && rule.prefix === prefix,
+  )
+    ? prefix
+    : undefined;
+};
+
 export function diffSpecJiku(
   beforeSource: string,
   afterSource: string,
 ): JikuSemanticDiff {
   const before = parseJikuCore(beforeSource);
   const after = parseJikuCore(afterSource);
-  return diffJikuAst(before.ast, after.ast);
+  return diffJikuAst(before.ast, after.ast, {
+    orderedPropertyGroup: orderedSpecPropertyGroup,
+  });
 }

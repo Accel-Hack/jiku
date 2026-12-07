@@ -221,7 +221,7 @@ type JikuTbdChange = {
   - 片側のみに存在すれば `action: "added"` または `"removed"`。
   - 両側に存在する場合、`renamed`（`title` 変化）・`typeChanged`（`type` 変化）・`moved`（0-based インデックス変化）・`statementChanges`・`sectionChanges` のいずれかが非空なら `action: "modified"` を出力します。
   - ブロック／セクションの付属属性 `attrs` は存在時に擬似行 `@attrs = <inline object>` として `statementChanges` に含めます。
-- **ステートメント差分（`diffLineSets`）**: ブロック・セクションごとに文を正規化します。表の行（`pipe_row`・`pipe_sep`）以外（`property`・`edge`）は多重集合で比較し、減少を `- <line>`、増加を `+ <line>` で報告します。続いて表の行を出現順の列として比較し、一致する先頭・末尾を除いた旧行を `-`、新行を `+` で報告します。比較範囲が同じ長さのときは、同じ位置で一致する行も除きます。これにより `hit_policy = first` の優先順や物理テーブルの列順だけを交換した場合も変更が残ります。
+- **ステートメント差分**: ブロック・セクションごとに文を正規化します。Layer 1（`diffJikuAst`）では `property` と付属属性 `@attrs` を多重集合で比較し、減少を `- <line>`、増加を `+ <line>` で報告します。配列を構成する文は種類ごとに出現順の列として比較し、パイプ行（`pipe_row`・`pipe_sep`）、ワイルドカード起点エッジ（`* ->` / `* --`）、その他のエッジ（`->` / `--`）の順に出力します。Layer 3（`diffSpecJiku`）ではこれに加え、配列へ写像するドット付きプロパティ（`acceptance_criteria` の `[case]` 内 `input.*`、`crud_matrix` の `[function]` 内 `access.*`）を、接頭辞の UTF-16 コード単位昇順の独立した列として出現順比較します。各列から共通の先頭・末尾を除き、残部が同じ長さなら同じ位置で一致する行も除き、旧行を `- <line>`、次に新行を `+ <line>` で報告します。
 - **セクション同一性（`sectionIdentity` / `assignSectionKeys`）**: `kind = section.kind ?? "item"` として、次の優先順で基底キーを決定します。
   1. `section.id` あり → `${kind}#${section.id}`
   2. `section.key !== undefined` → `${kind}[${section.key}]`

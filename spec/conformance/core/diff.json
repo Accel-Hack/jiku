@@ -344,7 +344,7 @@
     },
     {
       "id": "property-reorder-is-equal",
-      "description": "Reordering non-table statements is not a change because they compare as a multiset.",
+      "description": "Reordering property statements is not a change because they compare as a multiset.",
       "before": "[spec D-100] \"D\"\nversion = 1\n\n[[x_custom #c]] \"独自\"\na = 1\nb = 2\n",
       "after": "[spec D-100] \"D\"\nversion = 1\n\n[[x_custom #c]] \"独自\"\nb = 2\na = 1\n",
       "expected": {
@@ -546,6 +546,74 @@
             "resolvedValue": "\"literal\""
           }
         ],
+        "impactedRefs": []
+      }
+    },
+    {
+      "id": "swap-state-edges",
+      "description": "Swapping directed edges reports both edges in source order.",
+      "before": "[spec A] \"A\"\n[[state_transitions #demo]] \"Demo\"\na -> b : \"go\"\nb -> a : \"back\"\n",
+      "after": "[spec A] \"A\"\n[[state_transitions #demo]] \"Demo\"\nb -> a : \"back\"\na -> b : \"go\"\n",
+      "expected": {
+        "headerChanged": false,
+        "headerChanges": [],
+        "blockOrderChanged": false,
+        "blockChanges": [
+          {
+            "id": "demo",
+            "type": "state_transitions",
+            "action": "modified",
+            "statementChanges": [
+              "- a -> b : \"go\"",
+              "- b -> a : \"back\"",
+              "+ b -> a : \"back\"",
+              "+ a -> b : \"go\""
+            ],
+            "sectionChanges": []
+          }
+        ],
+        "tbdChanges": [],
+        "impactedRefs": []
+      }
+    },
+    {
+      "id": "swap-undirected-edges",
+      "description": "Swapping undirected edges reports both edges in source order.",
+      "before": "[spec A] \"A\"\n[[x-graph #g]] \"Graph\"\na -- b : \"owns\"\nb -- a : \"reviews\"\n",
+      "after": "[spec A] \"A\"\n[[x-graph #g]] \"Graph\"\nb -- a : \"reviews\"\na -- b : \"owns\"\n",
+      "expected": {
+        "headerChanged": false,
+        "headerChanges": [],
+        "blockOrderChanged": false,
+        "blockChanges": [
+          {
+            "id": "g",
+            "type": "x-graph",
+            "action": "modified",
+            "statementChanges": [
+              "- a -- b : \"owns\"",
+              "- b -- a : \"reviews\"",
+              "+ b -- a : \"reviews\"",
+              "+ a -- b : \"owns\""
+            ],
+            "sectionChanges": []
+          }
+        ],
+        "tbdChanges": [],
+        "impactedRefs": []
+      }
+    },
+    {
+      "id": "interleave-wildcard-and-edge",
+      "description": "Wildcard-origin edges compare separately from regular edges.",
+      "before": "[spec A] \"A\"\n[[state_transitions #demo]] \"Demo\"\n* -> a : \"create\"\na -> b : \"go\"\n",
+      "after": "[spec A] \"A\"\n[[state_transitions #demo]] \"Demo\"\na -> b : \"go\"\n* -> a : \"create\"\n",
+      "expected": {
+        "headerChanged": false,
+        "headerChanges": [],
+        "blockOrderChanged": false,
+        "blockChanges": [],
+        "tbdChanges": [],
         "impactedRefs": []
       }
     }

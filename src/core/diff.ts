@@ -48,6 +48,16 @@ export type JikuSemanticDiff = {
   impactedRefs: string[];
 };
 
+/** Classifies a property statement into a named ordered diff group, if any. */
+export type JikuOrderedPropertyClassifier = (
+  context: { readonly blockType: string; readonly sectionKind?: string },
+  stmt: JikuPropertyStatement,
+) => string | undefined;
+
+export type JikuDiffOptions = {
+  readonly orderedPropertyGroup?: JikuOrderedPropertyClassifier;
+};
+
 function canonicalStatements(statements: readonly JikuStatement[]): string[] {
   return statements.map(formatJikuStatement);
 }
@@ -226,18 +236,60 @@ function diffLineSets(
   return changes;
 }
 
-function statementLines(node: JikuSectionNode | JikuBlockNode) {
+type DiffNodeContext = {
+  readonly blockType: string;
+  readonly sectionKind?: string;
+};
+
+const coreOrderedGroups = ["rows", "wildcard_edge", "edge"] as const;
+type CoreOrderedGroup = (typeof coreOrderedGroups)[number];
+
+function coreOrderedGroup(stmt: JikuStatement): CoreOrderedGroup | undefined {
+  switch (stmt.kind) {
+    case "pipe_row":
+    case "pipe_sep":
+      return "rows";
+    case "edge":
+      return stmt.from.kind === "wildcard" ? "wildcard_edge" : "edge";
+    case "property":
+      return undefined;
+  }
+}
+
+function pushGroupLine<K>(map: Map<K, string[]>, key: K, line: string): void {
+  const lines = map.get(key);
+  if (lines) lines.push(line);
+  else map.set(key, [line]);
+}
+
+function statementLines(
+  node: JikuSectionNode | JikuBlockNode,
+  context: DiffNodeContext,
+  options?: JikuDiffOptions,
+) {
   const other = node.attrs
     ? [`@attrs = ${formatJikuValue(node.attrs, { inline: true })}`]
     : [];
-  const rows: string[] = [];
+  const coreOrdered = new Map<CoreOrderedGroup, string[]>();
+  const customOrdered = new Map<string, string[]>();
   for (const stmt of node.statements) {
     const line = formatJikuStatement(stmt);
-    const isRow = stmt.kind === "pipe_row" || stmt.kind === "pipe_sep";
-    if (isRow) rows.push(line);
-    else other.push(line);
+    const coreGroup = coreOrderedGroup(stmt);
+    if (coreGroup !== undefined) {
+      pushGroupLine(coreOrdered, coreGroup, line);
+      continue;
+    }
+    const customGroup =
+      stmt.kind === "property"
+        ? options?.orderedPropertyGroup?.(context, stmt)
+        : undefined;
+    if (customGroup !== undefined) {
+      pushGroupLine(customOrdered, customGroup, line);
+    } else {
+      other.push(line);
+    }
   }
-  return { other, rows };
+  return { other, coreOrdered, customOrdered };
 }
 
 function diffOrderedLines(before: readonly string[], after: readonly string[]): string[] {
@@ -269,18 +321,38 @@ function diffOrderedLines(before: readonly string[], after: readonly string[]): 
 function diffStatements(
   before: JikuSectionNode | JikuBlockNode,
   after: JikuSectionNode | JikuBlockNode,
+  beforeContext: DiffNodeContext,
+  afterContext: DiffNodeContext,
+  options?: JikuDiffOptions,
 ): string[] {
-  const prev = statementLines(before);
-  const next = statementLines(after);
+  const prev = statementLines(before, beforeContext, options);
+  const next = statementLines(after, afterContext, options);
+  const customGroups = [
+    ...new Set([...prev.customOrdered.keys(), ...next.customOrdered.keys()]),
+  ].sort();
   return [
     ...diffLineSets(prev.other, next.other),
-    ...diffOrderedLines(prev.rows, next.rows),
+    ...coreOrderedGroups.flatMap((group) =>
+      diffOrderedLines(
+        prev.coreOrdered.get(group) ?? [],
+        next.coreOrdered.get(group) ?? [],
+      ),
+    ),
+    ...customGroups.flatMap((group) =>
+      diffOrderedLines(
+        prev.customOrdered.get(group) ?? [],
+        next.customOrdered.get(group) ?? [],
+      ),
+    ),
   ];
 }
 
 function diffBlockSections(
   before: readonly JikuSectionNode[],
   after: readonly JikuSectionNode[],
+  beforeBlockType: string,
+  afterBlockType: string,
+  options?: JikuDiffOptions,
 ): JikuSectionDiff[] {
   const diffs: JikuSectionDiff[] = [];
   const indexSections = (sections: readonly JikuSectionNode[]) =>
@@ -325,7 +397,19 @@ function diffBlockSections(
     const moved = previous.index !== current.index
       ? { fromIndex: previous.index, toIndex: current.index }
       : undefined;
-    const stmtDiff = diffStatements(prev, next);
+    const stmtDiff = diffStatements(
+      prev,
+      next,
+      {
+        blockType: beforeBlockType,
+        ...(prev.kind !== undefined ? { sectionKind: prev.kind } : {}),
+      },
+      {
+        blockType: afterBlockType,
+        ...(next.kind !== undefined ? { sectionKind: next.kind } : {}),
+      },
+      options,
+    );
     const titleChanged = prev.title !== next.title;
     if (!moved && !titleChanged && stmtDiff.length === 0) continue;
 
@@ -344,6 +428,7 @@ function diffBlockSections(
 export function diffJikuAst(
   before: JikuDocumentAst,
   after: JikuDocumentAst,
+  options?: JikuDiffOptions,
 ): JikuSemanticDiff {
   const headerChanges: string[] = [];
   if (before.header?.specKey !== after.header?.specKey) {
@@ -390,7 +475,13 @@ export function diffJikuAst(
         statementChanges: canonicalStatements(next.block.statements).map(
           (l) => `+ ${l}`,
         ),
-        sectionChanges: diffBlockSections([], next.block.sections),
+        sectionChanges: diffBlockSections(
+          [],
+          next.block.sections,
+          next.block.type,
+          next.block.type,
+          options,
+        ),
       });
       for (const r of collectBlockRefs(next.block)) impactedRefSet.add(r);
       continue;
@@ -404,7 +495,13 @@ export function diffJikuAst(
         statementChanges: canonicalStatements(prev.block.statements).map(
           (l) => `- ${l}`,
         ),
-        sectionChanges: diffBlockSections(prev.block.sections, []),
+        sectionChanges: diffBlockSections(
+          prev.block.sections,
+          [],
+          prev.block.type,
+          prev.block.type,
+          options,
+        ),
       });
       for (const r of collectBlockRefs(prev.block)) impactedRefSet.add(r);
       continue;
@@ -412,10 +509,19 @@ export function diffJikuAst(
 
     if (!prev || !next) continue;
 
-    const statementChanges = diffStatements(prev.block, next.block);
+    const statementChanges = diffStatements(
+      prev.block,
+      next.block,
+      { blockType: prev.block.type },
+      { blockType: next.block.type },
+      options,
+    );
     const sectionChanges = diffBlockSections(
       prev.block.sections,
       next.block.sections,
+      prev.block.type,
+      next.block.type,
+      options,
     );
     const renamed =
       prev.block.title !== next.block.title
