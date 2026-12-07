@@ -120,6 +120,13 @@ Append items built from sections to any existing array property. Unknown section
 | `swimlane` | Accept `[step #id] "title"`, edges in steps, `[handoffs]`, and block-level edges. Edge label maps to `deliverable`. | `from`, `to` |
 | `data_flow` | Infer `mapping` with mappings and no stages or flows, otherwise `pipeline`. Pipeline accepts `[stage #id]`, edges within stages, `[flows]`, and block-level edges with label mapped to `title`. `[mapping]` appends to `mappings`. Mode conflicts give `JIKU_MODE_MISMATCH`. | `from`, `to` |
 
+When evaluating a decision table, trim condition cells and input values using the whitespace set for `text` in section 3.2. The condition cell `"*"` matches every input. All other values use case-sensitive exact string equality. Collect rows that match every column in source order. A simulator ignores unselected columns when filtering.
+
+- `first` (the default) selects the first matching row.
+- `unique` reports a violation for multiple matches. `any` permits multiple matches if all outcome arrays are equal, including column order. Identify the rows involved in a violation.
+- `collect` returns every matching outcome in source order, retaining duplicates.
+- For every policy, zero matches leave the outcome undefined.
+
 ### Extension blocks (`x-`)
 
 A block whose type starts with `x-` ([conformance, extension blocks](governance.en.md#extension-blocks-x-)) maps as follows.

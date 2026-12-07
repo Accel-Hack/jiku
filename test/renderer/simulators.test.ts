@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import decisionSuite from "../../spec/conformance/decision.json";
+import { parseSpecJiku } from "@jiku-lang/jiku/spec-blocks";
 import type { BlockOf } from "@jiku-lang/jiku/document";
 import {
   applyStateTransition,
@@ -107,6 +109,17 @@ describe("state machine simulator", () => {
 });
 
 describe("decision table evaluator", () => {
+  test.each(decisionSuite.cases)("$id", (fixture) => {
+    const block = parseSpecJiku(fixture.input).blocks[0];
+    if (block?.type !== "decision_table") throw new Error(fixture.id);
+    const result = evaluateDecisionTable(block, fixture.selection);
+    expect(result.matchedIndices).toEqual(fixture.matched);
+    expect(result.activeIndices).toEqual(fixture.active);
+    expect(result.outcomes).toEqual(fixture.outcomes);
+    expect(result.warnings.length > 0).toBe(fixture.warning);
+    expect(result.uncovered).toBe(fixture.matched.length === 0);
+  });
+
   const tableBlock: BlockOf<"decision_table"> = {
     id: "shipping-fee",
     title: "送料判定",

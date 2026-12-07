@@ -1,0 +1,156 @@
+{
+  "specVersion": "1.0",
+  "cases": [
+    {
+      "id": "business-values",
+      "input": "[spec A] \"Rules\"\n[[decision_table #rules]] \"Rules\"\n| \"Condition\" => |\n| --- => --- |\n| \"該当なし\" => \"対象外\" |\n| \"正社員\" => \"対象\" |\n",
+      "selection": [
+        " 正社員 "
+      ],
+      "matched": [
+        1
+      ],
+      "active": [
+        1
+      ],
+      "outcomes": [
+        [
+          "対象"
+        ]
+      ],
+      "warning": false
+    },
+    {
+      "id": "case-sensitive",
+      "input": "[spec A] \"Rules\"\n[[decision_table #rules]] \"Rules\"\n| \"Condition\" => |\n| --- => --- |\n| \"Any\" => \"literal\" |\n| \" any \" => \"lowercase\" |\n| \"*\" => \"default\" |\n",
+      "selection": [
+        "any"
+      ],
+      "matched": [
+        1,
+        2
+      ],
+      "active": [
+        1
+      ],
+      "outcomes": [
+        [
+          "lowercase"
+        ]
+      ],
+      "warning": true
+    },
+    {
+      "id": "no-match",
+      "input": "[spec A] \"Rules\"\n[[decision_table #rules]] \"Rules\"\n| \"Condition\" => |\n| --- => --- |\n| \"該当なし\" => \"対象外\" |\n",
+      "selection": [
+        "正社員"
+      ],
+      "matched": [],
+      "active": [],
+      "outcomes": [],
+      "warning": true
+    },
+    {
+      "id": "unique-overlap",
+      "input": "[spec A] \"Rules\"\n[[decision_table #rules]] \"Rules\"\nhit_policy = unique\n| \"Condition\" => |\n| --- => --- |\n| \"正社員\" => \"one\" |\n| \"*\" => \"two\" |\n",
+      "selection": [
+        "正社員"
+      ],
+      "matched": [
+        0,
+        1
+      ],
+      "active": [
+        0,
+        1
+      ],
+      "outcomes": [
+        [
+          "one"
+        ],
+        [
+          "two"
+        ]
+      ],
+      "warning": true
+    },
+    {
+      "id": "any-same",
+      "input": "[spec A] \"Rules\"\n[[decision_table #rules]] \"Rules\"\nhit_policy = any\n| \"Condition\" => |\n| --- => --- |\n| \"不問\" => \"one\" |\n| \"*\" => \"one\" |\n",
+      "selection": [
+        "不問"
+      ],
+      "matched": [
+        0,
+        1
+      ],
+      "active": [
+        0,
+        1
+      ],
+      "outcomes": [
+        [
+          "one"
+        ],
+        [
+          "one"
+        ]
+      ],
+      "warning": false
+    },
+    {
+      "id": "any-conflict",
+      "input": "[spec A] \"Rules\"\n[[decision_table #rules]] \"Rules\"\nhit_policy = any\n| \"Condition\" => |\n| --- => --- |\n| \"不問\" => \"one\" |\n| \"*\" => \"two\" |\n",
+      "selection": [
+        "不問"
+      ],
+      "matched": [
+        0,
+        1
+      ],
+      "active": [
+        0,
+        1
+      ],
+      "outcomes": [
+        [
+          "one"
+        ],
+        [
+          "two"
+        ]
+      ],
+      "warning": true
+    },
+    {
+      "id": "collect",
+      "input": "[spec A] \"Rules\"\n[[decision_table #rules]] \"Rules\"\nhit_policy = collect\n| \"Condition\" => |\n| --- => --- |\n| \" * \" => \"one\" |\n| \"-\" => \"two\" |\n| \"*\" => \"one\" |\n",
+      "selection": [
+        "-"
+      ],
+      "matched": [
+        0,
+        1,
+        2
+      ],
+      "active": [
+        0,
+        1,
+        2
+      ],
+      "outcomes": [
+        [
+          "one"
+        ],
+        [
+          "two"
+        ],
+        [
+          "one"
+        ]
+      ],
+      "warning": false
+    }
+  ]
+}
