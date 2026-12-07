@@ -20,7 +20,7 @@
     "./design-blocks": "./src/specs/design-blocks.ts",
     "./directed-graph": "./src/specs/directed-graph.ts",
     "./document": "./src/specs/document.ts",
-    "./patterns": "./src/specs/patterns.ts",
+    "./patterns": "./src/specs/patterns-entry.ts",
     "./spec-uri": "./src/specs/spec-uri.ts",
     "./markdown-images": "./src/specs/markdown-images.ts",
     "./markdown-parser": "./src/specs/markdown-parser.ts",
