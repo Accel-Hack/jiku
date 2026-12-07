@@ -2,7 +2,7 @@
 
 [English](governance.en.md) · [日本語](governance.jp.md)
 
-This specification defines conformance, compatibility, diff and merge semantics, security requirements, and media type information for the Jiku language.
+This specification defines conformance, compatibility, diff and merge semantics, security requirements, renderer requirements, and media type information for the Jiku language.
 
 ## 1. Conformance
 
@@ -13,7 +13,7 @@ The terms **MUST**, **MUST NOT**, **SHOULD**, **SHOULD NOT**, and **MAY** have t
 | [Grammar](grammar.en.md) | Sections 2–5, including lexical rules, lookahead, limits, canonical formatting, AST, fixtures, and diagnostics | Design principles and Git integration |
 | [Lowering](lowering.en.md) | Sections 1–7, including all block mappings, lint rules, and multifile resolution | — |
 | [Blocks](blocks.en.md) | Schema constraints, Layer 2 diagnostics, and invisible-character checks | Tutorials, examples, block selection, and HTML presentation |
-| This document | Sections 1–6 | Section 7 |
+| This document | Sections 1–7 | Section 8 |
 
 #### Mentions of the reference implementation
 
@@ -34,6 +34,7 @@ Implementations declare conformance per profile. The fixtures for each profile l
 4. **Layer 2 Spec Validator.** In addition to the core parser profile, the implementation MUST satisfy the lowering rules, schema, invariants, and both `layer2-*.json` suites. With `allowTbd: false` it MUST reject `?` with `JIKU_UNRESOLVED_TBD`.
 5. **Layer 2 3-way Merge.** In addition to the Layer 2 validator, the canonical `.jiku` of the merge result and the conflict list (including order) MUST equal the expected values of every case in [merge.json](conformance/merge.json), following section 4.
 6. **Layer 2 Design Lint.** In addition to the Layer 2 validator, the set of warnings MUST equal the expected set of every case in [lint.json](conformance/lint.json), following [lowering section 6](lowering.en.md#6-design-lint-rules). Warning order and `message` text are not compared.
+7. **Renderer.** In addition to the Layer 2 validator, a renderer MUST satisfy every MUST requirement of [section 6](#6-renderer-requirements). The reference implementation checks them in `test/renderer-profile.test.tsx`.
 
 ## 2. Versions, compatibility, and extensions
 
@@ -143,13 +144,43 @@ Validate the merged block with `specBlockIssues(merged)`. If it fails schema or 
 | OpenAPI YAML | The OpenAPI importer SHOULD refuse YAML aliases and stop `$ref` expansion at depth 16 and 5,000 nodes. |
 | External links | Render HTTP(S) links with `target="_blank" rel="noopener noreferrer"` (SHOULD). |
 
-## 6. Media type
+## 6. Renderer requirements
+
+These are the minimum requirements for an implementation that turns a spec page into HTML or another display form (a renderer). Appearance, colors, layout, and interaction are up to the implementation. This section only ensures that readers do not misread the specification and that display is safe.
+
+### 6.1 Faithful content
+
+- **R-1 Unresolved values.** When a source with unresolved `?` values is displayed, the unresolved items MUST NOT be dropped silently. The renderer either refuses to display the source or MUST show each unresolved item's path and note to the reader. The reference implementation refuses.
+- **R-2 All blocks, in order.** Every block of `SpecDocument.blocks` MUST be shown in array order with its `title`. A block type the renderer cannot draw MUST still appear with its title and a note that it is not supported.
+- **R-3 Decision table rows.** `decision_table` rows MUST appear in source order, because row order decides the result under `hit_policy = first`.
+
+### 6.2 Links and anchors
+
+- **R-4 Block anchors.** Each block MUST carry an anchor reachable by a fragment identical to the block `id`, so `spec://KEY#block` points to the same place after rendering.
+- **R-5 Item anchors.** Elements that `#block.item` references can target (screens, state axes, items, and so on) SHOULD carry anchors too.
+- **R-6 Page references.** A `spec://` reference MUST be shown as a followable link or as readable text with the target page key and anchor. Even when the target cannot be resolved, the link text MUST NOT be empty.
+- **R-7 External links.** An `http(s)://` link opened in a new tab SHOULD carry `rel="noopener noreferrer"`.
+- **R-8 `code://`.** A `code://` reference to a repository path MUST NOT become a link that opens a local file. The reference implementation shows an inert badge.
+
+### 6.3 Safety
+
+- **R-9 HTML mockups.** An `html` block MUST be isolated, for example in an `iframe` whose `sandbox` lacks `allow-scripts` and `allow-same-origin`; scripts in the mockup MUST NOT run. A Content Security Policy that blocks outbound requests SHOULD be applied.
+- **R-10 Diagrams.** Drawing Mermaid or other diagrams MUST NOT execute or interpret scripts or HTML labels from the source. The reference implementation runs Mermaid with `securityLevel: "strict"` and `htmlLabels: false`.
+- **R-11 External resources.** Display MUST NOT load images or scripts from external URLs based on the source. Images come only from files under `assets/` ([lowering section 7](lowering.en.md#7-multiple-files-and-embedded-languages)).
+
+### 6.4 Accessibility
+
+- **R-12 Alternative text.** Images MUST pass the alternative text written in the source to assistive technology, for example through `alt`.
+- **R-13 Diagram alternatives.** A diagram SHOULD offer an alternative for readers who cannot see it: a heading, a tabular view of the source, or the source itself.
+- **R-14 Cues beyond color.** Errors, warnings, and similar distinctions SHOULD NOT be conveyed by color alone; use labels or symbols as well.
+
+## 7. Media type
 
 The specification proposes `text/vnd.jiku` as an unregistered vendor-tree media type. It has no required parameters. The optional `charset` parameter allows only UTF-8. The encoding is 8bit UTF-8. Canonical files use LF and omit the BOM. The extension is `.jiku`. There is no magic number. After optional comments and blank lines a page usually begins with `[spec <KEY>] "<title>"`.
 
 Fragments follow the `spec://` convention: `#<block_id>`, `#<block_id>.<item_id>`, or `#<block_id>.<table_name>.<column_name>`. Each segment matches `[A-Za-z][A-Za-z0-9_-]*`. See section 5 for security and the [grammar](grammar.en.md) and [lowering rules](lowering.en.md) for the published format.
 
-## 7. Glossary
+## 8. Glossary
 
 | Term | Meaning |
 | --- | --- |
