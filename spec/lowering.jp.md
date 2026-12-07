@@ -66,6 +66,7 @@ Layer 2 変換（`validateSpecJiku` / `parseSpecJiku`）は、次の手順で実
 | `doc_status` | `string \| null` | 任意 | `draft` / `proposed` / `active` / `on_hold` / `deprecated` / `rejected`、または `null` | 未設定（マージ既定 `null`） |
 | `source_commit` | `string \| null` | 任意 | `trim` 後 1〜100 文字・制御文字なし、または `null` | 未設定（マージ既定 `null`） |
 | `description` | `string` | 任意 | 空文字・空白のみ不可（`text`） | 未設定 |
+| `lang` | `string` | 任意 | BCP 47 の言語タグ（言語・任意の文字体系・地域・変種、最大 35 文字。私用タグは不可）。例: `ja`, `en-US`, `zh-Hant-TW` | 未設定（本文の言語は不明として扱う。[i18n.md 第 3 節](./i18n.jp.md#3-原稿の言語)） |
 | `blocks` | `Block[]` | 必須 | 1 件以上、ブロック `id` 重複不可、`split_view` の参照整合 | なし |
 
 ### 3.2 共通フィールド・URI・ブロック横断制約

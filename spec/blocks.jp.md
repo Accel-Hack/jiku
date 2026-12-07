@@ -28,7 +28,7 @@ bun run render:spec INV-001.jiku INV-001.html --show-source
 
 手順は `markdown`、役割ごとの違いは `table`、答えが決まっていない質問は `open_questions` に書けます。次の例では、本文から同じページの表を参照しています。
 
-ページ先頭に `[spec <SPEC_KEY>] "<タイトル>"` を置き、ページメタデータ（`version = 1` は省略時も `1` として補完、`type`・`group_key`・`parent_key`・`sort_order`・`doc_status`・`source_commit`・`description`）に続けて `[[<block_type> #<block_id>]] "<見出し>"` でブロックを並べます。
+ページ先頭に `[spec <SPEC_KEY>] "<タイトル>"` を置き、ページメタデータ（`version = 1` は省略時も `1` として補完、`type`・`group_key`・`parent_key`・`sort_order`・`doc_status`・`source_commit`・`description`・`lang`）に続けて `[[<block_type> #<block_id>]] "<見出し>"` でブロックを並べます。
 
 ```jiku
 [spec REV-001] "仕様レビューの進め方"
@@ -131,7 +131,7 @@ hit_policy = first
 
 ### ブロックごとの入力項目
 
-各ページは `version = 1`、一意なキー、タイトル、1 個以上の順序付きブロックを持ちます。キーとブロック ID は英字で始まる英数字・ハイフン・下線です。ブロックごとに `type`、ページ内で一意な `id`、見出しの `title` が必要です。省略できるページのメタデータには `description`、`type`（最大 100 文字）、`group_key`（最大 64 文字または `null`）、`parent_key`（または `null`）、`sort_order`（安全整数）、`doc_status`（`draft` / `proposed` / `active` / `on_hold` / `deprecated` / `rejected` または `null`）、`source_commit`（最大 100 文字または `null`）があります。詳細な型・文字数・`.jiku` ⇔ JSON 写像は [Layer 2 変換仕様](./lowering.jp.md) および [文書スキーマ](./document.schema.json) を参照してください。
+各ページは `version = 1`、一意なキー、タイトル、1 個以上の順序付きブロックを持ちます。キーとブロック ID は英字で始まる英数字・ハイフン・下線です。ブロックごとに `type`、ページ内で一意な `id`、見出しの `title` が必要です。省略できるページのメタデータには `description`、`type`（最大 100 文字）、`group_key`（最大 64 文字または `null`）、`parent_key`（または `null`）、`sort_order`（安全整数）、`doc_status`（`draft` / `proposed` / `active` / `on_hold` / `deprecated` / `rejected` または `null`）、`source_commit`（最大 100 文字または `null`）、`lang`（本文の言語。BCP 47 の言語タグ）があります。詳細な型・文字数・`.jiku` ⇔ JSON 写像は [Layer 2 変換仕様](./lowering.jp.md) および [文書スキーマ](./document.schema.json) を参照してください。
 
 #### 設計規約（全 38 種ブロック共通）
 

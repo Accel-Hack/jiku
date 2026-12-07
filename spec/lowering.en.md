@@ -42,6 +42,7 @@ Record every `?` or `? "note"` in `tbdItems[]` as `{ path, note?, span? }`. Stri
 | `doc_status` | `draft`, `proposed`, `active`, `on_hold`, `deprecated`, `rejected`, or null | Unset, merge default null |
 | `source_commit` | Trimmed string of 1–100 characters without control characters, or null | Unset, merge default null |
 | `description` | Nonblank string | Unset |
+| `lang` | BCP 47 language tag (language, optional script, region, and variants; at most 35 characters; no private-use tags), for example `ja`, `en-US`, `zh-Hant-TW` | Unset (content language unknown, [i18n section 3](i18n.en.md#3-language-of-source-documents)) |
 | `blocks` | At least one block with distinct IDs and valid split-view references | Required |
 
 ### Common constraints

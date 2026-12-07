@@ -8,6 +8,7 @@ import { renderFile } from "@jiku-lang/jiku/render";
 // against the reference renderer.
 const SOURCE = `[spec R-001] "表示要件"
 version = 1
+lang = "ja-JP"
 
 [[markdown #intro]] "はじめに"
 body = """markdown
@@ -77,4 +78,8 @@ test("R-9: HTML mocks run in a sandbox without scripts or same-origin access", (
   expect(sandbox).not.toContain("allow-scripts");
   expect(sandbox).not.toContain("allow-same-origin");
   expect(iframe).toContain("Content-Security-Policy");
+});
+
+test("R-15: the page language is set on the element that holds the page content", () => {
+  expect(html).toMatch(/<div class="spec-document" lang="ja-JP">/);
 });

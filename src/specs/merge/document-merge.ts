@@ -31,6 +31,7 @@ export type MergeResolutionAction = (typeof mergeResolutionActions)[number];
 export const specMergePageFields = [
   "title",
   "description",
+  "lang",
   "type",
   "group_key",
   "parent_key",
@@ -204,6 +205,7 @@ function resolveMergedMetadata(
       base && proposal.description === base.description
         ? current.description
         : proposal.description,
+    lang: base && proposal.lang === base.lang ? current.lang : proposal.lang,
   };
 }
 

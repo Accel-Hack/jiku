@@ -93,6 +93,12 @@
       "minLength": 1,
       "description": "ページ冒頭に表示する概要説明。"
     },
+    "lang": {
+      "type": "string",
+      "maxLength": 35,
+      "pattern": "^[A-Za-z]{2,3}(?:-[A-Za-z]{4})?(?:-(?:[A-Za-z]{2}|[0-9]{3}))?(?:-(?:[A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3}))*$",
+      "description": "本文の自然言語（BCP 47 言語タグ）。表示時の言語指定に使う。"
+    },
     "blocks": {
       "type": "array",
       "items": {

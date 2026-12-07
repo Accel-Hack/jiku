@@ -268,6 +268,9 @@ export function specDocumentToJikuAst(doc: SpecDocument): JikuDocumentAst {
   if (doc.description !== undefined) {
     properties.push(prop("description", encodeString(doc.description)));
   }
+  if (doc.lang !== undefined) {
+    properties.push(prop("lang", encodeString(doc.lang)));
+  }
 
   return {
     header: {

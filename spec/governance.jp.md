@@ -4,7 +4,7 @@
 
 [適合性と RFC 2119](#1-適合性conformanceと規範的用語) · [バージョニングと拡張性](#2-バージョニング互換性拡張性ポリシー) · [AST Semantic Diff](#3-ast-semantic-diff-仕様) · [3-way Merge](#4-3-way-merge-仕様) · [セキュリティ](#5-セキュリティ考慮事項security-considerations) · [表示要件](#6-表示renderer要件) · [メディアタイプ](#7-メディアタイプ情報) · [用語集](#8-用語集glossary)
 
-本書は、Jiku v1.0 の言語仕様セット（[grammar.md](./grammar.jp.md)・[lowering.md](./lowering.jp.md)・[references.md](./references.jp.md)・[tooling.md](./tooling.jp.md)・[blocks.md](./blocks.jp.md)）に対する適合性要件、互換性ポリシー、差分／マージの意味論、セキュリティ考慮事項、メディアタイプ情報、および共通語彙を定めます。
+本書は、Jiku v1.0 の言語仕様セット（[grammar.md](./grammar.jp.md)・[lowering.md](./lowering.jp.md)・[references.md](./references.jp.md)・[tooling.md](./tooling.jp.md)・[i18n.md](./i18n.jp.md)・[blocks.md](./blocks.jp.md)）に対する適合性要件、互換性ポリシー、差分／マージの意味論、セキュリティ考慮事項、メディアタイプ情報、および共通語彙を定めます。
 
 ---
 
@@ -19,6 +19,7 @@ Jiku 仕様書群におけるキーワード **MUST**（必須）・**MUST NOT**
 | [grammar.md](./grammar.jp.md) | 第 2 節（字句と型）・第 3 節（EBNF / 先読み / 境界条件 / 正規形）・第 4 節（AST / 適合スイート形式）・第 5 節（Layer 1 診断コード） | 第 1 節（設計原則・他フォーマット比較）・第 6 節（`git diff` 連携） |
 | [lowering.md](./lowering.jp.md) | 第 1〜5 節（値変換・TBD・参照解決・メタデータ・全 38 種ブロック写像・`service` ID）・第 6 節（lint ルール）・第 7 節（埋め込み言語。入力ファイルは tooling.md へ移した） | — |
 | [references.md](./references.jp.md) | 第 1〜7 節（参照の文法・解決・プロジェクト） | — |
+| [i18n.md](./i18n.jp.md) | 第 1〜5 節（仕様書の言語・診断コード・原稿の言語・UI・ロケール非依存） | — |
 | [tooling.md](./tooling.jp.md) | 第 1〜7 節（終了ステータス・診断の出力・入力集合・整形・検査・エディタ連携） | — |
 | [blocks.md](./blocks.jp.md) | ブロック別スキーマ制約・診断コード（Layer 2）・不可視文字 lint 対象表 | 最初の 1 ページ・記述例・使い分け表・HTML 表示説明 |
 | [governance.md](./governance.jp.md)（本書） | 第 1〜7 節 | 第 8 節（用語集） |
@@ -176,7 +177,7 @@ type JikuTbdChange = {
 
 ### 4.3 メタデータ・順序・ブロック単位マージ
 
-- **ページメタデータ（`specMergePageFields` 8 項目）**: `title`, `description`, `type`, `group_key`, `parent_key`, `sort_order`, `doc_status`, `source_commit`。それぞれ `diverged` なら `{ kind: <field> }` を競合に追加。`proposal` が `base` と同じ項目は `current` を採用、変更していれば `proposal` を採用。
+- **ページメタデータ（`specMergePageFields` 9 項目）**: `title`, `description`, `lang`, `type`, `group_key`, `parent_key`, `sort_order`, `doc_status`, `source_commit`。それぞれ `diverged` なら `{ kind: <field> }` を競合に追加。`proposal` が `base` と同じ項目は `current` を採用、変更していれば `proposal` を採用。
 - **順序解決（`resolveThreeWayOrder` / `mergeOrderedKeys`）**:
   - 生存する共通キー列を比較し、双方が `base` から異なる順序へ並べ替えた場合、または双方で同一キーを異なる挿入位置アンカー（直前の新規追加キー `insertionAnchors`）に挿入した場合に `{ kind: "order" }` 競合を報告します。
   - `proposal` が既存要素を並べ替えた場合は `proposal` を主順序、そうでなければ `current` を主順序とし、副順序側の新規追加要素は副順序で直前にあった生存要素の直後へ挿入します。
@@ -235,6 +236,7 @@ type JikuTbdChange = {
 - **R-12 代替テキスト**: 原稿の画像は、原稿に書かれた代替テキストを `alt` などで支援技術に渡します（**MUST**）。
 - **R-13 図の代替**: 図には、図を見られない読み手のために、見出し・原稿の表形式の表示・ソースのいずれかの代替手段を用意するべきです（**SHOULD**）。
 - **R-14 色以外の手掛かり**: エラー・警告などの区別を色だけで伝えてはなりません（**SHOULD NOT**）。ラベルや記号を併用します。
+- **R-15 本文の言語**: ページに `lang` がある場合、ページの本文を含む要素にその言語を指定しなければなりません（**MUST**。HTML では `lang` 属性）。表示ツール自身の UI の言語は、本文の言語と別に指定します（[i18n.md 第 4 節](./i18n.jp.md#4-表示ツールの-ui)）。
 
 ---
 

@@ -51,6 +51,8 @@ export type SpecBlockPatchOp =
 export type SpecPagePatch = {
   title?: string;
   description?: string | null;
+  /** BCP 47 language tag of the page text; null removes it. */
+  lang?: string | null;
   type?: string;
   group_key?: string | null;
   parent_key?: string | null;
@@ -91,6 +93,7 @@ export type SpecPatchChanges = {
 const patchMetadataKeys = [
   "title",
   "description",
+  "lang",
   "type",
   "group_key",
   "parent_key",
@@ -228,6 +231,7 @@ export function hasSpecPatchChanges(patch: SpecPagePatch): boolean {
   return (
     patch.title !== undefined ||
     patch.description !== undefined ||
+    patch.lang !== undefined ||
     patch.type !== undefined ||
     patch.group_key !== undefined ||
     patch.parent_key !== undefined ||
@@ -552,6 +556,10 @@ export function applySpecPatchWithChanges(
     } else {
       next.description = patch.description;
     }
+  }
+  if (patch.lang !== undefined) {
+    if (patch.lang === null) delete next.lang;
+    else next.lang = patch.lang;
   }
   if (patch.type !== undefined) next.type = patch.type;
   if (patch.group_key !== undefined) next.group_key = patch.group_key;

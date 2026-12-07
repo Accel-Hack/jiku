@@ -1319,6 +1319,13 @@ function hasValidSplitViews(blocks: readonly SpecBlock[]): boolean {
   return true;
 }
 
+/**
+ * Well-formed BCP 47 language tag (language, optional script, region and
+ * variants). Private-use and grandfathered tags are not accepted.
+ */
+export const specLangPattern =
+  /^[A-Za-z]{2,3}(?:-[A-Za-z]{4})?(?:-(?:[A-Za-z]{2}|[0-9]{3}))?(?:-(?:[A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3}))*$/;
+
 const documentEntries = {
   version: v.pipe(
     v.literal(1),
@@ -1381,6 +1388,17 @@ const documentEntries = {
   title: v.pipe(text, v.description("ページのタイトル。")),
   description: v.optional(
     v.pipe(text, v.description("ページ冒頭に表示する概要説明。")),
+  ),
+  lang: v.optional(
+    v.pipe(
+      v.string(),
+      v.maxLength(35, "lang は35文字以内で指定してください。"),
+      v.regex(
+        specLangPattern,
+        "lang には BCP 47 の言語タグ（例: ja、en、zh-Hant-TW）を指定してください。",
+      ),
+      v.description("本文の自然言語（BCP 47 言語タグ）。表示時の言語指定に使う。"),
+    ),
   ),
   blocks: v.pipe(
     v.array(specBlockSchema),
