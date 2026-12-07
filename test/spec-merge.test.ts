@@ -1578,12 +1578,12 @@ describe("@jiku-lang/jiku/merge: edge cases, fallbacks, and security", () => {
     });
     const baseDoc = parseSpecJiku(baseJiku);
     const propJiku = baseJiku.replace(
-      "col status : text!",
-      "col status : text!\ncol customer_id : uuid!",
+      "| status | text | false | null |",
+      "| status | text | false | null |\n| customer_id | uuid | false | null |",
     );
     const currJiku = baseJiku.replace(
-      "col status : text!",
-      "col status : text!\ncol created_at : timestamp!",
+      "| status | text | false | null |",
+      "| status | text | false | null |\n| created_at | timestamp | false | null |",
     );
     expect(propJiku).not.toBe(baseJiku);
     expect(currJiku).not.toBe(baseJiku);

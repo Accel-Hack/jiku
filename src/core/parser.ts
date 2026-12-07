@@ -163,11 +163,11 @@ class JikuParser {
     return this.peek(d + 1).kind === "dash2";
   }
 
-  private hasArrowOnLine(): boolean {
+  private hasEdgeOpOnLine(): boolean {
     for (let d = 0; ; d += 1) {
       const tok = this.peek(d);
       if (tok.kind === "newline" || tok.kind === "eof") return false;
-      if (tok.kind === "arrow") return true;
+      if (tok.kind === "arrow" || tok.kind === "dash2") return true;
       if (tok.kind === "lbrace") return false;
     }
   }
@@ -924,13 +924,20 @@ class JikuParser {
       }
     }
 
-    if (
-      !this.expect(
-        "arrow",
+    const opTok = this.peek();
+    let op: "->" | "--";
+    if (opTok.kind === "arrow") {
+      this.advance();
+      op = "->";
+    } else if (opTok.kind === "dash2") {
+      this.advance();
+      op = "--";
+    } else {
+      this.addError(
         "JIKU_PARSE_EDGE_ARROW",
-        "エッジ演算子 -> を指定してください。",
-      )
-    ) {
+        "エッジ演算子 -> または -- を指定してください。",
+        opTok.span,
+      );
       this.skipToNextLine();
       return null;
     }
@@ -984,6 +991,7 @@ class JikuParser {
     this.expectLineEnd();
     return {
       kind: "edge",
+      op,
       from,
       to,
       ...(label !== undefined ? { label } : {}),
@@ -1785,10 +1793,10 @@ class JikuParser {
       return this.parseRelation();
     }
 
-    // Directed edge / job trigger join: a -> b | a & b -> c
+    // Directed or undirected edge / job trigger join: a -> b | a -- b | a & b -> c
     if (
       (tok.kind === "ident" || tok.kind === "string") &&
-      this.hasArrowOnLine()
+      this.hasEdgeOpOnLine()
     ) {
       return this.parseEdge();
     }

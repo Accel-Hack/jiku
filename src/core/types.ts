@@ -128,8 +128,11 @@ export type JikuEdgeEndpoint =
       items: Array<{ id: string; exit?: string }>;
     };
 
+export type JikuEdgeOperator = "->" | "--";
+
 export type JikuEdgeStatement = {
   kind: "edge";
+  op: JikuEdgeOperator;
   from: JikuEdgeEndpoint;
   to: JikuEdgeEndpoint;
   label?: string;

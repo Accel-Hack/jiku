@@ -104,7 +104,7 @@ hit_policy = first
 | 表・リンク・画像・図 | `table`, `links`, `image`, `diagram`, `disclosure` | `\| "列" \|` ＋ `\| --- \|`, `[link]`, `[annotation]`, `[node "ID"]` / `[edge "ID"]`, `[item]` |
 | 要件・ルール | `checklist`, `open_questions`, `glossary_items`, `acceptance_criteria`, `field_definitions`, `decision_table`, `requirements` | `[item #id]`, `[question]`, `[term #id]`, `[scenario]` + `[case #id]`（`input."項目" = 値`）, `[field #id]`, `\| "条件" => "結果" \|`, `[req #id]` |
 | 遷移図 | `state_transitions`, `screen_flow` | `[flag #id]`, `[axis #id]`, `[state #name]`, `* ->`, `from -> to : "label"`, `[group #id]`, `[screen #id]`, `[transitions]`, `[journey #id]` |
-| API・DB・エラー | `api_operation`, `data_model`, `error_definition`, `event_contract` | `[param "name"]`, `[request_body]`, `[response "200"]` + `[header "name"]`, `[table #name]`（`col`/`pk`/`index`/`fk`）, `[entity #id]` + `a (1) -- (0..*) b`, 直下プロパティ |
+| API・DB・エラー | `api_operation`, `data_model`, `error_definition`, `event_contract` | `[param "name"]`, `[request_body]`, `[response "200"]` + `[header "name"]`, `[table #name]`（`primary_key` + パイプ表）+ `[index #name]` + `[fk]`, `[entity #id]` + `a -- b : "label"`, 直下プロパティ |
 | 横断・運用・設計 | `permission_matrix`, `decision_record`, `config_definitions`, `compare`, `code_tabs`, `runbook`, `use_case`, `slo_targets`, `architecture`, `swimlane`, `job_flow`, `impact_analysis`, `crud_matrix`, `record_layout`, `data_flow`, `report_layout` | `[role #id]` + `[action]` + `permissions.<role>`, `[alternative]`, `[config "KEY"]`, `[left]` / `[right]`, `[tab]`, `[step #id]`, `[extension #id]`, `[target]` + `[alert]`, `[env]` / `[node #id]` + `[connections]`, `[handoffs]`, `[job #id]` + `[triggers]`, `[finding]`, `[resource #id]` + `[function #id]` + `access.<resource>`, `[field]`, `[stage #id]` + `[flows]` / `[mapping]`, `[section]` + `[field #id]` |
 
 ### よくある用途と既存ブロックの使い分け
@@ -337,9 +337,8 @@ confirm -> &ERR-001#TIMEOUT : "タイムアウト" { to_title = "期限切れ画
 
 #### 物理モデルと論理 ER 図
 
-- 物理モデルでは `col <name> : <type>!`（NOT NULL）または `<type>?`（NULL 可）で 1 カラム 1 行、`pk = [...]`、`index <name> (<cols>)` / `index <name> expr "..."`、`fk (<cols>) -> <table_name>(<refs>) { on_delete, on_update }` で記述します。
-- 64 テーブル規模の物理モデルでも JSON 比で **1/4 未満の行数** に収まり、カラム・索引・外部キーの追加・変更が 1 行 diff で完結します。
-- 論理 ER 図では `[entity #id] "表示名"` と `[relations]` 配下の `from (1) -- (0..*) to : "関連名"` で記述します。
+- 物理モデルでは `primary_key = [...]` と 4 列のパイプ表 `| "name" | "type" | "nullable" | "description" |`（`description` 省略時は `null`、末尾 `{ default, check, enum }` 可）で 1 カラム 1 行、続けて `[index #name]`・`[fk]` セクションで記述します。
+- 論理 ER 図では `[entity #id] "表示名"` と `[relations]` 配下の無向エッジ `from -- to : "関連名" { from_count = "1", to_count = "0..*" }` で記述します。
 
 ```jiku
 [[data_model #physical_er]] "基幹データベース物理モデル"
@@ -350,18 +349,23 @@ mode = physical
 [group #order] "受注"
 
 [table #tenants] { group = core, scope = shared }
-pk = [id]
-col id : uuid! "テナント ID"
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "テナント ID" |
 
 [table #orders] { group = order }
-pk = [tenant_id, id]
-col tenant_id : uuid! "テナント ID"
-col id : uuid! "注文 ID"
-col status : varchar(32)! { default = "'draft'", enum = ["draft", "confirmed", "completed"] } "注文状態"
-col total_amount : numeric(12, 2)! { check = "total_amount >= 0" } "合計金額"
-col confirmed_at : timestamptz? "確定日時"
-index idx_orders_status (tenant_id, status) { where = "confirmed_at IS NOT NULL" }
-fk (tenant_id) -> tenants(id) { on_delete = RESTRICT, on_update = CASCADE }
+primary_key = [tenant_id, id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| tenant_id | uuid | false | "テナント ID" |
+| id | uuid | false | "注文 ID" |
+| status | "varchar(32)" | false | "注文状態" | { default = "'draft'", enum = ["draft", "confirmed", "completed"] }
+| total_amount | "numeric(12, 2)" | false | "合計金額" | { check = "total_amount >= 0" }
+| confirmed_at | timestamptz | true | "確定日時" |
+
+[index #idx_orders_status] { columns = [tenant_id, status], where = "confirmed_at IS NOT NULL" }
+[fk] { columns = [tenant_id], table = tenants, references = [id], on_delete = RESTRICT, on_update = CASCADE }
 
 [[data_model #logical_er]] "論理 ER 図"
 mode = logical
@@ -370,7 +374,7 @@ mode = logical
 [entity #order] "注文" { ref = &DB-001#physical_er.orders }
 
 [relations]
-tenant (1) -- (0..*) order : "受注を所有する"
+tenant -- order : "受注を所有する" { from_count = "1", to_count = "0..*" }
 ```
 
 <a name="53-ジョブフロー図job_flow"></a>
@@ -489,9 +493,9 @@ Layer 1 の字句解析エラー（`JIKU_LEX_*`）および構文解析エラー
 | --- | --- | --- |
 | 文書境界・TBD・スキーマ検証 | `JIKU_MAX_LENGTH`, `JIKU_MISSING_HEADER`, `JIKU_MAX_DEPTH`, `JIKU_UNRESOLVED_TBD`, `JIKU_SCHEMA_INVALID`, `JIKU_SCHEMA_HINT`（info）, `JIKU_EXTENSION_BLOCK`（warning） | 100 万文字超過、`[spec KEY]` 欠落、変換ネスト超過（64 階層）、厳格モード（`allowTbd: false`）での未決 `?` 拒否（`allowTbd: true` 時は `tbdItems[]` へ収集して該当項目を省略）、全 39 種ブロックのスキーマ＆不変条件検証（未定義キー・`__proto__` 等も独自プロパティ安全化の上で `JIKU_SCHEMA_INVALID` で拒否） |
 | 構造・型・モード整合性 | `JIKU_DUPLICATE_KEY`, `JIKU_PATH_CONFLICT`, `JIKU_CONFLICTING_ATTR`, `JIKU_INVALID_TYPE`, `JIKU_MODE_MISMATCH`, `JIKU_UNEXPECTED_STATEMENT`, `JIKU_UNEXPECTED_SECTION`, `JIKU_UNKNOWN_SECTION`, `JIKU_RESPONSE_STATUS`, `JIKU_HOTSPOT_TUPLE`, `JIKU_CRUD_ACCESS_PROPERTY` | キー重複・パス衝突・構造属性衝突・型不一致・`mode` とセクションの不整合・未対応セクション／ステートメント・HTTP ステータス／hotspot 形式不備・`crud_matrix` での `access = ...` 直接代入 |
-| 親セクション欠落（孤立子セクション） | `JIKU_ORPHAN_CASE`, `JIKU_ORPHAN_HEADER`, `JIKU_ORPHAN_ALERT`, `JIKU_ORPHAN_REPORT_FIELD`, `JIKU_ORPHAN_MOCK_ACTION`, `JIKU_ORPHAN_JOB_STEP`, `JIKU_ORPHAN_ENV_NODE`, `JIKU_ORPHAN_ENV_CONN`, `JIKU_ORPHAN_STATE` | 親セクション（`[scenario]` / `[response]` / `[target]` / `[section]` / `[screen]` / `[job]` / `[env]` / `[axis]` 等）なしで子セクションを宣言した |
-| グラフ・エッジ意味検証 | `JIKU_STATE_EDGE_FROM`, `JIKU_STATE_EDGE_TO`, `JIKU_STATE_EDGE_EVENT`, `JIKU_SCREEN_EDGE_FROM`, `JIKU_SCREEN_EDGE_TO`, `JIKU_JOB_TRIGGER_FROM`, `JIKU_JOB_TRIGGER_TO`, `JIKU_ARCH_EDGE`, `JIKU_SWIMLANE_EDGE`, `JIKU_DATAFLOW_EDGE` | 各図表ブロックで許容されないエッジ始点・終点・イベント形式 |
-| パイプ表（`table` / `decision_table`） | `JIKU_TABLE_PIPE_ARROW`, `JIKU_TABLE_PIPE_ATTRS`, `JIKU_TABLE_PROPERTY`, `JIKU_TABLE_DUPLICATE_SEP`, `JIKU_TABLE_MISSING_HEADER`, `JIKU_TABLE_HEADER_ROWS`, `JIKU_TABLE_SEP_MISMATCH`, `JIKU_TABLE_MISSING_SEP`, `JIKU_DECISION_PIPE_ARROW`, `JIKU_DECISION_PROPERTY`, `JIKU_DECISION_DUPLICATE_SEP`, `JIKU_DECISION_MISSING_HEADER`, `JIKU_DECISION_HEADER_ROWS`, `JIKU_DECISION_HEADER_ATTRS`, `JIKU_DECISION_SEP_MISMATCH`, `JIKU_DECISION_MISSING_SEP` | 表をプロパティで書いた場合、見出し・区切り行の欠落／重複／列数不一致、`table` での `=>`・末尾属性禁止、`decision_table` ルール行の `=>` 欠落・見出し末尾属性禁止 |
+| 親セクション欠落（孤立子セクション） | `JIKU_ORPHAN_CASE`, `JIKU_ORPHAN_HEADER`, `JIKU_ORPHAN_ALERT`, `JIKU_ORPHAN_REPORT_FIELD`, `JIKU_ORPHAN_MOCK_ACTION`, `JIKU_ORPHAN_JOB_STEP`, `JIKU_ORPHAN_ENV_NODE`, `JIKU_ORPHAN_ENV_CONN`, `JIKU_ORPHAN_STATE`, `JIKU_ORPHAN_INDEX`, `JIKU_ORPHAN_FK` | 親セクション（`[scenario]` / `[response]` / `[target]` / `[section]` / `[screen]` / `[job]` / `[env]` / `[axis]` / `[table]` 等）なしで子セクションを宣言した |
+| グラフ・エッジ意味検証 | `JIKU_STATE_EDGE_FROM`, `JIKU_STATE_EDGE_TO`, `JIKU_STATE_EDGE_EVENT`, `JIKU_SCREEN_EDGE_FROM`, `JIKU_SCREEN_EDGE_TO`, `JIKU_JOB_TRIGGER_FROM`, `JIKU_JOB_TRIGGER_TO`, `JIKU_ARCH_EDGE`, `JIKU_SWIMLANE_EDGE`, `JIKU_DATAFLOW_EDGE`, `JIKU_DATA_MODEL_RELATION_EDGE` | 各図表ブロックで許容されないエッジ始点・終点・イベント／ラベル形式 |
+| パイプ表（`table` / `decision_table` / `data_model`） | `JIKU_TABLE_PIPE_ARROW`, `JIKU_TABLE_PIPE_ATTRS`, `JIKU_TABLE_PROPERTY`, `JIKU_TABLE_DUPLICATE_SEP`, `JIKU_TABLE_MISSING_HEADER`, `JIKU_TABLE_HEADER_ROWS`, `JIKU_TABLE_SEP_MISMATCH`, `JIKU_TABLE_MISSING_SEP`, `JIKU_DECISION_PIPE_ARROW`, `JIKU_DECISION_PROPERTY`, `JIKU_DECISION_DUPLICATE_SEP`, `JIKU_DECISION_MISSING_HEADER`, `JIKU_DECISION_HEADER_ROWS`, `JIKU_DECISION_HEADER_ATTRS`, `JIKU_DECISION_SEP_MISMATCH`, `JIKU_DECISION_MISSING_SEP`, `JIKU_DATA_MODEL_COLUMNS_PROPERTY`, `JIKU_DATA_MODEL_COLUMNS_TABLE` | 表やカラム一覧をプロパティで書いた場合、見出し・区切り行の欠落／重複／列数不一致、`table`・`data_model` での `=>` 禁止、`table` 末尾属性禁止、`decision_table` ルール行の `=>` 欠落・見出し末尾属性禁止 |
 
 <a name="34-文中の不可視文字の扱い"></a>
 

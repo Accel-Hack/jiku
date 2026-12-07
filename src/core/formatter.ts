@@ -208,7 +208,7 @@ function formatEdgeEndpoint(endpoint: JikuEdgeEndpoint): string {
 }
 
 function formatEdgeStatement(stmt: JikuEdgeStatement): string {
-  let out = `${formatEdgeEndpoint(stmt.from)} -> ${formatEdgeEndpoint(stmt.to)}`;
+  let out = `${formatEdgeEndpoint(stmt.from)} ${stmt.op} ${formatEdgeEndpoint(stmt.to)}`;
   if (stmt.label !== undefined) {
     out += ` : ${JSON.stringify(stmt.label)}`;
   }

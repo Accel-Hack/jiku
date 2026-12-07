@@ -26,6 +26,7 @@ import {
   parseInlineAttrsRecord,
   prop,
   recordSpan,
+  requireDirectedEdge,
   resolveJikuRef,
 } from "./shared";
 
@@ -46,6 +47,7 @@ function parseStateEdge(
   entry: Record<string, unknown>;
 } | null {
   recordSpan(ctx, path, stmt.span);
+  if (!requireDirectedEdge(stmt, ctx, path)) return null;
   if (stmt.to.kind !== "node") {
     addConvertError(
       ctx,
@@ -229,6 +231,7 @@ function formatStateGraphStatements(
       const attrs = formatInlineObjectFromEntries(attrEntries);
       out.push({
         kind: "edge",
+        op: "->",
         from: { kind: "wildcard" },
         to: { kind: "node", value: edge.to },
         label: edge.event,
@@ -248,6 +251,7 @@ function formatStateGraphStatements(
     const attrs = formatInlineObjectFromEntries(attrEntries);
     out.push({
       kind: "edge",
+      op: "->",
       from: { kind: "node", value: edge.from },
       to: { kind: "node", value: edge.to },
       label: edge.event,
@@ -567,6 +571,7 @@ function parseScreenEdge(
   path: string,
 ): Record<string, unknown> | null {
   recordSpan(ctx, path, stmt.span);
+  if (!requireDirectedEdge(stmt, ctx, path)) return null;
   if (stmt.from.kind !== "node") {
     addConvertError(
       ctx,
@@ -935,6 +940,7 @@ export function screenFlowToJiku(block: ScreenFlowBlock): JikuBlockNode {
       }
       return {
         kind: "edge",
+        op: "->",
         from: { kind: "node", value: t.from },
         to: toEndpoint,
         label: t.condition,

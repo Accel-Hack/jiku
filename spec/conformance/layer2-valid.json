@@ -113,8 +113,8 @@
     },
     {
       "id": "l2-mode-inference-and-shorthands",
-      "description": "Infers data_model physical/logical modes, maps pk -> primary_key, hotspot 2/4/5 tuples, and architecture logical vs environments edge labels.",
-      "input": "[spec SH-1] \"Shorthands\"\n[[data_model #phys]] \"Physical\"\n[table #users] \"Users table\"\npk = [id]\ncol id : uuid! \"ID\"\n\n[[data_model #log]] \"Logical\"\n[entity #user] \"User\"\n[entity #order] \"Order\"\n[relations]\nuser (1) -- (0..*) order : \"places\"\n\n[[screen_flow #sf]] \"Flow\"\n[screen #a] \"A\"\n[screen #b] \"B\"\n[transitions]\na -> b : \"go2\" { hotspot = (10, 20) }\na -> b : \"go4\" { hotspot = (10, 20, 30, 40) }\na -> b : \"go5\" { hotspot = (10, 20, 30, 40, \"Btn\") }\n\n[[architecture #arch_log]] \"LogicalArch\"\n[node #n1] \"N1\"\n[node #n2] \"N2\"\n[connections]\nn1 -> n2 : \"calls\"\n\n[[architecture #arch_env]] \"EnvArch\"\n[env] \"prod\"\n[node #e1] \"E1\"\n[node #e2] \"E2\"\n[connections]\ne1 -> e2 : \"HTTPS\"\n",
+      "description": "Infers data_model physical/logical modes with pipe columns and undirected -- edges, hotspot 2/4/5 tuples, and architecture logical vs environments edge labels.",
+      "input": "[spec SH-1] \"Shorthands\"\n[[data_model #phys]] \"Physical\"\n[table #users] \"Users table\"\nprimary_key = [id]\n| \"name\" | \"type\" | \"nullable\" | \"description\" |\n| --- | --- | --- | --- |\n| id | uuid | false | \"ID\" |\n\n[[data_model #log]] \"Logical\"\n[entity #user] \"User\"\n[entity #order] \"Order\"\n[relations]\nuser -- order : \"places\" { from_count = \"1\", to_count = \"0..*\" }\n\n[[screen_flow #sf]] \"Flow\"\n[screen #a] \"A\"\n[screen #b] \"B\"\n[transitions]\na -> b : \"go2\" { hotspot = (10, 20) }\na -> b : \"go4\" { hotspot = (10, 20, 30, 40) }\na -> b : \"go5\" { hotspot = (10, 20, 30, 40, \"Btn\") }\n\n[[architecture #arch_log]] \"LogicalArch\"\n[node #n1] \"N1\"\n[node #n2] \"N2\"\n[connections]\nn1 -> n2 : \"calls\"\n\n[[architecture #arch_env]] \"EnvArch\"\n[env] \"prod\"\n[node #e1] \"E1\"\n[node #e2] \"E2\"\n[connections]\ne1 -> e2 : \"HTTPS\"\n",
       "allowTbd": false,
       "expectedDocument": {
         "version": 1,
@@ -345,7 +345,7 @@
     {
       "id": "l2-empty-indexes-and-foreign-keys",
       "description": "Explicitly empty optional arrays survive physical table formatting and reparsing.",
-      "input": "[spec A] \"A\"\n[[data_model #db]] \"DB\"\nmode = physical\n[table #t]\npk = [id]\ncol id : uuid!\nindexes = []\nforeign_keys = []\n",
+      "input": "[spec A] \"A\"\n[[data_model #db]] \"DB\"\nmode = physical\n[table #t]\nprimary_key = [id]\n| \"name\" | \"type\" | \"nullable\" | \"description\" |\n| --- | --- | --- | --- |\n| id | uuid | false | null |\nindexes = []\nforeign_keys = []\n",
       "allowTbd": false,
       "expectedDocument": {
         "version": 1,

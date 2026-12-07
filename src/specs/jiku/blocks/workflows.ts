@@ -29,6 +29,7 @@ import {
   parseInlineAttrsRecord,
   prop,
   recordSpan,
+  requireDirectedEdge,
   TBD_SENTINEL,
 } from "./shared";
 
@@ -54,6 +55,7 @@ function parseJobTriggerEdge(
   path: string,
 ): Record<string, unknown> | null {
   recordSpan(ctx, path, stmt.span);
+  if (!requireDirectedEdge(stmt, ctx, path)) return null;
   if (stmt.to.kind !== "node") {
     addConvertError(
       ctx,
@@ -384,6 +386,7 @@ export function jobFlowToJiku(block: JobFlowBlock): JikuBlockNode {
       if (singleItem && singleItem.exit === "success") {
         return {
           kind: "edge",
+          op: "->",
           from: { kind: "node", value: singleItem.job },
           to: { kind: "node", value: trig.target },
           ...(attrs ? { attrs } : {}),
@@ -391,6 +394,7 @@ export function jobFlowToJiku(block: JobFlowBlock): JikuBlockNode {
       }
       return {
         kind: "edge",
+        op: "->",
         from: {
           kind: "join",
           op: trig.match,
@@ -934,6 +938,7 @@ function parseArchConnection(
   path: string,
 ): Record<string, unknown> | null {
   recordSpan(ctx, path, stmt.span);
+  if (!requireDirectedEdge(stmt, ctx, path)) return null;
   if (stmt.from.kind !== "node" || stmt.to.kind !== "node") {
     addConvertError(
       ctx,
@@ -1332,6 +1337,7 @@ export function architectureToJiku(block: ArchitectureBlock): JikuBlockNode {
           const attrs = formatInlineObjectFromEntries(attrEntries);
           return {
             kind: "edge",
+            op: "->",
             from: { kind: "node", value: c.from },
             to: { kind: "node", value: c.to },
             label: c.title,
@@ -1371,6 +1377,7 @@ export function architectureToJiku(block: ArchitectureBlock): JikuBlockNode {
             const attrs = formatInlineObjectFromEntries(attrEntries);
             return {
               kind: "edge",
+              op: "->",
               from: { kind: "node", value: c.from },
               to: { kind: "node", value: c.to },
               label: c.protocol,
@@ -1393,6 +1400,7 @@ function parseHandoffEdge(
   path: string,
 ): Record<string, unknown> | null {
   recordSpan(ctx, path, stmt.span);
+  if (!requireDirectedEdge(stmt, ctx, path)) return null;
   if (stmt.from.kind !== "node" || stmt.to.kind !== "node") {
     addConvertError(
       ctx,
@@ -1524,6 +1532,7 @@ export function swimlaneToJiku(block: SwimlaneBlock): JikuBlockNode {
         );
         return {
           kind: "edge",
+          op: "->",
           from: { kind: "node", value: h.from },
           to: { kind: "node", value: h.to },
           label: h.deliverable,
@@ -1543,6 +1552,7 @@ function parseFlowEdge(
   path: string,
 ): Record<string, unknown> | null {
   recordSpan(ctx, path, stmt.span);
+  if (!requireDirectedEdge(stmt, ctx, path)) return null;
   if (stmt.from.kind !== "node" || stmt.to.kind !== "node") {
     addConvertError(
       ctx,
@@ -1772,6 +1782,7 @@ export function dataFlowToJiku(block: DataFlowBlock): JikuBlockNode {
           const attrs = formatInlineObjectFromEntries(attrEntries);
           return {
             kind: "edge",
+            op: "->",
             from: { kind: "node", value: f.from },
             to: { kind: "node", value: f.to },
             ...(f.title !== undefined ? { label: f.title } : {}),

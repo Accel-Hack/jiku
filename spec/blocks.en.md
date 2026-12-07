@@ -235,7 +235,7 @@ confirm -> &ERR-001#TIMEOUT : "Timeout" { to_title = "Expired session", trigger 
 [journey #happy] "Successful checkout" { steps = [cart, confirm, done] }
 ```
 
-A physical column uses `!` for nonnull and `?` for nullable. Give each column, index, and foreign key its own line. A logical ER diagram uses entity IDs and cardinalities. In the 64-table example, the source occupies less than a quarter of the equivalent JSON line count.
+A physical table writes `primary_key` and a 4-column pipe table `| "name" | "type" | "nullable" | "description" |` (use `null` when `description` is omitted), followed by `[index #name]` and `[fk]` sections. A logical ER diagram uses entity IDs and undirected `--` edges with `from_count` and `to_count`.
 
 ```jiku
 [[data_model #physical_er]] "Physical database model"
@@ -246,18 +246,23 @@ mode = physical
 [group #order] "Orders"
 
 [table #tenants] { group = core, scope = shared }
-pk = [id]
-col id : uuid! "Tenant ID"
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "Tenant ID" |
 
 [table #orders] { group = order }
-pk = [tenant_id, id]
-col tenant_id : uuid! "Tenant ID"
-col id : uuid! "Order ID"
-col status : varchar(32)! { default = "'draft'", enum = ["draft", "confirmed", "completed"] } "Order state"
-col total_amount : numeric(12, 2)! { check = "total_amount >= 0" } "Total amount"
-col confirmed_at : timestamptz? "Confirmation timestamp"
-index idx_orders_status (tenant_id, status) { where = "confirmed_at IS NOT NULL" }
-fk (tenant_id) -> tenants(id) { on_delete = RESTRICT, on_update = CASCADE }
+primary_key = [tenant_id, id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| tenant_id | uuid | false | "Tenant ID" |
+| id | uuid | false | "Order ID" |
+| status | "varchar(32)" | false | "Order state" | { default = "'draft'", enum = ["draft", "confirmed", "completed"] }
+| total_amount | "numeric(12, 2)" | false | "Total amount" | { check = "total_amount >= 0" }
+| confirmed_at | timestamptz | true | "Confirmation timestamp" |
+
+[index #idx_orders_status] { columns = [tenant_id, status], where = "confirmed_at IS NOT NULL" }
+[fk] { columns = [tenant_id], table = tenants, references = [id], on_delete = RESTRICT, on_update = CASCADE }
 
 [[data_model #logical_er]] "Logical ER diagram"
 mode = logical
@@ -266,7 +271,7 @@ mode = logical
 [entity #order] "Order" { ref = &DB-001#physical_er.orders }
 
 [relations]
-tenant (1) -- (0..*) order : "owns orders"
+tenant -- order : "owns orders" { from_count = "1", to_count = "0..*" }
 ```
 
 Use dotted step IDs to name the parent job. In triggers, join all predecessors with `&` or any predecessor with a pipe. An omitted exit condition means `success`.
@@ -350,9 +355,9 @@ A diagnostic contains `code`, `severity`, `message`, and optional `path` and `sp
 | --- | --- |
 | Document bounds, missing header, depth, unresolved values, schema errors, informational hints, and extension-block warnings | `JIKU_MAX_LENGTH`, `JIKU_MISSING_HEADER`, `JIKU_MAX_DEPTH`, `JIKU_UNRESOLVED_TBD`, `JIKU_SCHEMA_INVALID`, `JIKU_SCHEMA_HINT`, `JIKU_EXTENSION_BLOCK` |
 | Duplicate or conflicting keys, bad types, incompatible modes, unexpected structures, response statuses, hotspot tuples, and direct `access` property assignment | `JIKU_DUPLICATE_KEY`, `JIKU_PATH_CONFLICT`, `JIKU_CONFLICTING_ATTR`, `JIKU_INVALID_TYPE`, `JIKU_MODE_MISMATCH`, `JIKU_UNEXPECTED_STATEMENT`, `JIKU_UNEXPECTED_SECTION`, `JIKU_UNKNOWN_SECTION`, `JIKU_RESPONSE_STATUS`, `JIKU_HOTSPOT_TUPLE`, `JIKU_CRUD_ACCESS_PROPERTY` |
-| Child section without its required parent | `JIKU_ORPHAN_CASE`, `JIKU_ORPHAN_HEADER`, `JIKU_ORPHAN_ALERT`, `JIKU_ORPHAN_REPORT_FIELD`, `JIKU_ORPHAN_MOCK_ACTION`, `JIKU_ORPHAN_JOB_STEP`, `JIKU_ORPHAN_ENV_NODE`, `JIKU_ORPHAN_ENV_CONN`, `JIKU_ORPHAN_STATE` |
-| Invalid edge source, destination, or event | `JIKU_STATE_EDGE_FROM`, `JIKU_STATE_EDGE_TO`, `JIKU_STATE_EDGE_EVENT`, `JIKU_SCREEN_EDGE_FROM`, `JIKU_SCREEN_EDGE_TO`, `JIKU_JOB_TRIGGER_FROM`, `JIKU_JOB_TRIGGER_TO`, `JIKU_ARCH_EDGE`, `JIKU_SWIMLANE_EDGE`, `JIKU_DATAFLOW_EDGE` |
-| Tables written as properties, missing, duplicate, or mismatched pipe headers or separators, disallowed attributes and malformed arrows | `JIKU_TABLE_PIPE_ARROW`, `JIKU_TABLE_PIPE_ATTRS`, `JIKU_TABLE_PROPERTY`, `JIKU_TABLE_DUPLICATE_SEP`, `JIKU_TABLE_MISSING_HEADER`, `JIKU_TABLE_HEADER_ROWS`, `JIKU_TABLE_SEP_MISMATCH`, `JIKU_TABLE_MISSING_SEP`, `JIKU_DECISION_PIPE_ARROW`, `JIKU_DECISION_PROPERTY`, `JIKU_DECISION_DUPLICATE_SEP`, `JIKU_DECISION_MISSING_HEADER`, `JIKU_DECISION_HEADER_ROWS`, `JIKU_DECISION_HEADER_ATTRS`, `JIKU_DECISION_SEP_MISMATCH`, `JIKU_DECISION_MISSING_SEP` |
+| Child section without its required parent | `JIKU_ORPHAN_CASE`, `JIKU_ORPHAN_HEADER`, `JIKU_ORPHAN_ALERT`, `JIKU_ORPHAN_REPORT_FIELD`, `JIKU_ORPHAN_MOCK_ACTION`, `JIKU_ORPHAN_JOB_STEP`, `JIKU_ORPHAN_ENV_NODE`, `JIKU_ORPHAN_ENV_CONN`, `JIKU_ORPHAN_STATE`, `JIKU_ORPHAN_INDEX`, `JIKU_ORPHAN_FK` |
+| Invalid edge source, destination, or event | `JIKU_STATE_EDGE_FROM`, `JIKU_STATE_EDGE_TO`, `JIKU_STATE_EDGE_EVENT`, `JIKU_SCREEN_EDGE_FROM`, `JIKU_SCREEN_EDGE_TO`, `JIKU_JOB_TRIGGER_FROM`, `JIKU_JOB_TRIGGER_TO`, `JIKU_ARCH_EDGE`, `JIKU_SWIMLANE_EDGE`, `JIKU_DATAFLOW_EDGE`, `JIKU_DATA_MODEL_RELATION_EDGE` |
+| Tables written as properties, missing, duplicate, or mismatched pipe headers or separators, disallowed attributes and malformed arrows | `JIKU_TABLE_PIPE_ARROW`, `JIKU_TABLE_PIPE_ATTRS`, `JIKU_TABLE_PROPERTY`, `JIKU_TABLE_DUPLICATE_SEP`, `JIKU_TABLE_MISSING_HEADER`, `JIKU_TABLE_HEADER_ROWS`, `JIKU_TABLE_SEP_MISMATCH`, `JIKU_TABLE_MISSING_SEP`, `JIKU_DECISION_PIPE_ARROW`, `JIKU_DECISION_PROPERTY`, `JIKU_DECISION_DUPLICATE_SEP`, `JIKU_DECISION_MISSING_HEADER`, `JIKU_DECISION_HEADER_ROWS`, `JIKU_DECISION_HEADER_ATTRS`, `JIKU_DECISION_SEP_MISMATCH`, `JIKU_DECISION_MISSING_SEP`, `JIKU_DATA_MODEL_COLUMNS_PROPERTY`, `JIKU_DATA_MODEL_COLUMNS_TABLE` |
 
 ### Invisible characters
 

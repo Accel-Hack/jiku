@@ -119,34 +119,44 @@ mode = physical
 
 [table #tenants] { group = core, scope = shared }
 description = "契約テナントマスタ"
-pk = [id]
-col id : uuid! "テナント ID"
-col code : varchar(64)! "テナント識別コード"
-col created_at : timestamptz! { default = "CURRENT_TIMESTAMP" } "作成日時"
-index idx_tenants_code (code) { unique = true }
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "テナント ID" |
+| code | "varchar(64)" | false | "テナント識別コード" |
+| created_at | timestamptz | false | "作成日時" | { default = "CURRENT_TIMESTAMP" }
+
+[index #idx_tenants_code] { columns = [code], unique = true }
 
 [table #orders] { group = order }
 description = "受注ヘッダ"
-pk = [tenant_id, id]
-col tenant_id : uuid! "テナント ID"
-col id : uuid! "注文 ID"
-col status : varchar(32)! { default = "'draft'", enum = ["draft", "confirmed", "completed", "cancelled"] } "注文ステータス"
-col total_amount : numeric(12, 2)! { check = "total_amount >= 0" } "合計金額"
-col confirmed_at : timestamptz? "確定日時"
-col created_at : timestamptz! { default = "CURRENT_TIMESTAMP" } "作成日時"
-index idx_orders_status (tenant_id, status) { where = "confirmed_at IS NOT NULL" }
-fk (tenant_id) -> tenants(id) { on_delete = RESTRICT, on_update = CASCADE }
+primary_key = [tenant_id, id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| tenant_id | uuid | false | "テナント ID" |
+| id | uuid | false | "注文 ID" |
+| status | "varchar(32)" | false | "注文ステータス" | { default = "'draft'", enum = ["draft", "confirmed", "completed", "cancelled"] }
+| total_amount | "numeric(12, 2)" | false | "合計金額" | { check = "total_amount >= 0" }
+| confirmed_at | timestamptz | true | "確定日時" |
+| created_at | timestamptz | false | "作成日時" | { default = "CURRENT_TIMESTAMP" }
+
+[index #idx_orders_status] { columns = [tenant_id, status], where = "confirmed_at IS NOT NULL" }
+
+[fk] { columns = [tenant_id], table = tenants, references = [id], on_delete = RESTRICT, on_update = CASCADE }
 
 [table #payments] { group = order }
 description = "決済トランザクション"
-pk = [tenant_id, id]
-col tenant_id : uuid! "テナント ID"
-col id : uuid! "決済 ID"
-col order_id : uuid! "対象注文 ID"
-col status : varchar(32)! { enum = ["unauthorized", "authorized", "captured", "refunded", "voided"] } "決済ステータス"
-col amount : numeric(12, 2)! { check = "amount > 0" } "決済金額"
-col updated_at : timestamptz! { default = "CURRENT_TIMESTAMP" } "更新日時"
-fk (tenant_id, order_id) -> orders(tenant_id, id) { on_delete = RESTRICT, on_update = CASCADE }
+primary_key = [tenant_id, id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| tenant_id | uuid | false | "テナント ID" |
+| id | uuid | false | "決済 ID" |
+| order_id | uuid | false | "対象注文 ID" |
+| status | "varchar(32)" | false | "決済ステータス" | { enum = ["unauthorized", "authorized", "captured", "refunded", "voided"] }
+| amount | "numeric(12, 2)" | false | "決済金額" | { check = "amount > 0" }
+| updated_at | timestamptz | false | "更新日時" | { default = "CURRENT_TIMESTAMP" }
+
+[fk] { columns = [tenant_id, order_id], table = orders, references = [tenant_id, id], on_delete = RESTRICT, on_update = CASCADE }
 
 [[data_model #logical_er]] "業務エンティティ論理 ER 図"
 display.menu_group = "ER図"
@@ -157,8 +167,8 @@ mode = logical
 [entity #payment] "決済" { ref = &JIKU-SHOWCASE#physical_er.payments }
 
 [relations]
-tenant (1) -- (0..*) order : "受注を管理する"
-order (1) -- (1..*) payment : "決済トランザクションを持つ"
+tenant -- order : "受注を管理する" { from_count = "1", to_count = "0..*" }
+order -- payment : "決済トランザクションを持つ" { from_count = "1", to_count = "1..*" }
 
 [[job_flow #nightly_jobs]] "夜間売上集計・異常系 DLQ ジョブフロー"
 display.menu_group = "ジョブフロー・CRUD"

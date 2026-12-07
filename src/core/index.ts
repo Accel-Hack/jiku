@@ -35,6 +35,7 @@ export type {
   JikuDocumentAst,
   JikuDocumentHeader,
   JikuEdgeEndpoint,
+  JikuEdgeOperator,
   JikuEdgeStatement,
   JikuForeignKeyStatement,
   JikuIndexStatement,
