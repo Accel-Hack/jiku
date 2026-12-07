@@ -14,6 +14,7 @@ const allCode = [
   ...new Bun.Glob("native/test/**/*.ts").scanSync(root),
   ...new Bun.Glob("src/**/*.js").scanSync(root),
   "native/build.rs",
+  ...new Bun.Glob("native/src/**/*.rs").scanSync(root),
 ].map((file) => [file, read(file)] as const);
 
 function exportedNames(text: string): string[] {
@@ -150,4 +151,24 @@ test("source modules have no circular runtime imports", () => {
   };
   for (const file of sourceFiles) visit(file, []);
   expect(cycles).toEqual([]);
+});
+
+// Public entry points stay because downstream packages may use them, so every
+// exported function must at least be exercised by a test in this repository.
+test("every function exported from a public entry point is used by code or tests", () => {
+  const untested: string[] = [];
+  for (const file of entryFiles) {
+    if (!/\.(ts|tsx)$/.test(file)) continue;
+    const text = read(file);
+    const functions = [
+      ...text.matchAll(/^export\s+(?:async\s+)?function\*?\s+([A-Za-z_$][\w$]*)/gm),
+      ...text.matchAll(/^export\s+const\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?\(/gm),
+    ].map((m) => m[1]!);
+    for (const name of functions) {
+      const word = new RegExp(`\\b${name.replace(/\$/g, "\\$")}\\b`);
+      if (!allCode.some(([other, code]) => other !== file && word.test(code)))
+        untested.push(`${file}: ${name}`);
+    }
+  }
+  expect(untested).toEqual([]);
 });

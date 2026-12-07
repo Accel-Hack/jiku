@@ -26,4 +26,4 @@
 
 ## 未使用コード
 
-`tsconfig.json` の `noUnusedLocals` / `noUnusedParameters` と、`test/code-health.test.ts` の検査（内部モジュールは他から使われる名前だけを export する）で、未使用のコードを残しません。
+`tsconfig.json` の `noUnusedLocals` / `noUnusedParameters` と、`test/code-health.test.ts` の検査（内部モジュールは他から使われる名前だけを export する）で、未使用のコードを残しません。公開エントリ（`package.json` の `exports`）の関数は下流のパッケージが使うため残しますが、`test/public-api.test.tsx` などのテストで必ず動作を確認します（同じく `test/code-health.test.ts` が検査）。
