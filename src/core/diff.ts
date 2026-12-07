@@ -8,7 +8,7 @@ import type {
   JikuValue,
 } from "./types";
 
-/** Section-level change kind. Block moves and TBD changes are reported in their own fields. */
+/** Change to a section matched by its identity key. */
 export type JikuDiffAction = "added" | "removed" | "modified" | "renamed";
 
 export type JikuSectionDiff = {
@@ -16,6 +16,7 @@ export type JikuSectionDiff = {
   action: JikuDiffAction;
   fromTitle?: string;
   toTitle?: string;
+  moved?: { fromIndex: number; toIndex: number };
   statementChanges: string[];
 };
 
@@ -305,23 +306,18 @@ function diffBlockSections(
   after: readonly JikuSectionNode[],
 ): JikuSectionDiff[] {
   const diffs: JikuSectionDiff[] = [];
-  const beforeMap = new Map<string, JikuSectionNode>();
-  const afterMap = new Map<string, JikuSectionNode>();
-  const order: string[] = [];
+  const indexSections = (sections: readonly JikuSectionNode[]) =>
+    new Map(assignSectionKeys(sections).map(({ key, section }, index) =>
+      [key, { section, index }] as const,
+    ));
+  const beforeMap = indexSections(before);
+  const afterMap = indexSections(after);
 
-  for (const { key, section } of assignSectionKeys(before)) {
-    beforeMap.set(key, section);
-    order.push(key);
-  }
-  for (const { key, section } of assignSectionKeys(after)) {
-    afterMap.set(key, section);
-    if (!beforeMap.has(key)) order.push(key);
-  }
-
-  for (const key of order) {
-    const prev = beforeMap.get(key);
-    const next = afterMap.get(key);
-    if (!prev && next) {
+  for (const key of new Set([...beforeMap.keys(), ...afterMap.keys()])) {
+    const previous = beforeMap.get(key);
+    const current = afterMap.get(key);
+    if (!previous && current) {
+      const next = current.section;
       diffs.push({
         key,
         action: "added",
@@ -332,7 +328,8 @@ function diffBlockSections(
       });
       continue;
     }
-    if (prev && !next) {
+    if (previous && !current) {
+      const prev = previous.section;
       diffs.push({
         key,
         action: "removed",
@@ -343,15 +340,22 @@ function diffBlockSections(
       });
       continue;
     }
-    if (!prev || !next) continue;
+    if (!previous || !current) continue;
 
+    const prev = previous.section;
+    const next = current.section;
+
+    const moved = previous.index !== current.index
+      ? { fromIndex: previous.index, toIndex: current.index }
+      : undefined;
     const stmtDiff = diffStatements(prev, next);
     const titleChanged = prev.title !== next.title;
-    if (!titleChanged && stmtDiff.length === 0) continue;
+    if (!moved && !titleChanged && stmtDiff.length === 0) continue;
 
     diffs.push({
       key,
-      action: titleChanged && stmtDiff.length === 0 ? "renamed" : "modified",
+      action: !moved && titleChanged && stmtDiff.length === 0 ? "renamed" : "modified",
+      ...(moved ? { moved } : {}),
       ...(titleChanged ? { fromTitle: prev.title, toTitle: next.title } : {}),
       statementChanges: stmtDiff,
     });
@@ -547,7 +551,10 @@ export function formatJikuDiffSummary(diff: JikuSemanticDiff): string {
         sec.fromTitle !== undefined && sec.toTitle !== undefined
           ? ` ("${sec.fromTitle}" -> "${sec.toTitle}")`
           : "";
-      lines.push(`  [${sm}] ${sec.key}${sNote}`);
+      const moveNote = sec.moved
+        ? ` (順序移動: #${sec.moved.fromIndex + 1} -> #${sec.moved.toIndex + 1})`
+        : "";
+      lines.push(`  [${sm}] ${sec.key}${sNote}${moveNote}`);
       for (const line of sec.statementChanges) {
         lines.push(`    ${line}`);
       }

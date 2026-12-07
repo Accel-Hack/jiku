@@ -172,6 +172,7 @@ export function AcceptanceCriteriaBlock({
                   <DesignTable
                     title={`${scenario.title}のテストデータ`}
                     columns={["ケース ID", "入力値", "期待結果", "対象要件"]}
+                    rowIds={scenario.cases.map((c) => `${block.id}.${c.id}`)}
                     rowDataAttrs={scenario.cases.map((c) => ({
                       "data-ac-case-row": c.id,
                     }))}

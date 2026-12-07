@@ -18,6 +18,10 @@ v1.0 の正式公開前に、仕様書の欠落を埋め、別記法を削除し
 
 ### 破壊的変更
 
+- 受け入れケースを `&SPEC#block.case` で直接参照できます。同一ブロックの異なるシナリオでケース ID を再利用していた原稿は、各ケースに一意な ID を付けてください。
+
+- 判定表の条件で全件一致を表す値を `"*"` に統一しました。以前のシミュレーターで `"任意"`・`"該当なし"`・`"any"`・各種ダッシュなどを全件一致に使っていた原稿は、そのセルを `"*"` に変更してください。
+
 - 別記法を削除しました。`[spec #KEY]`、`table` / `decision_table` の配列形式と `row` / `rule` 文、`[item]` などのセクション別名は受理しません（[governance.md 第 2.2 節](./governance.jp.md#22-記法は-1-通り)）。
 - `//` コメントを AST と正規形に残すようにしました。コメントを含む文書の正規形が変わります（[grammar.md 第 3.5 節](./grammar.jp.md#35-正規形規約canonical-formatting-rules) 規則 8）。
 
@@ -26,6 +30,8 @@ v1.0 の正式公開前に、仕様書の欠落を埋め、別記法を削除し
 - `embedded_diagram` / `execution` ([組み込み設計例](../examples/embedded-sensor.jiku)).
 
 - `embedded_diagram` / `bits` ([組み込み設計例](../examples/embedded-sensor.jiku)).
+
+- 復旧手順のステップなど、セクションの位置変更を意味差分で報告します。
 
 - `embedded_diagram` / `timing` ([組み込み設計例](../examples/embedded-sensor.jiku)).
 
@@ -38,6 +44,8 @@ v1.0 の正式公開前に、仕様書の欠落を埋め、別記法を削除し
 - 改訂の手続きと標準ブロックの追加基準（[governance.md 第 2.4 節](./governance.jp.md#24-改訂の手続き)）。
 
 ### 文書
+
+- 単一リスト型ブロックと API 操作の変換表を、削除済みセクション別名の規則に合わせました。
 
 - 規範節から参照実装の内部の語を除きました（[governance.md 第 1.1 節](./governance.jp.md#11-規範的normative節と参考informative節)）。
 - 国際化の方針（[i18n.md](./i18n.jp.md)）と、設計判断と非目標（[rationale.md](./rationale.jp.md)）を追加しました。
