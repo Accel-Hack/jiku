@@ -35,7 +35,7 @@ TOML works well for configuration files such as `Cargo.toml` and `pyproject.toml
 
 | Construct | Syntax and interpretation |
 | --- | --- |
-| Comment | `//` to end of line. `#` introduces IDs. Comments are nonsemantic and are omitted by canonical formatting and document round trips. |
+| Comment | `//` to end of line. `#` introduces IDs. Comments carry no meaning. The AST keeps them in `comments`, and canonical output keeps them too ([section 3.5](#35-canonical-formatting-rules) rule 8). `SpecDocument` JSON does not contain them. |
 | Single-line string | Double-quoted JSON string with RFC 8259 escapes. Reject raw ASCII C0 characters. Quote text containing spaces or delimiters. |
 | Raw text | Open with three or more quotes and an optional language hint. Use the same number to close at column zero. Content needs no escaping. Use more quotes if the body contains a matching fence line. The last newline is a delimiter. |
 | Number | Finite IEEE 754 number, including negatives, fractions, and exponents. Leading zeros such as `01` and `-01` are invalid. |
@@ -144,7 +144,7 @@ Strip one initial BOM and normalize CRLF and CR to LF before tokenizing. Skip le
 ```ebnf
 Whitespace    := ( " " | "\t" )+ ;                 (* Skip as token separators. Non-ASCII spaces do not qualify. *)
 Newline       := "\n" ;
-Comment       := "//" [^\n]* ;                     (* Skip through the end of the line. Comments are nonsemantic. *)
+Comment       := "//" [^\n]* ;                     (* Nonsemantic, through the end of the line. Kept in the AST's comments. *)
 
 Ident         := IdentStart IdentPart* ;
 IdentStart    := [A-Za-z_] ;
@@ -224,7 +224,7 @@ After skipping blank lines, the top-level parser applies the following rules in 
 
 ### 3.5 Canonical formatting rules
 
-Both formatters are deterministic and idempotent. `format(parse(format(doc))) === format(doc)`. Layer 2 reports an error if canonical output exceeds 1,000,000 UTF-16 units. Both `fmt` and `fmt --check` report the error and preserve the original file. Omit comments from canonical output.
+Both formatters are deterministic and idempotent. `format(parse(format(doc))) === format(doc)`. Layer 2 reports an error if canonical output exceeds 1,000,000 UTF-16 units. Both `fmt` and `fmt --check` report the error and preserve the original file. Canonical output keeps `//` comments according to rule 8.
 
 1. **Lines.** Use UTF-8 without BOM and LF. An empty document yields the empty string, and all other documents end in exactly one LF. Use a blank line between the header/property group and blocks and between blocks.
 2. **Framing.** Headers, blocks, sections, and statements start at column zero. Insert one blank line before a section unless it and the previous section have no body statements and share the same defined `kind`.
@@ -233,6 +233,10 @@ Both formatters are deterministic and idempotent. `format(parse(format(doc))) ==
 5. **Containers.** Simple inline values are numbers, booleans, null, symbols, refs, TBDs, and strings of at most 48 UTF-16 units without LF. Write tuples inline. Write an empty list as `[]`. Use one-line lists in inline context, for up to eight simple non-string values, or for up to four simple values if the rendered list including brackets fits 72 units. Otherwise use two-space indentation, one item per line, and a trailing comma. Write empty objects as `{}`. Inline objects and attached attributes use `{ k = v, ... }`. Omit empty attributes. Multiline objects have two-space indentation, one entry per line, and trailing commas. Preserve entry order.
 6. **Directives.** Output `?` or `? "note"`. Omit a missing or `success` exit on a join and JSON-quote edge and relation labels. JSON-quote CRUD operations that cannot be bare identifiers. Format columns as `col <name> : <type><!|?> [attrs] [description]`. Write the type bare only if nonempty, trimmed, matching `/^[A-Za-z0-9_.,()[\] -]+$/`, with balanced parentheses and brackets, and with no lexer errors.
 7. **Tables.** Always emit tables and decision tables in pipe form, with one space around each separator and arrow, no column alignment, three hyphens per separator cell, and each row on one line. An implicit outcome column uses `| "Condition" => |` and `| --- => --- |`. An explicit heading uses `| "Condition" => "Outcome" |`.
+8. **Comments.** Write a comment as `//<text>`, where `<text>` runs from just after `//` to the end of the line with trailing whitespace removed (leading whitespace is kept).
+   - **Attachment.** A comment at the start of a line (no earlier token on the same line) is a leading comment of the next node to start (header, top-level property, block, section, or statement). Inside a node that spans several lines it is a leading comment of that node. With no following node it is a document trailing comment (`trailingComments`). A comment at the end of a line is the trailing comment of the node that starts on that line and ends on it. If that node spans several lines or already has a trailing comment, the comment becomes a leading comment instead.
+   - **Output.** Write leading comments in source order on the lines just before the node, at column zero. Write a trailing comment at the end of the same line as ` //<text>` for a one-line node, or on the line after the leading comments for a multiline node. Write document trailing comments after the last block, separated by one blank line. For rule 2, a section with leading or trailing comments counts as having body statements.
+   - **Formatting through Layer 2.** A tool that formats a `.jiku` file into Layer 2 canonical form (`fmt`) moves comments from the original AST to the canonical AST. It matches headers to each other, top-level properties by key path, blocks by `type` and `id`, sections by the section identity key of [conformance section 3](governance.en.md#3-ast-semantic-diff), and statements by their canonical text. A comment with no match moves to the leading comments of the nearest remaining container (the block for a section, the header for a block).
 
 ## 4. AST and conformance fixtures
 
@@ -242,10 +246,19 @@ The Layer 1 parser returns `{ ast: JikuDocumentAst, diagnostics: JikuDiagnostic[
 type JikuPosition = { line: number; col: number; offset: number };
 type JikuSpan = { start: JikuPosition; end: JikuPosition };
 
+type JikuComments = { leading?: string[]; trailing?: string };
+
 type JikuDocumentAst = {
-  header?: { specKey: string; title: string; attrs?: JikuObjectValue; span?: JikuSpan };
+  header?: {
+    specKey: string;
+    title: string;
+    attrs?: JikuObjectValue;
+    span?: JikuSpan;
+    comments?: JikuComments;
+  };
   properties: JikuPropertyStatement[];
   blocks: JikuBlockNode[];
+  trailingComments?: string[];
   span?: JikuSpan;
 };
 
@@ -257,6 +270,7 @@ type JikuBlockNode = {
   statements: JikuStatement[];
   sections: JikuSectionNode[];
   span?: JikuSpan;
+  comments?: JikuComments;
 };
 
 type JikuSectionNode = {
@@ -267,8 +281,11 @@ type JikuSectionNode = {
   attrs?: JikuObjectValue;
   statements: JikuStatement[];
   span?: JikuSpan;
+  comments?: JikuComments;
 };
 ```
+
+The header, blocks, sections, and every statement have optional `comments`. `leading` holds leading comments and `trailing` the trailing comment, each as text without `//` and with trailing whitespace removed. Section 3.5 rule 8 defines attachment. Comments carry no meaning and do not affect semantic diff, merge, or Layer 2 conversion.
 
 Value node kinds are `string` (value and optional raw flag and language), `number`, `boolean`, `null`, `tbd` (optional note), `ref` (body without ampersand), `symbol` (possibly dotted), `list` and `tuple` (items), and `object` (ordered entries with string-array key, value, and optional span).
 

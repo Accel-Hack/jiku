@@ -1,5 +1,5 @@
 import { lstat } from "node:fs/promises";
-import { formatSpecJiku, parseSpecJiku } from "@jiku-lang/jiku/spec-blocks";
+import { formatSpecJikuSource } from "@jiku-lang/jiku/spec-blocks";
 import { writeAtomicRegularFile } from "./atomic-write";
 import { listJikuInputs, readUtf8File } from "./inputs";
 
@@ -28,7 +28,7 @@ export async function formatSpecs(
         throw new Error("通常ファイル以外は整形できません。");
       }
       const source = await readUtf8File(file);
-      const formatted = formatSpecJiku(parseSpecJiku(source));
+      const formatted = formatSpecJikuSource(source);
       if (formatted === source) {
         unchanged += 1;
         continue;

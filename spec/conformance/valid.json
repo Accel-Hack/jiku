@@ -7,7 +7,7 @@
       "id": "01-header-and-primitives",
       "description": "Document header, comments, BOM/CRLF normalization, JSON string escapes, numbers, booleans, null, symbols, lists, tuples, and objects.",
       "input": "﻿// Leading comment\r\n[spec CORE-001] \"プリミティブ検証\"\r\nversion = 1\r\ndoc_status = active\r\n\r\n[[custom #vals]] \"基本値\"\nescaped = \"quote:\\\" slash:\\\\ tab:\\t uni:\\u3042\"\nmultiline_in_list = [\"line1\\nline2\"]\nnums = [0, -42, 3.14, 1.5e-2]\r\nflags = [true, false, null]\r\nsym = aws.stepfunctions\r\ncoord = (10, 20, 30, 40)\r\nmeta = {\r\n  a.b = \"nested\",\r\n  \"application/json\" = true,\r\n}\r\n",
-      "canonical": "[spec CORE-001] \"プリミティブ検証\"\nversion = 1\ndoc_status = active\n\n[[custom #vals]] \"基本値\"\nescaped = \"quote:\\\" slash:\\\\ tab:\\t uni:あ\"\nmultiline_in_list = [\n  \"line1\\nline2\",\n]\nnums = [0, -42, 3.14, 0.015]\nflags = [true, false, null]\nsym = aws.stepfunctions\ncoord = (10, 20, 30, 40)\nmeta = {\n  a.b = \"nested\",\n  \"application/json\" = true,\n}\n",
+      "canonical": "// Leading comment\n[spec CORE-001] \"プリミティブ検証\"\nversion = 1\ndoc_status = active\n\n[[custom #vals]] \"基本値\"\nescaped = \"quote:\\\" slash:\\\\ tab:\\t uni:あ\"\nmultiline_in_list = [\n  \"line1\\nline2\",\n]\nnums = [0, -42, 3.14, 0.015]\nflags = [true, false, null]\nsym = aws.stepfunctions\ncoord = (10, 20, 30, 40)\nmeta = {\n  a.b = \"nested\",\n  \"application/json\" = true,\n}\n",
       "expected": {
         "header": {
           "specKey": "CORE-001",
@@ -299,7 +299,7 @@
       "id": "08-pipe-table-basic",
       "description": "Pipe-table header, variable dash separator canonicalized to ---, quoted cell values containing |, //, ---, adjacent &REF before |, and 0-row table.",
       "input": "[spec CORE-008] \"パイプ表\"\nversion = 1\n\n[[table #roles]] \"権限\"\n| \"担当者\" | \"説明\" | // comment\n| ------ | ---- |\n| \"Viewer | Guest\" | \"http://example.com // note\" |\n| \"Admin\" | \"---\" |\n| \"Guest\" | &SPEC-1#rule|\n\n[[table #empty]] \"空表\"\n| \"A\" | \"B\" |\n| --- | --- |\n",
-      "canonical": "[spec CORE-008] \"パイプ表\"\nversion = 1\n\n[[table #roles]] \"権限\"\n| \"担当者\" | \"説明\" |\n| --- | --- |\n| \"Viewer | Guest\" | \"http://example.com // note\" |\n| \"Admin\" | \"---\" |\n| \"Guest\" | &SPEC-1#rule |\n\n[[table #empty]] \"空表\"\n| \"A\" | \"B\" |\n| --- | --- |\n",
+      "canonical": "[spec CORE-008] \"パイプ表\"\nversion = 1\n\n[[table #roles]] \"権限\"\n| \"担当者\" | \"説明\" | // comment\n| --- | --- |\n| \"Viewer | Guest\" | \"http://example.com // note\" |\n| \"Admin\" | \"---\" |\n| \"Guest\" | &SPEC-1#rule |\n\n[[table #empty]] \"空表\"\n| \"A\" | \"B\" |\n| --- | --- |\n",
       "expected": {
         "header": {
           "specKey": "CORE-008",

@@ -1,3 +1,4 @@
+import { attachJikuComments } from "./comments";
 import {
   type JikuToken,
   type JikuTokenKind,
@@ -1894,7 +1895,9 @@ class JikuParser {
 
 export function parseJikuCore(source: string): JikuParseResult {
   const normalizedSource = normalizeJikuSource(source);
-  const { tokens, diagnostics } = lexNormalizedJiku(normalizedSource);
+  const { tokens, diagnostics, comments } = lexNormalizedJiku(normalizedSource);
   const parser = new JikuParser(normalizedSource, tokens, diagnostics);
-  return parser.parse();
+  const result = parser.parse();
+  attachJikuComments(result.ast, comments);
+  return result;
 }

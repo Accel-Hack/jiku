@@ -153,3 +153,17 @@ test("formatSpecs only writes canonical documents that fit the input limit", asy
   expect((await readFile(file, "utf8")).length).toBe(maxSpecJikuLength);
   expect((await formatSpecs(file, { check: true })).unchanged).toBe(1);
 });
+
+test("formatSpecs keeps // comments", async () => {
+  const file = join(dir, "NOTE.jiku");
+  await writeFile(
+    file,
+    '// owner: team-a\n[spec NOTE] "注記"\nversion=1 // bump on release\n\n[[markdown #body]] "本文"\nbody = "x"\n',
+    "utf8",
+  );
+  expect((await formatSpecs(dir)).changed).toEqual([file]);
+  expect(await readFile(file, "utf8")).toBe(
+    '// owner: team-a\n[spec NOTE] "注記"\nversion = 1 // bump on release\n\n[[markdown #body]] "本文"\nbody = """markdown\nx\n"""\n',
+  );
+  expect((await formatSpecs(dir, { check: true })).unformatted).toEqual([]);
+});

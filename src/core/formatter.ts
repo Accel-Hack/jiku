@@ -1,6 +1,7 @@
 import { lexJiku } from "./lexer";
 import type {
   JikuBlockNode,
+  JikuComments,
   JikuColumnStatement,
   JikuDocumentAst,
   JikuEdgeEndpoint,
@@ -343,6 +344,23 @@ export function formatJikuStatement(stmt: JikuStatement): string {
   }
 }
 
+function commentLines(comments: JikuComments | undefined): string[] {
+  return (comments?.leading ?? []).map((text) => `//${text}`);
+}
+
+/**
+ * Writes a node with its comments: leading comments above it and the trailing
+ * comment at the end of its line. A trailing comment on a multi-line node is
+ * written above it, because a comment cannot follow every closing delimiter.
+ */
+function withComments(text: string, comments: JikuComments | undefined): string[] {
+  const lines = commentLines(comments);
+  const trailing = comments?.trailing;
+  if (trailing === undefined) return [...lines, text];
+  if (text.includes("\n")) return [...lines, `//${trailing}`, text];
+  return [...lines, `${text} //${trailing}`];
+}
+
 function formatSectionHeader(section: JikuSectionNode): string {
   const inside: string[] = [];
   if (section.kind) inside.push(section.kind);
@@ -365,17 +383,17 @@ export function formatJikuBlockNode(block: JikuBlockNode): string {
   if (block.attrs && block.attrs.entries.length > 0) {
     header += ` ${formatJikuObject(block.attrs, { inline: true })}`;
   }
-  lines.push(header);
+  lines.push(...withComments(header, block.comments));
 
   for (const stmt of block.statements) {
-    lines.push(formatJikuStatement(stmt));
+    lines.push(...withComments(formatJikuStatement(stmt), stmt.comments));
   }
 
   let prevSectionHadBody = block.statements.length > 0;
   let prevSectionKind: string | undefined;
 
   for (const section of block.sections) {
-    const hasBody = section.statements.length > 0;
+    const hasBody = section.statements.length > 0 || section.comments !== undefined;
     const isConsecutiveCompact =
       !hasBody &&
       !prevSectionHadBody &&
@@ -385,9 +403,9 @@ export function formatJikuBlockNode(block: JikuBlockNode): string {
     if (!isConsecutiveCompact) {
       lines.push("");
     }
-    lines.push(formatSectionHeader(section));
+    lines.push(...withComments(formatSectionHeader(section), section.comments));
     for (const stmt of section.statements) {
-      lines.push(formatJikuStatement(stmt));
+      lines.push(...withComments(formatJikuStatement(stmt), stmt.comments));
     }
     prevSectionHadBody = hasBody;
     prevSectionKind = section.kind;
@@ -406,16 +424,20 @@ export function formatJikuCore(ast: JikuDocumentAst): string {
       if (ast.header.attrs && ast.header.attrs.entries.length > 0) {
         line += ` ${formatJikuObject(ast.header.attrs, { inline: true })}`;
       }
-      headerLines.push(line);
+      headerLines.push(...withComments(line, ast.header.comments));
     }
     for (const prop of ast.properties) {
-      headerLines.push(formatJikuStatement(prop));
+      headerLines.push(...withComments(formatJikuStatement(prop), prop.comments));
     }
     chunks.push(headerLines.join("\n"));
   }
 
   for (const block of ast.blocks) {
     chunks.push(formatJikuBlockNode(block));
+  }
+
+  if (ast.trailingComments?.length) {
+    chunks.push(ast.trailingComments.map((text) => `//${text}`).join("\n"));
   }
 
   return chunks.length > 0 ? `${chunks.join("\n\n")}\n` : "";

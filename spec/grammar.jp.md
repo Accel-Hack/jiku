@@ -48,7 +48,7 @@ TOML は設定ファイル（`Cargo.toml` / `pyproject.toml`）として優れ�
 
 | 要素 | 記法 | 規則・補足 |
 | --- | --- | --- |
-| コメント | `// コメント` | 行末まで。`#` は ID 記号専用とする。コメントは非セマンティック扱いであり、正規フォーマット（`formatSpecJiku`）や `SpecDocument` 往復では保持されない |
+| コメント | `// コメント` | 行末まで。`#` は ID 記号専用とする。コメントは意味を持たない。AST の `comments` に保持し、正規形にも残す（[第 3.5 節](#35-正規形規約canonical-formatting-rules) 規則 8）。`SpecDocument`（JSON）には含めない |
 | 単一行文字列 | `"任意の文字列"` | JSON（RFC 8259）互換エスケープ（`\"`, `\\`, `\/`, `\b`, `\f`, `\n`, `\r`, `\t`, `\uXXXX`）。生の ASCII 制御文字（`U+0000`–`U+001F`）は禁止。空白や区切り記号を含む単一行テキストはクォートする |
 | 生テキストフェンス | `"""markdown` ... `"""` | 3 個以上の `"` で開閉。本文インデント 0・エスケープ不要。本文内に `"""` 単独行がある場合は 4 個以上（`""""`）を使用。閉じフェンス直前の改行 1 つは区切り扱い |
 | 数値 | `42`, `-1`, `3.14`, `1.5e-2` | JSON / TOML 互換の IEEE 754 有限数（先頭ゼロ `01`・`-01` は禁止） |
@@ -167,7 +167,7 @@ Tbd           := "?" String? ;
 ```ebnf
 Whitespace    := ( " " | "\t" )+ ;                 (* トークン区切りとしてスキップ。非 ASCII 空白は対象外 *)
 Newline       := "\n" ;
-Comment       := "//" [^\n]* ;                     (* 非セマンティック・行末までスキップ *)
+Comment       := "//" [^\n]* ;                     (* 非セマンティック・行末まで。AST の comments に保持 *)
 
 Ident         := IdentStart IdentPart* ;
 IdentStart    := [A-Za-z_] ;
@@ -267,7 +267,7 @@ FatArrow      := "=>" ;
 
 ### 3.5 正規形規約（Canonical Formatting Rules）
 
-`formatJikuCore` / `formatSpecJiku` が生成する正規形（Canonical Form）は次の決定論的規則に従い、**任意の有効文書に対して `format(parse(format(doc))) === format(doc)`（厳格なべき等性）**を保証します。Layer 2 の `formatSpecJiku` は、生成した正規形が 1,000,000 UTF-16 コード単位を超える場合にエラーを返します。`fmt` と `fmt --check` はこのエラーを報告し、対象ファイルの元の内容を保持します。正規化出力では `//` コメントを省略します。
+`formatJikuCore` / `formatSpecJiku` が生成する正規形（Canonical Form）は次の決定論的規則に従い、**任意の有効文書に対して `format(parse(format(doc))) === format(doc)`（厳格なべき等性）**を保証します。Layer 2 の `formatSpecJiku` は、生成した正規形が 1,000,000 UTF-16 コード単位を超える場合にエラーを返します。`fmt` と `fmt --check` はこのエラーを報告し、対象ファイルの元の内容を保持します。`//` コメントは規則 8 に従って正規形に残します。
 
 1. **改行・終端・空文書**: UTF-8（BOM なし）、改行はすべて LF（`\n`）。ヘッダ・トップレベル属性・ブロックがすべて空の文書は空文字 `""`（末尾改行なし）を返し、非空文書は末尾に `\n` を 1 つ置く。ヘッダ／トップレベル属性の塊と各ブロックの間は空行 1 行（`\n\n`）で区切る。
 2. **インデント 0 フレーミングとセクション間隔**: `[spec KEY]`・`[[type #id]]`・`[section]`・すべてのステートメントは列 0 始まり。ブロック内では各セクションの前に空行を 1 行入れるが、**直前のセクションと今回のセクションがいずれも本文ステートメントを持たず、かつ `kind` が定義済みで一致する場合**（例: `[role #a]` / `[role #b]`）は空行を入れずに連続配置する。
@@ -298,6 +298,10 @@ FatArrow      := "=>" ;
    - セル区切りは常に単一スペース挟みの ` | `（行頭 `| `・行末 ` |`）、条件と結果の区切りは ` => ` とし、**列幅合わせのスペース縦揃えを禁止**する。
    - 区切り行の各列は常に 3 本ハイフン `---` に正規化する。各行のセルはインライン出力するため、**1 行（1 ルール）= 厳密 1 行 diff** を維持する。
    - `decision_table` で `outcome_columns` が未指定（`undefined`）の場合は `| "条件1" | "条件2" => |` と `| --- | --- => --- |` を出力し、明示指定（例: `outcome_columns = ["結果"]`）の `| "条件1" | "条件2" => "結果" |` と 100% ロスレスに区別する。
+8. **コメントの配置**: コメントは `//<本文>` として出力する。`<本文>` は `//` の直後から行末までで、末尾の空白を除く（先頭の空白は保持する）。
+   - **帰属**: 行頭（直前に同じ行のトークンがない）のコメントは、次に始まるノード（ヘッダ・トップレベル属性・ブロック・セクション・ステートメント）の前置コメント（`leading`）とする。複数行にわたるノードの内側にある場合は、そのノードの前置コメントとする。後続ノードがなければ文書末尾コメント（`trailingComments`）とする。行末のコメントは、その行で始まり 1 行で終わるノードの行末コメント（`trailing`）とする。該当ノードが複数行にわたるか、既に行末コメントがある場合は前置コメントとする。
+   - **出力**: 前置コメントは出現順にノードの直前の行へ、列 0 で出力する。行末コメントは 1 行のノードでは同じ行の末尾に ` //<本文>` として、複数行のノードでは前置コメントの後の行へ出力する。文書末尾コメントは最後のブロックの後に空行 1 行を挟んで出力する。セクションは前置コメントか行末コメントを持つ場合、規則 2 では本文ステートメントを持つものとみなす。
+   - **Layer 2 経由の整形**: `.jiku` ファイルを Layer 2 の正規形へ整形するツール（`fmt`）は、元の AST のコメントを正規形の AST へ移す。対応付けは、ヘッダどうし、トップレベル属性はキーパス、ブロックは `type` と `id`、セクションは[適合性・運用仕様 第 3 節](./governance.jp.md#3-ast-semantic-diff-仕様)のセクション識別キー、ステートメントは正規形の文字列による。対応先がないコメントは、最も近い残ったコンテナ（セクションならブロック、ブロックならヘッダ）の前置コメントへ移す。
 
 ---
 
@@ -311,10 +315,19 @@ Core Layer 1 パーサー（`parseJikuCore`）は `{ ast: JikuDocumentAst, diagn
 type JikuPosition = { line: number; col: number; offset: number };
 type JikuSpan = { start: JikuPosition; end: JikuPosition };
 
+type JikuComments = { leading?: string[]; trailing?: string };
+
 type JikuDocumentAst = {
-  header?: { specKey: string; title: string; attrs?: JikuObjectValue; span?: JikuSpan };
+  header?: {
+    specKey: string;
+    title: string;
+    attrs?: JikuObjectValue;
+    span?: JikuSpan;
+    comments?: JikuComments;
+  };
   properties: JikuPropertyStatement[];
   blocks: JikuBlockNode[];
+  trailingComments?: string[];
   span?: JikuSpan;
 };
 
@@ -326,6 +339,7 @@ type JikuBlockNode = {
   statements: JikuStatement[];
   sections: JikuSectionNode[];
   span?: JikuSpan;
+  comments?: JikuComments;
 };
 
 type JikuSectionNode = {
@@ -336,8 +350,11 @@ type JikuSectionNode = {
   attrs?: JikuObjectValue;
   statements: JikuStatement[];
   span?: JikuSpan;
+  comments?: JikuComments;
 };
 ```
+
+- **コメント `JikuComments`**: ヘッダ・ブロック・セクション・すべてのステートメントは任意の `comments` を持つ。`leading` は前置コメント、`trailing` は行末コメントの本文（`//` を除き末尾空白を除いた文字列）。帰属規則は[第 3.5 節](#35-正規形規約canonical-formatting-rules)規則 8。コメントは意味を持たず、意味論的差分・マージ・Layer 2 変換の結果に影響しない。
 
 - **値ノード `JikuValue`（10 種）**: `string`（`value`, 任意の `raw?: boolean`, `lang?: string`）、`number`（`value`）、`boolean`（`value`）、`null`、`tbd`（任意の `note`）、`ref`（先頭 `&` を除いた `value`）、`symbol`（ドット区切りを含む `value`）、`list`（`items`）、`tuple`（`items`）、`object`（`entries: Array<{ key: string[], value, span? }>`）。
 - **ステートメントノード `JikuStatement`（12 種）**:
