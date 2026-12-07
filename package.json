@@ -68,6 +68,7 @@
     "test": "bun test ./test",
     "typecheck": "tsc --noEmit",
     "test:mutation": "bun scripts/mutation.ts",
+    "test:e2e": "bun scripts/browser-e2e.ts",
     "render:spec": "bun src/render.tsx"
   },
   "devDependencies": {
