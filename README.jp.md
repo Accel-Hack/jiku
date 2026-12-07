@@ -53,13 +53,28 @@
 
 「差し戻しから再提出できる」という同じ仕様も、誰がどう使うかで書きやすい形は変わります。
 
-| 形式 | 再提出のルールをどう書くか | 選びたい場面 |
-| --- | --- | --- |
-| JSON | `{"from":"差し戻し","to":"申請中","event":"再提出"}` のようなオブジェクトを配列に加える。キーの意味はアプリのスキーマで定める。 | API や別のツールに、決めた構造でデータを渡す。[JSON 仕様](https://www.rfc-editor.org/rfc/rfc8259) |
-| Markdown | 「申請者は、差し戻された申請を修正して再提出できる」と書き、その下に理由や例を続ける。 | 背景や判断の経緯を文章の流れで読んでもらう。[CommonMark 仕様](https://spec.commonmark.org/0.31.2/) |
-| YAML | 遷移のリストに項目を足し、`from`、`to`、`event` をインデントでひとまとまりにする。 | CI の定義など、受け取るツールが定めた構造を人が編集する。[YAML 仕様](https://yaml.org/spec/1.2.2/) |
-| TOML | `[[transitions]]` で遷移を1件追加し、その下に `from`、`to`、`event` をキーと値で並べる。 | アプリや開発ツールの設定を項目ごとに整理する。[TOML 仕様](https://toml.io/en/v1.1.0) |
-| Jiku | 状態遷移ブロックに上の矢印を1行加える。遷移元・遷移先・イベントの意味はブロックの仕様で決まっている。 | 業務ルールを Git でレビューし、同じ原稿を図表として共有する。[ブロック仕様](spec/blocks.jp.md) |
+<picture>
+  <source media="(max-width: 600px)" srcset="assets/readme-formats-mobile.png">
+  <img src="assets/readme-formats.png" width="736" alt="形式ごとの再提出ルール">
+</picture>
+
+<details>
+<summary>各形式の記述例・用途・仕様リンク</summary>
+
+- **JSON**<br>
+  `{"from":"差し戻し","to":"申請中","event":"再提出"}` のようなオブジェクトを配列に加える。キーの意味はアプリのスキーマで定める。API や別のツールに、決めた構造でデータを渡す。[JSON 仕様](https://www.rfc-editor.org/rfc/rfc8259)
+- **Markdown**<br>
+  「申請者は、差し戻された申請を修正して再提出できる」と書き、その下に理由や例を続ける。背景や判断の経緯を文章の流れで読んでもらう。[CommonMark 仕様](https://spec.commonmark.org/0.31.2/)
+- **YAML**<br>
+  遷移のリストに項目を足し、`from`、`to`、`event` をインデントでひとまとまりにする。CI の定義など、受け取るツールが定めた構造を人が編集する。[YAML 仕様](https://yaml.org/spec/1.2.2/)
+- **TOML**<br>
+  `[[transitions]]` で遷移を1件追加し、その下に `from`、`to`、`event` をキーと値で並べる。アプリや開発ツールの設定を項目ごとに整理する。[TOML 仕様](https://toml.io/en/v1.1.0)
+- **Jiku**<br>
+  状態遷移ブロックに上の矢印を1行加える。遷移元・遷移先・イベントの意味はブロックの仕様で決まっている。業務ルールを Git でレビューし、同じ原稿を図表として共有する。[ブロック仕様](spec/blocks.jp.md)
+
+</details>
+
+[Jiku 原稿](examples/readme-tables.jiku)
 
 ## インストール
 
@@ -108,13 +123,28 @@ console.log(page.blocks[0]?.id); // adoption
 
 ブロックの ID は見出しを変えたり並べ替えたりしても参照に使えます。各ブロックの記述例は [39 種の作例](examples/authoring-catalog.jiku)、変換と互換性の規則は [Layer 2 変換仕様](spec/lowering.jp.md) と [適合性・運用仕様](spec/governance.jp.md) を参照してください。
 
-| やりたいこと | パッケージの入口 |
-| --- | --- |
-| 構文を解析し、整形や変更箇所の比較をする | `@jiku-lang/jiku/core` の `parseJikuCore`、`formatJikuCore`、`diffJikuAst`。[構文と EBNF](spec/grammar.jp.md)・[適合テストデータ](spec/conformance/) |
-| 仕様ページを検証し、原稿に戻す | `@jiku-lang/jiku/spec-blocks` の `validateSpecJiku`、`formatSpecJiku`（静的 [JSON Schema](spec/document.schema.json)）。共通の祖先を持つ 2 つの版のマージには `@jiku-lang/jiku/merge` |
-| React で仕様ページを表示する | `@jiku-lang/jiku/renderer` の `DocumentView` にページと画像・リンクの解決関数を渡す |
-| ファイルを一括で検査・整形・変換する | `@jiku-lang/jiku/tools/lint` の `lintSpecs`、同じ `tools/` 配下の `fmt` の `formatSpecs` と `convert` の `convertSpec`。単体で実行できる [ネイティブ lint](native/README.jp.md) も利用可能 |
-| エディタで診断と整形を使う | `bun run lsp` を言語サーバーとして起動する（標準入出力で通信）。入力中に診断を表示し、要求に応じてページ全体を整形する。VS Code と Neovim の設定は [editors/](editors/README.jp.md) |
+<picture>
+  <source media="(max-width: 600px)" srcset="assets/readme-packages-mobile.png">
+  <img src="assets/readme-packages.png" width="736" alt="用途別のパッケージ入口">
+</picture>
+
+<details>
+<summary>パッケージ名・API・設定例</summary>
+
+- **構文を解析し、整形や変更箇所の比較をする**<br>
+  `@jiku-lang/jiku/core` の `parseJikuCore`、`formatJikuCore`、`diffJikuAst`。[構文と EBNF](spec/grammar.jp.md)・[適合テストデータ](spec/conformance/)
+- **仕様ページを検証し、原稿に戻す**<br>
+  `@jiku-lang/jiku/spec-blocks` の `validateSpecJiku`、`formatSpecJiku`（静的 [JSON Schema](spec/document.schema.json)）。共通の祖先を持つ 2 つの版のマージには `@jiku-lang/jiku/merge`
+- **React で仕様ページを表示する**<br>
+  `@jiku-lang/jiku/renderer` の `DocumentView` にページと画像・リンクの解決関数を渡す
+- **ファイルを一括で検査・整形・変換する**<br>
+  `@jiku-lang/jiku/tools/lint` の `lintSpecs`、同じ `tools/` 配下の `fmt` の `formatSpecs` と `convert` の `convertSpec`。単体で実行できる [ネイティブ lint](native/README.jp.md) も利用可能
+- **エディタで診断と整形を使う**<br>
+  `bun run lsp` を言語サーバーとして起動する（標準入出力で通信）。入力中に診断を表示し、要求に応じてページ全体を整形する。VS Code と Neovim の設定は [editors/](editors/README.jp.md)
+
+</details>
+
+[Jiku 原稿](examples/readme-tables.jiku)
 
 ## 開発
 

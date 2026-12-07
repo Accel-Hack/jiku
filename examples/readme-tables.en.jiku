@@ -1,0 +1,20 @@
+[spec README-EN] "README tables"
+lang = "en"
+
+[[table #formats]] "Recording a resubmission rule"
+| "Format" | "Resubmission rule" | "Typical use" |
+| --- | --- | --- |
+| "JSON" | "Add a transition object" | "Exchange data via an API" |
+| "Markdown" | "Describe the rule in prose" | "Explain reasons and examples" |
+| "YAML" | "Group keys by indentation" | "Edit CI definitions" |
+| "TOML" | "Add a [[transitions]] entry" | "Configure tools" |
+| "Jiku" | "Connect states with an arrow" | "Share rules as diagrams" |
+
+[[table #packages]] "Package entry points by task"
+| "Task" | "What to use" |
+| --- | --- |
+| "Parse, format, compare syntax" | "parseJikuCore / formatJikuCore / diffJikuAst" |
+| "Validate, format, merge pages" | "validateSpecJiku / formatSpecJiku / mergeSpecDocuments" |
+| "Render in React" | "DocumentView" |
+| "Process files in bulk" | "lintSpecs / formatSpecs / convertSpec" |
+| "Editor diagnostics and formatting" | "bun run lsp" |
