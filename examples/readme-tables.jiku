@@ -1,0 +1,20 @@
+[spec README-JP] "README の図表"
+lang = "ja"
+
+[[table #formats]] "形式ごとの再提出ルール"
+| "形式" | "再提出ルールの書き方" | "選びたい場面" |
+| --- | --- | --- |
+| "JSON" | "遷移をオブジェクトで追加" | "API でデータを渡す" |
+| "Markdown" | "再提出の条件を文章で説明" | "理由や例を伝える" |
+| "YAML" | "遷移とキーを字下げでまとめる" | "CI の定義を編集する" |
+| "TOML" | "[[transitions]] に項目を追加" | "ツールを設定する" |
+| "Jiku" | "状態とイベントを矢印で結ぶ" | "業務ルールを図で共有する" |
+
+[[table #packages]] "用途別のパッケージ入口"
+| "やりたいこと" | "使うもの" |
+| --- | --- |
+| "構文解析・整形・差分" | "parseJikuCore / formatJikuCore / diffJikuAst" |
+| "ページの検証・整形・マージ" | "validateSpecJiku / formatSpecJiku / mergeSpecDocuments" |
+| "React で表示" | "DocumentView" |
+| "ファイルを一括処理" | "lintSpecs / formatSpecs / convertSpec" |
+| "エディタで診断・整形" | "bun run lsp" |

@@ -30,8 +30,8 @@ test("docs/layer-review-guide.md matches the English edition", async () => {
   expect(entry).toBe(english);
 });
 
-for (const [edition, example] of [["jp", "invite.jiku"], ["en", "invite.en.jiku"]] as const) {
-  test(`the ${edition} README shows the runnable invitation table`, async () => {
+for (const [edition, example] of [["jp", "hello-jiku.jiku"], ["en", "hello-jiku.en.jiku"]] as const) {
+  test(`the ${edition} README shows the runnable flowchart`, async () => {
     const root = join(import.meta.dir, "..");
     const [readme, source] = await Promise.all([
       readFile(join(root, `README.${edition}.md`), "utf8"),

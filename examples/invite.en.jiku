@@ -1,9 +1,0 @@
-[spec INVITE-EN] "Invitations"
-lang = "en"
-
-[[decision_table #join]] "Opening an invitation link"
-| "Link" | "Email matches?" => "Next step" |
-| --- | --- => --- |
-| "Valid" | "Yes" => "Join workspace" |
-| "Valid" | "No" => "Switch accounts" |
-| "Expired" | "*" => "Request a new link" |
