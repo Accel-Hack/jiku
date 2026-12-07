@@ -13,6 +13,8 @@ import type { BlockOf } from "../../document";
 import {
   type JikuConvertContext,
   addConvertError,
+  idAndTitleFields,
+  lowerSectionHeader,
   validateEdgeSectionHeader,
   applyEntriesAndProperties,
   buildBaseBlockObject,
@@ -271,20 +273,13 @@ export function jikuToDataModel(
     if (kind === "group") {
       physicalItems.push({ label: "[group]", span: sec.span });
       const gPath = `${basePath}.groups.${groups.length}`;
-      const grp: Record<string, unknown> = {};
-      if (sec.id) grp.id = sec.id;
-      if (sec.title !== undefined) grp.title = sec.title;
-      recordSpan(ctx, gPath, sec.span);
+      const grp = lowerSectionHeader(sec, idAndTitleFields, ctx, gPath);
       applyEntriesAndProperties(grp, sec.attrs, sec.statements, ctx, gPath);
       groups.push(grp);
     } else if (kind === "table") {
       physicalItems.push({ label: "[table]", span: sec.span });
       const tPath = `${basePath}.tables.${tables.length}`;
-      const tbl: Record<string, unknown> = {};
-      if (sec.id) tbl.name = sec.id;
-      else if (sec.key !== undefined) tbl.name = sec.key;
-      if (sec.title !== undefined) tbl.description = sec.title;
-      recordSpan(ctx, tPath, sec.span);
+      const tbl = lowerSectionHeader(sec, { id: "name", key: "name", title: "description" }, ctx, tPath);
       applyEntriesAndProperties(tbl, sec.attrs, sec.statements, ctx, tPath, {
         allowedKinds: tableAllowed,
       });
@@ -309,11 +304,7 @@ export function jikuToDataModel(
       }
       const list = readRecordList(lastTable.table, "indexes", ctx, lastTable.path);
       const ixPath = `${lastTable.path}.indexes.${list.length}`;
-      const ix: Record<string, unknown> = {};
-      if (sec.id) ix.name = sec.id;
-      else if (sec.key !== undefined) ix.name = sec.key;
-      if (sec.title !== undefined) ix.description = sec.title;
-      recordSpan(ctx, ixPath, sec.span);
+      const ix = lowerSectionHeader(sec, { id: "name", key: "name", title: "description" }, ctx, ixPath);
       applyEntriesAndProperties(ix, sec.attrs, sec.statements, ctx, ixPath);
       list.push(ix);
       lastTable.table.indexes = list;
@@ -342,10 +333,7 @@ export function jikuToDataModel(
     } else if (kind === "entity") {
       logicalItems.push({ label: "[entity]", span: sec.span });
       const ePath = `${basePath}.entities.${entities.length}`;
-      const ent: Record<string, unknown> = {};
-      if (sec.id) ent.id = sec.id;
-      if (sec.title !== undefined) ent.title = sec.title;
-      recordSpan(ctx, ePath, sec.span);
+      const ent = lowerSectionHeader(sec, idAndTitleFields, ctx, ePath);
       applyEntriesAndProperties(ent, sec.attrs, sec.statements, ctx, ePath, {
         allowedKinds: entityAllowed,
       });

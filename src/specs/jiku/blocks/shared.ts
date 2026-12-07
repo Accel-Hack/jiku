@@ -617,6 +617,37 @@ export function formatInlineObjectFromEntries(
   return entries.length > 0 ? { kind: "object", entries } : undefined;
 }
 
+export type SectionHeaderFields = Partial<Record<"id" | "key" | "title", string>>;
+
+export const idAndTitleFields = { id: "id", title: "title" } as const;
+
+export function lowerSectionHeader(
+  sec: JikuSectionNode,
+  fields: SectionHeaderFields,
+  ctx: JikuConvertContext,
+  path: string,
+): Record<string, unknown> {
+  const record: Record<string, unknown> = {};
+  recordSpan(ctx, path, sec.span);
+  for (const field of ["id", "key", "title"] as const) {
+    const value = sec[field];
+    if (value === undefined) continue;
+    const destination = fields[field];
+    if (destination === undefined) {
+      addConvertError(
+        ctx,
+        "JIKU_UNEXPECTED_SECTION",
+        `[${sec.kind}] の見出しに ${field} は指定できません。`,
+        path,
+        sec.span,
+      );
+    } else {
+      setNestedPath(record, [destination], value, ctx, path, sec.span);
+    }
+  }
+  return record;
+}
+
 export function validateEdgeSectionHeader(
   sec: JikuSectionNode,
   ctx: JikuConvertContext,

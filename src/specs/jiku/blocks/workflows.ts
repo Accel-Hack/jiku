@@ -14,6 +14,8 @@ import type {
 import {
   type JikuConvertContext,
   addConvertError,
+  idAndTitleFields,
+  lowerSectionHeader,
   validateEdgeSectionHeader,
   jikuValueToJs,
   applyEntriesAndProperties,
@@ -151,18 +153,12 @@ export function jikuToJobFlow(
     const kind = sec.kind ?? "";
     if (kind === "group") {
       const gPath = `${basePath}.groups.${groups.length}`;
-      const grp: Record<string, unknown> = {};
-      if (sec.id) grp.id = sec.id;
-      if (sec.title !== undefined) grp.title = sec.title;
-      recordSpan(ctx, gPath, sec.span);
+      const grp = lowerSectionHeader(sec, idAndTitleFields, ctx, gPath);
       applyEntriesAndProperties(grp, sec.attrs, sec.statements, ctx, gPath);
       groups.push(grp);
     } else if (kind === "job") {
       const jPath = `${basePath}.jobs.${jobs.length}`;
-      const job: Record<string, unknown> = {};
-      if (sec.id) job.id = sec.id;
-      if (sec.title !== undefined) job.title = sec.title;
-      recordSpan(ctx, jPath, sec.span);
+      const job = lowerSectionHeader(sec, idAndTitleFields, ctx, jPath);
       applyEntriesAndProperties(job, sec.attrs, sec.statements, ctx, jPath, {
         allowedKinds: allowed,
       });
@@ -202,10 +198,7 @@ export function jikuToJobFlow(
       const jobIdx = jobs.indexOf(targetJob);
       const steps = readArrayProperty(targetJob, "steps", ctx, `${basePath}.jobs.${jobIdx}`);
       const stPath = `${basePath}.jobs.${jobIdx}.steps.${steps.length}`;
-      const step: Record<string, unknown> = {};
-      if (stepId) step.id = stepId;
-      if (sec.title !== undefined) step.title = sec.title;
-      recordSpan(ctx, stPath, sec.span);
+      const step = lowerSectionHeader({ ...sec, id: stepId }, idAndTitleFields, ctx, stPath);
       applyEntriesAndProperties(step, sec.attrs, sec.statements, ctx, stPath);
       steps.push(step);
       targetJob.steps = steps;
@@ -423,18 +416,12 @@ export function jikuToCrudMatrix(
     const kind = sec.kind ?? "";
     if (kind === "resource") {
       const rPath = `${basePath}.resources.${resources.length}`;
-      const res: Record<string, unknown> = {};
-      if (sec.id) res.id = sec.id;
-      if (sec.title !== undefined) res.title = sec.title;
-      recordSpan(ctx, rPath, sec.span);
+      const res = lowerSectionHeader(sec, idAndTitleFields, ctx, rPath);
       applyEntriesAndProperties(res, sec.attrs, sec.statements, ctx, rPath);
       resources.push(res);
     } else if (kind === "function") {
       const fPath = `${basePath}.functions.${functions.length}`;
-      const fn: Record<string, unknown> = {};
-      if (sec.id) fn.id = sec.id;
-      if (sec.title !== undefined) fn.title = sec.title;
-      recordSpan(ctx, fPath, sec.span);
+      const fn = lowerSectionHeader(sec, idAndTitleFields, ctx, fPath);
 
       const access: Array<{ resource: string; operations: string[] }> = [];
       const seenResources = new Set<string>();
@@ -582,17 +569,12 @@ export function jikuToPermissionMatrix(
     const kind = sec.kind ?? "";
     if (kind === "role") {
       const rPath = `${basePath}.roles.${roles.length}`;
-      const role: Record<string, unknown> = {};
-      if (sec.id) role.id = sec.id;
-      if (sec.title !== undefined) role.title = sec.title;
-      recordSpan(ctx, rPath, sec.span);
+      const role = lowerSectionHeader(sec, idAndTitleFields, ctx, rPath);
       applyEntriesAndProperties(role, sec.attrs, sec.statements, ctx, rPath);
       roles.push(role);
     } else if (kind === "action") {
       const aPath = `${basePath}.actions.${actions.length}`;
-      const act: Record<string, unknown> = {};
-      if (sec.title !== undefined) act.action = sec.title;
-      recordSpan(ctx, aPath, sec.span);
+      const act = lowerSectionHeader(sec, { title: "action" }, ctx, aPath);
       applyEntriesAndProperties(act, sec.attrs, sec.statements, ctx, aPath);
       actions.push(act);
     } else {
@@ -993,10 +975,7 @@ export function jikuToArchitecture(
       const kind = sec.kind ?? "";
       if (kind === "env") {
         const ePath = `${basePath}.environments.${environments.length}`;
-        const env: Record<string, unknown> = {};
-        if (sec.title !== undefined) env.title = sec.title;
-        else if (sec.key !== undefined) env.title = sec.key;
-        recordSpan(ctx, ePath, sec.span);
+        const env = lowerSectionHeader(sec, { key: "title", title: "title" }, ctx, ePath);
         applyEntriesAndProperties(env, sec.attrs, sec.statements, ctx, ePath, {
           allowedKinds: allowed,
         });
@@ -1073,10 +1052,7 @@ export function jikuToArchitecture(
         const nodes = currentEnv.nodes as Record<string, unknown>[];
         const conns = currentEnv.connections as Record<string, unknown>[];
         const nPath = `${basePath}.environments.${envIdx}.nodes.${nodes.length}`;
-        const archNode: Record<string, unknown> = {};
-        if (sec.id) archNode.id = sec.id;
-        if (sec.title !== undefined) archNode.title = sec.title;
-        recordSpan(ctx, nPath, sec.span);
+        const archNode = lowerSectionHeader(sec, idAndTitleFields, ctx, nPath);
         applyEntriesAndProperties(
           archNode,
           sec.attrs,
@@ -1175,10 +1151,7 @@ export function jikuToArchitecture(
     const kind = sec.kind ?? "";
     if (kind === "node") {
       const nPath = `${basePath}.nodes.${nodes.length}`;
-      const archNode: Record<string, unknown> = {};
-      if (sec.id) archNode.id = sec.id;
-      if (sec.title !== undefined) archNode.title = sec.title;
-      recordSpan(ctx, nPath, sec.span);
+      const archNode = lowerSectionHeader(sec, idAndTitleFields, ctx, nPath);
       applyEntriesAndProperties(
         archNode,
         sec.attrs,
@@ -1435,10 +1408,7 @@ export function jikuToSwimlane(
     const kind = sec.kind ?? "";
     if (kind === "step") {
       const sPath = `${basePath}.steps.${steps.length}`;
-      const step: Record<string, unknown> = {};
-      if (sec.id) step.id = sec.id;
-      if (sec.title !== undefined) step.title = sec.title;
-      recordSpan(ctx, sPath, sec.span);
+      const step = lowerSectionHeader(sec, idAndTitleFields, ctx, sPath);
       applyEntriesAndProperties(step, sec.attrs, sec.statements, ctx, sPath, {
         allowedKinds: allowed,
       });
@@ -1591,10 +1561,7 @@ export function jikuToDataFlow(
     if (kind === "stage") {
       pipelineItems.push({ label: "[stage]", span: sec.span });
       const sPath = `${basePath}.stages.${stages.length}`;
-      const stg: Record<string, unknown> = {};
-      if (sec.id) stg.id = sec.id;
-      if (sec.title !== undefined) stg.title = sec.title;
-      recordSpan(ctx, sPath, sec.span);
+      const stg = lowerSectionHeader(sec, idAndTitleFields, ctx, sPath);
       applyEntriesAndProperties(stg, sec.attrs, sec.statements, ctx, sPath, {
         allowedKinds: allowed,
       });
@@ -1633,8 +1600,7 @@ export function jikuToDataFlow(
     } else if (kind === "mapping") {
       mappingItems.push({ label: "[mapping]", span: sec.span });
       const mPath = `${basePath}.mappings.${mappings.length}`;
-      const mp: Record<string, unknown> = {};
-      recordSpan(ctx, mPath, sec.span);
+      const mp = lowerSectionHeader(sec, {}, ctx, mPath);
       applyEntriesAndProperties(mp, sec.attrs, sec.statements, ctx, mPath);
       mappings.push(mp);
     } else {

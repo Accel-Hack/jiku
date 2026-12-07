@@ -29,7 +29,7 @@ hit_policy = first
 
 [[links #refs]] "参照"
 
-[link #a] "未解決の参照"
+[link] "未解決の参照"
 href = &NOPE-1#gone
 `;
 

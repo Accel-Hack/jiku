@@ -57,7 +57,7 @@ body = """markdown
 
 [[requirements #reqs]] "要件"
 
-[req #r1] "ログイン"
+[req #r1]
 goal = "ログインできる"
 priority = must
 `);

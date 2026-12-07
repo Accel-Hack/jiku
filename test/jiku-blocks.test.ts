@@ -8,9 +8,11 @@ import {
   JIKU_MEDIA_TYPE,
   type JikuPipeRowStatement,
   type JikuPipeSeparatorStatement,
+  type JikuSectionNode,
   diffSpecJiku,
   formatBlockJiku,
   formatSpecJiku,
+  formatSpecJikuSource,
   parseSpecJiku,
   validateSpecJiku,
 } from "../src/specs/jiku";
@@ -27,6 +29,18 @@ function collectExampleJikuFiles(): string[] {
     .filter((f) => f.endsWith(".jiku"))
     .map((f) => join(catalogDir, f));
   return [...top, ...catalog].sort();
+}
+
+function* sectionHeaderProbes(section: JikuSectionNode, marker: string): Generator<[string, JikuSectionNode]> {
+  if (section.id === undefined && section.key === undefined) {
+    yield ["id", { ...section, id: marker }];
+    yield ["key", { ...section, key: marker }];
+  }
+  if (section.title === undefined) yield ["title", { ...section, title: marker }];
+  for (const value of [{ kind: "string", value: marker }, { kind: "tbd", note: marker }] as const) {
+    const entries = [...(section.attrs?.entries ?? []), { key: ["review_note"], value }];
+    yield [value.kind, { ...section, attrs: { kind: "object", entries } }];
+  }
 }
 
 describe("Jiku 39-block lossless round-trip against all repository Jiku examples", () => {
@@ -65,6 +79,39 @@ describe("Jiku 39-block lossless round-trip against all repository Jiku examples
       expect(formatSpecJiku(reparsed)).toBe(formatted);
     });
   }
+
+  test("section header values in the examples survive formatting or receive a diagnostic", () => {
+    const marker = "HeaderProbeValue";
+    const tested = new Set<string>();
+    const sources = exampleFiles.map(file => readFileSync(file, "utf8"));
+    sources.sort((a, b) => a.length - b.length);
+    for (const source of sources) {
+      const { ast } = parseJikuCore(source);
+      for (const block of ast.blocks) {
+        for (const [index, section] of block.sections.entries()) {
+          for (const [field, changed] of sectionHeaderProbes(section, marker)) {
+            const label = `${block.type}/${section.kind} ${field}`;
+            if (tested.has(label)) continue;
+            tested.add(label);
+            const sections = [...block.sections];
+            sections[index] = changed;
+            const blocks = ast.blocks.map(original => original === block ? { ...block, sections } : original);
+            const input = formatJikuCore({ ...ast, blocks });
+            expect(input, label).toContain(marker);
+            const result = validateSpecJiku(input);
+            if (field === "tbd") {
+              expect(result.valid, label).toBe(false);
+              expect(result.tbdItems.map(item => item.note), label).toContain(marker);
+            } else if (result.valid) {
+              expect(formatSpecJikuSource(input), label).toContain(marker);
+            } else {
+              expect(result.diagnostics.some(d => d.severity === "error"), label).toBe(true);
+            }
+          }
+        }
+      }
+    }
+  });
 
   test("physical 64-table ER model in Jiku is dramatically more compact than JSON", () => {
     const jiku = readFileSync(
@@ -1341,4 +1388,31 @@ draft -> approved : "承認"
     note: "承認者を確認",
     span: { start: { line: 3 } },
   }]);
+});
+
+test("alternative parameter, header and environment names may be supplied once", () => {
+  const source = `[spec S] "S"
+[[api_operation #api]] "API"
+method = GET
+path = "/items"
+[param] "search" { in = query, required = false, type = "string" }
+[response "200"] "OK"
+[header #Trace] { type = "string" }
+[[architecture #arch]] "Infrastructure"
+[env "prod"]
+[node #api] "API"
+`;
+  expect(parseSpecJiku(source).blocks).toMatchObject([
+    { parameters: [{ name: "search" }], responses: { "200": { headers: [{ name: "Trace" }] } } },
+    { environments: [{ title: "prod" }] },
+  ]);
+  for (const [original, duplicate, path] of [
+    ['[param] "search"', '[param #query] "search"', "blocks.0.parameters.0.name"],
+    ["[header #Trace]", '[header #Trace] "label"', "blocks.0.responses.200.headers.0.name"],
+    ['[env "prod"]', '[env "prod"] "Production"', "blocks.1.environments.0.title"],
+  ] as const) {
+    expect(validateSpecJiku(source.replace(original, duplicate)).diagnostics).toMatchObject([
+      { code: "JIKU_DUPLICATE_KEY", path },
+    ]);
+  }
 });
