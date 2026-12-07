@@ -255,6 +255,7 @@ type JikuTbdChange = {
     `data_model`, `screen_flow`, `api_operation`, `job_flow`, `field_definitions`, `architecture`, `requirements`, `runbook`, `use_case`, `crud_matrix`, `permission_matrix`, `config_definitions`, `glossary_items`, `checklist`, `state_transitions`, `swimlane`, `data_flow`, `record_layout`, `code_tabs`, `diagram`。
   - マージ後に `specBlockIssues(merged)` でスキーマおよびクロス要素不変条件を検証します。**マージ結果がスキーマ違反になる場合は壊れたブロックを `result` に漏らさず `proposed` へフォールバック**し、`{ kind: "block", blockId, detail? }` 競合を報告します（**MUST**）。
   - 対象外ブロック（18 種）や `type`/`mode`/`format` 変更で `diverged` の場合はブロック全体競合 `{ kind: "block", blockId }` を報告し、`proposal` を採用します。
+- **ページ全体の検証**: 早期終了を含め、返す前に結果のページ全体を検証します。空のブロック一覧や分割表示の参照切れなどで無効なら、修復用に候補を保持し、既存の競合の末尾にページ単位の `{ kind: "invalid-result" }` を 1 件追加します。この候補は `use_result` で採用できません。
 - **解決ガード**: `hasOutsideConflictEdits` は報告された競合範囲（および `allowedBlockIds`・スキーマ修復対象）以外への変更を検出し、`availableMergeActions` は安全な解決操作（`use_result` / `keep_proposal` / `keep_current`）の部分集合を返します。
 
 ---
