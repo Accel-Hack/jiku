@@ -29,7 +29,7 @@ Specifications combine prose, structured records such as API parameters and deci
 | Raw text with language hints | Variable-length fence and optional language | No language hint or variable fence | Indented scalars | Escaped strings | Fenced code |
 | Scalar interpretation | Symbols distinguished from booleans, canonical output | Typed values | Scalar interpretation depends on syntax and schema | Explicit types | Prose |
 
-TOML works well for configuration files such as `Cargo.toml` and `pyproject.toml`. For specifications, TOML v1.0 has six practical limitations. It cannot distinguish null, unresolved values, and empty strings directly. Three-level structures repeat headers such as `[[blocks.tables.columns]]`. Relationships need several key/value lines where Jiku uses a single `a & b -> c` or `col id : uuid!`. Inline tables must stay on one line. Stable IDs and typed references need application-level conventions. Embedded Markdown or Mermaid has neither a language hint nor a variable fence for content containing a standalone triple quote.
+TOML works well for configuration files such as `Cargo.toml` and `pyproject.toml`. For specifications, TOML v1.0 has six practical limitations. It cannot distinguish null, unresolved values, and empty strings directly. Three-level structures repeat headers such as `[[blocks.tables.columns]]`. Relationships need several key/value lines where Jiku uses a single `a & b -> c`, `tenant -- order : "owns"`, or a typed pipe table row. Inline tables must stay on one line. Stable IDs and typed references need application-level conventions. Embedded Markdown or Mermaid has neither a language hint nor a variable fence for content containing a standalone triple quote.
 
 ## 2. Lexical rules and types
 
@@ -47,7 +47,7 @@ TOML works well for configuration files such as `Cargo.toml` and `pyproject.toml
 | Object | `{ k = v, a.b = v }`. Preserve entry order. Allow multiline form, trailing comma, dotted paths, and quoted keys such as `"application/json"`. |
 | Pipe row | Use typed inline values, including TBDs and references. Strings may contain pipes, `//`, `---`, or `=>` without table-specific escaping. Raw fences cannot be direct cells. A separator cell is three or more hyphens. |
 
-`col`, `index`, `fk`, `state`, `crud`, `perm`, and `journey` are soft keywords. Each can still name a property or start a dotted key. Section 3 specifies the lookahead.
+Layer 1 has no single-block directive statements or soft keywords. Every identifier—including `col`, `index`, `fk`, `state`, `crud`, `perm`, and `journey`—works freely as a property key, symbol, or edge endpoint. Only lowercase `true`, `false`, and `null` are recognized as literals in value position when not followed by `.`.
 
 ## 3. Core Layer 1 grammar
 
@@ -68,14 +68,6 @@ Section       := "[" ( Ident ( "#" DottedIdent | String )? | "#" DottedIdent | S
 
 Statement     := ( PropertyStmt
                  | EdgeStmt
-                 | RelationStmt
-                 | ColumnStmt
-                 | IndexStmt
-                 | FkStmt
-                 | StateStmt
-                 | CrudStmt
-                 | PermStmt
-                 | JourneyStmt
                  | PipeRowStmt
                  | PipeSepStmt ) ( Newline+ | EOF ) ;
 
@@ -83,10 +75,10 @@ PropertyStmt  := KeyPath "=" Value ;
 KeyPath       := KeySegment ( "." KeySegment )* ;
 KeySegment    := Ident | String ;
 DottedIdent   := Ident ( "." Ident )* ;
-IdentGroup    := "(" ( Ident ( "," Ident )* ","? )? ")" ;
-                 (* Single line only. Newlines inside parentheses are significant. Layer 2 requires at least one column for indexes and foreign keys. *)
 
-EdgeStmt      := EdgeFrom "->" EdgeTo ( ":" ( String | Ident ) )? InlineObject? ;
+EdgeStmt      := EdgeFrom EdgeOp EdgeTo ( ":" ( String | Ident ) )? InlineObject? ;
+EdgeOp        := "->" | "--" ;
+                 (* Separate undirected "--" with whitespace so identifiers containing "--" (such as home--screen) remain single tokens. *)
 EdgeFrom      := "*" | JoinExpr | NodeRef ;
 JoinExpr      := JoinItem ( "&" JoinItem )+
                | JoinItem ( "|" JoinItem )+
@@ -94,23 +86,6 @@ JoinExpr      := JoinItem ( "&" JoinItem )+
 JoinItem      := NodeRef ( ":" ( Ident | String ) )? ;
 EdgeTo        := RefLiteral | NodeRef ;
 NodeRef       := Ident | String ;
-
-RelationStmt  := NodeRef "(" Cardinality ")" "--" "(" Cardinality ")" NodeRef
-                 ":" String InlineObject? ;
-Cardinality   := (* Layer 1 accepts a nonempty token sequence between parentheses on one line. Logical data models in Layer 2 require 0..1, 1, 0..*, or 1..*. *) ;
-
-ColumnStmt    := "col" Ident ":" ColType ( "!" | "?" )
-                 ( InlineObject String? | String InlineObject? )? ;
-ColType       := String | BareColType ;
-BareColType   := (* Take the trimmed source slice after the colon up to the top-level ! or ?, balancing parentheses and brackets. The ordinary lexer still applies. Quote types containing unsupported characters such as <, >, semicolon, @, slash, apostrophe, or a // comment opener. *) ;
-
-IndexStmt     := "index" Ident ( IdentGroup | "expr" String ) InlineObject? ;
-FkStmt        := "fk" IdentGroup "->" Ident IdentGroup InlineObject? ;
-StateStmt     := "state" NodeRef String InlineObject? ;
-CrudStmt      := "crud" Ident ":" ( Ident | String ) ( "," Ident ":" ( Ident | String ) )* ","? ;
-PermStmt      := "perm" Ident "=" ( Ident | String ) ;
-JourneyStmt   := "journey" "#" Ident String ":" Ident ( "->" Ident )* InlineObject? ;
-                 (* Layer 2 screen journeys require at least two steps. *)
 
 PipeRowStmt   := "|" InlineValue ( "|" InlineValue )*
                  ( "=>" ( InlineValue ( "|" InlineValue )* )? )?
@@ -169,8 +144,7 @@ FenceClose    := (* Start at column zero with exactly N double quotes followed o
 RefLiteral    := "&" IdentStart RefBodyChar* ;     (* An ampersand without a following IdentStart is the binary AND operator. *)
 RefBodyChar   := [^\u0000-\u0020\u007F,\]}){|"'] ; (* Any character except C0 controls, space, DEL, or the listed delimiters. *)
 
-DotDot        := ".." ;                            (* Two dots in a cardinality such as 0..1, 0..*, or 1..*. *)
-Dash2         := "--" ;                            (* Logical ER relationship operator. *)
+Dash2         := "--" ;                            (* Undirected edge operator. *)
 Dash3         := "---" "-"* ;                      (* Separator cell of three or more consecutive hyphens. *)
 Arrow         := "->" ;
 FatArrow      := "=>" ;
@@ -190,22 +164,10 @@ After skipping blank lines, the top-level parser applies the following rules in 
 | Priority | Condition | Result |
 | --- | --- | --- |
 | 1 | Initial pipe | Pipe row, or separator if followed by `Dash3`. An empty pipe row gives `JIKU_PARSE_PIPE_EMPTY`. |
-| 2 | Initial `*` | Creation edge, as in `* -> draft : "create"`. |
-| 3 | Initial identifier, no property assignment, and a keyword match below | Directive statement. |
-| 4 | `isPropertyLineStart()` | Identifier or string key, optionally dotted, followed by `=`. |
-| 5 | `isRelationLineStart()` | Identifier or string, a parenthesized count, and `--` on the same line. |
-| 6 | Initial identifier or string and `hasArrowOnLine()` | Edge. Search for `->` on the same line, stopping at `{`. |
-| 7 | Otherwise | Report `JIKU_PARSE_STATEMENT` and skip to newline or EOF. |
-
-| Keyword | Lookahead from position 0 | Example |
-| --- | --- | --- |
-| `col` | Identifier at 1 and colon at 2 | `col -> next` is an edge. `col (1) -- (1) b : "x"` is a relation. |
-| `index` | Identifier at 1 | `index foo -> bar` enters index parsing and gives `JIKU_PARSE_INDEX_BODY`. |
-| `fk` | Opening parenthesis at 1 and no relation match | `fk (1) -- (1) b : "x"` is a relation. |
-| `state` | Identifier or string at 1 and string at 2 | `state draft -> active` is an edge. |
-| `crud` | Identifier at 1 and colon at 2 | `crud a:failure -> b` enters CRUD parsing. |
-| `perm` | Identifier at 1 and equals at 2 | `perm -> next` is an edge. |
-| `journey` | Hash at 1 | `journey -> next` is an edge. |
+| 2 | Initial `*` | Wildcard-source edge, as in `* -> node : "label"`. |
+| 3 | `isPropertyLineStart()` | Identifier or string key, optionally dotted, followed by `=`. |
+| 4 | Initial identifier or string and `hasEdgeOpOnLine()` | Edge. Search for `->` or `--` on the same line, stopping at `{`. |
+| 5 | Otherwise | Report `JIKU_PARSE_STATEMENT` and skip to newline or EOF. |
 
 ### 3.4 Encoding, numbers, positions, and limits
 
@@ -228,10 +190,10 @@ Both formatters are deterministic and idempotent. `format(parse(format(doc))) ==
 
 1. **Lines.** Use UTF-8 without BOM and LF. An empty document yields the empty string, and all other documents end in exactly one LF. Use a blank line between the header/property group and blocks and between blocks.
 2. **Framing.** Headers, blocks, sections, and statements start at column zero. Insert one blank line before a section unless it and the previous section have no body statements and share the same defined `kind`.
-3. **Scalars.** Format numbers using ECMAScript `Number::toString`. Write lowercase booleans and null. Write keys, node tokens, and permission levels bare only if they match `^[A-Za-z_][A-Za-z0-9_-]*$` and differ from `true`, `false`, and `null`. Otherwise use JSON quoting. `true = 1` becomes `"true" = 1`.
+3. **Scalars.** Format numbers using ECMAScript `Number::toString`. Write lowercase booleans and null. Write keys and node tokens bare only if they match `^[A-Za-z_][A-Za-z0-9_-]*$` and differ from `true`, `false`, and `null`. Otherwise use JSON quoting. `true = 1` becomes `"true" = 1`.
 4. **Strings.** Use JSON quoting and escaping for single-line strings. Write ordinary non-ASCII text as UTF-8. In ordinary properties use raw fences for multiline strings or `raw: true`, except when the body contains CR or an unpaired surrogate. In these cases use JSON quoting, escaping each unpaired surrogate in the body as `\uXXXX`. Valid pairs are ordinary non-ASCII characters. For an empty raw string use `"""\n"""` with an optional language hint. Use one more quote than the longest body line of three or more quotes (ignore trailing spaces and tabs), with a minimum fence of three. String elements of lists, objects, tuples, and cells always use inline JSON quoting.
 5. **Containers.** Simple inline values are numbers, booleans, null, symbols, refs, TBDs, and strings of at most 48 UTF-16 units without LF. Write tuples inline. Write an empty list as `[]`. Use one-line lists in inline context, for up to eight simple non-string values, or for up to four simple values if the rendered list including brackets fits 72 units. Otherwise use two-space indentation, one item per line, and a trailing comma. Write empty objects as `{}`. Inline objects and attached attributes use `{ k = v, ... }`. Omit empty attributes. Multiline objects have two-space indentation, one entry per line, and trailing commas. Preserve entry order.
-6. **Directives.** Output `?` or `? "note"`. Omit a missing or `success` exit on a join and JSON-quote edge and relation labels. JSON-quote CRUD operations that cannot be bare identifiers. Format columns as `col <name> : <type><!|?> [attrs] [description]`. Write the type bare only if nonempty, trimmed, matching `/^[A-Za-z0-9_.,()[\] -]+$/`, with balanced parentheses and brackets, and with no lexer errors.
+6. **Edges and TBD.** Output `?` or `? "note"`. Format edges as `<from> <op> <to>` (`op` is `"->"` or `"--"`, surrounded by single spaces). Omit a missing or `success` exit on a join and always JSON-quote edge labels.
 7. **Tables.** Always emit tables and decision tables in pipe form, with one space around each separator and arrow, no column alignment, three hyphens per separator cell, and each row on one line. An implicit outcome column uses `| "Condition" => |` and `| --- => --- |`. An explicit heading uses `| "Condition" => "Outcome" |`.
 8. **Comments.** Write a comment as `//<text>`, where `<text>` runs from just after `//` to the end of the line with trailing whitespace removed (leading whitespace is kept).
    - **Attachment.** A comment at the start of a line (no earlier token on the same line) is a leading comment of the next node to start (header, top-level property, block, section, or statement). Inside a node that spans several lines it is a leading comment of that node. With no following node it is a document trailing comment (`trailingComments`). A comment at the end of a line is the trailing comment of the node that starts on that line and ends on it. If that node spans several lines or already has a trailing comment, the comment becomes a leading comment instead.
@@ -292,15 +254,7 @@ Value node kinds are `string` (value and optional raw flag and language), `numbe
 | Statement | Fields |
 | --- | --- |
 | `property` | `key: string[]`, `value` |
-| `edge` | `from`, `to`, optional `label` and `attrs`. Endpoints may be nodes, wildcards, refs, or joins with `op` equal to `all` or `any` and `items` holding IDs and optional exits. Even `a:failure -> b` uses a one-item `all` join for its source. |
-| `relation` | `from`, `fromCount`, `to`, `toCount`, `label`, optional `attrs` |
-| `column` | `name`, `dataType`, `nullable`, optional `description` and `attrs` |
-| `index` | `name`, optional `columns` or `expression`, optional `attrs` |
-| `fk` | `columns`, `targetTable`, `targetColumns`, optional `attrs` |
-| `state` | `name`, `description`, optional `attrs` |
-| `crud` | `entries` with `resource` and `operations` |
-| `perm` | `role`, `level` |
-| `journey` | `id`, `title`, `steps`, optional `attrs` |
+| `edge` | `op` (`"->"` or `"--"`), `from`, `to`, optional `label` and `attrs`. Endpoints may be nodes, wildcards, refs, or joins with `op` equal to `all` or `any` and `items` holding IDs and optional exits. Even `a:failure -> b` uses a one-item `all` join for its source. |
 | `pipe_row` | `cells`, optional `outcomes` and `attrs`. Only an arrow defines outcomes, including `[]` after an empty right side. |
 | `pipe_sep` | `leftCount`, optional `rightCount`. Only an arrow defines the right count, including zero. |
 
@@ -311,7 +265,7 @@ Each [fixture](conformance/) has `specVersion: "1.0"` and a `cases` array. Cases
 | Fixture | Required check |
 | --- | --- |
 | `valid.json` | Parse `input` with empty diagnostics. Match the expected header, property keys, block types, IDs, titles, statement kinds, and sections. Match `canonical` byte for byte and check idempotence. |
-| `invalid.json` | Include every `expectedDiagnostics` code, starting line, and column. Recovery may add diagnostics. Fixtures cover all 70 reachable codes. The other 15 are defensive checks behind lookahead guards. |
+| `invalid.json` | Include every `expectedDiagnostics` code, starting line, and column. Recovery may add diagnostics. Fixtures cover all 46 reachable Layer 1 codes. The other 4 are defensive checks behind lookahead guards. |
 | `diff.json` | Compare `before` and `after`; the structured diff MUST equal `expected`, the whole `JikuSemanticDiff` of [governance section 3](governance.en.md#3-ast-semantic-diff), including array order. |
 | `merge.json` | `base`, `proposal`, and `current` are `.jiku` strings, `SpecDocument` JSON objects (to express schema-invalid input), or `null` (`proposal` cannot be `null`). The canonical `.jiku` of the result MUST equal `result`, and the conflicts MUST equal `conflicts` in order. |
 | `decision.json` | Each `input` is a decision table page. Evaluate `selection` and compare zero-based matching and active row indices, ordered outcomes, and whether the simulator reports a warning (including a first-match overlap notice). |
@@ -339,8 +293,7 @@ A `JikuDiagnostic` has `code`, `severity` (`error`, `warning`, or `info`), `mess
 | --- | --- |
 | Headers, blocks, sections, and trailing tokens | `JIKU_PARSE_SPEC_KEY`, `JIKU_PARSE_HEADER_CLOSE`, `JIKU_PARSE_SPEC_TITLE`, `JIKU_PARSE_BLOCK_TYPE`, `JIKU_PARSE_BLOCK_ID`, `JIKU_PARSE_BLOCK_CLOSE`, `JIKU_PARSE_BLOCK_TITLE`, `JIKU_PARSE_SECTION_EMPTY`, `JIKU_PARSE_SECTION_CLOSE`, `JIKU_PARSE_STRAY_SECTION`, `JIKU_PARSE_TOPLEVEL_STMT`, `JIKU_PARSE_STATEMENT`, `JIKU_PARSE_TRAILING_TOKENS` |
 | Keys, values, containers, and nesting depth | `JIKU_PARSE_IDENT`, `JIKU_PARSE_KEY`, `JIKU_PARSE_KEY_SEGMENT`, `JIKU_PARSE_PROP_EQ`, `JIKU_PARSE_NUMBER`, `JIKU_PARSE_VALUE`, `JIKU_PARSE_LIST_OPEN`, `JIKU_PARSE_LIST_SEP`, `JIKU_PARSE_LIST_CLOSE`, `JIKU_PARSE_OBJECT_OPEN`, `JIKU_PARSE_OBJECT_EQ`, `JIKU_PARSE_OBJECT_SEP`, `JIKU_PARSE_OBJECT_CLOSE`, `JIKU_PARSE_TUPLE_OPEN`, `JIKU_PARSE_TUPLE_SEP`, `JIKU_PARSE_TUPLE_CLOSE`, `JIKU_PARSE_MAX_DEPTH` |
-| Transitions, relations, rules, and journeys | `JIKU_PARSE_EDGE_NODE`, `JIKU_PARSE_EDGE_EXIT`, `JIKU_PARSE_JOIN_MIXED`, `JIKU_PARSE_EDGE_ARROW`, `JIKU_PARSE_EDGE_TO`, `JIKU_PARSE_EDGE_LABEL`, `JIKU_PARSE_CARDINALITY`, `JIKU_PARSE_REL_LPAREN`, `JIKU_PARSE_REL_RPAREN`, `JIKU_PARSE_REL_DASH`, `JIKU_PARSE_REL_TO`, `JIKU_PARSE_REL_COLON`, `JIKU_PARSE_REL_LABEL`, `JIKU_PARSE_JOURNEY_HASH`, `JIKU_PARSE_JOURNEY_ID`, `JIKU_PARSE_JOURNEY_TITLE`, `JIKU_PARSE_JOURNEY_COLON`, `JIKU_PARSE_JOURNEY_STEP` |
-| ER, state, CRUD, and permission directives | `JIKU_PARSE_COL_NAME`, `JIKU_PARSE_COL_COLON`, `JIKU_PARSE_COL_TYPE`, `JIKU_PARSE_COL_NULLABLE`, `JIKU_PARSE_GROUP_OPEN`, `JIKU_PARSE_GROUP_IDENT`, `JIKU_PARSE_GROUP_SEP`, `JIKU_PARSE_GROUP_CLOSE`, `JIKU_PARSE_INDEX_NAME`, `JIKU_PARSE_INDEX_EXPR`, `JIKU_PARSE_INDEX_BODY`, `JIKU_PARSE_FK_ARROW`, `JIKU_PARSE_FK_TARGET`, `JIKU_PARSE_STATE_NAME`, `JIKU_PARSE_STATE_DESC`, `JIKU_PARSE_CRUD_RESOURCE`, `JIKU_PARSE_CRUD_COLON`, `JIKU_PARSE_CRUD_OPS`, `JIKU_PARSE_CRUD_EMPTY`, `JIKU_PARSE_PERM_ROLE`, `JIKU_PARSE_PERM_EQ`, `JIKU_PARSE_PERM_LEVEL` |
+| Directed and undirected edges | `JIKU_PARSE_EDGE_NODE`, `JIKU_PARSE_EDGE_EXIT`, `JIKU_PARSE_JOIN_MIXED`, `JIKU_PARSE_EDGE_ARROW`, `JIKU_PARSE_EDGE_TO`, `JIKU_PARSE_EDGE_LABEL` |
 | Pipe rows and separators | `JIKU_PARSE_PIPE_EMPTY`, `JIKU_PARSE_PIPE_SEP_CELL`, `JIKU_PARSE_PIPE_ARROW_DUP`, `JIKU_PARSE_PIPE_TRAILING`, `JIKU_PARSE_PIPE_CLOSE` |
 
 The [block diagnostics](blocks.en.md#diagnostic-codes) cover Layer 2 conversion, semantic validation, and schema violations.

@@ -189,30 +189,6 @@
       ]
     },
     {
-      "id": "parse-empty-cardinality",
-      "description": "Empty ER relation cardinality inside parentheses.",
-      "input": "[spec P7] \"T\"\n[[data_model #dm]] \"DM\"\n[relations]\na () -- (1) b : \"bad\"\n",
-      "expectedDiagnostics": [
-        {
-          "code": "JIKU_PARSE_CARDINALITY",
-          "line": 4,
-          "col": 4
-        }
-      ]
-    },
-    {
-      "id": "parse-col-missing-nullable",
-      "description": "Column statement missing ! or ? nullability marker.",
-      "input": "[spec P8] \"T\"\n[[data_model #dm]] \"DM\"\n[table #t]\ncol id : uuid\n",
-      "expectedDiagnostics": [
-        {
-          "code": "JIKU_PARSE_COL_NULLABLE",
-          "line": 4,
-          "col": 1
-        }
-      ]
-    },
-    {
       "id": "parse-pipe-empty",
       "description": "Empty pipe row with no cells.",
       "input": "[spec P9] \"T\"\n[[table #t]] \"T\"\n| |\n",
@@ -597,270 +573,6 @@
       ]
     },
     {
-      "id": "parse-rel-lparen",
-      "description": "Missing right-hand ( cardinality opener in relation statement.",
-      "input": "[spec P26] \"T\"\n[[data_model #d]] \"D\"\na (1) -- b : \"rel\"\n",
-      "expectedDiagnostics": [
-        {
-          "code": "JIKU_PARSE_REL_LPAREN",
-          "line": 3,
-          "col": 10
-        }
-      ]
-    },
-    {
-      "id": "parse-rel-rparen",
-      "description": "Missing right-hand ) cardinality closer in relation statement.",
-      "input": "[spec P27] \"T\"\n[[data_model #d]] \"D\"\na (1) -- (1\n",
-      "expectedDiagnostics": [
-        {
-          "code": "JIKU_PARSE_REL_RPAREN",
-          "line": 3,
-          "col": 12
-        }
-      ]
-    },
-    {
-      "id": "parse-rel-to",
-      "description": "Missing target entity identifier in relation statement.",
-      "input": "[spec P28] \"T\"\n[[data_model #d]] \"D\"\na (1) -- (1) 123 : \"rel\"\n",
-      "expectedDiagnostics": [
-        {
-          "code": "JIKU_PARSE_REL_TO",
-          "line": 3,
-          "col": 14
-        }
-      ]
-    },
-    {
-      "id": "parse-rel-colon",
-      "description": "Missing : before relation label.",
-      "input": "[spec P29] \"T\"\n[[data_model #d]] \"D\"\na (1) -- (1) b \"rel\"\n",
-      "expectedDiagnostics": [
-        {
-          "code": "JIKU_PARSE_REL_COLON",
-          "line": 3,
-          "col": 16
-        }
-      ]
-    },
-    {
-      "id": "parse-rel-label",
-      "description": "Missing quoted relation label after :.",
-      "input": "[spec P30] \"T\"\n[[data_model #d]] \"D\"\na (1) -- (1) b : 123\n",
-      "expectedDiagnostics": [
-        {
-          "code": "JIKU_PARSE_REL_LABEL",
-          "line": 3,
-          "col": 18
-        }
-      ]
-    },
-    {
-      "id": "parse-journey-id",
-      "description": "Missing journey identifier after #.",
-      "input": "[spec P31] \"T\"\n[[screen_flow #s]] \"S\"\njourney #123 \"J\" : a -> b\n",
-      "expectedDiagnostics": [
-        {
-          "code": "JIKU_PARSE_JOURNEY_ID",
-          "line": 3,
-          "col": 10
-        }
-      ]
-    },
-    {
-      "id": "parse-journey-title",
-      "description": "Missing quoted title in journey statement.",
-      "input": "[spec P32] \"T\"\n[[screen_flow #s]] \"S\"\njourney #j : a -> b\n",
-      "expectedDiagnostics": [
-        {
-          "code": "JIKU_PARSE_JOURNEY_TITLE",
-          "line": 3,
-          "col": 12
-        }
-      ]
-    },
-    {
-      "id": "parse-journey-colon",
-      "description": "Missing : before journey step chain.",
-      "input": "[spec P33] \"T\"\n[[screen_flow #s]] \"S\"\njourney #j \"J\" a -> b\n",
-      "expectedDiagnostics": [
-        {
-          "code": "JIKU_PARSE_JOURNEY_COLON",
-          "line": 3,
-          "col": 16
-        }
-      ]
-    },
-    {
-      "id": "parse-journey-step",
-      "description": "Missing step identifier after -> in journey statement.",
-      "input": "[spec P34] \"T\"\n[[screen_flow #s]] \"S\"\njourney #j \"J\" : a -> 123\n",
-      "expectedDiagnostics": [
-        {
-          "code": "JIKU_PARSE_JOURNEY_STEP",
-          "line": 3,
-          "col": 23
-        }
-      ]
-    },
-    {
-      "id": "parse-col-type-empty",
-      "description": "Empty column data type before ! marker.",
-      "input": "[spec P35] \"T\"\n[[data_model #d]] \"D\"\n[table #t]\ncol id : !\n",
-      "expectedDiagnostics": [
-        {
-          "code": "JIKU_PARSE_COL_TYPE",
-          "line": 4,
-          "col": 1
-        }
-      ]
-    },
-    {
-      "id": "parse-group-open",
-      "description": "Missing ( before referenced target columns in fk statement.",
-      "input": "[spec P36] \"T\"\n[[data_model #d]] \"D\"\n[table #t]\nfk (a) -> other 123\n",
-      "expectedDiagnostics": [
-        {
-          "code": "JIKU_PARSE_GROUP_OPEN",
-          "line": 4,
-          "col": 17
-        }
-      ]
-    },
-    {
-      "id": "parse-group-ident",
-      "description": "Non-identifier inside index column group.",
-      "input": "[spec P37] \"T\"\n[[data_model #d]] \"D\"\n[table #t]\nindex ix (123)\n",
-      "expectedDiagnostics": [
-        {
-          "code": "JIKU_PARSE_GROUP_IDENT",
-          "line": 4,
-          "col": 11
-        }
-      ]
-    },
-    {
-      "id": "parse-group-sep",
-      "description": "Missing comma between identifiers inside column group.",
-      "input": "[spec P38] \"T\"\n[[data_model #d]] \"D\"\n[table #t]\nindex ix (a b)\n",
-      "expectedDiagnostics": [
-        {
-          "code": "JIKU_PARSE_GROUP_SEP",
-          "line": 4,
-          "col": 13
-        }
-      ]
-    },
-    {
-      "id": "parse-group-close",
-      "description": "Missing closing ) on column group.",
-      "input": "[spec P39] \"T\"\n[[data_model #d]] \"D\"\n[table #t]\nindex ix (a, b\n",
-      "expectedDiagnostics": [
-        {
-          "code": "JIKU_PARSE_GROUP_CLOSE",
-          "line": 4,
-          "col": 15
-        }
-      ]
-    },
-    {
-      "id": "parse-index-expr",
-      "description": "Missing quoted expression string after index ... expr.",
-      "input": "[spec P40] \"T\"\n[[data_model #d]] \"D\"\n[table #t]\nindex ix expr 123\n",
-      "expectedDiagnostics": [
-        {
-          "code": "JIKU_PARSE_INDEX_EXPR",
-          "line": 4,
-          "col": 15
-        }
-      ]
-    },
-    {
-      "id": "parse-index-body",
-      "description": "Missing column list or expr clause in index statement.",
-      "input": "[spec P41] \"T\"\n[[data_model #d]] \"D\"\n[table #t]\nindex ix 123\n",
-      "expectedDiagnostics": [
-        {
-          "code": "JIKU_PARSE_INDEX_BODY",
-          "line": 4,
-          "col": 10
-        }
-      ]
-    },
-    {
-      "id": "parse-fk-arrow",
-      "description": "Missing -> arrow in fk statement.",
-      "input": "[spec P42] \"T\"\n[[data_model #d]] \"D\"\n[table #t]\nfk (a) other(id)\n",
-      "expectedDiagnostics": [
-        {
-          "code": "JIKU_PARSE_FK_ARROW",
-          "line": 4,
-          "col": 8
-        }
-      ]
-    },
-    {
-      "id": "parse-fk-target",
-      "description": "Missing target table name after -> in fk statement.",
-      "input": "[spec P43] \"T\"\n[[data_model #d]] \"D\"\n[table #t]\nfk (a) -> 123(id)\n",
-      "expectedDiagnostics": [
-        {
-          "code": "JIKU_PARSE_FK_TARGET",
-          "line": 4,
-          "col": 11
-        }
-      ]
-    },
-    {
-      "id": "parse-crud-resource",
-      "description": "Missing resource identifier after comma in crud statement.",
-      "input": "[spec P44] \"T\"\n[[crud_matrix #c]] \"C\"\n[function #f] \"F\"\ncrud a : R, 123 : R\n",
-      "expectedDiagnostics": [
-        {
-          "code": "JIKU_PARSE_CRUD_RESOURCE",
-          "line": 4,
-          "col": 13
-        }
-      ]
-    },
-    {
-      "id": "parse-crud-colon",
-      "description": "Missing : after second resource identifier in crud statement.",
-      "input": "[spec P45] \"T\"\n[[crud_matrix #c]] \"C\"\n[function #f] \"F\"\ncrud a : R, b = R\n",
-      "expectedDiagnostics": [
-        {
-          "code": "JIKU_PARSE_CRUD_COLON",
-          "line": 4,
-          "col": 15
-        }
-      ]
-    },
-    {
-      "id": "parse-crud-ops",
-      "description": "Missing CRUD operations token after :.",
-      "input": "[spec P46] \"T\"\n[[crud_matrix #c]] \"C\"\n[function #f] \"F\"\ncrud a : 123\n",
-      "expectedDiagnostics": [
-        {
-          "code": "JIKU_PARSE_CRUD_OPS",
-          "line": 4,
-          "col": 10
-        }
-      ]
-    },
-    {
-      "id": "parse-perm-level",
-      "description": "Missing permission level after = in perm statement.",
-      "input": "[spec P47] \"T\"\n[[permission_matrix #p]] \"P\"\n[action] \"A\"\nperm admin = 123\n",
-      "expectedDiagnostics": [
-        {
-          "code": "JIKU_PARSE_PERM_LEVEL",
-          "line": 4,
-          "col": 14
-        }
-      ]
-    },
-    {
       "id": "parse-late-spec-header",
       "description": "Document header [spec KEY] placed after a top-level property.",
       "input": "version = 1\n[spec P48] \"Late\"\n",
@@ -881,6 +593,42 @@
           "code": "JIKU_LEX_UNEXPECTED_CHAR",
           "line": 1,
           "col": 1
+        }
+      ]
+    },
+    {
+      "id": "lex-unexpected-bang",
+      "description": "Exclamation mark is not a Layer 1 token outside strings.",
+      "input": "[spec S] \"T\"\n[[custom #c]] \"C\"\nx = a!\n",
+      "expectedDiagnostics": [
+        {
+          "code": "JIKU_LEX_UNEXPECTED_CHAR",
+          "line": 3,
+          "col": 6
+        }
+      ]
+    },
+    {
+      "id": "parse-removed-legacy-directive",
+      "description": "Removed single-block directive statements are rejected as JIKU_PARSE_STATEMENT.",
+      "input": "[spec S] \"T\"\n[[custom #c]] \"C\"\nperm admin = allow\n",
+      "expectedDiagnostics": [
+        {
+          "code": "JIKU_PARSE_STATEMENT",
+          "line": 3,
+          "col": 1
+        }
+      ]
+    },
+    {
+      "id": "parse-undirected-edge-missing-target",
+      "description": "Undirected edge operator -- without target node reports JIKU_PARSE_EDGE_TO.",
+      "input": "[spec S] \"T\"\n[[custom #c]] \"C\"\na --\n",
+      "expectedDiagnostics": [
+        {
+          "code": "JIKU_PARSE_EDGE_TO",
+          "line": 3,
+          "col": 5
         }
       ]
     }

@@ -425,28 +425,28 @@
     },
     {
       "id": "swap-columns",
-      "description": "Swapping physical columns changes the generated DDL.",
-      "before": "[spec DB] \"DB\"\n[[data_model #model]] \"Model\"\nmode = physical\n[table #expense]\npk = [id]\ncol id : UUID!\ncol status : text?\n",
-      "after": "[spec DB] \"DB\"\n[[data_model #model]] \"Model\"\nmode = physical\n[table #expense]\npk = [id]\ncol status : text?\ncol id : UUID!\n",
+      "description": "Swapping pipe rows inside a section preserves row order sensitivity.",
+      "before": "[spec D] \"D\"\n[[records #m]] \"M\"\n[entry #t]\n| \"name\" | \"type\" | \"nullable\" | \"description\" |\n| --- | --- | --- | --- |\n| id | uuid | false | null |\n| a | text | false | null |\n| b | text | false | null |\n",
+      "after": "[spec D] \"D\"\n[[records #m]] \"M\"\n[entry #t]\n| \"name\" | \"type\" | \"nullable\" | \"description\" |\n| --- | --- | --- | --- |\n| id | uuid | false | null |\n| b | text | false | null |\n| a | text | false | null |\n",
       "expected": {
         "headerChanged": false,
         "headerChanges": [],
         "blockOrderChanged": false,
         "blockChanges": [
           {
-            "id": "model",
-            "type": "data_model",
+            "id": "m",
+            "type": "records",
             "action": "modified",
             "statementChanges": [],
             "sectionChanges": [
               {
-                "key": "table#expense",
+                "key": "entry#t",
                 "action": "modified",
                 "statementChanges": [
-                  "- col id : UUID!",
-                  "- col status : text?",
-                  "+ col status : text?",
-                  "+ col id : UUID!"
+                  "- | a | text | false | null |",
+                  "- | b | text | false | null |",
+                  "+ | b | text | false | null |",
+                  "+ | a | text | false | null |"
                 ]
               }
             ]
@@ -458,25 +458,25 @@
     },
     {
       "id": "insert-column",
-      "description": "Inserting one column only reports the new declaration.",
-      "before": "[spec DB] \"DB\"\n[[data_model #model]] \"Model\"\nmode = physical\n[table #expense]\ncol id : UUID!\npk = [id]\ncol status : text?\n",
-      "after": "[spec DB] \"DB\"\n[[data_model #model]] \"Model\"\nmode = physical\n[table #expense]\ncol id : UUID!\ncol version : int!\ncol status : text?\npk = [id]\n",
+      "description": "Inserting one pipe row only reports the added row.",
+      "before": "[spec D] \"D\"\n[[records #m]] \"M\"\n[entry #t]\n| \"name\" | \"type\" | \"nullable\" | \"description\" |\n| --- | --- | --- | --- |\n| id | uuid | false | null |\n| b | text | false | null |\n",
+      "after": "[spec D] \"D\"\n[[records #m]] \"M\"\n[entry #t]\n| \"name\" | \"type\" | \"nullable\" | \"description\" |\n| --- | --- | --- | --- |\n| id | uuid | false | null |\n| a | text | false | null |\n| b | text | false | null |\n",
       "expected": {
         "headerChanged": false,
         "headerChanges": [],
         "blockOrderChanged": false,
         "blockChanges": [
           {
-            "id": "model",
-            "type": "data_model",
+            "id": "m",
+            "type": "records",
             "action": "modified",
             "statementChanges": [],
             "sectionChanges": [
               {
-                "key": "table#expense",
+                "key": "entry#t",
                 "action": "modified",
                 "statementChanges": [
-                  "+ col version : int!"
+                  "+ | a | text | false | null |"
                 ]
               }
             ]
@@ -488,9 +488,9 @@
     },
     {
       "id": "move-column-past-property",
-      "description": "Moving a property across a column preserves the column sequence.",
-      "before": "[spec DB] \"DB\"\n[[data_model #model]] \"Model\"\nmode = physical\n[table #expense]\npk = [id]\ncol id : UUID!\ncol status : text?\n",
-      "after": "[spec DB] \"DB\"\n[[data_model #model]] \"Model\"\nmode = physical\n[table #expense]\ncol id : UUID!\npk = [id]\ncol status : text?\n",
+      "description": "Moving a property across pipe rows keeps the pipe-row sequence unchanged.",
+      "before": "[spec D] \"D\"\n[[records #m]] \"M\"\n[entry #t]\nprimary_key = [id]\n| \"name\" | \"type\" | \"nullable\" | \"description\" |\n| --- | --- | --- | --- |\n| id | uuid | false | null |\n",
+      "after": "[spec D] \"D\"\n[[records #m]] \"M\"\n[entry #t]\n| \"name\" | \"type\" | \"nullable\" | \"description\" |\n| --- | --- | --- | --- |\n| id | uuid | false | null |\nprimary_key = [id]\n",
       "expected": {
         "headerChanged": false,
         "headerChanges": [],

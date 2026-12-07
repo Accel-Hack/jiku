@@ -94,6 +94,12 @@ MUST・MUST NOT・SHOULD の要件には、文書ごとの接頭辞と連番で 
 | `decision_table` の `conditions = [...]`・`outcome_columns = [...]`・`[...] => [...]`・`[rules]` | パイプ判定表 `\| "条件" => "結果" \|` | `JIKU_DECISION_PROPERTY` / `JIKU_PARSE_TRAILING_TOKENS` / `JIKU_UNKNOWN_SECTION` |
 | `[item]` 別名（`links`, `open_questions`, `glossary_items`, `config_definitions`, `requirements`） | `[link]`, `[question]`, `[term]`, `[config]`, `[req]` | `JIKU_UNKNOWN_SECTION` |
 | `[parameter]` / `[environment]` | `[param]` / `[env]` | `JIKU_UNKNOWN_SECTION` |
+| `perm role = level`（`permission_matrix`） | `permissions.<role> = <level>` | `JIKU_PARSE_STATEMENT` |
+| `crud res : CRU`（`crud_matrix`） | `access.<resource> = CRU` | `JIKU_PARSE_STATEMENT` |
+| `state name "説明"`（`state_transitions`） | `[state #name \| "name"] "説明"` | `JIKU_PARSE_STATEMENT` |
+| `[journeys]` / `journey #id "名称" : a -> b`（`screen_flow`） | `[journey #id] "名称" { steps = [a, b] }` | `JIKU_UNKNOWN_SECTION` / `JIKU_PARSE_EDGE_ARROW` |
+| `col`・`index`・`fk`・`pk`（物理 `data_model`） | 4 列パイプ表・`[index #name]`・`[fk]`・`primary_key` | `JIKU_PARSE_STATEMENT` / `JIKU_PARSE_EDGE_ARROW` / `JIKU_LEX_UNEXPECTED_CHAR` / `JIKU_SCHEMA_INVALID` |
+| `a (1) -- (0..*) b : "関連"`（論理 `data_model`） | `a -- b : "関連" { from_count = "1", to_count = "0..*" }` | `JIKU_PARSE_EDGE_ARROW` |
 
 書き換えの手順は [migration.md](./migration.jp.md) にあります。今後、記法を置き換える場合は、新旧を併存させずにメジャー版を上げて（`v2.0`）切り替えます。
 
@@ -212,7 +218,7 @@ type JikuTbdChange = {
   - 片側のみに存在すれば `action: "added"` または `"removed"`。
   - 両側に存在する場合、`renamed`（`title` 変化）・`typeChanged`（`type` 変化）・`moved`（0-based インデックス変化）・`statementChanges`・`sectionChanges` のいずれかが非空なら `action: "modified"` を出力します。
   - ブロック／セクションの付属属性 `attrs` は存在時に擬似行 `@attrs = <inline object>` として `statementChanges` に含めます。
-- **ステートメント差分（`diffLineSets`）**: ブロック・セクションごとに文を正規化します。表の行（`pipe_row`・`pipe_sep`）と列宣言（`column`）以外は多重集合で比較し、減少を `- <line>`、増加を `+ <line>` で報告します。続いて表の行、最後に列宣言を、それぞれ独立した出現順の列として比較し、一致する先頭・末尾を除いた旧行を `-`、新行を `+` で報告します。比較範囲が同じ長さのときは、同じ位置で一致する行も除きます。これにより `hit_policy = first` の優先順だけを交換した場合も変更が残ります。
+- **ステートメント差分（`diffLineSets`）**: ブロック・セクションごとに文を正規化します。表の行（`pipe_row`・`pipe_sep`）以外（`property`・`edge`）は多重集合で比較し、減少を `- <line>`、増加を `+ <line>` で報告します。続いて表の行を出現順の列として比較し、一致する先頭・末尾を除いた旧行を `-`、新行を `+` で報告します。比較範囲が同じ長さのときは、同じ位置で一致する行も除きます。これにより `hit_policy = first` の優先順や物理テーブルの列順だけを交換した場合も変更が残ります。
 - **セクション同一性（`sectionIdentity` / `assignSectionKeys`）**: `kind = section.kind ?? "item"` として、次の優先順で基底キーを決定します。
   1. `section.id` あり → `${kind}#${section.id}`
   2. `section.key !== undefined` → `${kind}[${section.key}]`
