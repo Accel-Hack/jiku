@@ -321,6 +321,15 @@ export function jikuToDataModel(
       const list = readRecordList(lastTable.table, "foreign_keys", ctx, lastTable.path);
       const fkPath = `${lastTable.path}.foreign_keys.${list.length}`;
       const fk: Record<string, unknown> = {};
+      if (sec.id || sec.key !== undefined || sec.title !== undefined) {
+        addConvertError(
+          ctx,
+          "JIKU_UNEXPECTED_SECTION",
+          "[fk] には ID・キー・タイトルを指定できません（[fk] { columns = [...], table = ..., references = [...] } で記述してください）。",
+          fkPath,
+          sec.span,
+        );
+      }
       recordSpan(ctx, fkPath, sec.span);
       applyEntriesAndProperties(fk, sec.attrs, sec.statements, ctx, fkPath);
       list.push(fk);
