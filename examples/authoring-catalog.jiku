@@ -224,7 +224,7 @@ display.menu_group = "要件・ルール・設計判断"
 | --- | --- => --- |
 | "期限内" | "一致" => "参加を許可" |
 | "期限内" | "不一致" => "アカウントの切り替えを案内" |
-| "期限切れ" | "任意" => "再発行を案内" |
+| "期限切れ" | "*" => "再発行を案内" |
 
 [[state_transitions #invite-states]] "状態遷移図と表｜招待のライフサイクル"
 display.menu_group = "要件・ルール・設計判断"
@@ -498,7 +498,7 @@ source = "ワークスペース管理者"
 scope = "招待 API と確認画面"
 priority = "必須"
 design_refs = [&INV-CATALOG#data.invitation.expires_at, &INV-CATALOG#accept-api]
-test_refs = [&INV-CATALOG#invite-criteria]
+test_refs = [&INV-CATALOG#invite-criteria.at-limit, &INV-CATALOG#invite-criteria.after-limit]
 
 [req #digest]
 goal = "管理者が日別の失効件数を確認できる"

@@ -27,6 +27,7 @@ test("設計書の作例は項目参照を解決し、Markdown に変更内容�
   for (const anchor of [
     "data.invitation.missing",
     "invite-fields.unknown",
+    "invite-criteria.unknown",
     "accept-api.not-a-field",
   ]) {
     expect(

@@ -3623,20 +3623,6 @@
     "jiku-decision-table",
     class extends HTMLElement {
       model = null;
-      wildcards = new Set([
-        "*",
-        "-",
-        "—",
-        "–",
-        "任意",
-        "不問",
-        "any",
-        "n/a",
-        "すべて",
-        "全て",
-        "該当なし",
-      ]);
-
       selected = [];
 
       connectedCallback() {
@@ -3658,11 +3644,6 @@
 
       disconnectedCallback() {
         this.removeEventListener("click", this.handleClick);
-      }
-
-      isWildcard(val) {
-        const t = (val || "").trim();
-        return !t || this.wildcards.has(t.toLowerCase());
       }
 
       syncPills() {
@@ -3721,9 +3702,7 @@
         (this.model.rules ?? []).forEach((rule, idx) => {
           const ok = (rule.values ?? []).every((cell, i) => {
             const want = selected[i];
-            if (!want || this.isWildcard(want)) return true;
-            if (this.isWildcard(cell)) return true;
-            return String(cell).trim() === want;
+            return !want || cell === null || cell === want;
           });
           if (ok) matched.push(idx);
         });
