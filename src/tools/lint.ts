@@ -21,34 +21,51 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-export async function lintSpecs(
-  paths: string | readonly string[],
+export type LintOptions = {
   /**
    * partial: the input is only part of a project (one pulled page, say), so a
    * reference to a page that is not in the input is not reported.
    */
-  options: { partial?: boolean } = {},
+  partial?: boolean;
+};
+
+/** One member of the input set: its text, or why it could not be read. */
+export type LintSource = { file: string; source: string } | { file: string; readError: unknown };
+
+export async function lintSpecs(
+  paths: string | readonly string[],
+  options: LintOptions = {},
 ): Promise<LintSpecsResult> {
-  const files = await listJikuInputs(paths);
+  const sources: LintSource[] = [];
+  for (const file of await listJikuInputs(paths)) {
+    try {
+      sources.push({ file, source: await readUtf8File(file) });
+    } catch (readError) {
+      sources.push({ file, readError });
+    }
+  }
+  return lintSources(sources, options);
+}
+
+/**
+ * Lints an input set already in memory (tooling.md 6), in input order. The
+ * language server uses this with unsaved editor contents.
+ */
+export function lintSources(sources: readonly LintSource[], options: LintOptions = {}): LintSpecsResult {
   const documents = new Map<string, LintedPage>();
   const errors: string[] = [];
   const warnings: string[] = [];
   const errorDiagnostics: JikuToolDiagnostic[] = [];
   const warningDiagnostics: JikuToolDiagnostic[] = [];
-  for (const file of files) {
-    let source: string;
-    try {
-      source = await readUtf8File(file);
-    } catch (error) {
-      errors.push(`${file}: ${errorMessage(error)}`);
-      errorDiagnostics.push({
-        file,
-        code: "JIKU_INPUT_READ",
-        severity: "error",
-        message: errorMessage(error),
-      });
+  for (const entry of sources) {
+    const { file } = entry;
+    if ("readError" in entry) {
+      const message = errorMessage(entry.readError);
+      errors.push(`${file}: ${message}`);
+      errorDiagnostics.push({ file, code: "JIKU_INPUT_READ", severity: "error", message });
       continue;
     }
+    const { source } = entry;
     const page = inspectLintPageDiagnostics(source);
     if (!page.ok) {
       errors.push(`${file}: ${page.message}`);
@@ -92,7 +109,7 @@ export async function lintSpecs(
     }
   }
   return {
-    files: files.length,
+    files: sources.length,
     errors,
     warnings,
     diagnostics: [...warningDiagnostics, ...errorDiagnostics],

@@ -97,6 +97,7 @@ The [authoring catalog](examples/authoring-catalog.jiku) shows all 38 block type
 | Validate a page, write it back, or merge two revisions with a common ancestor | `validateSpecJiku` and `formatSpecJiku` from `@jiku-lang/jiku/spec-blocks`, and merge utilities from `@jiku-lang/jiku/merge`. [JSON Schema](spec/document.schema.json) |
 | Display a page in React | Pass the page and its image and link resolvers to `DocumentView` from `@jiku-lang/jiku/renderer`. |
 | Check, format, or convert files in bulk | Use `lintSpecs`, `formatSpecs`, and `convertSpec` from `@jiku-lang/jiku/tools/lint`, `/fmt`, and `/convert` under the same tools prefix. A [standalone linter](native/README.en.md) is also available. |
+| Get diagnostics and formatting in an editor | Run `bun run lsp` as a language server over standard input and output. It reports diagnostics while you type and formats the whole page on request. |
 
 ## Development
 

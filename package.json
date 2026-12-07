@@ -59,6 +59,7 @@
     "./tools/fmt": "./src/tools/fmt.ts",
     "./tools/lint": "./src/tools/lint.ts",
     "./tools/lint-page": "./src/tools/lint-page.ts",
+    "./tools/lsp": "./src/tools/lsp.ts",
     "./block-outline": "./src/specs/block-outline.ts",
     "./native/Cargo.toml": "./native/Cargo.toml",
     "./spec/document.schema.json": "./spec/document.schema.json",
@@ -69,6 +70,7 @@
     "typecheck": "tsc --noEmit",
     "test:mutation": "bun scripts/mutation.ts",
     "test:e2e": "bun scripts/browser-e2e.ts",
+    "lsp": "bun src/tools/lsp.ts",
     "render:spec": "bun src/render.tsx"
   },
   "devDependencies": {

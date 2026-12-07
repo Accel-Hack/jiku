@@ -148,3 +148,5 @@ Editor integrations (Language Server Protocol and similar) map tool diagnostics 
 - Line-break normalization does not change line numbers (the CR of a CRLF sits at the end of the line, so columns do not change either). A leading BOM does not count toward columns on line 1. If an editor treats the BOM as a character of the document, add 1 to `character` on line 1.
 - A formatting request (`textDocument/formatting`) returns a single edit that replaces the whole document with the canonical form of section 5. Return no edit for a document that cannot be validated.
 - A document being edited is validated with its unsaved content. Checks that use the input set (the reference checks of section 6) read other workspace files with their saved content.
+
+Reference implementation: start the language server with `bun run lsp` (`src/tools/lsp.ts`); it speaks LSP over standard input and output and supports diagnostics and formatting only. The input set is the `.jiku` files in the edited page's directory (section 4.1 item 3), and an unsaved buffer (such as `untitled:`) is checked alone ([references section 7](references.en.md#7-projects-and-resolution-rules) rule 4).
