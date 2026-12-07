@@ -15,10 +15,10 @@ import type { ResolveInspectorHref } from "./inspector-model";
 
 type JobFlow = BlockOf<"job_flow">;
 
-export const JOB_FLOW_OVERVIEW_AUTO_THRESHOLD = 12;
-export const UNASSIGNED_JOB_GROUP_ID = "__unassigned__";
+const JOB_FLOW_OVERVIEW_AUTO_THRESHOLD = 12;
+const UNASSIGNED_JOB_GROUP_ID = "__unassigned__";
 
-export type JobFlowGroupSummary = {
+type JobFlowGroupSummary = {
   id: string;
   title: string;
   description?: string;
@@ -33,7 +33,7 @@ export type JobFlowGroupSummary = {
   incomingEdgeCount: number;
 };
 
-export type CrossGroupJobPair = {
+type CrossGroupJobPair = {
   fromJob: string;
   fromLabel: string;
   toJob: string;
@@ -43,7 +43,7 @@ export type CrossGroupJobPair = {
   match: "all" | "any";
 };
 
-export type CrossGroupJobEdge = {
+type CrossGroupJobEdge = {
   key: string;
   fromGroup: string;
   toGroup: string;
@@ -52,7 +52,7 @@ export type CrossGroupJobEdge = {
   pairs: CrossGroupJobPair[];
 };
 
-export type JobGroupOverviewNodePos = {
+type JobGroupOverviewNodePos = {
   id: string;
   x: number;
   y: number;
@@ -60,13 +60,13 @@ export type JobGroupOverviewNodePos = {
   height: number;
 };
 
-export type JobGroupOverviewEdgeLayout = CrossGroupJobEdge & {
+type JobGroupOverviewEdgeLayout = CrossGroupJobEdge & {
   points: Point[];
   labelX: number;
   labelY: number;
 };
 
-export type JobGroupOverviewLayout = {
+type JobGroupOverviewLayout = {
   width: number;
   height: number;
   nodes: Record<string, JobGroupOverviewNodePos>;
@@ -93,13 +93,13 @@ export type JobTimelineBar = {
   refHref?: string;
 };
 
-export type JobTimelineSlaMarker = {
+type JobTimelineSlaMarker = {
   time: string;
   min: number;
   labels: string[];
 };
 
-export type JobTimelineLane = {
+type JobTimelineLane = {
   groupId: string;
   title: string;
   schedule?: string;
@@ -107,7 +107,7 @@ export type JobTimelineLane = {
   bars: JobTimelineBar[];
 };
 
-export type JobScheduleTimeline = {
+type JobScheduleTimeline = {
   hasSchedule: boolean;
   windowStartMin: number;
   windowEndMin: number;
@@ -117,7 +117,7 @@ export type JobScheduleTimeline = {
   continuousCount: number;
 };
 
-export type JobFocusRecord = {
+type JobFocusRecord = {
   id: string;
   label: string;
   group?: string;
@@ -151,14 +151,14 @@ export type JobFocusRecord = {
   }[];
 };
 
-export type JobFlowViewMode =
+type JobFlowViewMode =
   | "overview"
   | "timeline"
   | "diagram"
   | "focus"
   | "table";
 
-export type JobFlowGroupModel = {
+type JobFlowGroupModel = {
   isGrouped: boolean;
   hasQueuesOrDlq: boolean;
   showViewSwitcher: boolean;

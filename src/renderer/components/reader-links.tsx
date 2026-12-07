@@ -109,7 +109,7 @@ function isSafeResolvedHref(target: string): boolean {
   return !trimmed.startsWith("//") && !trimmed.startsWith("/\\");
 }
 
-export type ResolvedExtendedRef =
+type ResolvedExtendedRef =
   | { kind: "code"; formatted: string; href: string }
   | { kind: "http"; href: string }
   | { kind: "spec"; href: string }

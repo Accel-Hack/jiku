@@ -55,7 +55,7 @@ const CLUSTER_PAD = 14;
 const CLUSTER_GAP = 24;
 const CLUSTER_MARGIN = 20;
 
-export type LayoutNodePos = {
+type LayoutNodePos = {
   id: string;
   x: number;
   y: number;
@@ -63,7 +63,7 @@ export type LayoutNodePos = {
   height: number;
 };
 
-export type ExternalRefNode = {
+type ExternalRefNode = {
   key: string;
   ref: string;
   href?: string;
@@ -75,7 +75,7 @@ export type ExternalRefNode = {
   height: number;
 };
 
-export type FlatEdgeLayout = {
+type FlatEdgeLayout = {
   index: number;
   from: string;
   to?: string;
@@ -92,7 +92,7 @@ export type FlatScreenFlowLayout = {
   edges: FlatEdgeLayout[];
 };
 
-export type OverviewEdgeLayout = {
+type OverviewEdgeLayout = {
   key: string;
   fromArea: string;
   toArea: string;
@@ -111,7 +111,7 @@ export type OverviewGraphLayout = {
   edges: OverviewEdgeLayout[];
 };
 
-export type AreaPortalNode = {
+type AreaPortalNode = {
   key: string;
   direction: "in" | "out";
   kind: "area" | "external";
@@ -128,7 +128,7 @@ export type AreaPortalNode = {
   height: number;
 };
 
-export type AreaSubgraphEdge = {
+type AreaSubgraphEdge = {
   index: number;
   from: string;
   to?: string;
@@ -147,7 +147,7 @@ export type AreaSubgraphLayout = {
   edges: AreaSubgraphEdge[];
 };
 
-export type ClusterFrameLayout = {
+type ClusterFrameLayout = {
   areaId: string;
   title: string;
   colorIndex: number;
@@ -158,7 +158,7 @@ export type ClusterFrameLayout = {
   height: number;
 };
 
-export type ClusteredCrossEdge = {
+type ClusteredCrossEdge = {
   index: number;
   from: string;
   to?: string;
@@ -172,7 +172,7 @@ export type ClusteredCrossEdge = {
   y2: number;
 };
 
-export type ClusteredFullLayout = {
+type ClusteredFullLayout = {
   width: number;
   height: number;
   clusters: ClusterFrameLayout[];
@@ -188,7 +188,7 @@ export type ClusteredFullLayout = {
   crossEdges: ClusteredCrossEdge[];
 };
 
-export type ScreenFlowMultiAreaLayouts = {
+type ScreenFlowMultiAreaLayouts = {
   overview: OverviewGraphLayout;
   byArea: Record<string, AreaSubgraphLayout>;
   clusteredFull: ClusteredFullLayout;
@@ -414,7 +414,7 @@ function polylineMidpoint(points: readonly Point[]): Point {
   return points[Math.floor(points.length / 2)] ?? first;
 }
 
-export function buildOverviewLayout(
+function buildOverviewLayout(
   areaModel: ScreenFlowAreaModel,
 ): OverviewGraphLayout {
   const graph = new Graph({ multigraph: true });

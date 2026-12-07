@@ -9,10 +9,10 @@ import { pointAtMidpoint } from "./diagram-renderer/svg-primitives";
 
 type DataModel = Extract<BlockOf<"data_model">, { mode: "physical" }>;
 
-export const DATA_MODEL_OVERVIEW_AUTO_THRESHOLD = 12;
-export const UNASSIGNED_DOMAIN_ID = "__unassigned__";
+const DATA_MODEL_OVERVIEW_AUTO_THRESHOLD = 12;
+const UNASSIGNED_DOMAIN_ID = "__unassigned__";
 
-export type DataModelDomainSummary = {
+type DataModelDomainSummary = {
   id: string;
   title: string;
   description?: string;
@@ -25,7 +25,7 @@ export type DataModelDomainSummary = {
   incomingFkCount: number;
 };
 
-export type CrossDomainFkPair = {
+type CrossDomainFkPair = {
   fromTable: string;
   toTable: string;
   columns: string[];
@@ -33,7 +33,7 @@ export type CrossDomainFkPair = {
   onDelete?: string;
 };
 
-export type CrossDomainFkEdge = {
+type CrossDomainFkEdge = {
   key: string;
   fromDomain: string;
   toDomain: string;
@@ -43,7 +43,7 @@ export type CrossDomainFkEdge = {
   pairs: CrossDomainFkPair[];
 };
 
-export type DomainOverviewNodePos = {
+type DomainOverviewNodePos = {
   id: string;
   x: number;
   y: number;
@@ -51,27 +51,27 @@ export type DomainOverviewNodePos = {
   height: number;
 };
 
-export type DomainOverviewEdgeLayout = CrossDomainFkEdge & {
+type DomainOverviewEdgeLayout = CrossDomainFkEdge & {
   points: Point[];
   labelX: number;
   labelY: number;
 };
 
-export type DomainOverviewLayout = {
+type DomainOverviewLayout = {
   width: number;
   height: number;
   nodes: Record<string, DomainOverviewNodePos>;
   edges: DomainOverviewEdgeLayout[];
 };
 
-export type DataModelViewMode =
+type DataModelViewMode =
   | "overview"
   | "diagram"
   | "tables"
   | "ddl"
   | "types";
 
-export type DataModelDomainModel = {
+type DataModelDomainModel = {
   isGrouped: boolean;
   hasSharedTables: boolean;
   effectiveDefaultView: DataModelViewMode;

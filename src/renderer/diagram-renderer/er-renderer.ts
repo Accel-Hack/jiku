@@ -26,13 +26,13 @@ import {
 
 export type ErCardinality = "1" | "0..1" | "0..*" | "1..*";
 
-export type ErField = {
+type ErField = {
   name: string;
   type?: string;
   keys?: string[];
 };
 
-export type ErEntity = {
+type ErEntity = {
   id: string;
   label: string;
   fields: ErField[];
@@ -41,7 +41,7 @@ export type ErEntity = {
   dataAttrs?: Readonly<Record<string, string>>;
 };
 
-export type ErRelation = {
+type ErRelation = {
   from: string;
   to: string;
   fromCard: ErCardinality;

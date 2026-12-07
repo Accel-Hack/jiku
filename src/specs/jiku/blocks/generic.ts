@@ -1,5 +1,4 @@
 import {
-  type Block,
   isExtensionBlock,
   isExtensionBlockType,
   type SpecBlock,

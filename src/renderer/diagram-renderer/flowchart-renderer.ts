@@ -43,7 +43,7 @@ import {
   type StyleVisualSpec,
 } from "./tokens";
 
-export type FlowchartRenderOptions = {
+type FlowchartRenderOptions = {
   /** Optional explicit node kind badge prefix for Blueprint mode */
   nodeTagPrefix?: ReadonlyMap<string, string>;
   /** Optional explicit node visual role overrides */
