@@ -29,6 +29,9 @@ import {
   formatInlineObjectFromEntries,
   makeBlockNode,
   prop,
+  readArrayProperty,
+  readObjectProperty,
+  readRecordList,
   recordSpan,
   setNestedPath,
   TBD_SENTINEL,
@@ -227,19 +230,7 @@ function jikuToItemListBlock(
   },
 ): Record<string, unknown> {
   const obj = buildBaseBlockObject(node, ctx, basePath);
-  const existing = obj[config.listField];
-  if (existing !== undefined && !Array.isArray(existing)) {
-    const path = `${basePath}.${config.listField}`;
-    addConvertError(
-      ctx,
-      "JIKU_INVALID_TYPE",
-      `${config.listField} には配列を指定してください。`,
-      path,
-      ctx.spanMap.get(path) ?? node.span,
-    );
-    return obj;
-  }
-  const items: unknown[] = existing ?? [];
+  const items = readArrayProperty(obj, config.listField, ctx, basePath);
 
   for (const sec of node.sections) {
     const kind = sec.kind ?? "";
@@ -280,9 +271,7 @@ function jikuToImage(
 ): Record<string, unknown> {
   const obj = buildBaseBlockObject(node, ctx, basePath);
   if (node.sections.length === 0) return obj;
-  const annotations: Record<string, unknown>[] = Array.isArray(obj.annotations)
-    ? [...(obj.annotations as Record<string, unknown>[])]
-    : [];
+  const annotations = readRecordList(obj, "annotations", ctx, basePath);
   for (const sec of node.sections) {
     if (sec.kind !== "annotation") {
       addConvertError(
@@ -341,9 +330,7 @@ function jikuToAcceptanceCriteria(
   basePath: string,
 ): Record<string, unknown> {
   const obj = buildBaseBlockObject(node, ctx, basePath);
-  const scenarios: Record<string, unknown>[] = Array.isArray(obj.scenarios)
-    ? [...(obj.scenarios as Record<string, unknown>[])]
-    : [];
+  const scenarios = readRecordList(obj, "scenarios", ctx, basePath);
 
   for (const sec of node.sections) {
     const kind = sec.kind ?? "";
@@ -366,9 +353,7 @@ function jikuToAcceptanceCriteria(
         );
         continue;
       }
-      const cases = Array.isArray(lastSc.cases)
-        ? (lastSc.cases as Record<string, unknown>[])
-        : [];
+      const cases = readArrayProperty(lastSc, "cases", ctx, `${basePath}.scenarios.${scenarios.length - 1}`);
       const cPath = `${basePath}.scenarios.${scenarios.length - 1}.cases.${cases.length}`;
       const cObj: Record<string, unknown> = {};
       if (sec.id !== undefined) cObj.id = sec.id;
@@ -395,9 +380,7 @@ function jikuToAcceptanceCriteria(
       }
       applyEntriesAndProperties(cObj, sec.attrs, nonInputStmts, ctx, cPath);
       if (extractedInputs.length > 0) {
-        const existing = Array.isArray(cObj.inputs)
-          ? (cObj.inputs as Array<{ name: string; value: unknown }>)
-          : [];
+        const existing = readArrayProperty(cObj, "inputs", ctx, cPath);
         cObj.inputs = [...existing, ...extractedInputs];
       }
       cases.push(cObj);
@@ -422,17 +405,8 @@ function jikuToApiOperation(
   basePath: string,
 ): Record<string, unknown> {
   const obj = buildBaseBlockObject(node, ctx, basePath);
-  const parameters: Record<string, unknown>[] = Array.isArray(obj.parameters)
-    ? [...(obj.parameters as Record<string, unknown>[])]
-    : [];
-  const responses: Record<
-    string,
-    Record<string, unknown>
-  > = typeof obj.responses === "object" &&
-  obj.responses !== null &&
-  !Array.isArray(obj.responses)
-    ? { ...(obj.responses as Record<string, Record<string, unknown>>) }
-    : {};
+  const parameters = readRecordList(obj, "parameters", ctx, basePath);
+  const responses = readObjectProperty(obj, "responses", ctx, basePath);
   let lastResponse: { path: string; value: Record<string, unknown> } | undefined;
 
   for (const sec of node.sections) {
@@ -486,9 +460,7 @@ function jikuToApiOperation(
         continue;
       }
       const res = lastResponse.value;
-      const headers = Array.isArray(res.headers)
-        ? (res.headers as Record<string, unknown>[])
-        : [];
+      const headers = readArrayProperty(res, "headers", ctx, lastResponse.path);
       const hPath = `${lastResponse.path}.headers.${headers.length}`;
       const hdr: Record<string, unknown> = {};
       if (sec.key !== undefined) hdr.name = sec.key;
@@ -520,12 +492,8 @@ function jikuToUseCase(
   basePath: string,
 ): Record<string, unknown> {
   const obj = buildBaseBlockObject(node, ctx, basePath);
-  const mainFlow: Record<string, unknown>[] = Array.isArray(obj.main_flow)
-    ? [...(obj.main_flow as Record<string, unknown>[])]
-    : [];
-  const extensions: Record<string, unknown>[] = Array.isArray(obj.extensions)
-    ? [...(obj.extensions as Record<string, unknown>[])]
-    : [];
+  const mainFlow = readRecordList(obj, "main_flow", ctx, basePath);
+  const extensions = readRecordList(obj, "extensions", ctx, basePath);
 
   for (const sec of node.sections) {
     const kind = sec.kind ?? "";
@@ -564,9 +532,7 @@ function jikuToSloTargets(
   basePath: string,
 ): Record<string, unknown> {
   const obj = buildBaseBlockObject(node, ctx, basePath);
-  const targets: Record<string, unknown>[] = Array.isArray(obj.targets)
-    ? [...(obj.targets as Record<string, unknown>[])]
-    : [];
+  const targets = readRecordList(obj, "targets", ctx, basePath);
 
   for (const sec of node.sections) {
     const kind = sec.kind ?? "";
@@ -589,9 +555,7 @@ function jikuToSloTargets(
         );
         continue;
       }
-      const alerts = Array.isArray(lastTarget.alerts)
-        ? (lastTarget.alerts as Record<string, unknown>[])
-        : [];
+      const alerts = readArrayProperty(lastTarget, "alerts", ctx, `${basePath}.targets.${targets.length - 1}`);
       const aPath = `${basePath}.targets.${targets.length - 1}.alerts.${alerts.length}`;
       const alert: Record<string, unknown> = {};
       recordSpan(ctx, aPath, sec.span);
@@ -619,11 +583,7 @@ function jikuToDecisionRecord(
 ): Record<string, unknown> {
   const obj = buildBaseBlockObject(node, ctx, basePath);
   if (node.sections.length === 0) return obj;
-  const alternatives: Record<string, unknown>[] = Array.isArray(
-    obj.alternatives,
-  )
-    ? [...(obj.alternatives as Record<string, unknown>[])]
-    : [];
+  const alternatives = readRecordList(obj, "alternatives", ctx, basePath);
   for (const sec of node.sections) {
     if (sec.kind !== "alternative") {
       addConvertError(
@@ -679,9 +639,7 @@ function jikuToReportLayout(
   basePath: string,
 ): Record<string, unknown> {
   const obj = buildBaseBlockObject(node, ctx, basePath);
-  const sections: Record<string, unknown>[] = Array.isArray(obj.sections)
-    ? [...(obj.sections as Record<string, unknown>[])]
-    : [];
+  const sections = readRecordList(obj, "sections", ctx, basePath);
 
   for (const sec of node.sections) {
     const kind = sec.kind ?? "";
@@ -716,9 +674,7 @@ function jikuToReportLayout(
         );
         continue;
       }
-      const fields = Array.isArray(lastSec.fields)
-        ? (lastSec.fields as Record<string, unknown>[])
-        : [];
+      const fields = readArrayProperty(lastSec, "fields", ctx, `${basePath}.sections.${sections.length - 1}`);
       const fPath = `${basePath}.sections.${sections.length - 1}.fields.${fields.length}`;
       const fld: Record<string, unknown> = {};
       if (sec.id !== undefined) fld.id = sec.id;

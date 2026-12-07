@@ -25,6 +25,8 @@ import {
   mergeSafeAttrs,
   parseInlineAttrsRecord,
   prop,
+  readArrayProperty,
+  readRecordList,
   recordSpan,
   requireDirectedEdge,
   resolveJikuRef,
@@ -268,28 +270,16 @@ export function jikuToStateTransitions(
   const allowed = new Set<JikuStatement["kind"]>(["edge"]);
   const obj = buildBaseBlockObject(node, ctx, basePath, allowed);
 
-  const states: Record<string, unknown>[] = Array.isArray(obj.states)
-    ? [...(obj.states as Record<string, unknown>[])]
-    : [];
-  const creations: Record<string, unknown>[] = Array.isArray(
-    obj.creation_transitions,
-  )
-    ? [...(obj.creation_transitions as Record<string, unknown>[])]
-    : [];
-  const transitions: Record<string, unknown>[] = Array.isArray(obj.transitions)
-    ? [...(obj.transitions as Record<string, unknown>[])]
-    : [];
-  const axes: Record<string, unknown>[] = Array.isArray(obj.axes)
-    ? [...(obj.axes as Record<string, unknown>[])]
-    : [];
-  const flags: Record<string, unknown>[] = Array.isArray(obj.flags)
-    ? [...(obj.flags as Record<string, unknown>[])]
-    : [];
+  const states = readRecordList(obj, "states", ctx, basePath);
+  const creations = readRecordList(obj, "creation_transitions", ctx, basePath);
+  const transitions = readRecordList(obj, "transitions", ctx, basePath);
+  const axes = readRecordList(obj, "axes", ctx, basePath);
+  const flags = readRecordList(obj, "flags", ctx, basePath);
 
   const singleModeItems: Array<{ label: string; span?: JikuSpan }> = [];
   const multiModeItems: Array<{ label: string; span?: JikuSpan }> = [];
   const topLevelStateSpans: Array<JikuSpan | undefined> = [];
-  let lastAxis: { axis: Record<string, unknown>; path: string } | undefined;
+  let lastAxis: { axis: Record<string, unknown>; path: string; states: Record<string, unknown>[] } | undefined;
 
   for (const stmt of node.statements) {
     if (stmt.kind === "edge") {
@@ -333,19 +323,9 @@ export function jikuToStateTransitions(
           allowedKinds: allowed,
         },
       );
-      const axisStates: Record<string, unknown>[] = Array.isArray(axis.states)
-        ? [...(axis.states as Record<string, unknown>[])]
-        : [];
-      const axisCreations: Record<string, unknown>[] = Array.isArray(
-        axis.creation_transitions,
-      )
-        ? [...(axis.creation_transitions as Record<string, unknown>[])]
-        : [];
-      const axisTransitions: Record<string, unknown>[] = Array.isArray(
-        axis.transitions,
-      )
-        ? [...(axis.transitions as Record<string, unknown>[])]
-        : [];
+      const axisStates = readRecordList(axis, "states", ctx, axisPath);
+      const axisCreations = readRecordList(axis, "creation_transitions", ctx, axisPath);
+      const axisTransitions = readRecordList(axis, "transitions", ctx, axisPath);
       for (const stmt of sec.statements) {
         if (stmt.kind === "edge") {
           const edgePath =
@@ -363,13 +343,11 @@ export function jikuToStateTransitions(
       if (axisCreations.length > 0) axis.creation_transitions = axisCreations;
       axis.transitions = axisTransitions;
       axes.push(axis);
-      lastAxis = { axis, path: axisPath };
+      lastAxis = { axis, path: axisPath, states: axisStates };
     } else if (kind === "state") {
       const stateName = sec.id ?? sec.key;
       if (lastAxis) {
-        const list = Array.isArray(lastAxis.axis.states)
-          ? (lastAxis.axis.states as Record<string, unknown>[])
-          : [];
+        const list = lastAxis.states;
         const stPath = `${lastAxis.path}.states.${list.length}`;
         const st: Record<string, unknown> = {};
         if (stateName !== undefined) st.name = stateName;
@@ -652,18 +630,10 @@ export function jikuToScreenFlow(
   const allowed = new Set<JikuStatement["kind"]>(["edge"]);
   const obj = buildBaseBlockObject(node, ctx, basePath, allowed);
 
-  const groups: Record<string, unknown>[] = Array.isArray(obj.groups)
-    ? [...(obj.groups as Record<string, unknown>[])]
-    : [];
-  const screens: Record<string, unknown>[] = Array.isArray(obj.screens)
-    ? [...(obj.screens as Record<string, unknown>[])]
-    : [];
-  const transitions: Record<string, unknown>[] = Array.isArray(obj.transitions)
-    ? [...(obj.transitions as Record<string, unknown>[])]
-    : [];
-  const journeys: Record<string, unknown>[] = Array.isArray(obj.journeys)
-    ? [...(obj.journeys as Record<string, unknown>[])]
-    : [];
+  const groups = readRecordList(obj, "groups", ctx, basePath);
+  const screens = readRecordList(obj, "screens", ctx, basePath);
+  const transitions = readRecordList(obj, "transitions", ctx, basePath);
+  const journeys = readRecordList(obj, "journeys", ctx, basePath);
 
   for (const stmt of node.statements) {
     if (stmt.kind === "edge") {
@@ -719,9 +689,7 @@ export function jikuToScreenFlow(
         );
         continue;
       }
-      const list = Array.isArray(lastScreen.mock_actions)
-        ? (lastScreen.mock_actions as Record<string, unknown>[])
-        : [];
+      const list = readArrayProperty(lastScreen, "mock_actions", ctx, `${basePath}.screens.${screens.length - 1}`);
       const maPath = `${basePath}.screens.${screens.length - 1}.mock_actions.${list.length}`;
       const ma: Record<string, unknown> = {};
       if (sec.title !== undefined) ma.title = sec.title;

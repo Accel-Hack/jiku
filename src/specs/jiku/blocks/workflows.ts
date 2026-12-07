@@ -28,6 +28,8 @@ import {
   mergeSafeAttrs,
   parseInlineAttrsRecord,
   prop,
+  readArrayProperty,
+  readRecordList,
   recordSpan,
   requireDirectedEdge,
   TBD_SENTINEL,
@@ -125,15 +127,9 @@ export function jikuToJobFlow(
   const allowed = new Set<JikuStatement["kind"]>(["edge"]);
   const obj = buildBaseBlockObject(node, ctx, basePath, allowed);
 
-  const groups: Record<string, unknown>[] = Array.isArray(obj.groups)
-    ? [...(obj.groups as Record<string, unknown>[])]
-    : [];
-  const jobs: Record<string, unknown>[] = Array.isArray(obj.jobs)
-    ? [...(obj.jobs as Record<string, unknown>[])]
-    : [];
-  const triggers: Record<string, unknown>[] = Array.isArray(obj.triggers)
-    ? [...(obj.triggers as Record<string, unknown>[])]
-    : [];
+  const groups = readRecordList(obj, "groups", ctx, basePath);
+  const jobs = readRecordList(obj, "jobs", ctx, basePath);
+  const triggers = readRecordList(obj, "triggers", ctx, basePath);
   const jobsById = new Map<string, Record<string, unknown>>();
   for (const job of jobs) {
     if (typeof job.id === "string") jobsById.set(job.id, job);
@@ -202,10 +198,8 @@ export function jikuToJobFlow(
         );
         continue;
       }
-      const steps = Array.isArray(targetJob.steps)
-        ? (targetJob.steps as Record<string, unknown>[])
-        : [];
       const jobIdx = jobs.indexOf(targetJob);
+      const steps = readArrayProperty(targetJob, "steps", ctx, `${basePath}.jobs.${jobIdx}`);
       const stPath = `${basePath}.jobs.${jobIdx}.steps.${steps.length}`;
       const step: Record<string, unknown> = {};
       if (stepId) step.id = stepId;
@@ -420,12 +414,8 @@ export function jikuToCrudMatrix(
   basePath: string,
 ): Record<string, unknown> {
   const obj = buildBaseBlockObject(node, ctx, basePath);
-  const resources: Record<string, unknown>[] = Array.isArray(obj.resources)
-    ? [...(obj.resources as Record<string, unknown>[])]
-    : [];
-  const functions: Record<string, unknown>[] = Array.isArray(obj.functions)
-    ? [...(obj.functions as Record<string, unknown>[])]
-    : [];
+  const resources = readRecordList(obj, "resources", ctx, basePath);
+  const functions = readRecordList(obj, "functions", ctx, basePath);
 
   for (const sec of node.sections) {
     const kind = sec.kind ?? "";
@@ -583,12 +573,8 @@ export function jikuToPermissionMatrix(
   basePath: string,
 ): Record<string, unknown> {
   const obj = buildBaseBlockObject(node, ctx, basePath);
-  const roles: Record<string, unknown>[] = Array.isArray(obj.roles)
-    ? [...(obj.roles as Record<string, unknown>[])]
-    : [];
-  const actions: Record<string, unknown>[] = Array.isArray(obj.actions)
-    ? [...(obj.actions as Record<string, unknown>[])]
-    : [];
+  const roles = readRecordList(obj, "roles", ctx, basePath);
+  const actions = readRecordList(obj, "actions", ctx, basePath);
 
   for (const sec of node.sections) {
     const kind = sec.kind ?? "";
@@ -997,11 +983,7 @@ export function jikuToArchitecture(
       }
     }
 
-    const environments: Record<string, unknown>[] = Array.isArray(
-      obj.environments,
-    )
-      ? [...(obj.environments as Record<string, unknown>[])]
-      : [];
+    const environments = readRecordList(obj, "environments", ctx, basePath);
     let currentEnv: Record<string, unknown> | null =
       environments[environments.length - 1] ?? null;
 
@@ -1171,12 +1153,8 @@ export function jikuToArchitecture(
   }
 
   // logical mode
-  const nodes: Record<string, unknown>[] = Array.isArray(obj.nodes)
-    ? [...(obj.nodes as Record<string, unknown>[])]
-    : [];
-  const connections: Record<string, unknown>[] = Array.isArray(obj.connections)
-    ? [...(obj.connections as Record<string, unknown>[])]
-    : [];
+  const nodes = readRecordList(obj, "nodes", ctx, basePath);
+  const connections = readRecordList(obj, "connections", ctx, basePath);
 
   for (const stmt of node.statements) {
     if (stmt.kind === "edge") {
@@ -1435,12 +1413,8 @@ export function jikuToSwimlane(
 ): Record<string, unknown> {
   const allowed = new Set<JikuStatement["kind"]>(["edge"]);
   const obj = buildBaseBlockObject(node, ctx, basePath, allowed);
-  const steps: Record<string, unknown>[] = Array.isArray(obj.steps)
-    ? [...(obj.steps as Record<string, unknown>[])]
-    : [];
-  const handoffs: Record<string, unknown>[] = Array.isArray(obj.handoffs)
-    ? [...(obj.handoffs as Record<string, unknown>[])]
-    : [];
+  const steps = readRecordList(obj, "steps", ctx, basePath);
+  const handoffs = readRecordList(obj, "handoffs", ctx, basePath);
 
   for (const stmt of node.statements) {
     if (stmt.kind === "edge") {
@@ -1588,15 +1562,9 @@ export function jikuToDataFlow(
   const allowed = new Set<JikuStatement["kind"]>(["edge"]);
   const obj = buildBaseBlockObject(node, ctx, basePath, allowed);
 
-  const stages: Record<string, unknown>[] = Array.isArray(obj.stages)
-    ? [...(obj.stages as Record<string, unknown>[])]
-    : [];
-  const flows: Record<string, unknown>[] = Array.isArray(obj.flows)
-    ? [...(obj.flows as Record<string, unknown>[])]
-    : [];
-  const mappings: Record<string, unknown>[] = Array.isArray(obj.mappings)
-    ? [...(obj.mappings as Record<string, unknown>[])]
-    : [];
+  const stages = readRecordList(obj, "stages", ctx, basePath);
+  const flows = readRecordList(obj, "flows", ctx, basePath);
+  const mappings = readRecordList(obj, "mappings", ctx, basePath);
 
   const pipelineItems: Array<{ label: string; span?: JikuSpan }> = [];
   const mappingItems: Array<{ label: string; span?: JikuSpan }> = [];
