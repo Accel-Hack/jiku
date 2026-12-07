@@ -1278,3 +1278,21 @@ primary_key = [id]
   expect(draftColTbd.valid).toBe(true);
   expect(draftColTbd.tbdItems.map((t) => t.path)).toEqual(["blocks.0.tables.0.columns.0.description"]);
 });
+
+test("data_model rejects ID, key, and title headers on [fk]", () => {
+  const table = `[table #t]
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | null |
+| parent_id | uuid | true | null |
+`;
+  for (const header of ["[fk #fk_parent]", '[fk "fk_parent"]', '[fk] "親への参照"']) {
+    const result = validateSpecJiku(`[spec DM-9] "fk見出し"
+[[data_model #db]] "DB"
+${table}${header} { columns = [parent_id], table = t, references = [id] }
+`);
+    expect(result.valid).toBe(false);
+    expect(result.diagnostics.map((d) => d.code)).toContain("JIKU_UNEXPECTED_SECTION");
+  }
+});
