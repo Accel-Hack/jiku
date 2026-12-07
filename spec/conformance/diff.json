@@ -499,6 +499,54 @@
         "tbdChanges": [],
         "impactedRefs": []
       }
+    },
+    {
+      "id": "tbd-key-segments",
+      "description": "Dotted and indexed paths keep their own notes and resolved values beside literal keys.",
+      "before": "[spec A] \"TBD\"\n[[x-form #form]] \"Form\"\n\"a.b\" = ? \"flat\"\na.b = ? \"nested\"\n\"x[0]\" = ? \"key\"\nx = [? \"index\"]\n",
+      "after": "[spec A] \"TBD\"\n[[x-form #form]] \"Form\"\n\"a.b\" = ? \"flat2\"\na.b = 42\n\"x[0]\" = \"literal\"\nx = [? \"index\"]\n",
+      "expected": {
+        "headerChanged": false,
+        "headerChanges": [],
+        "blockOrderChanged": false,
+        "blockChanges": [
+          {
+            "id": "form",
+            "type": "x-form",
+            "action": "modified",
+            "statementChanges": [
+              "- \"a.b\" = ? \"flat\"",
+              "- a.b = ? \"nested\"",
+              "- \"x[0]\" = ? \"key\"",
+              "+ \"a.b\" = ? \"flat2\"",
+              "+ a.b = 42",
+              "+ \"x[0]\" = \"literal\""
+            ],
+            "sectionChanges": []
+          }
+        ],
+        "tbdChanges": [
+          {
+            "path": "#form.\"a.b\"",
+            "action": "updated",
+            "fromNote": "flat",
+            "toNote": "flat2"
+          },
+          {
+            "path": "#form.a.b",
+            "action": "resolved",
+            "fromNote": "nested",
+            "resolvedValue": "42"
+          },
+          {
+            "path": "#form.\"x[0]\"",
+            "action": "resolved",
+            "fromNote": "key",
+            "resolvedValue": "\"literal\""
+          }
+        ],
+        "impactedRefs": []
+      }
     }
   ]
 }

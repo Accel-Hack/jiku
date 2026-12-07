@@ -49,7 +49,7 @@ export function isBareIdent(value: string): boolean {
   return BARE_IDENT_PATTERN.test(value) && !RESERVED_IDENT_VALUES.has(value);
 }
 
-function formatKeySegment(segment: string): string {
+export function formatKeySegment(segment: string): string {
   return isBareIdent(segment) ? segment : JSON.stringify(segment);
 }
 
