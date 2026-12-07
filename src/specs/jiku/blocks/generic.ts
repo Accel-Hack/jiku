@@ -19,7 +19,6 @@ import {
   jikuValueToJs,
   applyEntriesAndProperties,
   buildBaseBlockObject,
-  defineProp,
   encodeAssetValue,
   encodeJsonValue,
   encodeRefValue,
@@ -227,9 +226,19 @@ function jikuToItemListBlock(
   },
 ): Record<string, unknown> {
   const obj = buildBaseBlockObject(node, ctx, basePath);
-  const items: Record<string, unknown>[] = Array.isArray(obj[config.listField])
-    ? [...(obj[config.listField] as Record<string, unknown>[])]
-    : [];
+  const existing = obj[config.listField];
+  if (existing !== undefined && !Array.isArray(existing)) {
+    const path = `${basePath}.${config.listField}`;
+    addConvertError(
+      ctx,
+      "JIKU_INVALID_TYPE",
+      `${config.listField} には配列を指定してください。`,
+      path,
+      ctx.spanMap.get(path) ?? node.span,
+    );
+    return obj;
+  }
+  const items: unknown[] = existing ?? [];
 
   for (const sec of node.sections) {
     const kind = sec.kind ?? "";
@@ -301,19 +310,6 @@ function jikuToDiagram(
   basePath: string,
 ): Record<string, unknown> {
   const obj = buildBaseBlockObject(node, ctx, basePath);
-  let nodes: Record<string, unknown> | undefined =
-    typeof obj.nodes === "object" &&
-    obj.nodes !== null &&
-    !Array.isArray(obj.nodes)
-      ? { ...(obj.nodes as Record<string, unknown>) }
-      : undefined;
-  let edges: Record<string, unknown> | undefined =
-    typeof obj.edges === "object" &&
-    obj.edges !== null &&
-    !Array.isArray(obj.edges)
-      ? { ...(obj.edges as Record<string, unknown>) }
-      : undefined;
-
   for (const sec of node.sections) {
     const kind = sec.kind ?? "";
     const targetKey = sec.key ?? sec.id;
@@ -324,13 +320,7 @@ function jikuToDiagram(
       if (sec.title !== undefined) ann.summary = sec.title;
       recordSpan(ctx, entryPath, sec.span);
       applyEntriesAndProperties(ann, sec.attrs, sec.statements, ctx, entryPath);
-      if (kind === "node") {
-        nodes ??= {};
-        defineProp(nodes, targetKey, ann);
-      } else {
-        edges ??= {};
-        defineProp(edges, targetKey, ann);
-      }
+      setNestedPath(obj, [bucketName, targetKey], ann, ctx, basePath, sec.span);
     } else {
       addConvertError(
         ctx,
@@ -341,8 +331,6 @@ function jikuToDiagram(
       );
     }
   }
-  if (nodes) obj.nodes = nodes;
-  if (edges) obj.edges = edges;
   return obj;
 }
 
