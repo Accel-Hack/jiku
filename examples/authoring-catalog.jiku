@@ -360,16 +360,21 @@ mode = physical
 [group #invite] "招待管理" { description = "招待発行・承諾の業務トランザクション" }
 
 [table #project] { group = core, scope = shared }
-pk = [id]
-col id : uuid! "プロジェクトID"
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "プロジェクトID" |
 
 [table #invitation] { group = invite }
-pk = [id]
-col id : uuid! "招待ID"
-col project_id : uuid! "招待先プロジェクト"
-col expires_at : timestamp! { default = "CURRENT_TIMESTAMP + INTERVAL '48 hours'", check = "expires_at > created_at" } "承諾できる期限"
-col created_at : timestamp! { default = "CURRENT_TIMESTAMP" } "発行日時"
-fk (project_id) -> project(id) { on_delete = CASCADE, on_update = RESTRICT }
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "招待ID" |
+| project_id | uuid | false | "招待先プロジェクト" |
+| expires_at | timestamp | false | "承諾できる期限" | { default = "CURRENT_TIMESTAMP + INTERVAL '48 hours'", check = "expires_at > created_at" }
+| created_at | timestamp | false | "発行日時" | { default = "CURRENT_TIMESTAMP" }
+
+[fk] { columns = [project_id], table = project, references = [id], on_delete = CASCADE, on_update = RESTRICT }
 
 [[event_contract #event]] "イベント契約｜参加完了を通知する"
 display.menu_group = "API・データ・設定"
@@ -612,7 +617,7 @@ mode = logical
 [entity #invitation] "招待" { ref = &INV-CATALOG#data.invitation }
 
 [relations]
-project (1) -- (0..*) invitation : "発行する"
+project -- invitation : "発行する" { from_count = "1", to_count = "0..*" }
 
 [[job_flow #nightly]] "ジョブネット｜照合と集計が両方成功したら日報を配布"
 display.menu_group = "設計書の作例"

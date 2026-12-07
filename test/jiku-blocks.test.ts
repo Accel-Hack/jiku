@@ -163,19 +163,24 @@ display.view = diagram
 [group #orders] "受注"
 
 [table #tenants] { group = core, scope = shared }
-pk = [id]
-col id : uuid! "テナント ID"
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "テナント ID" |
 
 [table #orders] { group = orders }
-pk = [tenant_id, id]
-col tenant_id : uuid! "テナント ID"
-col id : uuid! "注文 ID"
-col status : varchar(32)! { default = "'draft'", enum = ["draft", "confirmed", "completed", "cancelled"] } "注文状態"
-col total_amount : numeric(12, 2)! { check = "total_amount >= 0" } "合計金額"
-col cancelled_at : timestamptz? "キャンセル日時"
-index idx_orders_status (tenant_id, status) { unique = false, where = "cancelled_at IS NULL" }
-index idx_orders_lower_code expr "lower(status)"
-fk (tenant_id) -> tenants(id) { on_delete = RESTRICT, on_update = CASCADE }
+primary_key = [tenant_id, id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| tenant_id | uuid | false | "テナント ID" |
+| id | uuid | false | "注文 ID" |
+| status | "varchar(32)" | false | "注文状態" | { default = "'draft'", enum = ["draft", "confirmed", "completed", "cancelled"] }
+| total_amount | "numeric(12, 2)" | false | "合計金額" | { check = "total_amount >= 0" }
+| cancelled_at | timestamptz | true | "キャンセル日時" |
+
+[index #idx_orders_status] { columns = [tenant_id, status], unique = false, where = "cancelled_at IS NULL" }
+[index #idx_orders_lower_code] { expression = "lower(status)" }
+[fk] { columns = [tenant_id], table = tenants, references = [id], on_delete = RESTRICT, on_update = CASCADE }
 
 [[data_model #logical_er]] "論理 ER 図"
 mode = logical
@@ -184,7 +189,7 @@ mode = logical
 [entity #order] "注文" { ref = &COMPLEX-001#physical_er.orders }
 
 [relations]
-tenant (1) -- (0..*) order : "所有する"
+tenant -- order : "所有する" { from_count = "1", to_count = "0..*" }
 
 [[job_flow #nightly_jobs]] "夜間集計ジョブフロー"
 display.view = timeline
@@ -397,14 +402,18 @@ closed -> open : "再開"
 [[data_model #db]] "DB"
 mode = physical
 [table #parent]
-pk = [id]
-col id : uuid!
-col label : text!
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | null |
+| label | text | false | null |
 [table #child]
-pk = [id]
-col id : uuid!
-col parent_label : text!
-fk (parent_label) -> parent(label)
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | null |
+| parent_label | text | false | null |
+[fk] { columns = [parent_label], table = parent, references = [label] }
 `;
     const erRes = validateSpecJiku(badEr);
     expect(erRes.valid).toBe(false);
@@ -424,9 +433,11 @@ body = "b"
 [[crud_matrix #c]] "CRUD"
 [resource #r1] "R1"
 [function #f1] "F1"
-crud r1 : RX
+access.r1 = RX
 `;
-    expect(validateSpecJiku(badCrud).valid).toBe(false);
+    const badCrudRes = validateSpecJiku(badCrud);
+    expect(badCrudRes.valid).toBe(false);
+    expect(badCrudRes.diagnostics[0]?.code).toBe("JIKU_SCHEMA_INVALID");
 
     // 5. Reserved key (__proto__) rejected
     const protoAttack = `[spec BAD-5] "予約キー拒否"
@@ -453,7 +464,7 @@ version = 1
 [[crud_matrix #c]] "CRUD"
 [resource #orders] "注文"
 [function #cancel] "キャンセル"
-crud orders : R
+access.orders = R
 `;
     const v2 = `[spec OPS-1] "運用仕様"
 version = 1
@@ -461,14 +472,14 @@ version = 1
 [[crud_matrix #c]] "CRUD"
 [resource #orders] "注文"
 [function #cancel] "キャンセル"
-crud orders : RU
+access.orders = RU
 `;
     const diff = diffSpecJiku(v1, v2);
     expect(diff.blockChanges).toHaveLength(1);
     expect(diff.blockChanges[0]?.sectionChanges).toHaveLength(1);
     expect(diff.blockChanges[0]?.sectionChanges[0]?.statementChanges).toEqual([
-      "- crud orders : R",
-      "+ crud orders : RU",
+      "- access.orders = R",
+      "+ access.orders = RU",
     ]);
     expect(JIKU_FILE_EXTENSION).toBe(".jiku");
     expect(JIKU_MEDIA_TYPE).toBe("text/vnd.jiku");
@@ -671,7 +682,7 @@ a -> a : "HTTPS"
 
     const modeMismatches = [
       `[spec MM-1] "MM"\n[[data_model #db]] "DB"\nmode = physical\n[entity #u] "User"`,
-      `[spec MM-2] "MM"\n[[data_model #db]] "DB"\nmode = logical\n[table #u]\npk = [id]\ncol id : uuid!`,
+      `[spec MM-2] "MM"\n[[data_model #db]] "DB"\nmode = logical\n[table #u]\nprimary_key = [id]\n| "name" | "type" | "nullable" | "description" |\n| --- | --- | --- | --- |\n| id | uuid | false | null |`,
       `[spec MM-3] "MM"\n[[state_transitions #st]] "ST"\nmode = multi\na -> b : "e"\n[axis #x] "X"\na -> b : "e"`,
       `[spec MM-4] "MM"\n[[data_flow #df]] "DF"\nmode = mapping\n[stage #a] "A" { kind = input }`,
     ];
@@ -719,7 +730,7 @@ draft -> done : "完了"
 
     // UTF-8 BOM must not shift token offsets relative to parser's normalizedSource when slicing unquoted col data types
     const bomPhysical = parseSpecJiku(
-      `\ufeff[spec BOM-DB] "BOM付き物理ER"\nversion = 1\n\n[[data_model #db]] "DB"\nmode = physical\n[table #users]\npk = [id]\ncol id : uuid!\ncol name : varchar(255)!\ncol flag : a!\n`,
+      `\ufeff[spec BOM-DB] "BOM付き物理ER"\nversion = 1\n\n[[data_model #db]] "DB"\nmode = physical\n[table #users]\nprimary_key = [id]\n| "name" | "type" | "nullable" | "description" |\n| --- | --- | --- | --- |\n| id | uuid | false | null |\n| name | "varchar(255)" | false | null |\n| flag | a | false | null |\n`,
     );
     const dbBlock = bomPhysical.blocks[0];
     expect(dbBlock?.type).toBe("data_model");
@@ -1079,11 +1090,11 @@ describe("Jiku pipe-table syntax for table and decision_table", () => {
     const formatted = formatSpecJiku(doc);
     expect(formatted).toContain('"https://example.com/a|b"');
     expect(formatted).toContain('"code://src/a|b.ts"');
-    expect(formatted).toContain('col c1 : "01-bit"?');
-    expect(formatted).toContain('col c2 : "varchar(-01)"?');
-    expect(formatted).toContain('col c3 : "1.2.01"?');
-    expect(formatted).toContain('col c4 : "1e0-01"?');
-    expect(formatted).toContain('col c5 : "1e0-foo"?');
+    expect(formatted).toContain('| c1 | "01-bit" | true | null |');
+    expect(formatted).toContain('| c2 | "varchar(-01)" | true | null |');
+    expect(formatted).toContain('| c3 | "1.2.01" | true | null |');
+    expect(formatted).toContain('| c4 | "1e0-01" | true | null |');
+    expect(formatted).toContain('| c5 | "1e0-foo" | true | null |');
     const reparsed = parseSpecJiku(formatted);
     expect(reparsed).toEqual(doc);
     expect(formatSpecJiku(reparsed)).toBe(formatted);
@@ -1131,4 +1142,101 @@ test("lang is a BCP 47 tag that round-trips and rejects malformed tags", async (
     expect(result.valid).toBe(false);
     expect(result.diagnostics.some((d) => d.path === "lang")).toBe(true);
   }
+});
+
+test("data_model rejects pk alias, columns property, malformed column table, orphan [index]/[fk], and wrong edge operators", () => {
+  const pkAlias = validateSpecJiku(`[spec DM-1] "pk拒否"
+[[data_model #db]] "DB"
+[table #t]
+pk = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | null |
+`);
+  expect(pkAlias.valid).toBe(false);
+  expect(pkAlias.diagnostics.map((d) => d.code)).toContain("JIKU_SCHEMA_INVALID");
+
+  const colProp = validateSpecJiku(`[spec DM-2] "columnsプロパティ拒否"
+[[data_model #db]] "DB"
+[table #t]
+primary_key = [id]
+columns = [{ name = id, type = uuid, nullable = false }]
+`);
+  expect(colProp.valid).toBe(false);
+  expect(colProp.diagnostics.map((d) => d.code)).toContain("JIKU_DATA_MODEL_COLUMNS_PROPERTY");
+
+  const badHeader = validateSpecJiku(`[spec DM-3] "見出し不正"
+[[data_model #db]] "DB"
+[table #t]
+primary_key = [id]
+| "col" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | null |
+`);
+  expect(badHeader.valid).toBe(false);
+  expect(badHeader.diagnostics.map((d) => d.code)).toContain("JIKU_DATA_MODEL_COLUMNS_TABLE");
+
+  const orphanIndex = validateSpecJiku(`[spec DM-4] "孤立index"
+[[data_model #db]] "DB"
+[index #ix] { columns = [id] }
+[table #t]
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | null |
+`);
+  expect(orphanIndex.valid).toBe(false);
+  expect(orphanIndex.diagnostics.map((d) => d.code)).toContain("JIKU_ORPHAN_INDEX");
+
+  const orphanFk = validateSpecJiku(`[spec DM-5] "孤立fk"
+[[data_model #db]] "DB"
+[fk] { columns = [id], table = t, references = [id] }
+[table #t]
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | null |
+`);
+  expect(orphanFk.valid).toBe(false);
+  expect(orphanFk.diagnostics.map((d) => d.code)).toContain("JIKU_ORPHAN_FK");
+
+  const directedInLogical = validateSpecJiku(`[spec DM-6] "論理ERで有向"
+[[data_model #db]] "DB"
+mode = logical
+[entity #a] "A"
+[entity #b] "B"
+[relations]
+a -> b : "rel" { from_count = "1", to_count = "0..*" }
+`);
+  expect(directedInLogical.valid).toBe(false);
+  expect(directedInLogical.diagnostics.map((d) => d.code)).toContain("JIKU_UNEXPECTED_STATEMENT");
+
+  const missingRelLabel = validateSpecJiku(`[spec DM-7] "論理ERラベル欠落"
+[[data_model #db]] "DB"
+mode = logical
+[entity #a] "A"
+[entity #b] "B"
+[relations]
+a -- b { from_count = "1", to_count = "0..*" }
+`);
+  expect(missingRelLabel.valid).toBe(false);
+  expect(missingRelLabel.diagnostics.map((d) => d.code)).toContain("JIKU_DATA_MODEL_RELATION_EDGE");
+
+  const undirectedInState = validateSpecJiku(`[spec DM-8] "状態遷移で無向"
+[[state_transitions #st]] "ST"
+a -- b : "go"
+`);
+  expect(undirectedInState.valid).toBe(false);
+  expect(undirectedInState.diagnostics.map((d) => d.code)).toContain("JIKU_UNEXPECTED_STATEMENT");
+
+  const draftColTbd = validateSpecJiku(`[spec DM-9] "カラム説明TBD"
+[[data_model #db]] "DB"
+[table #t]
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | ? "説明確認中" |
+`, { allowTbd: true });
+  expect(draftColTbd.valid).toBe(true);
+  expect(draftColTbd.tbdItems.map((t) => t.path)).toEqual(["blocks.0.tables.0.columns.0.description"]);
 });

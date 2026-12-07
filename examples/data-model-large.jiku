@@ -25,760 +25,946 @@ mode = physical
 
 [table #tenants] { group = core, scope = shared }
 description = "契約テナント企業マスタ"
-pk = [id]
-col id : uuid! "契約テナント企業マスタ ID"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "契約テナント企業マスタ ID" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
 
 [table #currencies] { group = core, scope = shared }
 description = "通貨コード・為替基準マスタ"
-pk = [id]
-col id : uuid! "通貨コード・為替基準マスタ ID"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "通貨コード・為替基準マスタ ID" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
 
 [table #tax_rates] { group = core, scope = shared }
 description = "適用税率・軽減税率マスタ"
-pk = [id]
-col id : uuid! "適用税率・軽減税率マスタ ID"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "適用税率・軽減税率マスタ ID" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
 
 [table #countries] { group = core, scope = shared }
 description = "国・地域コードマスタ"
-pk = [id]
-col id : uuid! "国・地域コードマスタ ID"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "国・地域コードマスタ ID" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
 
 [table #departments] { group = core, scope = shared }
 description = "テナント内部署マスタ"
-pk = [id]
-col id : uuid! "テナント内部署マスタ ID"
-col tenant_id : uuid! "tenants 参照キー"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
-fk (tenant_id) -> tenants(id) { on_delete = RESTRICT }
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "テナント内部署マスタ ID" |
+| tenant_id | uuid | false | "tenants 参照キー" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
+
+[fk] { columns = [tenant_id], table = tenants, references = [id], on_delete = RESTRICT }
 
 [table #code_masters] { group = core, scope = shared }
 description = "汎用区分値マスタ"
-pk = [id]
-col id : uuid! "汎用区分値マスタ ID"
-col tenant_id : uuid! "tenants 参照キー"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
-fk (tenant_id) -> tenants(id) { on_delete = CASCADE }
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "汎用区分値マスタ ID" |
+| tenant_id | uuid | false | "tenants 参照キー" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
+
+[fk] { columns = [tenant_id], table = tenants, references = [id], on_delete = CASCADE }
 
 [table #feature_flags] { group = core, scope = shared }
 description = "テナント別機能フラグ設定"
-pk = [id]
-col id : uuid! "テナント別機能フラグ設定 ID"
-col tenant_id : uuid! "tenants 参照キー"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
-fk (tenant_id) -> tenants(id) { on_delete = CASCADE }
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "テナント別機能フラグ設定 ID" |
+| tenant_id | uuid | false | "tenants 参照キー" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
+
+[fk] { columns = [tenant_id], table = tenants, references = [id], on_delete = CASCADE }
 
 [table #audit_logs] { group = core, scope = shared }
 description = "横断操作監査ログ"
-pk = [id]
-col id : uuid! "横断操作監査ログ ID"
-col tenant_id : uuid! "tenants 参照キー"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
-fk (tenant_id) -> tenants(id) { on_delete = RESTRICT }
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "横断操作監査ログ ID" |
+| tenant_id | uuid | false | "tenants 参照キー" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
+
+[fk] { columns = [tenant_id], table = tenants, references = [id], on_delete = RESTRICT }
 
 [table #users] { group = identity, scope = shared }
 description = "利用者アカウント"
-pk = [id]
-col id : uuid! "利用者アカウント ID"
-col tenant_id : uuid! "tenants 参照キー"
-col department_id : uuid? "departments 参照キー"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
-fk (tenant_id) -> tenants(id) { on_delete = RESTRICT }
-fk (department_id) -> departments(id) { on_delete = "SET NULL" }
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "利用者アカウント ID" |
+| tenant_id | uuid | false | "tenants 参照キー" |
+| department_id | uuid | true | "departments 参照キー" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
+
+[fk] { columns = [tenant_id], table = tenants, references = [id], on_delete = RESTRICT }
+[fk] { columns = [department_id], table = departments, references = [id], on_delete = "SET NULL" }
 
 [table #roles] { group = identity }
 description = "RBAC ロール定義"
-pk = [id]
-col id : uuid! "RBAC ロール定義 ID"
-col tenant_id : uuid! "tenants 参照キー"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
-fk (tenant_id) -> tenants(id) { on_delete = CASCADE }
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "RBAC ロール定義 ID" |
+| tenant_id | uuid | false | "tenants 参照キー" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
+
+[fk] { columns = [tenant_id], table = tenants, references = [id], on_delete = CASCADE }
 
 [table #permissions] { group = identity }
 description = "権限定義マスタ"
-pk = [id]
-col id : uuid! "権限定義マスタ ID"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "権限定義マスタ ID" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
 
 [table #role_permissions] { group = identity }
 description = "ロール×権限紐付"
-pk = [id]
-col id : uuid! "ロール×権限紐付 ID"
-col role_id : uuid! "roles 参照キー"
-col permission_id : uuid! "permissions 参照キー"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
-fk (role_id) -> roles(id) { on_delete = CASCADE }
-fk (permission_id) -> permissions(id) { on_delete = CASCADE }
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "ロール×権限紐付 ID" |
+| role_id | uuid | false | "roles 参照キー" |
+| permission_id | uuid | false | "permissions 参照キー" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
+
+[fk] { columns = [role_id], table = roles, references = [id], on_delete = CASCADE }
+[fk] { columns = [permission_id], table = permissions, references = [id], on_delete = CASCADE }
 
 [table #user_roles] { group = identity }
 description = "利用者×ロール割当"
-pk = [id]
-col id : uuid! "利用者×ロール割当 ID"
-col user_id : uuid! "users 参照キー"
-col role_id : uuid! "roles 参照キー"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
-fk (user_id) -> users(id) { on_delete = CASCADE }
-fk (role_id) -> roles(id) { on_delete = CASCADE }
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "利用者×ロール割当 ID" |
+| user_id | uuid | false | "users 参照キー" |
+| role_id | uuid | false | "roles 参照キー" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
+
+[fk] { columns = [user_id], table = users, references = [id], on_delete = CASCADE }
+[fk] { columns = [role_id], table = roles, references = [id], on_delete = CASCADE }
 
 [table #user_sessions] { group = identity }
 description = "アクティブログインセッション"
-pk = [id]
-col id : uuid! "アクティブログインセッション ID"
-col user_id : uuid! "users 参照キー"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
-fk (user_id) -> users(id) { on_delete = CASCADE }
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "アクティブログインセッション ID" |
+| user_id | uuid | false | "users 参照キー" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
+
+[fk] { columns = [user_id], table = users, references = [id], on_delete = CASCADE }
 
 [table #sso_connections] { group = identity }
 description = "SAML / OIDC SSO 連携設定"
-pk = [id]
-col id : uuid! "SAML / OIDC SSO 連携設定 ID"
-col tenant_id : uuid! "tenants 参照キー"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
-fk (tenant_id) -> tenants(id) { on_delete = CASCADE }
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "SAML / OIDC SSO 連携設定 ID" |
+| tenant_id | uuid | false | "tenants 参照キー" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
+
+[fk] { columns = [tenant_id], table = tenants, references = [id], on_delete = CASCADE }
 
 [table #api_tokens] { group = identity }
 description = "外部連携用 API トークン"
-pk = [id]
-col id : uuid! "外部連携用 API トークン ID"
-col user_id : uuid! "users 参照キー"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
-fk (user_id) -> users(id) { on_delete = CASCADE }
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "外部連携用 API トークン ID" |
+| user_id | uuid | false | "users 参照キー" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
+
+[fk] { columns = [user_id], table = users, references = [id], on_delete = CASCADE }
 
 [table #categories] { group = catalog }
 description = "階層型商品カテゴリ"
-pk = [id]
-col id : uuid! "階層型商品カテゴリ ID"
-col tenant_id : uuid! "tenants 参照キー"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
-fk (tenant_id) -> tenants(id) { on_delete = RESTRICT }
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "階層型商品カテゴリ ID" |
+| tenant_id | uuid | false | "tenants 参照キー" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
+
+[fk] { columns = [tenant_id], table = tenants, references = [id], on_delete = RESTRICT }
 
 [table #brands] { group = catalog }
 description = "メーカー・ブランドマスタ"
-pk = [id]
-col id : uuid! "メーカー・ブランドマスタ ID"
-col tenant_id : uuid! "tenants 参照キー"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
-fk (tenant_id) -> tenants(id) { on_delete = RESTRICT }
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "メーカー・ブランドマスタ ID" |
+| tenant_id | uuid | false | "tenants 参照キー" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
+
+[fk] { columns = [tenant_id], table = tenants, references = [id], on_delete = RESTRICT }
 
 [table #products] { group = catalog }
 description = "商品基本マスタ"
-pk = [id]
-col id : uuid! "商品基本マスタ ID"
-col tenant_id : uuid! "tenants 参照キー"
-col category_id : uuid! "categories 参照キー"
-col brand_id : uuid? "brands 参照キー"
-col tax_rate_id : uuid! "tax_rates 参照キー"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
-fk (tenant_id) -> tenants(id) { on_delete = RESTRICT }
-fk (category_id) -> categories(id) { on_delete = RESTRICT }
-fk (brand_id) -> brands(id) { on_delete = "SET NULL" }
-fk (tax_rate_id) -> tax_rates(id) { on_delete = RESTRICT }
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "商品基本マスタ ID" |
+| tenant_id | uuid | false | "tenants 参照キー" |
+| category_id | uuid | false | "categories 参照キー" |
+| brand_id | uuid | true | "brands 参照キー" |
+| tax_rate_id | uuid | false | "tax_rates 参照キー" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
+
+[fk] { columns = [tenant_id], table = tenants, references = [id], on_delete = RESTRICT }
+[fk] { columns = [category_id], table = categories, references = [id], on_delete = RESTRICT }
+[fk] { columns = [brand_id], table = brands, references = [id], on_delete = "SET NULL" }
+[fk] { columns = [tax_rate_id], table = tax_rates, references = [id], on_delete = RESTRICT }
 
 [table #product_skus] { group = catalog }
 description = "販売単位 SKU マスタ"
-pk = [id]
-col id : uuid! "販売単位 SKU マスタ ID"
-col product_id : uuid! "products 参照キー"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
-fk (product_id) -> products(id) { on_delete = CASCADE }
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "販売単位 SKU マスタ ID" |
+| product_id | uuid | false | "products 参照キー" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
+
+[fk] { columns = [product_id], table = products, references = [id], on_delete = CASCADE }
 
 [table #price_books] { group = catalog }
 description = "取引先ランク別価格表"
-pk = [id]
-col id : uuid! "取引先ランク別価格表 ID"
-col tenant_id : uuid! "tenants 参照キー"
-col currency_id : uuid! "currencies 参照キー"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
-fk (tenant_id) -> tenants(id) { on_delete = CASCADE }
-fk (currency_id) -> currencies(id) { on_delete = RESTRICT }
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "取引先ランク別価格表 ID" |
+| tenant_id | uuid | false | "tenants 参照キー" |
+| currency_id | uuid | false | "currencies 参照キー" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
+
+[fk] { columns = [tenant_id], table = tenants, references = [id], on_delete = CASCADE }
+[fk] { columns = [currency_id], table = currencies, references = [id], on_delete = RESTRICT }
 
 [table #price_book_entries] { group = catalog }
 description = "SKU 別単価エントリ"
-pk = [id]
-col id : uuid! "SKU 別単価エントリ ID"
-col price_book_id : uuid! "price_books 参照キー"
-col sku_id : uuid! "product_skus 参照キー"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
-fk (price_book_id) -> price_books(id) { on_delete = CASCADE }
-fk (sku_id) -> product_skus(id) { on_delete = CASCADE }
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "SKU 別単価エントリ ID" |
+| price_book_id | uuid | false | "price_books 参照キー" |
+| sku_id | uuid | false | "product_skus 参照キー" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
+
+[fk] { columns = [price_book_id], table = price_books, references = [id], on_delete = CASCADE }
+[fk] { columns = [sku_id], table = product_skus, references = [id], on_delete = CASCADE }
 
 [table #product_media] { group = catalog }
 description = "商品画像・仕様 PDF アセット"
-pk = [id]
-col id : uuid! "商品画像・仕様 PDF アセット ID"
-col product_id : uuid! "products 参照キー"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
-fk (product_id) -> products(id) { on_delete = CASCADE }
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "商品画像・仕様 PDF アセット ID" |
+| product_id | uuid | false | "products 参照キー" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
+
+[fk] { columns = [product_id], table = products, references = [id], on_delete = CASCADE }
 
 [table #promotions] { group = catalog }
 description = "割引・キャンペーン条件"
-pk = [id]
-col id : uuid! "割引・キャンペーン条件 ID"
-col tenant_id : uuid! "tenants 参照キー"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
-fk (tenant_id) -> tenants(id) { on_delete = CASCADE }
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "割引・キャンペーン条件 ID" |
+| tenant_id | uuid | false | "tenants 参照キー" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
+
+[fk] { columns = [tenant_id], table = tenants, references = [id], on_delete = CASCADE }
 
 [table #carts] { group = order }
 description = "発注カートヘッダ"
-pk = [id]
-col id : uuid! "発注カートヘッダ ID"
-col tenant_id : uuid! "tenants 参照キー"
-col user_id : uuid! "users 参照キー"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
-fk (tenant_id) -> tenants(id) { on_delete = CASCADE }
-fk (user_id) -> users(id) { on_delete = CASCADE }
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "発注カートヘッダ ID" |
+| tenant_id | uuid | false | "tenants 参照キー" |
+| user_id | uuid | false | "users 参照キー" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
+
+[fk] { columns = [tenant_id], table = tenants, references = [id], on_delete = CASCADE }
+[fk] { columns = [user_id], table = users, references = [id], on_delete = CASCADE }
 
 [table #cart_items] { group = order }
 description = "カート明細行"
-pk = [id]
-col id : uuid! "カート明細行 ID"
-col cart_id : uuid! "carts 参照キー"
-col sku_id : uuid! "product_skus 参照キー"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
-fk (cart_id) -> carts(id) { on_delete = CASCADE }
-fk (sku_id) -> product_skus(id) { on_delete = RESTRICT }
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "カート明細行 ID" |
+| cart_id | uuid | false | "carts 参照キー" |
+| sku_id | uuid | false | "product_skus 参照キー" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
+
+[fk] { columns = [cart_id], table = carts, references = [id], on_delete = CASCADE }
+[fk] { columns = [sku_id], table = product_skus, references = [id], on_delete = RESTRICT }
 
 [table #quotes] { group = order }
 description = "見積書ヘッダ"
-pk = [id]
-col id : uuid! "見積書ヘッダ ID"
-col tenant_id : uuid! "tenants 参照キー"
-col user_id : uuid! "users 参照キー"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
-fk (tenant_id) -> tenants(id) { on_delete = RESTRICT }
-fk (user_id) -> users(id) { on_delete = RESTRICT }
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "見積書ヘッダ ID" |
+| tenant_id | uuid | false | "tenants 参照キー" |
+| user_id | uuid | false | "users 参照キー" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
+
+[fk] { columns = [tenant_id], table = tenants, references = [id], on_delete = RESTRICT }
+[fk] { columns = [user_id], table = users, references = [id], on_delete = RESTRICT }
 
 [table #orders] { group = order }
 description = "受注ヘッダ（中核トランザクション）"
-pk = [id]
-col id : uuid! "受注ヘッダ（中核トランザクション） ID"
-col tenant_id : uuid! "tenants 参照キー"
-col user_id : uuid! "users 参照キー"
-col currency_id : uuid! "currencies 参照キー"
-col quote_id : uuid? "quotes 参照キー"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
-fk (tenant_id) -> tenants(id) { on_delete = RESTRICT }
-fk (user_id) -> users(id) { on_delete = RESTRICT }
-fk (currency_id) -> currencies(id) { on_delete = RESTRICT }
-fk (quote_id) -> quotes(id) { on_delete = "SET NULL" }
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "受注ヘッダ（中核トランザクション） ID" |
+| tenant_id | uuid | false | "tenants 参照キー" |
+| user_id | uuid | false | "users 参照キー" |
+| currency_id | uuid | false | "currencies 参照キー" |
+| quote_id | uuid | true | "quotes 参照キー" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
+
+[fk] { columns = [tenant_id], table = tenants, references = [id], on_delete = RESTRICT }
+[fk] { columns = [user_id], table = users, references = [id], on_delete = RESTRICT }
+[fk] { columns = [currency_id], table = currencies, references = [id], on_delete = RESTRICT }
+[fk] { columns = [quote_id], table = quotes, references = [id], on_delete = "SET NULL" }
 
 [table #order_items] { group = order }
 description = "受注明細行"
-pk = [id]
-col id : uuid! "受注明細行 ID"
-col order_id : uuid! "orders 参照キー"
-col sku_id : uuid! "product_skus 参照キー"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
-fk (order_id) -> orders(id) { on_delete = CASCADE }
-fk (sku_id) -> product_skus(id) { on_delete = RESTRICT }
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "受注明細行 ID" |
+| order_id | uuid | false | "orders 参照キー" |
+| sku_id | uuid | false | "product_skus 参照キー" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
+
+[fk] { columns = [order_id], table = orders, references = [id], on_delete = CASCADE }
+[fk] { columns = [sku_id], table = product_skus, references = [id], on_delete = RESTRICT }
 
 [table #order_approvals] { group = order }
 description = "発注稟議・承認ステップ"
-pk = [id]
-col id : uuid! "発注稟議・承認ステップ ID"
-col order_id : uuid! "orders 参照キー"
-col approver_id : uuid! "users 参照キー"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
-fk (order_id) -> orders(id) { on_delete = CASCADE }
-fk (approver_id) -> users(id) { on_delete = RESTRICT }
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "発注稟議・承認ステップ ID" |
+| order_id | uuid | false | "orders 参照キー" |
+| approver_id | uuid | false | "users 参照キー" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
+
+[fk] { columns = [order_id], table = orders, references = [id], on_delete = CASCADE }
+[fk] { columns = [approver_id], table = users, references = [id], on_delete = RESTRICT }
 
 [table #order_status_history] { group = order }
 description = "受注ステータス遷移履歴"
-pk = [id]
-col id : uuid! "受注ステータス遷移履歴 ID"
-col order_id : uuid! "orders 参照キー"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
-fk (order_id) -> orders(id) { on_delete = CASCADE }
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "受注ステータス遷移履歴 ID" |
+| order_id | uuid | false | "orders 参照キー" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
+
+[fk] { columns = [order_id], table = orders, references = [id], on_delete = CASCADE }
 
 [table #subscriptions] { group = order }
 description = "定期発注スケジュール契約"
-pk = [id]
-col id : uuid! "定期発注スケジュール契約 ID"
-col tenant_id : uuid! "tenants 参照キー"
-col user_id : uuid! "users 参照キー"
-col sku_id : uuid! "product_skus 参照キー"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
-fk (tenant_id) -> tenants(id) { on_delete = RESTRICT }
-fk (user_id) -> users(id) { on_delete = RESTRICT }
-fk (sku_id) -> product_skus(id) { on_delete = RESTRICT }
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "定期発注スケジュール契約 ID" |
+| tenant_id | uuid | false | "tenants 参照キー" |
+| user_id | uuid | false | "users 参照キー" |
+| sku_id | uuid | false | "product_skus 参照キー" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
+
+[fk] { columns = [tenant_id], table = tenants, references = [id], on_delete = RESTRICT }
+[fk] { columns = [user_id], table = users, references = [id], on_delete = RESTRICT }
+[fk] { columns = [sku_id], table = product_skus, references = [id], on_delete = RESTRICT }
 
 [table #payment_methods] { group = payment }
 description = "登録済み決済手段（カード・掛売口座）"
-pk = [id]
-col id : uuid! "登録済み決済手段（カード・掛売口座） ID"
-col tenant_id : uuid! "tenants 参照キー"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
-fk (tenant_id) -> tenants(id) { on_delete = CASCADE }
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "登録済み決済手段（カード・掛売口座） ID" |
+| tenant_id | uuid | false | "tenants 参照キー" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
+
+[fk] { columns = [tenant_id], table = tenants, references = [id], on_delete = CASCADE }
 
 [table #credit_limits] { group = payment }
 description = "取引先別与信枠管理"
-pk = [id]
-col id : uuid! "取引先別与信枠管理 ID"
-col tenant_id : uuid! "tenants 参照キー"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
-fk (tenant_id) -> tenants(id) { on_delete = RESTRICT }
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "取引先別与信枠管理 ID" |
+| tenant_id | uuid | false | "tenants 参照キー" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
+
+[fk] { columns = [tenant_id], table = tenants, references = [id], on_delete = RESTRICT }
 
 [table #payments] { group = payment }
 description = "決済オーソリ・売上確定レコード"
-pk = [id]
-col id : uuid! "決済オーソリ・売上確定レコード ID"
-col order_id : uuid! "orders 参照キー"
-col payment_method_id : uuid? "payment_methods 参照キー"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
-fk (order_id) -> orders(id) { on_delete = RESTRICT }
-fk (payment_method_id) -> payment_methods(id) { on_delete = "SET NULL" }
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "決済オーソリ・売上確定レコード ID" |
+| order_id | uuid | false | "orders 参照キー" |
+| payment_method_id | uuid | true | "payment_methods 参照キー" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
+
+[fk] { columns = [order_id], table = orders, references = [id], on_delete = RESTRICT }
+[fk] { columns = [payment_method_id], table = payment_methods, references = [id], on_delete = "SET NULL" }
 
 [table #invoices] { group = payment }
 description = "月次・都度請求書ヘッダ"
-pk = [id]
-col id : uuid! "月次・都度請求書ヘッダ ID"
-col tenant_id : uuid! "tenants 参照キー"
-col order_id : uuid! "orders 参照キー"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
-fk (tenant_id) -> tenants(id) { on_delete = RESTRICT }
-fk (order_id) -> orders(id) { on_delete = RESTRICT }
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "月次・都度請求書ヘッダ ID" |
+| tenant_id | uuid | false | "tenants 参照キー" |
+| order_id | uuid | false | "orders 参照キー" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
+
+[fk] { columns = [tenant_id], table = tenants, references = [id], on_delete = RESTRICT }
+[fk] { columns = [order_id], table = orders, references = [id], on_delete = RESTRICT }
 
 [table #invoice_lines] { group = payment }
 description = "請求明細行"
-pk = [id]
-col id : uuid! "請求明細行 ID"
-col invoice_id : uuid! "invoices 参照キー"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
-fk (invoice_id) -> invoices(id) { on_delete = CASCADE }
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "請求明細行 ID" |
+| invoice_id | uuid | false | "invoices 参照キー" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
+
+[fk] { columns = [invoice_id], table = invoices, references = [id], on_delete = CASCADE }
 
 [table #payment_allocations] { group = payment }
 description = "入金消込明細"
-pk = [id]
-col id : uuid! "入金消込明細 ID"
-col invoice_id : uuid! "invoices 参照キー"
-col payment_id : uuid! "payments 参照キー"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
-fk (invoice_id) -> invoices(id) { on_delete = RESTRICT }
-fk (payment_id) -> payments(id) { on_delete = RESTRICT }
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "入金消込明細 ID" |
+| invoice_id | uuid | false | "invoices 参照キー" |
+| payment_id | uuid | false | "payments 参照キー" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
+
+[fk] { columns = [invoice_id], table = invoices, references = [id], on_delete = RESTRICT }
+[fk] { columns = [payment_id], table = payments, references = [id], on_delete = RESTRICT }
 
 [table #refunds] { group = payment }
 description = "返金・クレジットノート処理"
-pk = [id]
-col id : uuid! "返金・クレジットノート処理 ID"
-col payment_id : uuid! "payments 参照キー"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
-fk (payment_id) -> payments(id) { on_delete = RESTRICT }
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "返金・クレジットノート処理 ID" |
+| payment_id | uuid | false | "payments 参照キー" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
+
+[fk] { columns = [payment_id], table = payments, references = [id], on_delete = RESTRICT }
 
 [table #ledger_entries] { group = payment }
 description = "会計仕訳連動台帳"
-pk = [id]
-col id : uuid! "会計仕訳連動台帳 ID"
-col invoice_id : uuid! "invoices 参照キー"
-col currency_id : uuid! "currencies 参照キー"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
-fk (invoice_id) -> invoices(id) { on_delete = RESTRICT }
-fk (currency_id) -> currencies(id) { on_delete = RESTRICT }
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "会計仕訳連動台帳 ID" |
+| invoice_id | uuid | false | "invoices 参照キー" |
+| currency_id | uuid | false | "currencies 参照キー" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
+
+[fk] { columns = [invoice_id], table = invoices, references = [id], on_delete = RESTRICT }
+[fk] { columns = [currency_id], table = currencies, references = [id], on_delete = RESTRICT }
 
 [table #warehouses] { group = logistics }
 description = "物流拠点・倉庫マスタ"
-pk = [id]
-col id : uuid! "物流拠点・倉庫マスタ ID"
-col country_id : uuid! "countries 参照キー"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
-fk (country_id) -> countries(id) { on_delete = RESTRICT }
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "物流拠点・倉庫マスタ ID" |
+| country_id | uuid | false | "countries 参照キー" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
+
+[fk] { columns = [country_id], table = countries, references = [id], on_delete = RESTRICT }
 
 [table #inventory_stocks] { group = logistics }
 description = "倉庫×SKU 在庫数・引当残"
-pk = [id]
-col id : uuid! "倉庫×SKU 在庫数・引当残 ID"
-col warehouse_id : uuid! "warehouses 参照キー"
-col sku_id : uuid! "product_skus 参照キー"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
-fk (warehouse_id) -> warehouses(id) { on_delete = RESTRICT }
-fk (sku_id) -> product_skus(id) { on_delete = RESTRICT }
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "倉庫×SKU 在庫数・引当残 ID" |
+| warehouse_id | uuid | false | "warehouses 参照キー" |
+| sku_id | uuid | false | "product_skus 参照キー" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
+
+[fk] { columns = [warehouse_id], table = warehouses, references = [id], on_delete = RESTRICT }
+[fk] { columns = [sku_id], table = product_skus, references = [id], on_delete = RESTRICT }
 
 [table #stock_movements] { group = logistics }
 description = "入出庫・棚卸移動履歴"
-pk = [id]
-col id : uuid! "入出庫・棚卸移動履歴 ID"
-col inventory_stock_id : uuid! "inventory_stocks 参照キー"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
-fk (inventory_stock_id) -> inventory_stocks(id) { on_delete = CASCADE }
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "入出庫・棚卸移動履歴 ID" |
+| inventory_stock_id | uuid | false | "inventory_stocks 参照キー" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
+
+[fk] { columns = [inventory_stock_id], table = inventory_stocks, references = [id], on_delete = CASCADE }
 
 [table #shipments] { group = logistics }
 description = "出荷指示・送り状ヘッダ"
-pk = [id]
-col id : uuid! "出荷指示・送り状ヘッダ ID"
-col order_id : uuid! "orders 参照キー"
-col warehouse_id : uuid! "warehouses 参照キー"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
-fk (order_id) -> orders(id) { on_delete = RESTRICT }
-fk (warehouse_id) -> warehouses(id) { on_delete = RESTRICT }
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "出荷指示・送り状ヘッダ ID" |
+| order_id | uuid | false | "orders 参照キー" |
+| warehouse_id | uuid | false | "warehouses 参照キー" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
+
+[fk] { columns = [order_id], table = orders, references = [id], on_delete = RESTRICT }
+[fk] { columns = [warehouse_id], table = warehouses, references = [id], on_delete = RESTRICT }
 
 [table #shipment_items] { group = logistics }
 description = "出荷梱包明細"
-pk = [id]
-col id : uuid! "出荷梱包明細 ID"
-col shipment_id : uuid! "shipments 参照キー"
-col order_item_id : uuid! "order_items 参照キー"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
-fk (shipment_id) -> shipments(id) { on_delete = CASCADE }
-fk (order_item_id) -> order_items(id) { on_delete = RESTRICT }
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "出荷梱包明細 ID" |
+| shipment_id | uuid | false | "shipments 参照キー" |
+| order_item_id | uuid | false | "order_items 参照キー" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
+
+[fk] { columns = [shipment_id], table = shipments, references = [id], on_delete = CASCADE }
+[fk] { columns = [order_item_id], table = order_items, references = [id], on_delete = RESTRICT }
 
 [table #carriers] { group = logistics }
 description = "配送業者・サービス便種マスタ"
-pk = [id]
-col id : uuid! "配送業者・サービス便種マスタ ID"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "配送業者・サービス便種マスタ ID" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
 
 [table #delivery_tracking_events] { group = logistics }
 description = "配送ステータス追跡イベント"
-pk = [id]
-col id : uuid! "配送ステータス追跡イベント ID"
-col shipment_id : uuid! "shipments 参照キー"
-col carrier_id : uuid! "carriers 参照キー"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
-fk (shipment_id) -> shipments(id) { on_delete = CASCADE }
-fk (carrier_id) -> carriers(id) { on_delete = RESTRICT }
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "配送ステータス追跡イベント ID" |
+| shipment_id | uuid | false | "shipments 参照キー" |
+| carrier_id | uuid | false | "carriers 参照キー" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
+
+[fk] { columns = [shipment_id], table = shipments, references = [id], on_delete = CASCADE }
+[fk] { columns = [carrier_id], table = carriers, references = [id], on_delete = RESTRICT }
 
 [table #returns] { group = logistics }
 description = "返品・交換受付レコード"
-pk = [id]
-col id : uuid! "返品・交換受付レコード ID"
-col shipment_id : uuid! "shipments 参照キー"
-col order_id : uuid! "orders 参照キー"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
-fk (shipment_id) -> shipments(id) { on_delete = RESTRICT }
-fk (order_id) -> orders(id) { on_delete = RESTRICT }
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "返品・交換受付レコード ID" |
+| shipment_id | uuid | false | "shipments 参照キー" |
+| order_id | uuid | false | "orders 参照キー" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
+
+[fk] { columns = [shipment_id], table = shipments, references = [id], on_delete = RESTRICT }
+[fk] { columns = [order_id], table = orders, references = [id], on_delete = RESTRICT }
 
 [table #tickets] { group = support }
 description = "問い合わせチケット本体"
-pk = [id]
-col id : uuid! "問い合わせチケット本体 ID"
-col tenant_id : uuid! "tenants 参照キー"
-col user_id : uuid? "users 参照キー"
-col order_id : uuid? "orders 参照キー"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
-fk (tenant_id) -> tenants(id) { on_delete = RESTRICT }
-fk (user_id) -> users(id) { on_delete = "SET NULL" }
-fk (order_id) -> orders(id) { on_delete = "SET NULL" }
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "問い合わせチケット本体 ID" |
+| tenant_id | uuid | false | "tenants 参照キー" |
+| user_id | uuid | true | "users 参照キー" |
+| order_id | uuid | true | "orders 参照キー" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
+
+[fk] { columns = [tenant_id], table = tenants, references = [id], on_delete = RESTRICT }
+[fk] { columns = [user_id], table = users, references = [id], on_delete = "SET NULL" }
+[fk] { columns = [order_id], table = orders, references = [id], on_delete = "SET NULL" }
 
 [table #ticket_messages] { group = support }
 description = "顧客・オペレータ応対スレッド"
-pk = [id]
-col id : uuid! "顧客・オペレータ応対スレッド ID"
-col ticket_id : uuid! "tickets 参照キー"
-col sender_id : uuid? "users 参照キー"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
-fk (ticket_id) -> tickets(id) { on_delete = CASCADE }
-fk (sender_id) -> users(id) { on_delete = "SET NULL" }
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "顧客・オペレータ応対スレッド ID" |
+| ticket_id | uuid | false | "tickets 参照キー" |
+| sender_id | uuid | true | "users 参照キー" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
+
+[fk] { columns = [ticket_id], table = tickets, references = [id], on_delete = CASCADE }
+[fk] { columns = [sender_id], table = users, references = [id], on_delete = "SET NULL" }
 
 [table #ticket_attachments] { group = support }
 description = "チケット添付証跡ファイル"
-pk = [id]
-col id : uuid! "チケット添付証跡ファイル ID"
-col message_id : uuid! "ticket_messages 参照キー"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
-fk (message_id) -> ticket_messages(id) { on_delete = CASCADE }
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "チケット添付証跡ファイル ID" |
+| message_id | uuid | false | "ticket_messages 参照キー" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
+
+[fk] { columns = [message_id], table = ticket_messages, references = [id], on_delete = CASCADE }
 
 [table #sla_policies] { group = support }
 description = "優先度別 SLA 応答・解決基準"
-pk = [id]
-col id : uuid! "優先度別 SLA 応答・解決基準 ID"
-col tenant_id : uuid! "tenants 参照キー"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
-fk (tenant_id) -> tenants(id) { on_delete = CASCADE }
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "優先度別 SLA 応答・解決基準 ID" |
+| tenant_id | uuid | false | "tenants 参照キー" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
+
+[fk] { columns = [tenant_id], table = tenants, references = [id], on_delete = CASCADE }
 
 [table #ticket_sla_logs] { group = support }
 description = "SLA 経過・超過判定ログ"
-pk = [id]
-col id : uuid! "SLA 経過・超過判定ログ ID"
-col ticket_id : uuid! "tickets 参照キー"
-col sla_policy_id : uuid! "sla_policies 参照キー"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
-fk (ticket_id) -> tickets(id) { on_delete = CASCADE }
-fk (sla_policy_id) -> sla_policies(id) { on_delete = RESTRICT }
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "SLA 経過・超過判定ログ ID" |
+| ticket_id | uuid | false | "tickets 参照キー" |
+| sla_policy_id | uuid | false | "sla_policies 参照キー" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
+
+[fk] { columns = [ticket_id], table = tickets, references = [id], on_delete = CASCADE }
+[fk] { columns = [sla_policy_id], table = sla_policies, references = [id], on_delete = RESTRICT }
 
 [table #escalations] { group = support }
 description = "2 次・開発エスカレーション履歴"
-pk = [id]
-col id : uuid! "2 次・開発エスカレーション履歴 ID"
-col ticket_id : uuid! "tickets 参照キー"
-col assignee_id : uuid? "users 参照キー"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
-fk (ticket_id) -> tickets(id) { on_delete = CASCADE }
-fk (assignee_id) -> users(id) { on_delete = "SET NULL" }
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "2 次・開発エスカレーション履歴 ID" |
+| ticket_id | uuid | false | "tickets 参照キー" |
+| assignee_id | uuid | true | "users 参照キー" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
+
+[fk] { columns = [ticket_id], table = tickets, references = [id], on_delete = CASCADE }
+[fk] { columns = [assignee_id], table = users, references = [id], on_delete = "SET NULL" }
 
 [table #faq_articles] { group = support }
 description = "ヘルプセンター FAQ 記事"
-pk = [id]
-col id : uuid! "ヘルプセンター FAQ 記事 ID"
-col category_id : uuid? "categories 参照キー"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
-fk (category_id) -> categories(id) { on_delete = "SET NULL" }
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "ヘルプセンター FAQ 記事 ID" |
+| category_id | uuid | true | "categories 参照キー" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
+
+[fk] { columns = [category_id], table = categories, references = [id], on_delete = "SET NULL" }
 
 [table #csat_surveys] { group = support }
 description = "応対後顧客満足度アンケート"
-pk = [id]
-col id : uuid! "応対後顧客満足度アンケート ID"
-col ticket_id : uuid! "tickets 参照キー"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
-fk (ticket_id) -> tickets(id) { on_delete = CASCADE }
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "応対後顧客満足度アンケート ID" |
+| ticket_id | uuid | false | "tickets 参照キー" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
+
+[fk] { columns = [ticket_id], table = tickets, references = [id], on_delete = CASCADE }
 
 [table #daily_sales_facts] { group = analytics }
 description = "日次・テナント別売上集計マート"
-pk = [id]
-col id : uuid! "日次・テナント別売上集計マート ID"
-col tenant_id : uuid! "tenants 参照キー"
-col currency_id : uuid! "currencies 参照キー"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
-fk (tenant_id) -> tenants(id) { on_delete = RESTRICT }
-fk (currency_id) -> currencies(id) { on_delete = RESTRICT }
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "日次・テナント別売上集計マート ID" |
+| tenant_id | uuid | false | "tenants 参照キー" |
+| currency_id | uuid | false | "currencies 参照キー" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
+
+[fk] { columns = [tenant_id], table = tenants, references = [id], on_delete = RESTRICT }
+[fk] { columns = [currency_id], table = currencies, references = [id], on_delete = RESTRICT }
 
 [table #sku_sales_facts] { group = analytics }
 description = "SKU 別日次販売数量・粗利マート"
-pk = [id]
-col id : uuid! "SKU 別日次販売数量・粗利マート ID"
-col sku_id : uuid! "product_skus 参照キー"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
-fk (sku_id) -> product_skus(id) { on_delete = RESTRICT }
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "SKU 別日次販売数量・粗利マート ID" |
+| sku_id | uuid | false | "product_skus 参照キー" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
+
+[fk] { columns = [sku_id], table = product_skus, references = [id], on_delete = RESTRICT }
 
 [table #customer_ltv_snapshots] { group = analytics }
 description = "月次取引先 LTV・継続率スナップショット"
-pk = [id]
-col id : uuid! "月次取引先 LTV・継続率スナップショット ID"
-col tenant_id : uuid! "tenants 参照キー"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
-fk (tenant_id) -> tenants(id) { on_delete = RESTRICT }
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "月次取引先 LTV・継続率スナップショット ID" |
+| tenant_id | uuid | false | "tenants 参照キー" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
+
+[fk] { columns = [tenant_id], table = tenants, references = [id], on_delete = RESTRICT }
 
 [table #funnel_events] { group = analytics }
 description = "購入ファネル・離脱計測イベント"
-pk = [id]
-col id : uuid! "購入ファネル・離脱計測イベント ID"
-col user_id : uuid? "users 参照キー"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
-fk (user_id) -> users(id) { on_delete = "SET NULL" }
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "購入ファネル・離脱計測イベント ID" |
+| user_id | uuid | true | "users 参照キー" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
+
+[fk] { columns = [user_id], table = users, references = [id], on_delete = "SET NULL" }
 
 [table #inventory_turnover_metrics] { group = analytics }
 description = "倉庫別在庫回転率・滞留指標"
-pk = [id]
-col id : uuid! "倉庫別在庫回転率・滞留指標 ID"
-col warehouse_id : uuid! "warehouses 参照キー"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
-fk (warehouse_id) -> warehouses(id) { on_delete = RESTRICT }
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "倉庫別在庫回転率・滞留指標 ID" |
+| warehouse_id | uuid | false | "warehouses 参照キー" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
+
+[fk] { columns = [warehouse_id], table = warehouses, references = [id], on_delete = RESTRICT }
 
 [table #support_kpi_daily] { group = analytics }
 description = "日次サポート SLA 達成率マート"
-pk = [id]
-col id : uuid! "日次サポート SLA 達成率マート ID"
-col tenant_id : uuid! "tenants 参照キー"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
-fk (tenant_id) -> tenants(id) { on_delete = RESTRICT }
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "日次サポート SLA 達成率マート ID" |
+| tenant_id | uuid | false | "tenants 参照キー" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
+
+[fk] { columns = [tenant_id], table = tenants, references = [id], on_delete = RESTRICT }
 
 [table #scheduled_reports] { group = analytics }
 description = "定期配信レポート定義"
-pk = [id]
-col id : uuid! "定期配信レポート定義 ID"
-col user_id : uuid! "users 参照キー"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
-fk (user_id) -> users(id) { on_delete = CASCADE }
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "定期配信レポート定義 ID" |
+| user_id | uuid | false | "users 参照キー" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
+
+[fk] { columns = [user_id], table = users, references = [id], on_delete = CASCADE }
 
 [table #export_jobs] { group = analytics }
 description = "CSV / Parquet 非同期出力履歴"
-pk = [id]
-col id : uuid! "CSV / Parquet 非同期出力履歴 ID"
-col scheduled_report_id : uuid? "scheduled_reports 参照キー"
-col user_id : uuid? "users 参照キー"
-col code : varchar(64)! "業務識別コード"
-col status : varchar(32)! { default = "'active'" } "状態区分"
-col created_at : timestamptz! "作成日時"
-col updated_at : timestamptz! "更新日時"
-fk (scheduled_report_id) -> scheduled_reports(id) { on_delete = "SET NULL" }
-fk (user_id) -> users(id) { on_delete = "SET NULL" }
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "CSV / Parquet 非同期出力履歴 ID" |
+| scheduled_report_id | uuid | true | "scheduled_reports 参照キー" |
+| user_id | uuid | true | "users 参照キー" |
+| code | "varchar(64)" | false | "業務識別コード" |
+| status | "varchar(32)" | false | "状態区分" | { default = "'active'" }
+| created_at | timestamptz | false | "作成日時" |
+| updated_at | timestamptz | false | "更新日時" |
+
+[fk] { columns = [scheduled_report_id], table = scheduled_reports, references = [id], on_delete = "SET NULL" }
+[fk] { columns = [user_id], table = users, references = [id], on_delete = "SET NULL" }

@@ -61,7 +61,7 @@
       "id": "l2-conflicting-attr",
       "description": "Protected structural attribute repeated in trailing inline object.",
       "allowTbd": false,
-      "input": "[spec I6] \"T\"\n[[data_model #d]] \"D\"\n[table #t]\npk = [id]\ncol id : uuid! { name = \"other\" }\n",
+      "input": "[spec I6] \"T\"\n[[data_model #d]] \"D\"\n[table #t]\nprimary_key = [id]\n| \"name\" | \"type\" | \"nullable\" | \"description\" |\n| --- | --- | --- | --- |\n| id | uuid | false | null | { name = \"other\" }\n",
       "expectedCodes": [
         "JIKU_CONFLICTING_ATTR"
       ]
@@ -532,6 +532,51 @@
       "allowTbd": false,
       "expectedCodes": [
         "JIKU_DUPLICATE_KEY"
+      ]
+    },
+    {
+      "id": "l2_invalid_data_model_columns_property",
+      "description": "Writing columns as a property in data_model emits JIKU_DATA_MODEL_COLUMNS_PROPERTY",
+      "input": "[spec INV-DM1] \"T\"\n[[data_model #d]] \"D\"\n[table #t]\nprimary_key = [id]\ncolumns = [{ name = id, type = uuid, nullable = false }]\n",
+      "allowTbd": false,
+      "expectedCodes": [
+        "JIKU_DATA_MODEL_COLUMNS_PROPERTY"
+      ]
+    },
+    {
+      "id": "l2_invalid_data_model_orphan_index",
+      "description": "[index] without preceding [table] emits JIKU_ORPHAN_INDEX",
+      "input": "[spec INV-DM2] \"T\"\n[[data_model #d]] \"D\"\n[index #ix] { columns = [id] }\n",
+      "allowTbd": false,
+      "expectedCodes": [
+        "JIKU_ORPHAN_INDEX"
+      ]
+    },
+    {
+      "id": "l2_invalid_data_model_orphan_fk",
+      "description": "[fk] without preceding [table] emits JIKU_ORPHAN_FK",
+      "input": "[spec INV-DM3] \"T\"\n[[data_model #d]] \"D\"\n[fk] { columns = [id], table = t, references = [id] }\n",
+      "allowTbd": false,
+      "expectedCodes": [
+        "JIKU_ORPHAN_FK"
+      ]
+    },
+    {
+      "id": "l2_invalid_data_model_relation_directed",
+      "description": "Directed -> edge in logical data_model emits JIKU_UNEXPECTED_STATEMENT",
+      "input": "[spec INV-DM4] \"T\"\n[[data_model #d]] \"D\"\nmode = logical\n[entity #a] \"A\"\n[entity #b] \"B\"\n[relations]\na -> b : \"r\" { from_count = \"1\", to_count = \"1\" }\n",
+      "allowTbd": false,
+      "expectedCodes": [
+        "JIKU_UNEXPECTED_STATEMENT"
+      ]
+    },
+    {
+      "id": "l2_invalid_undirected_edge_in_state_transitions",
+      "description": "Undirected -- edge in state_transitions emits JIKU_UNEXPECTED_STATEMENT",
+      "input": "[spec INV-ST-OP] \"T\"\n[[state_transitions #s]] \"S\"\na -- b : \"go\"\n",
+      "allowTbd": false,
+      "expectedCodes": [
+        "JIKU_UNEXPECTED_STATEMENT"
       ]
     }
   ]

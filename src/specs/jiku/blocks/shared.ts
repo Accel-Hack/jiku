@@ -1,6 +1,7 @@
 import type {
   JikuBlockNode,
   JikuDiagnostic,
+  JikuEdgeStatement,
   JikuObjectValue,
   JikuPropertyEntry,
   JikuPropertyStatement,
@@ -545,4 +546,20 @@ export function formatInlineObjectFromEntries(
   entries: JikuPropertyEntry[],
 ): JikuObjectValue | undefined {
   return entries.length > 0 ? { kind: "object", entries } : undefined;
+}
+
+export function requireDirectedEdge(
+  stmt: JikuEdgeStatement,
+  ctx: JikuConvertContext,
+  path: string,
+): boolean {
+  if (stmt.op === "->") return true;
+  addConvertError(
+    ctx,
+    "JIKU_UNEXPECTED_STATEMENT",
+    "このブロックでは無向エッジ（--）は使用できません。有向エッジ（->）を指定してください。",
+    path,
+    stmt.span,
+  );
+  return false;
 }
