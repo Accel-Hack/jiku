@@ -831,11 +831,12 @@ export function generateApiCurl(
   }
 
   if (block.request_body) {
-    const entries = Object.entries(block.request_body.content);
-    const preferred =
-      entries.find(([k]) => k === "application/json") ?? entries[0];
-    if (preferred) {
-      const [mediaType, media] = preferred;
+    const content = block.request_body.content;
+    const mediaType = Object.hasOwn(content, "application/json")
+      ? "application/json"
+      : Object.keys(content).sort()[0];
+    if (mediaType !== undefined) {
+      const media = content[mediaType]!;
       lines.push(`  -H ${shellSingleQuote(`Content-Type: ${mediaType}`)}`);
       const bodyValue =
         media.example !== undefined

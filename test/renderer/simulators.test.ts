@@ -251,3 +251,43 @@ describe("api_operation schema tree & curl generator", () => {
     expect(curl).toContain('"status": "shipped"');
   });
 });
+
+test.each([
+  { json: false, preferred: "application/xml", body: "<doc/>" },
+  { json: true, preferred: "application/json", body: '"json"' },
+])(
+  "cURL media selection is stable across source order (JSON present: $json)",
+  ({ json, preferred, body }) => {
+    const media = [
+      'content."text/plain" = { schema = { type = "string" }, example = "text" }',
+      'content."application/xml" = { schema = { type = "string" }, example = "<doc/>" }',
+    ];
+    if (json) {
+      media.push(
+        'content."application/json" = { schema = { type = "string" }, example = "json" }',
+      );
+    }
+    const curl = (rows: readonly string[]) => {
+      const document = parseSpecJiku(
+        [
+          '[spec A] "Example"',
+          '[[api_operation #op]] "Submit"',
+          "method = POST",
+          'path = "/submit"',
+          "[request_body]",
+          ...rows,
+          '[response "200"] "OK"',
+        ].join("\n"),
+      );
+      const block = document.blocks[0]!;
+      if (block.type !== "api_operation") {
+        throw new Error("expected API operation");
+      }
+      return generateApiCurl(block);
+    };
+    const expected = curl(media);
+    expect(expected).toContain(`-H 'Content-Type: ${preferred}'`);
+    expect(expected).toContain(`-d '${body}'`);
+    expect(curl([...media].reverse())).toBe(expected);
+  },
+);
