@@ -897,7 +897,8 @@ left = annotated-screen
 right = invite-fields
 description = "注釈付き画面モックと画面項目定義を左右に並べて照合する。"
 
-[[embedded_diagram #reset]] "周辺機器のリセット"
+[[embedded_diagram #reset]] "タイミングチャート｜周辺機器のリセット"
+display.menu_group = "設計書の作例"
 mode = timing
 unit = us
 step = 5

@@ -24,4 +24,5 @@ export const execution = v.pipe(
       .sort((a,b) => a.start - b.start);
     return running.every((s,i) => i === 0 || running[i-1]!.end <= s.start);
   }, "単一コアで同時に実行できるタスク・割り込みは1つです。"),
+  v.description("単一コアでのタスク・割り込みごとの実行区間と締切。"),
 );

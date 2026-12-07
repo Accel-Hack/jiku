@@ -31,6 +31,13 @@ export type Mutant = {
 
 export const mutants: readonly Mutant[] = [
   {
+    id: "embedded-queue-full",
+    rule: "An ISR producer cannot wait for space in a full queue.",
+    file: "src/specs/embedded/communication.ts",
+    from: "c.on_full === \"block\"",
+    to: "c.on_full === \"drop_oldest\"",
+  },
+  {
     id: "embedded-memory-end",
     rule: "A region may occupy the final byte of its bank.",
     file: "src/specs/embedded/memory.ts",
@@ -193,6 +200,10 @@ function main() {
   const dir = scratchCopy();
   const survived: Mutant[] = [];
   try {
+    // A broken scratch environment must not count as detection.
+    const testArgs = ["test", "--path-ignore-patterns", "**/mutation.test.ts", "./test"];
+    const baseline = spawnSync("bun", testArgs, { cwd: dir, encoding: "utf8" });
+    if (baseline.status !== 0) throw new Error("Mutation baseline failed:\n" + baseline.stderr);
     for (const mutant of selected) {
       const path = join(dir, mutant.file);
       const original = readFileSync(path, "utf8");
@@ -201,7 +212,8 @@ function main() {
       writeFileSync(path, original.replace(mutant.from, mutant.to));
       try {
         // The fixture-integrity test checks the unmodified source and would kill every mutant.
-        const run = spawnSync("bun", ["test", "--path-ignore-patterns", "**/mutation.test.ts", "./test"], { cwd: dir, encoding: "utf8" });
+        const run = spawnSync("bun", testArgs, { cwd: dir, encoding: "utf8" });
+        if (run.error || run.status === null) throw run.error ?? new Error("Mutation test process interrupted");
         const caught = run.status !== 0;
         console.log(`${caught ? "caught  " : "SURVIVED"} ${mutant.id}: ${mutant.rule}`);
         if (!caught) survived.push(mutant);

@@ -319,6 +319,20 @@ crud tenants : R
 crud orders : RU
 ```
 
+### Embedded firmware diagrams
+
+[Sensor firmware example](../examples/embedded-sensor.jiku)
+
+**`embedded_diagram` / `timing`** — Use a named `[signal]` per lane. Binary waveforms start with 0 or 1, then use 0, 1 or a dot to hold the level. All lanes have the same 1–128 ticks. Positive integer `step` uses ns, us or ms. Named `[interval]` endpoints are signal names and zero-based tick indices. Give an inclusive min, max or both in the same unit. An out-of-bounds duration is displayed as a failed design constraint.
+
+**`embedded_diagram` / `bits`** — Number bits from zero (LSB), display high bits first in groups of 16. Named `[field]` ranges are inclusive, disjoint and within `width` (1–512). Register fields may specify access and a hexadecimal reset value fitting their width. Frames use whole bytes and require byte_order; optional covers.first_byte/last_byte are inclusive offsets from the start of transmission.
+
+**`embedded_diagram` / `execution`** — Each named `[lane]` describes one task or ISR activation on one core. Its contiguous half-open spans (running, ready or blocked) run from release to completion; the last span is running. Running spans cannot overlap between lanes. Optional deadlines are absolute times in the chart unit. Finishing at the deadline meets it.
+
+**`embedded_diagram` / `memory`** — Map one 32-bit address space per block. Supply base_address and each region start as hexadecimal strings; sizes are positive byte counts. Named `[region]` entries may be adjacent or separated by gaps. They cannot overlap or extend beyond the bank. Tables show the inclusive end and optional preserve/replace update policy.
+
+**`embedded_diagram` / `communication`** — Declare tasks/ISRs with `[actor]` and directed resources with `[channel]`. Every writer and reader must name a declared actor. Queues require a positive capacity and a full policy; ISR producers cannot block. Shared buffers require a synchronization rule. Notifications carry a described event.
+
 ## Validation and diagnostics
 
 | API in `@jiku-lang/jiku/spec-blocks` | Result |
@@ -353,11 +367,3 @@ The parser removes only one BOM at the start of a file. Invisible characters wit
 | Bidirectional controls | U+202A–U+202E and U+2066–U+2069 |
 
 Group findings by field and code point. Each warning includes `blockId`, `codePoint`, `path` (e.g. `rows[0][1]`), zero-based first `index`, and occurrence `count`. Exclude ZWJ (U+200D) and ZWNJ (U+200C), which appear in writing systems and emoji. [All ten lint rules](lowering.en.md#6-design-lint-rules)
-
-**`embedded_diagram` / `timing`** — Use a named `[signal]` per lane. Binary waveforms start with 0 or 1, then use 0, 1 or a dot to hold the level. All lanes have the same 1–128 ticks. Positive integer `step` uses ns, us or ms. Named `[interval]` endpoints are signal names and zero-based tick indices. Give an inclusive min, max or both in the same unit. An out-of-bounds duration is displayed as a failed design constraint.
-
-**`embedded_diagram` / `bits`** — Number bits from zero (LSB), display high bits first in groups of 16. Named `[field]` ranges are inclusive, disjoint and within `width` (1–512). Register fields may specify access and a hexadecimal reset value fitting their width. Frames use whole bytes and require byte_order; optional covers.first_byte/last_byte are inclusive offsets from the start of transmission.
-
-**`embedded_diagram` / `execution`** — Each named `[lane]` describes one task or ISR activation on one core. Its contiguous half-open spans (running, ready or blocked) run from release to completion; the last span is running. Running spans cannot overlap between lanes. Optional deadlines are absolute times in the chart unit. Finishing at the deadline meets it.
-
-**`embedded_diagram` / `memory`** — Map one 32-bit address space per block. Supply base_address and each region start as hexadecimal strings; sizes are positive byte counts. Named `[region]` entries may be adjacent or separated by gaps. They cannot overlap or extend beyond the bank. Tables show the inclusive end and optional preserve/replace update policy.

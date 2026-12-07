@@ -7,4 +7,6 @@ import { execution } from "./execution";
 
 import { memoryMap } from "./memory";
 
-export const embeddedDiagram = v.variant("mode", [timing, bitLayout, execution, memoryMap]);
+import { communication } from "./communication";
+
+export const embeddedDiagram = v.variant("mode", [timing, bitLayout, execution, memoryMap, communication]);

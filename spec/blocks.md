@@ -23,6 +23,7 @@
 - <a name="物理モデルと論理-er-図"></a>[物理モデルと論理 ER 図](blocks.jp.md#物理モデルと論理-er-図)
 - <a name="ジョブフロー図"></a>[ジョブフロー図](blocks.jp.md#ジョブフロー図)
 - <a name="crud-表"></a>[CRUD 表](blocks.jp.md#crud-表)
+- <a name="組み込みソフトの設計図"></a>[組み込みソフトの設計図](blocks.jp.md#組み込みソフトの設計図)
 - <a name="検証と診断"></a>[検証と診断](blocks.jp.md#検証と診断)
 - <a name="ブロック-id-で差分を読む"></a>[ブロック ID で差分を読む](blocks.jp.md#ブロック-id-で差分を読む)
 - <a name="診断コード一覧"></a>[診断コード一覧](blocks.jp.md#診断コード一覧)

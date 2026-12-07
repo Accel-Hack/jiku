@@ -31,6 +31,7 @@ export type PageState = {
   collapsedBlocks: string[];
   imagesWithoutAlt: number;
   brokenImages: string[];
+  missingDrawings: string[];
 };
 
 /** Findings for one page at one viewport; an empty list means it passed. */
@@ -42,6 +43,7 @@ export function pageProblems(state: PageState, errors: readonly string[]): strin
   if (state.collapsedBlocks.length) problems.push(`blocks with no height: ${state.collapsedBlocks.join(", ")}`);
   if (state.imagesWithoutAlt) problems.push(`${state.imagesWithoutAlt} images without alt text`);
   if (state.brokenImages.length) problems.push(`images that failed to load: ${state.brokenImages.join(", ")}`);
+  if (state.missingDrawings.length) problems.push(`embedded SVG missing or empty: ${state.missingDrawings.join(", ")}`);
   return problems;
 }
 
@@ -147,6 +149,10 @@ function pageStateScript(blockIds: readonly string[]): string {
       overflow: document.documentElement.scrollWidth - window.innerWidth,
       missingBlocks: ids.filter((id) => !document.getElementById(id)),
       collapsedBlocks: sections.filter((s) => s.getBoundingClientRect().height < 8).map((s) => s.id),
+      missingDrawings: sections.filter(s => s.dataset.blockType === "embedded_diagram").filter(s => {
+        const svg = s.querySelector("figure[data-embedded-mode] svg[role=img]");
+        return !svg || !svg.getAttribute("aria-label") || svg.getBBox().width <= 0 || svg.getBBox().height <= 0;
+      }).map(s => s.id),
       imagesWithoutAlt: [...document.images].filter((i) => !i.hasAttribute("alt")).length,
       brokenImages: [...document.images].filter((i) => i.complete && i.naturalWidth === 0).map((i) => i.alt || i.src.slice(0, 60)),
     };

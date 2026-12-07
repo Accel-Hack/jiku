@@ -21,11 +21,11 @@ export function ExecutionChart({block}: {block: Execution}) {
           return <g key={lane.name}>
             <text x={8} y={y+18}><title>{lane.name}</title>{lane.name.slice(0,13)}</text>
             {lane.spans.map(s => <g key={s.start}>
-              <title>{states[s.state]} · {s.start}–{s.end} {unit}</title>
+              <title>{`${states[s.state]} · ${s.start}–${s.end} ${unit}`}</title>
               <rect className={"execution-"+s.state} x={x(s.start)} y={y} width={x(s.end)-x(s.start)} height={25}/>
               {x(s.end)-x(s.start) >= 60 && <text x={(x(s.start)+x(s.end))/2} y={y+17} textAnchor="middle">{states[s.state]}</text>}
             </g>)}
-            {lane.deadline !== undefined && <g><title>締切 {lane.deadline} {unit}</title>
+            {lane.deadline !== undefined && <g><title>{`締切 ${lane.deadline} ${unit}`}</title>
               <path className="deadline" d={`M${x(lane.deadline)} ${y-7}v40`}/>
             </g>}
           </g>;

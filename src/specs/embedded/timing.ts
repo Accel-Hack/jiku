@@ -25,4 +25,5 @@ export const timing = v.pipe(
     return hasPoint(i.from) && hasPoint(i.to) && i.from.at <= i.to.at &&
       (i.min !== undefined || i.max !== undefined) && (i.min ?? 0) <= (i.max ?? Infinity);
   }), "区間の両端には存在する信号と目盛を指定し、下限または上限を指定してください。"),
+  v.description("共通の目盛で描くデジタル信号と信号間の時間制約。"),
 );

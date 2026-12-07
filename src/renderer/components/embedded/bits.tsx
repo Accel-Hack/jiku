@@ -23,7 +23,7 @@ export function BitLayout({block}: {block: Bits}) {
               const x = 4 + (high - Math.min(high, f.msb)) * cell;
               const width = (Math.min(high, f.msb) - Math.max(low, f.lsb) + 1) * cell;
               const limit = Math.max(1, Math.floor((width - 8) / 13));
-              return <g key={f.name}><title>{f.name} [{f.msb}:{f.lsb}]</title>
+              return <g key={f.name}><title>{`${f.name} [${f.msb}:${f.lsb}]`}</title>
                 <rect x={x} y={y+20} width={width} height={30} className="bit-field"/>
                 <text x={x+width/2} y={y+40} textAnchor="middle">{f.name.length > limit ? f.name.slice(0,limit-1)+"…" : f.name}</text>
               </g>;

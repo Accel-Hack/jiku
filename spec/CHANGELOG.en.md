@@ -31,6 +31,8 @@ Before the public release of v1.0, gaps in the specification were filled and alt
 
 ### Added
 
+- `embedded_diagram` / `communication` ([sensor firmware example](../examples/embedded-sensor.jiku)).
+
 - `embedded_diagram` / `memory` ([sensor firmware example](../examples/embedded-sensor.jiku)).
 
 - `embedded_diagram` / `execution` ([sensor firmware example](../examples/embedded-sensor.jiku)).

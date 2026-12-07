@@ -796,7 +796,8 @@
                   "step",
                   "signals"
                 ],
-                "additionalProperties": false
+                "additionalProperties": false,
+                "description": "共通の目盛で描くデジタル信号と信号間の時間制約。"
               },
               {
                 "type": "object",
@@ -929,7 +930,8 @@
                   "width",
                   "fields"
                 ],
-                "additionalProperties": false
+                "additionalProperties": false,
+                "description": "レジスタまたは通信フレームのビット番号、フィールド境界、アクセス条件。"
               },
               {
                 "type": "object",
@@ -1047,7 +1049,8 @@
                   "unit",
                   "lanes"
                 ],
-                "additionalProperties": false
+                "additionalProperties": false,
+                "description": "単一コアでのタスク・割り込みごとの実行区間と締切。"
               },
               {
                 "type": "object",
@@ -1143,7 +1146,234 @@
                   "size",
                   "regions"
                 ],
-                "additionalProperties": false
+                "additionalProperties": false,
+                "description": "32ビットのバンクに配置する領域とファームウェア更新時の扱い。"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "ページ内で一意の不変ブロック ID（リンク先アンカーに使用）。",
+                    "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "ブロックの見出し（読者に表示される名称）。"
+                  },
+                  "display": {
+                    "type": "object",
+                    "properties": {
+                      "menu_group": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "ページ内目次で同じ見出しの下にまとめるグループ名。"
+                      }
+                    },
+                    "required": [],
+                    "additionalProperties": false,
+                    "description": "目次グループや初期ビューなどの表示制御オプション。"
+                  },
+                  "type": {
+                    "const": "embedded_diagram"
+                  },
+                  "mode": {
+                    "const": "communication"
+                  },
+                  "actors": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "kind": {
+                          "enum": [
+                            "task",
+                            "isr"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "kind"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "minItems": 1,
+                    "maxItems": 64
+                  },
+                  "channels": {
+                    "type": "array",
+                    "items": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "writers": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "minItems": 1,
+                              "maxItems": 32
+                            },
+                            "readers": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "minItems": 1,
+                              "maxItems": 32
+                            },
+                            "payload": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "kind": {
+                              "const": "queue"
+                            },
+                            "capacity": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 9007199254740991
+                            },
+                            "on_full": {
+                              "enum": [
+                                "drop_newest",
+                                "drop_oldest",
+                                "block"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "writers",
+                            "readers",
+                            "payload",
+                            "kind",
+                            "capacity",
+                            "on_full"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "writers": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "minItems": 1,
+                              "maxItems": 32
+                            },
+                            "readers": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "minItems": 1,
+                              "maxItems": 32
+                            },
+                            "payload": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "kind": {
+                              "const": "shared_buffer"
+                            },
+                            "synchronization": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "writers",
+                            "readers",
+                            "payload",
+                            "kind",
+                            "synchronization"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "writers": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "minItems": 1,
+                              "maxItems": 32
+                            },
+                            "readers": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "minItems": 1,
+                              "maxItems": 32
+                            },
+                            "payload": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "kind": {
+                              "const": "notification"
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "writers",
+                            "readers",
+                            "payload",
+                            "kind"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "minItems": 1,
+                    "maxItems": 64
+                  }
+                },
+                "required": [
+                  "id",
+                  "title",
+                  "type",
+                  "mode",
+                  "actors",
+                  "channels"
+                ],
+                "additionalProperties": false,
+                "description": "タスク・割り込み間の通知、キューと共有バッファの接続。"
               }
             ]
           },

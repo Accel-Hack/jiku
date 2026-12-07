@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
-import { parseSpecJiku } from "@jiku-lang/jiku/spec-blocks";
+import { parseSpecJiku, validateSpecJiku } from "@jiku-lang/jiku/spec-blocks";
 import { DocumentView } from "@jiku-lang/jiku/renderer";
 
 const source = readFileSync(new URL("../examples/embedded-sensor.jiku", import.meta.url), "utf8");
@@ -39,4 +39,24 @@ test("an update ends immediately before calibration, including the last flash by
   expect(() => render(source.replace("size = 221184", "size = 221185"))).toThrow();
   expect(() => render(source.replace("size = 8192", "size = 8193"))).toThrow();
   expect(render(source.replace("size = 8192", "size = 8191"))).toContain("未割り当て 1 B");
+});
+
+test("sample delivery names its producers, queue capacity, full policy and synchronization", () => {
+  expect(render()).toContain("8 件 · 満杯時は最古を破棄");
+  expect(render()).toContain("読み書きとも同じミューテックス");
+  expect(() => render(source.replace('readers = ["送信タスク"]', 'readers = ["存在しない"]'))).toThrow();
+  const blocked = source.replace("on_full = drop_oldest", "on_full = block");
+  expect(() => render(blocked.replace('writers = ["計測タスク"]', 'writers = ["受信割り込み"]'))).toThrow();
+});
+
+
+test("draft validation returns diagnostics for malformed reset values and fractional bit indices", () => {
+  for (const draft of [
+    source.replace('reset = "0x00"', 'reset = "invalid"'),
+    source.replace("msb = 7", "msb = 6.5"),
+  ]) {
+    const result = validateSpecJiku(draft);
+    expect(result.valid).toBe(false);
+    expect(result.diagnostics.map(d => d.code)).toContain("JIKU_SCHEMA_INVALID");
+  }
 });
