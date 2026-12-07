@@ -23,6 +23,8 @@ v1.0 の正式公開前に、仕様書の欠落を埋め、別記法を削除し
 
 ### 追加
 
+- `embedded_diagram` / `bits` ([組み込み設計例](../examples/embedded-sensor.jiku)).
+
 - `embedded_diagram` / `timing` ([組み込み設計例](../examples/embedded-sensor.jiku)).
 
 - 拡張ブロック `x-<名前>`（名前空間付き `x-<組織>.<名前>`）と警告 `JIKU_EXTENSION_BLOCK`（[governance.md 第 2.3 節](./governance.jp.md#23-拡張性カスタムブロック未知属性)）。

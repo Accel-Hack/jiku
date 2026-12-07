@@ -1,4 +1,6 @@
 import * as v from "valibot";
 import { timing } from "./timing";
 
-export const embeddedDiagram = v.variant("mode", [timing]);
+import { bitLayout } from "./bits";
+
+export const embeddedDiagram = v.variant("mode", [timing, bitLayout]);

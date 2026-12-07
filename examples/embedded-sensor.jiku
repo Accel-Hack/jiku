@@ -18,3 +18,43 @@ from = { signal = "RESET_N", at = 3 }
 to = { signal = "I2C_START", at = 6 }
 min = 30
 max = 50
+
+[[embedded_diagram #control-register]] "計測制御レジスタ CTRL"
+mode = bits
+kind = register
+width = 8
+[field] "予約"
+msb = 7
+lsb = 3
+access = reserved
+reset = "0x00"
+[field] "MODE"
+msb = 2
+lsb = 1
+access = RW
+reset = "0x0"
+description = "01 は周期計測。"
+[field] "EN"
+msb = 0
+lsb = 0
+access = RW
+reset = "0x0"
+description = "初期化完了時に1を書き込む。"
+
+[[embedded_diagram #sample-frame]] "温度サンプルの通信フレーム"
+mode = bits
+kind = frame
+width = 32
+byte_order = big
+[field] "連番"
+msb = 31
+lsb = 24
+[field] "温度"
+msb = 23
+lsb = 8
+description = "符号付き16 bit、単位は0.01 ℃。"
+[field] "CRC-8"
+msb = 7
+lsb = 0
+covers = { first_byte = 0, last_byte = 2 }
+description = "先頭から3バイトを対象とする。"

@@ -371,6 +371,15 @@
       "expectedCodes": [
         "JIKU_SCHEMA_INVALID"
       ]
+    },
+    {
+      "id": "l2-embedded-bits",
+      "description": "bits drawing rejects invalid geometry or references",
+      "allowTbd": false,
+      "input": "[spec EMB] \"Example\"\n[[embedded_diagram #drawing]] \"Drawing\"\nmode = bits\nkind = register\nwidth = 8\n[field] \"EN\"\nlsb = 0\nmsb = 8\n",
+      "expectedCodes": [
+        "JIKU_SCHEMA_INVALID"
+      ]
     }
   ]
 }

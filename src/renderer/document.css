@@ -7803,3 +7803,5 @@
 .embedded-diagram .wave { fill: none; stroke: var(--accent); stroke-width: 2.5; }
 .embedded-diagram .measure { fill: none; stroke: currentColor; stroke-width: 1.5; }
 .embedded-diagram .design-table { margin-top: .75rem; }
+.embedded-diagram .bit-empty { fill: none; stroke: var(--line); }
+.embedded-diagram .bit-field { fill: color-mix(in srgb, var(--accent) 14%, transparent); stroke: var(--accent); }

@@ -23,6 +23,8 @@ Before the public release of v1.0, gaps in the specification were filled and alt
 
 ### Added
 
+- `embedded_diagram` / `bits` ([sensor firmware example](../examples/embedded-sensor.jiku)).
+
 - `embedded_diagram` / `timing` ([sensor firmware example](../examples/embedded-sensor.jiku)).
 
 - Extension blocks `x-<name>` (namespaced as `x-<org>.<name>`) and the warning `JIKU_EXTENSION_BLOCK` ([conformance, extension blocks](governance.en.md#extension-blocks-x-)).

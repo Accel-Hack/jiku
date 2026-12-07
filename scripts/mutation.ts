@@ -31,6 +31,13 @@ export type Mutant = {
 
 export const mutants: readonly Mutant[] = [
   {
+    id: "embedded-bit-overlap",
+    rule: "Adjacent bit fields may not share even one bit.",
+    file: "src/specs/embedded/bits.ts",
+    from: "f.lsb <= previous",
+    to: "f.lsb < previous",
+  },
+  {
     id: "embedded-timing-limit",
     rule: "A duration exactly at the specified minimum is within range.",
     file: "src/renderer/components/embedded/timing.tsx",
