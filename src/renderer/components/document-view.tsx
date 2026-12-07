@@ -394,7 +394,7 @@ export function BlockContent({
     case "acceptance_criteria":
       return (
         <AcceptanceCriteriaBlock
-          block={block}
+          block={{ ...block, id: itemBlockId }}
           resolveLink={resources.linkTarget}
         />
       );
