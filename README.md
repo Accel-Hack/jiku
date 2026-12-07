@@ -9,7 +9,7 @@
 
 Jiku is a text format for writing specifications. You can describe a workflow in prose, record its approval rules in a decision table, and draw its state transitions from the same `.jiku` file. Render the file as HTML to share the specification with someone who needs to read the diagrams.
 
-[Language specification](spec/grammar.en.md) · [Writing blocks](spec/blocks.en.md) · [Layer 2 conversion](spec/lowering.en.md) · [References](spec/references.en.md) · [Tooling](spec/tooling.en.md) · [Internationalization](spec/i18n.en.md) · [Design decisions](spec/rationale.en.md) · [Conformance](spec/governance.en.md) · [Example catalog](examples/spec-catalog/README.en.md)
+[Language specification](spec/grammar.en.md) · [Writing blocks](spec/blocks.en.md) · [Layer 2 conversion](spec/lowering.en.md) · [References](spec/references.en.md) · [Tooling](spec/tooling.en.md) · [Internationalization](spec/i18n.en.md) · [Design decisions](spec/rationale.en.md) · [Specification changelog](spec/CHANGELOG.en.md) · [Conformance](spec/governance.en.md) · [Example catalog](examples/spec-catalog/README.en.md)
 
 <p align="center">
   <a href="examples/hello-jiku.en.jiku">
