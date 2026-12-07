@@ -2,7 +2,7 @@
 
 [English](blocks.en.md) · [日本語](blocks.jp.md)
 
-[最初の1ページ](#最初の1ページ) · [よく使うブロック](#よく使うブロック) · [全38種のリファレンス](#全38種のブロックリファレンス) · [検証と診断](#検証と診断) · [構文仕様](./grammar.jp.md) · [Layer 2 変換仕様](./lowering.jp.md) · [適合性・運用仕様](./governance.jp.md)
+[最初の1ページ](#最初の1ページ) · [よく使うブロック](#よく使うブロック) · [全39種のリファレンス](#全39種のブロックリファレンス) · [検証と診断](#検証と診断) · [構文仕様](./grammar.jp.md) · [Layer 2 変換仕様](./lowering.jp.md) · [適合性・運用仕様](./governance.jp.md)
 
 ## 最初の1ページ
 
@@ -92,11 +92,11 @@ hit_policy = first
 | "期限切れ" | "任意" => "再発行を案内" |
 ```
 
-<a name="6-全-38-種ブロック対応リファレンス"></a>
+<a name="6-全-39-種ブロック対応リファレンス"></a>
 
-## 全38種のブロックリファレンス
+## 全39種のブロックリファレンス
 
-種類が決まったら、[入力項目](#ブロックごとの入力項目)と[全38種の作例](../examples/authoring-catalog.jiku)を照らし合わせてください。
+種類が決まったら、[入力項目](#ブロックごとの入力項目)と[全39種の作例](../examples/authoring-catalog.jiku)を照らし合わせてください。
 
 | カテゴリ | ブロック `type` | Jiku での主構文 |
 | --- | --- | --- |
@@ -109,7 +109,7 @@ hit_policy = first
 
 ### よくある用途と既存ブロックの使い分け
 
-全 38 種のブロックとページ種別の組み合わせで、以下の代表的な用途を表現する。
+全 39 種のブロックとページ種別の組み合わせで、以下の代表的な用途を表現する。
 
 | 用途 | 推奨する組み合わせ | 使い分けのポイント |
 | --- | --- | --- |
@@ -133,7 +133,7 @@ hit_policy = first
 
 各ページは `version = 1`、一意なキー、タイトル、1 個以上の順序付きブロックを持ちます。キーとブロック ID は英字で始まる英数字・ハイフン・下線です。ブロックごとに `type`、ページ内で一意な `id`、見出しの `title` が必要です。省略できるページのメタデータには `description`、`type`（最大 100 文字）、`group_key`（最大 64 文字または `null`）、`parent_key`（または `null`）、`sort_order`（安全整数）、`doc_status`（`draft` / `proposed` / `active` / `on_hold` / `deprecated` / `rejected` または `null`）、`source_commit`（最大 100 文字または `null`）、`lang`（本文の言語。BCP 47 の言語タグ）があります。詳細な型・文字数・`.jiku` ⇔ JSON 写像は [Layer 2 変換仕様](./lowering.jp.md) および [文書スキーマ](./document.schema.json) を参照してください。
 
-#### 設計規約（全 38 種ブロック共通）
+#### 設計規約（全 39 種ブロック共通）
 
 - **全キー完全 `snake_case`**: `request_body`・`delivery_guarantee`・`menu_group` 等を含めすべて `snake_case` で統一する。
 - **人向け見出し・ラベルは `title`、物理／技術識別子は `name`**: 画面・ノード・シナリオ・項目・ロール・タブ・セクション等の表示名はすべて `title` に統一し、SQL テーブル名／列名・HTTP パラメータ名・レコードフィールド名・状態名等の技術識別子のみ `name` を使う。
@@ -442,7 +442,7 @@ crud orders : RU
 
 | API | 用途 |
 | --- | --- |
-| `parseSpecJiku(source)` | 厳格パース＆全 38 種のスキーマ検証（未決 `?` 残存・構文エラー・ドメイン不変条件違反は行・列・パス付きエラーと修正ヒントで拒否） |
+| `parseSpecJiku(source)` | 厳格パース＆全 39 種のスキーマ検証（未決 `?` 残存・構文エラー・ドメイン不変条件違反は行・列・パス付きエラーと修正ヒントで拒否） |
 | `validateSpecJiku(source, { allowTbd? })` | 構造化診断（`valid`, `document?`, `ast`, `diagnostics[]`, `tbdItems[]`, `references[]`）を返す。`allowTbd: true` では `?` を `JIKU_UNRESOLVED_TBD` にせず省略して収集する（必須項目・表セルは `JIKU_SCHEMA_INVALID`。詳細は [Layer 2 変換仕様](./lowering.jp.md#21-未決リテラル-tbd)） |
 | `formatSpecJiku(doc)` / `formatBlockJiku(block)` | `SpecDocument` / `Block` を正規形 `.jiku` 文字列へ決定論的シリアライズ |
 | `diffSpecJiku(before, after)` | 2 つの `.jiku` 文書間の AST セマンティック差分（改題・移動・未決解決・影響参照）を算出 |
@@ -473,7 +473,7 @@ Layer 1 の字句解析エラー（`JIKU_LEX_*`）および構文解析エラー
 
 | カテゴリ | コード群 | 概要 |
 | --- | --- | --- |
-| 文書境界・TBD・スキーマ検証 | `JIKU_MAX_LENGTH`, `JIKU_MISSING_HEADER`, `JIKU_MAX_DEPTH`, `JIKU_UNRESOLVED_TBD`, `JIKU_SCHEMA_INVALID`, `JIKU_SCHEMA_HINT`（info）, `JIKU_EXTENSION_BLOCK`（warning） | 100 万文字超過、`[spec KEY]` 欠落、変換ネスト超過（64 階層）、厳格モード（`allowTbd: false`）での未決 `?` 拒否（`allowTbd: true` 時は `tbdItems[]` へ収集して該当項目を省略）、全 38 種ブロックのスキーマ＆不変条件検証（未定義キー・`__proto__` 等も独自プロパティ安全化の上で `JIKU_SCHEMA_INVALID` で拒否） |
+| 文書境界・TBD・スキーマ検証 | `JIKU_MAX_LENGTH`, `JIKU_MISSING_HEADER`, `JIKU_MAX_DEPTH`, `JIKU_UNRESOLVED_TBD`, `JIKU_SCHEMA_INVALID`, `JIKU_SCHEMA_HINT`（info）, `JIKU_EXTENSION_BLOCK`（warning） | 100 万文字超過、`[spec KEY]` 欠落、変換ネスト超過（64 階層）、厳格モード（`allowTbd: false`）での未決 `?` 拒否（`allowTbd: true` 時は `tbdItems[]` へ収集して該当項目を省略）、全 39 種ブロックのスキーマ＆不変条件検証（未定義キー・`__proto__` 等も独自プロパティ安全化の上で `JIKU_SCHEMA_INVALID` で拒否） |
 | 構造・型・モード整合性 | `JIKU_DUPLICATE_KEY`, `JIKU_PATH_CONFLICT`, `JIKU_CONFLICTING_ATTR`, `JIKU_INVALID_TYPE`, `JIKU_MODE_MISMATCH`, `JIKU_UNEXPECTED_STATEMENT`, `JIKU_UNEXPECTED_SECTION`, `JIKU_UNKNOWN_SECTION`, `JIKU_RESPONSE_STATUS`, `JIKU_HOTSPOT_TUPLE` | キー重複・パス衝突・構造属性衝突・型不一致・`mode` とセクションの不整合・未対応セクション／ステートメント・HTTP ステータス／hotspot 形式不備 |
 | 親セクション欠落（孤立子セクション） | `JIKU_ORPHAN_CASE`, `JIKU_ORPHAN_HEADER`, `JIKU_ORPHAN_ALERT`, `JIKU_ORPHAN_REPORT_FIELD`, `JIKU_ORPHAN_MOCK_ACTION`, `JIKU_ORPHAN_JOB_STEP`, `JIKU_ORPHAN_ENV_NODE`, `JIKU_ORPHAN_ENV_CONN` | 親セクション（`[scenario]` / `[response]` / `[target]` / `[section]` / `[screen]` / `[job]` / `[env]` 等）なしで子セクションを宣言した |
 | グラフ・エッジ意味検証 | `JIKU_STATE_EDGE_FROM`, `JIKU_STATE_EDGE_TO`, `JIKU_STATE_EDGE_EVENT`, `JIKU_SCREEN_EDGE_FROM`, `JIKU_SCREEN_EDGE_TO`, `JIKU_JOB_TRIGGER_FROM`, `JIKU_JOB_TRIGGER_TO`, `JIKU_ARCH_EDGE`, `JIKU_SWIMLANE_EDGE`, `JIKU_DATAFLOW_EDGE` | 各図表ブロックで許容されないエッジ始点・終点・イベント形式 |
@@ -505,3 +505,5 @@ Layer 1 の字句解析エラー（`JIKU_LEX_*`）および構文解析エラー
 - 警告にはブロック ID（`blockId`）・コードポイント（`codePoint`）・項目の位置（`path`、例: `rows[0][1]`）・最初の出現位置（`index`、0 始まり）・出現数（`count`）を含める。同じ項目に同じ文字が複数あっても警告は 1 件にまとめる。
 - ファイル先頭の BOM は字句解析の前処理で除去されるので対象にならない（[Jiku 言語仕様](#文中の不可視文字の扱い)）。
 - ZWJ（U+200D）と ZWNJ（U+200C）は、絵文字や一部の言語の正しい表記で使うので対象にしない。
+
+**`embedded_diagram` / `timing`** — 各 `[signal]` の名前は一意、波形は共通の1〜128目盛です。先頭の0/1以降でドットは前値保持を表します。時間は正の整数 `step` × 目盛番号、単位はns・us・msです。`[interval]` の両端は信号名と0始まりの目盛を指定し、min・maxの片方または両方を同じ単位で書きます。境界値は範囲内、制約外の設計値も図中で確認できます。

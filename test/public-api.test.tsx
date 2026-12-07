@@ -62,8 +62,8 @@ test("diagram styles: list, schema, guard and metadata agree", () => {
   expect(isDiagramStyle(1)).toBe(false);
 });
 
-test("block types: guard and summaries cover the 38 standard types", () => {
-  expect(specBlockTypes).toHaveLength(38);
+test("block types: guard and summaries cover the 39 standard types", () => {
+  expect(specBlockTypes).toHaveLength(39);
   expect(isKnownSpecBlockType("markdown")).toBe(true);
   expect(isKnownSpecBlockType("x-acme.gantt")).toBe(false);
   const summaries = listSpecBlockTypeSummaries();

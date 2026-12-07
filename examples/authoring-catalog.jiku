@@ -1,4 +1,4 @@
-[spec INV-CATALOG] "仕様 Jiku 全38種の作例"
+[spec INV-CATALOG] "仕様 Jiku 全39種の作例"
 version = 1
 description = "架空のメンバー招待を題材に、本文から画面、業務ルール、API、運用までを1ページにまとめました。各作例の下で入力 Jiku を開けます。"
 
@@ -896,3 +896,10 @@ display.link_by = annotation_number
 left = annotated-screen
 right = invite-fields
 description = "注釈付き画面モックと画面項目定義を左右に並べて照合する。"
+
+[[embedded_diagram #reset]] "周辺機器のリセット"
+mode = timing
+unit = us
+step = 5
+[signal] "RESET_N"
+wave = "0.1."

@@ -104,7 +104,7 @@ const page = parseSpecJiku(source);
 console.log(page.blocks[0]?.id); // adoption
 ```
 
-ブロックの ID は見出しを変えたり並べ替えたりしても参照に使えます。各ブロックの記述例は [38 種の作例](examples/authoring-catalog.jiku)、変換と互換性の規則は [Layer 2 変換仕様](spec/lowering.jp.md) と [適合性・運用仕様](spec/governance.jp.md) を参照してください。
+ブロックの ID は見出しを変えたり並べ替えたりしても参照に使えます。各ブロックの記述例は [39 種の作例](examples/authoring-catalog.jiku)、変換と互換性の規則は [Layer 2 変換仕様](spec/lowering.jp.md) と [適合性・運用仕様](spec/governance.jp.md) を参照してください。
 
 | やりたいこと | パッケージの入口 |
 | --- | --- |

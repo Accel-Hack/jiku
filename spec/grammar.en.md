@@ -13,7 +13,7 @@ Specifications combine prose, structured records such as API parameters and deci
 3. **One fact per line.** A column, foreign key, edge, job join, CRUD entry, or table row has a line of its own. Canonical output skips column alignment and uses trailing commas for multiline lists and objects.
 4. **Specification notation.** Raw fences embed prose or diagrams, `&REV-001#id` links specifications, `&code:` and `&asset:` reference code and images, and `? "note"` marks pending decisions. Operators such as `->`, `--`, and `=>` express relationships directly.
 5. **Explicit types and canonical form.** Quote single-line free text. Symbols are distinct from booleans and table cells use ordinary value syntax. `formatSpecJiku` produces one representation for human and automated edits.
-6. **Two layers.** A dependency-free core handles syntax. A separate adapter validates 38 block types and converts them to and from `SpecDocument` JSON.
+6. **Two layers.** A dependency-free core handles syntax. A separate adapter validates 39 block types and converts them to and from `SpecDocument` JSON.
 
 ### Format comparison
 

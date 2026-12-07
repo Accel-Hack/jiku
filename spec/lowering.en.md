@@ -54,7 +54,7 @@ Record every `?` or `? "note"` in `tbdItems[]` as `{ path, note?, span? }`. Stri
 - Asset filenames have at most 128 characters and match `^[a-zA-Z0-9][\w.-]*\.(?:png|jpe?g|webp|svg)$` with a case-insensitive extension.
 - HTML mockups reject `<meta` and `<base` tags irrespective of case. Both `left` and `right` of a `split_view` must identify existing blocks on the same page and neither target may itself be a `split_view`.
 
-## 4. Mappings for the 38 block types
+## 4. Mappings for the 39 block types
 
 `[[<type> #<id>]] "<title>" [attrs]` builds `{ id, type, title, ...attrs, ...properties }`. Serialize `display.*` properties first. Always quote `display.menu_group`. Other display properties may use bare symbols when possible.
 
@@ -95,6 +95,7 @@ Append items built from sections to any existing array property. Unknown section
 | Type | Mapping and constraints |
 | --- | --- |
 | `image` | `[annotation] "title"` adds to `annotations[]`. Leave the field unset when no sections exist. |
+| `embedded_diagram` | Named sections map to the corresponding ordered collection in the mode schema. The title supplies the row name, attributes and properties supply the remaining fields. Write collections as sections. |
 | `diagram` | `[node "ID"] "summary"` and `[edge "ID"] "summary"` populate `nodes[ID]` and `edges[ID]`. An ID may also use `#ID`. A missing ID gives `JIKU_UNKNOWN_SECTION`. Write `source` in a Mermaid fence. `display.tone_prefix` controls theme classes such as `<prefix>-info`. It follows the ID pattern, is at most 32 characters, and defaults to `jiku`. |
 | `acceptance_criteria` | `[scenario] "title"` adds to `scenarios`. `[case #id]` appends to the preceding scenario's `cases` or reports `JIKU_ORPHAN_CASE`. In a case, `input.<name> = <val>` with at least two key segments appends `{ name, value }` after existing `inputs`. |
 | `api_operation` | `[param]` appends to `parameters`. `[request_body] "description"` creates `request_body`. `[response "status"] "description"` creates `responses[status]`, allowing an ID in place of the key. A missing status gives `JIKU_RESPONSE_STATUS`. `[header]` appends to the preceding response or yields `JIKU_ORPHAN_HEADER`. Parameter and header names use `key ?? id ?? title`. A duplicate response status or second request body, even when mixed with property syntax, yields `JIKU_DUPLICATE_KEY`. Write media bodies as `content."type/subtype".schema` or `.example`. |

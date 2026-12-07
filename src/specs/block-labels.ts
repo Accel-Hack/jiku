@@ -11,6 +11,7 @@ export const blockSearchTypeLabels: Record<Block["type"], string> = {
   compare: "比較",
   code_tabs: "コード",
   html: "画面モック",
+  embedded_diagram: "組み込み設計図",
   diagram: "Mermaid 図",
   screen_flow: "画面遷移図",
   split_view: "2ペイン連動",

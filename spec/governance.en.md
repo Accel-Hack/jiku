@@ -126,7 +126,7 @@ Proposals are filed as repository issues (template "仕様の改訂提案", spec
 A change that adds a standard block MUST include all of:
 
 - How to write it, its schema constraints, and its diagnostic codes in [blocks](blocks.en.md)
-- Its mapping in [lowering section 4](lowering.en.md#4-mappings-for-the-38-block-types), including the updated block count
+- Its mapping in [lowering section 4](lowering.en.md#4-mappings-for-the-39-block-types), including the updated block count
 - The anchor target table in [references section 3](references.en.md#3-spec-uris), if its elements have IDs
 - Whether it takes part in element-level merge (section 4)
 - A regenerated static JSON Schema and conformance cases in `layer2-valid.json` and `layer2-invalid.json`
@@ -281,6 +281,8 @@ Fragments follow the `spec://` convention: `#<block_id>`, `#<block_id>.<item_id>
 | TBD literal | `?` or `? "note"` records an unresolved value. Draft validation collects it and strict validation reports an error. |
 | Canonical form | The deterministic, idempotent output of `formatJikuCore` or `formatSpecJiku`. |
 | Layer 1 | Dependency-free lexer, parser, AST, canonical formatter, and semantic diff in `@jiku-lang/jiku/core`. |
-| Layer 2 | Conversion and strict validation between Layer 1 and the 38-block `SpecDocument` model in `@jiku-lang/jiku/spec-blocks`. |
+| Layer 2 | Conversion and strict validation between Layer 1 and the 39-block `SpecDocument` model in `@jiku-lang/jiku/spec-blocks`. |
 | Lowering | Conversion of AST blocks, sections, and specialized statements to `SpecDocument` JSON. |
 | Soft warning | A nonblocking diagnostic about recommended fields or design quality after schema validation. |
+
+Embedded diagrams (`embedded_diagram`) merge as a whole block.

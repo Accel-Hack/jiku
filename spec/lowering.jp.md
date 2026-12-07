@@ -2,9 +2,9 @@
 
 [English](lowering.en.md) · [日本語](lowering.jp.md)
 
-[値変換と衝突](#1-値変換とキー衝突規則) · [未決 `?` と `&` 参照](#2-未決リテラルと型付き参照の評価規則) · [メタデータと共通制約](#3-ページメタデータと共通制約) · [全38ブロック写像](#4-全-38-種ブロックの-jiku--specdocument-写像) · [組み込み service ID](#5-組み込み-service-id-一覧全-60-種) · [設計品質 lint](#6-設計品質-lint-ルール全-10-種) · [入力ファイルと埋め込み言語](#7-入力ファイルと埋め込み言語サブセット) · [適合性・運用仕様](./governance.jp.md)
+[値変換と衝突](#1-値変換とキー衝突規則) · [未決 `?` と `&` 参照](#2-未決リテラルと型付き参照の評価規則) · [メタデータと共通制約](#3-ページメタデータと共通制約) · [全39ブロック写像](#4-全-39-種ブロックの-jiku--specdocument-写像) · [組み込み service ID](#5-組み込み-service-id-一覧全-60-種) · [設計品質 lint](#6-設計品質-lint-ルール全-10-種) · [入力ファイルと埋め込み言語](#7-入力ファイルと埋め込み言語サブセット) · [適合性・運用仕様](./governance.jp.md)
 
-[値変換と衝突](#1-値変換とキー衝突規則) · [未決 `?` と `&` 参照](#2-未決リテラルと型付き参照の評価規則) · [メタデータと共通制約](#3-ページメタデータと共通制約) · [全38ブロック写像](#4-全-38-種ブロックの-jiku--specdocument-写像) · [組み込み service ID](#5-組み込み-service-id-一覧全-60-種) · [設計品質 lint](#6-設計品質-lint-ルール全-10-種) · [入力ファイルと埋め込み言語](#7-入力ファイルと埋め込み言語サブセット) · [参照と名前解決](./references.jp.md) · [適合性・運用仕様](./governance.jp.md)
+[値変換と衝突](#1-値変換とキー衝突規則) · [未決 `?` と `&` 参照](#2-未決リテラルと型付き参照の評価規則) · [メタデータと共通制約](#3-ページメタデータと共通制約) · [全39ブロック写像](#4-全-39-種ブロックの-jiku--specdocument-写像) · [組み込み service ID](#5-組み込み-service-id-一覧全-60-種) · [設計品質 lint](#6-設計品質-lint-ルール全-10-種) · [入力ファイルと埋め込み言語](#7-入力ファイルと埋め込み言語サブセット) · [参照と名前解決](./references.jp.md) · [適合性・運用仕様](./governance.jp.md)
 
 本書は、Core Layer 1 の AST（[spec/grammar.md](./grammar.jp.md)）と `SpecDocument` JSON（静的 JSON Schema: [spec/document.schema.json](./document.schema.json)）の間の変換規則・境界制約・lint ルール・マルチファイル解決を定めます。執筆ガイドは [spec/blocks.md](./blocks.jp.md) を参照してください。
 
@@ -80,7 +80,7 @@ Layer 2 変換（`validateSpecJiku` / `parseSpecJiku`）は、次の手順で実
 
 ---
 
-## 4. 全 38 種ブロックの `.jiku` ⇔ `SpecDocument` 写像
+## 4. 全 39 種ブロックの `.jiku` ⇔ `SpecDocument` 写像
 
 すべてのブロックは `[[<type> #<id>]] "<title>" [attrs]` から `{ id, type, title, ...attrs, ...properties }` を構築します。正規シリアライズでは `display.*` プロパティをブロック先頭に出力します（`display.menu_group` は常にクォート文字列、他の `display.*` はシンボル化可能なら裸出力）。
 
@@ -118,11 +118,12 @@ Layer 2 変換（`validateSpecJiku` / `parseSpecJiku`）は、次の手順で実
 
 > 上表は 12 種です（`record_layout` を含む。`record_layout` は `format = fixed | delimited` の自動推論を行わないため明示必須です）。
 
-### 4.3 階層・マップ・専用構造ブロック（10 種）
+### 4.3 階層・マップ・専用構造ブロック（11 種）
 
 | `type` | 許可セクションと位置引数 | 親セクション要件・特殊写像 |
 | --- | --- | --- |
 | `image` | `[annotation] "<title>"` → `annotations[]` | セクション 0 件なら `annotations` 未設定 |
+| `embedded_diagram` | モード固有の名前付き子セクションを配列に変換します。見出しは各要素の `name`、属性と本文プロパティは残りのフィールドです。コレクションは子セクションで記述します。 |
 | `diagram` | `[node "<ID>" \| #ID] "<summary>"` → `nodes[ID]`、`[edge "<ID>" \| #ID] "<summary>"` → `edges[ID]` | `ID` 欠落時は `JIKU_UNKNOWN_SECTION`。正規出力の `source` は `"""mermaid ... """`。任意の `display.tone_prefix`（`/^[A-Za-z][A-Za-z0-9_-]*$/`・最大 32 文字、既定 `jiku`）で Mermaid テーマ適応クラス接頭辞（`<prefix>-info` 等）をカスタマイズ可能 |
 | `acceptance_criteria` | `[scenario] "<title>"` → `scenarios[]`、`[case #id]` → 直前シナリオの `cases[]` | `[scenario]` なしの `[case]` は `JIKU_ORPHAN_CASE`。`[case]` 内の `input.<name> = <val>`（`key.length >= 2`）は `inputs[]` の `{ name, value }` へ展開（既存 `inputs` 配列の後ろに結合） |
 | `api_operation` | `[param \| parameter "<name>" \| #name \| "<name>"]` → `parameters[]`、`[request_body] "<description>"` → `request_body`、`[response "<status>" \| #status] "<description>"` → `responses[status]`、`[header "<name>" \| #name \| "<name>"]` → 直前応答の `headers[]` | `[response]` のキー欠落は `JIKU_RESPONSE_STATUS`、`[response]` なしの `[header]` は `JIKU_ORPHAN_HEADER`。`[param]`/`[header]` の名前は `key ?? id ?? title` の優先順。同じステータスの応答または単一のリクエスト本文を二度宣言したときは、プロパティ形式との併用も含めて二度目に `JIKU_DUPLICATE_KEY` を返す。正規出力のメディア本文は `content."type/subtype".schema` / `.example` |
@@ -148,7 +149,7 @@ Layer 2 変換（`validateSpecJiku` / `parseSpecJiku`）は、次の手順で実
 | `swimlane` | — | `[step #id] "<title>"`（`edge` 可）、`[handoffs]`、直下 `edge`（ラベル → `deliverable`） | `handoff`: `from`, `to` |
 | `data_flow` | `mappings` が 1 件以上かつ `stages`/`flows` が 0 件なら `mapping`、それ以外は `pipeline` | `pipeline`: `[stage #id] "<title>"`（`edge` 可）、`[flows]`、直下 `edge`（ラベル → `title`）。`mapping`: `[mapping]` → `mappings[]`。モード不整合は `JIKU_MODE_MISMATCH` | `flow`: `from`, `to` |
 
-> 計 `6 + 12 + 10 + 10 = 38` 種（[document.schema.json](./document.schema.json) の `blocks` 要素の定義と一致）。
+> 計 `6 + 12 + 10 + 10 = 39` 種（[document.schema.json](./document.schema.json) の `blocks` 要素の定義と一致）。
 
 ### 4.5 拡張ブロック（`x-`）
 

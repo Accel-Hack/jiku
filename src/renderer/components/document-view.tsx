@@ -24,6 +24,7 @@ import {
   AcceptanceCriteriaBlock,
   FieldDefinitionsBlock,
 } from "./blocks/requirements";
+import { EmbeddedDiagram } from "./embedded";
 import { DiagramBlock, HtmlBlock, ImageBlock } from "./blocks/media";
 
 import {
@@ -197,6 +198,8 @@ export function BlockContent({
   const block = specBlock;
   const itemBlockId = scopedItemBlockId(block.id, scope);
   switch (block.type) {
+    case "embedded_diagram":
+      return <EmbeddedDiagram block={block} />;
     case "architecture":
     case "swimlane":
     case "job_flow":

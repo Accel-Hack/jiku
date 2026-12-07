@@ -648,6 +648,159 @@
             "description": "自由記述の Mermaid 図ブロック（フロー・シーケンス・ER・ガント図＋詳細注釈）。"
           },
           {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "ページ内で一意の不変ブロック ID（リンク先アンカーに使用）。",
+                    "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "ブロックの見出し（読者に表示される名称）。"
+                  },
+                  "display": {
+                    "type": "object",
+                    "properties": {
+                      "menu_group": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "ページ内目次で同じ見出しの下にまとめるグループ名。"
+                      }
+                    },
+                    "required": [],
+                    "additionalProperties": false,
+                    "description": "目次グループや初期ビューなどの表示制御オプション。"
+                  },
+                  "type": {
+                    "const": "embedded_diagram"
+                  },
+                  "mode": {
+                    "const": "timing"
+                  },
+                  "unit": {
+                    "enum": [
+                      "ns",
+                      "us",
+                      "ms"
+                    ],
+                    "type": "string"
+                  },
+                  "step": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000000000
+                  },
+                  "signals": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "wave": {
+                          "type": "string",
+                          "pattern": "^[01][01.]{0,127}$"
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "wave"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "minItems": 1,
+                    "maxItems": 32
+                  },
+                  "intervals": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "from": {
+                          "type": "object",
+                          "properties": {
+                            "signal": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "at": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 1000000000
+                            }
+                          },
+                          "required": [
+                            "signal",
+                            "at"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "to": {
+                          "type": "object",
+                          "properties": {
+                            "signal": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "at": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 1000000000
+                            }
+                          },
+                          "required": [
+                            "signal",
+                            "at"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "min": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 1000000000
+                        },
+                        "max": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 1000000000
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "from",
+                        "to"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "minItems": 1,
+                    "maxItems": 32
+                  }
+                },
+                "required": [
+                  "id",
+                  "title",
+                  "type",
+                  "mode",
+                  "unit",
+                  "step",
+                  "signals"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          {
             "type": "object",
             "properties": {
               "id": {
@@ -6427,12 +6580,12 @@
               "title"
             ],
             "additionalProperties": false,
-            "description": "標準 38 種以外の拡張ブロック。内容は検証せず保持し、レンダラーは汎用表示する。"
+            "description": "標準 39 種以外の拡張ブロック。内容は検証せず保持し、レンダラーは汎用表示する。"
           }
         ]
       },
       "minItems": 1,
-      "description": "ページを構成する本文ブロック一覧（標準 38 種と x- 拡張ブロック、記載順に表示）。"
+      "description": "ページを構成する本文ブロック一覧（標準 39 種と x- 拡張ブロック、記載順に表示）。"
     }
   },
   "required": [
@@ -6443,6 +6596,6 @@
   ],
   "additionalProperties": false,
   "title": "Jiku 仕様スキーマ (v1)",
-  "description": "Jiku の仕様書1ページを定義するスキーマ（version: 1、38 種のコアブロックと x- 拡張ブロック。Jiku .jiku および JSON 表現で共通）。",
+  "description": "Jiku の仕様書1ページを定義するスキーマ（version: 1、39 種のコアブロックと x- 拡張ブロック。Jiku .jiku および JSON 表現で共通）。",
   "$schema": "https://json-schema.org/draft/2020-12/schema"
 }

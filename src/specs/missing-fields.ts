@@ -244,6 +244,7 @@ export function collectSpecMissingFields(
       case "swimlane":
       case "impact_analysis":
       case "crud_matrix":
+      case "embedded_diagram":
       case "record_layout":
         break;
       default: {
