@@ -87,7 +87,7 @@ hit_policy = first
 Every page has a unique key, title, version 1, and at least one ordered block. Each block needs `type`, a page-unique `id`, and `title`. Keys and IDs start with a letter and continue with letters, digits, underscores, or hyphens. Optional page metadata includes `description`, `type`, `group_key`, `parent_key`, `sort_order`, `doc_status`, `source_commit`, and `lang` (content language as a BCP 47 tag). See the [metadata table](lowering.en.md#3-page-metadata-and-shared-constraints), [schema](document.schema.json), and [examples of all 39 types](../examples/authoring-catalog.jiku).
 
 - Use snake_case for keys. Use `title` for a display label and `name` for technical identifiers such as SQL columns or HTTP parameters where the schema specifies it.
-- `architecture`, `data_model`, `data_flow`, and `state_transitions` have a `mode` discriminator. `record_layout` has a `format` discriminator. Each variant has its own schema.
+- `architecture`, `data_model`, `data_flow`, `state_transitions`, and `embedded_diagram` have a `mode` discriminator. `record_layout` has a `format` discriminator. Each variant has its own schema.
 - Group screens, physical tables, and jobs with `groups` and a matching member `group`. Screens and physical tables can use `scope` of `local` (default) or `shared`.
 - Put presentation settings in `display`, including `menu_group`, `view`, `ratio`, `link_by`, and `tone_prefix`. Unless stated otherwise, required arrays accept 1–200 items.
 

@@ -106,6 +106,7 @@ hit_policy = first
 | 遷移図 | `state_transitions`, `screen_flow` | `[flag #id]`, `[axis #id]`, `[state #name]`, `* ->`, `from -> to : "label"`, `[group #id]`, `[screen #id]`, `[transitions]`, `[journey #id]` |
 | API・DB・エラー | `api_operation`, `data_model`, `error_definition`, `event_contract` | `[param "name"]`, `[request_body]`, `[response "200"]` + `[header "name"]`, `[table #name]`（`primary_key` + パイプ表）+ `[index #name]` + `[fk]`, `[entity #id]` + `a -- b : "label"`, 直下プロパティ |
 | 横断・運用・設計 | `permission_matrix`, `decision_record`, `config_definitions`, `compare`, `code_tabs`, `runbook`, `use_case`, `slo_targets`, `architecture`, `swimlane`, `job_flow`, `impact_analysis`, `crud_matrix`, `record_layout`, `data_flow`, `report_layout` | `[role #id]` + `[action]` + `permissions.<role>`, `[alternative]`, `[config "KEY"]`, `[left]` / `[right]`, `[tab]`, `[step #id]`, `[extension #id]`, `[target]` + `[alert]`, `[env]` / `[node #id]` + `[connections]`, `[handoffs]`, `[job #id]` + `[triggers]`, `[finding]`, `[resource #id]` + `[function #id]` + `access.<resource>`, `[field]`, `[stage #id]` + `[flows]` / `[mapping]`, `[section]` + `[field #id]` |
+| 組み込み設計 | `embedded_diagram` | `mode` ごとの名前付き子セクション（`timing` / `bits` / `execution` / `memory` / `communication`） |
 
 ### よくある用途と既存ブロックの使い分け
 
@@ -137,7 +138,7 @@ hit_policy = first
 
 - **全キー完全 `snake_case`**: `request_body`・`delivery_guarantee`・`menu_group` 等を含めすべて `snake_case` で統一する。
 - **人向け見出し・ラベルは `title`、物理／技術識別子は `name`**: 画面・ノード・シナリオ・項目・ロール・タブ・セクション等の表示名はすべて `title` に統一し、SQL テーブル名／列名・HTTP パラメータ名・レコードフィールド名・状態名等の技術識別子のみ `name` を使う。
-- **複数モードを持つブロックは明示判別子（`mode` / `format`）**: `architecture`（`mode: logical | environments`）・`data_model`（`mode: physical | logical`）・`data_flow`（`mode: pipeline | mapping`）・`state_transitions`（`mode: single | multi`）・`record_layout`（`format: fixed | delimited`）の 5 ブロックは判別子による厳格な判別共用体（`v.variant`）で検証する。
+- **複数モードを持つブロックは明示判別子（`mode` / `format`）**: `architecture`（`mode: logical | environments`）・`data_model`（`mode: physical | logical`）・`data_flow`（`mode: pipeline | mapping`）・`state_transitions`（`mode: single | multi`）・`embedded_diagram`（`mode: timing | bits | execution | memory | communication`）・`record_layout`（`format: fixed | delimited`）の 6 ブロックは判別子による厳格な判別共用体で検証する。
 - **大規模グルーピング規約の統一**: `screen_flow`・`data_model`（`mode: physical`）・`job_flow` はすべて `groups` + 要素側 `group`（`groups` 定義済み ID のみ厳格許可）で統一し、`screen_flow`・`data_model`（`mode: physical`）では共通要素の折り畳み用に `scope`（`local`［既定］ / `shared`）も指定できる。
 - **表示設定の分離**: データ本体と切り離し、各ブロックの `display`（`menu_group`・`view`・`ratio`・`link_by`・`tone_prefix`）に集約する。
 
