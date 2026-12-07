@@ -615,6 +615,33 @@
       "expectedCodes": [
         "JIKU_INVALID_TYPE"
       ]
+    },
+    {
+      "id": "l2-permission-duplicate-deny-allow",
+      "description": "An action defines each role permission once (deny then allow)",
+      "allowTbd": false,
+      "input": "[spec A] \"A\"\n[[permission_matrix #p]] \"Access\"\n[role #reader] \"Reader\"\n[action] \"Publish\"\npermissions.reader = deny\npermissions.reader = allow\n",
+      "expectedCodes": [
+        "JIKU_DUPLICATE_KEY"
+      ]
+    },
+    {
+      "id": "l2-permission-duplicate-object-and-dot",
+      "description": "An action rejects mixing permissions = { ... } and permissions.<role> for the same role",
+      "allowTbd": false,
+      "input": "[spec A] \"A\"\n[[permission_matrix #p]] \"Access\"\n[role #reader] \"Reader\"\n[action] \"Publish\"\npermissions = { reader = deny }\npermissions.reader = allow\n",
+      "expectedCodes": [
+        "JIKU_DUPLICATE_KEY"
+      ]
+    },
+    {
+      "id": "l2-permission-duplicate-header-and-body",
+      "description": "An action rejects defining the same role permission in both inline header attributes and body",
+      "allowTbd": false,
+      "input": "[spec A] \"A\"\n[[permission_matrix #p]] \"Access\"\n[role #reader] \"Reader\"\n[action] \"Publish\" { permissions.reader = deny }\npermissions.reader = allow\n",
+      "expectedCodes": [
+        "JIKU_DUPLICATE_KEY"
+      ]
     }
   ]
 }
