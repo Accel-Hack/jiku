@@ -84,7 +84,7 @@ hit_policy = first
 
 ## Block reference
 
-Every page has a unique key, title, version 1, and at least one ordered block. Each block needs `type`, a page-unique `id`, and `title`. Keys and IDs start with a letter and continue with letters, digits, underscores, or hyphens. Optional page metadata includes `description`, `type`, `group_key`, `parent_key`, `sort_order`, `doc_status`, `source_commit`, and `lang` (content language as a BCP 47 tag). See the [metadata table](lowering.en.md#3-page-metadata-and-shared-constraints), [schema](document.schema.json), and [examples of all 38 types](../examples/authoring-catalog.jiku).
+Every page has a unique key, title, version 1, and at least one ordered block. Each block needs `type`, a page-unique `id`, and `title`. Keys and IDs start with a letter and continue with letters, digits, underscores, or hyphens. Optional page metadata includes `description`, `type`, `group_key`, `parent_key`, `sort_order`, `doc_status`, `source_commit`, and `lang` (content language as a BCP 47 tag). See the [metadata table](lowering.en.md#3-page-metadata-and-shared-constraints), [schema](document.schema.json), and [examples of all 39 types](../examples/authoring-catalog.jiku).
 
 - Use snake_case for keys. Use `title` for a display label and `name` for technical identifiers such as SQL columns or HTTP parameters where the schema specifies it.
 - `architecture`, `data_model`, `data_flow`, and `state_transitions` have a `mode` discriminator. `record_layout` has a `format` discriminator. Each variant has its own schema.
@@ -323,7 +323,7 @@ crud orders : RU
 
 | API in `@jiku-lang/jiku/spec-blocks` | Result |
 | --- | --- |
-| `parseSpecJiku(source)` | Strict parse and validation for all 38 block types. Reports syntax, unresolved values, and domain errors with locations, paths, and hints as available. |
+| `parseSpecJiku(source)` | Strict parse and validation for all 39 block types. Reports syntax, unresolved values, and domain errors with locations, paths, and hints as available. |
 | `validateSpecJiku(source, { allowTbd? })` | Returns `valid`, optional `document`, `ast`, `diagnostics`, `tbdItems`, and `references`. Draft mode skips and records unresolved values. Missing required fields or cells can still fail validation. [TBD rules](lowering.en.md#tbd-values) |
 | `formatSpecJiku(doc)`, `formatBlockJiku(block)` | Deterministically serialize a document or block to canonical Jiku. |
 | `diffSpecJiku(before, after)` | Match stable IDs to report added, removed, renamed, moved, and changed blocks, section and row edits, added/updated/resolved TBDs, and affected references. [Diff semantics](governance.en.md#3-ast-semantic-diff) |
@@ -353,3 +353,5 @@ The parser removes only one BOM at the start of a file. Invisible characters wit
 | Bidirectional controls | U+202A–U+202E and U+2066–U+2069 |
 
 Group findings by field and code point. Each warning includes `blockId`, `codePoint`, `path` (e.g. `rows[0][1]`), zero-based first `index`, and occurrence `count`. Exclude ZWJ (U+200D) and ZWNJ (U+200C), which appear in writing systems and emoji. [All ten lint rules](lowering.en.md#6-design-lint-rules)
+
+**`embedded_diagram` / `timing`** — Use a named `[signal]` per lane. Binary waveforms start with 0 or 1, then use 0, 1 or a dot to hold the level. All lanes have the same 1–128 ticks. Positive integer `step` uses ns, us or ms. Named `[interval]` endpoints are signal names and zero-based tick indices. Give an inclusive min, max or both in the same unit. An out-of-bounds duration is displayed as a failed design constraint.

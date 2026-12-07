@@ -17,7 +17,7 @@ Jiku 仕様書群におけるキーワード **MUST**（必須）・**MUST NOT**
 | 文書 | 規範的（Normative） | 参考（Informative） |
 | --- | --- | --- |
 | [grammar.md](./grammar.jp.md) | 第 2 節（字句と型）・第 3 節（EBNF / 先読み / 境界条件 / 正規形）・第 4 節（AST / 適合スイート形式）・第 5 節（Layer 1 診断コード） | 第 1 節（設計原則・他フォーマット比較）・第 6 節（`git diff` 連携） |
-| [lowering.md](./lowering.jp.md) | 第 1〜5 節（値変換・TBD・参照解決・メタデータ・全 38 種ブロック写像・`service` ID）・第 6 節（lint ルール）・第 7 節（埋め込み言語。入力ファイルは tooling.md へ移した） | — |
+| [lowering.md](./lowering.jp.md) | 第 1〜5 節（値変換・TBD・参照解決・メタデータ・全 39 種ブロック写像・`service` ID）・第 6 節（lint ルール）・第 7 節（埋め込み言語。入力ファイルは tooling.md へ移した） | — |
 | [references.md](./references.jp.md) | 第 1〜7 節（参照の文法・解決・プロジェクト） | — |
 | [migration.md](./migration.jp.md) | — | 全節（旧記法からの移行） |
 | [CHANGELOG.md](./CHANGELOG.jp.md) | — | 全節（改訂の記録） |
@@ -100,7 +100,7 @@ MUST・MUST NOT・SHOULD の要件には、文書ごとの接頭辞と連番で 
 ### 2.3 拡張性（カスタムブロック・未知属性）
 
 - **Core Layer 1** はスキーマ非依存であり、任意の `[[custom_type #id]]`、任意の `[section]`、任意のプロパティキーを受理します（**MUST**）。独自 DSL やプロジェクト固有ブロックは Layer 1 の上に構築できます。
-- **Layer 2（標準 38 ブロック）** はタイプミスと仕様漏れを早期検出するため、すべてのオブジェクトを閉じたオブジェクト（未定義キーを許さない）として検証し、未知のブロック種別・未知のセクション・未定義プロパティをエラー（`JIKU_SCHEMA_INVALID` / `JIKU_UNKNOWN_SECTION` / `JIKU_UNEXPECTED_SECTION`）として拒否します（**MUST**）。
+- **Layer 2（標準 39 ブロック）** はタイプミスと仕様漏れを早期検出するため、すべてのオブジェクトを閉じたオブジェクト（未定義キーを許さない）として検証し、未知のブロック種別・未知のセクション・未定義プロパティをエラー（`JIKU_SCHEMA_INVALID` / `JIKU_UNKNOWN_SECTION` / `JIKU_UNEXPECTED_SECTION`）として拒否します（**MUST**）。
 - **拡張ブロック（`x-`）**: 標準にないブロックは、`x-` で始まる種別名で書けます。ドット区切りで組織やプロジェクトの名前空間を付けられます（例: `[[x-acme.gantt #plan]]`）。種別名は `^x-[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)*$` に一致しなければなりません（**MUST**）。
   - Layer 2 は拡張ブロックの内容を検証せず、属性を `properties`、子セクションを `sections` として JSON に保持します（写像は [lowering.md 第 4.5 節](./lowering.jp.md#45-拡張ブロックx-)）。拡張ブロック 1 件ごとに警告 `JIKU_EXTENSION_BLOCK` を 1 件報告します（**MUST**）。
   - 拡張ブロックに書けるのはプロパティ文と、種類付きのセクション（`[kind ...]`）だけです。それ以外の文は `JIKU_UNEXPECTED_STATEMENT`、種類のないセクションは `JIKU_UNEXPECTED_SECTION` です。
@@ -143,7 +143,7 @@ MUST・MUST NOT・SHOULD の要件には、文書ごとの接頭辞と連番で 
 新しい標準ブロックを追加する変更は、次をすべて含みます（**MUST**）。
 
 - [blocks.md](./blocks.jp.md) の書き方・スキーマ制約・診断コード
-- [lowering.md 第 4 節](./lowering.jp.md#4-全-38-種ブロックの-jiku--specdocument-写像) の写像（ブロックの総数の表記も更新する）
+- [lowering.md 第 4 節](./lowering.jp.md#4-全-39-種ブロックの-jiku--specdocument-写像) の写像（ブロックの総数の表記も更新する）
 - [references.md 第 3 節](./references.jp.md#3-spec-uri) のアンカー対象表（要素に ID がある場合）
 - 本書第 4.3 節の要素単位マージの対象かどうか
 - 静的 JSON Schema の再生成と、`layer2-valid.json` / `layer2-invalid.json` の適合テスト
@@ -341,6 +341,8 @@ type JikuTbdChange = {
 | **未決リテラル（TBD Literal）** | 未確定の仕様値を表す `?` または `? "メモ"`。厳格モードではエラー、下書きモード（`allowTbd: true`）では省略して収集。 |
 | **正規形（Canonical Form）** | `formatJikuCore` / `formatSpecJiku` が生成する決定論的・べき等な `.jiku` 表現。 |
 | **Layer 1（Core）** | 外部依存ゼロの汎用字句・構文解析・AST・正規フォーマット・セマンティック差分層（`@jiku-lang/jiku/core`）。 |
-| **Layer 2（Spec Blocks）** | Layer 1 AST と全 38 種ブロックの `SpecDocument` JSON を相互変換・厳格検証する層（`@jiku-lang/jiku/spec-blocks`）。 |
+| **Layer 2（Spec Blocks）** | Layer 1 AST と全 39 種ブロックの `SpecDocument` JSON を相互変換・厳格検証する層（`@jiku-lang/jiku/spec-blocks`）。 |
 | **Lowering（変換）** | Layer 1 AST のブロック／セクション／専用ステートメントを `SpecDocument` JSON 構造へ展開する処理。 |
 | **ソフト警告（Soft Warning）** | スキーマ検証自体は通るが、推奨項目欠落や設計品質 lint（全 10 ルール）として報告される非ブロッキング診断。 |
+
+組み込み設計図（`embedded_diagram`）はブロック単位でマージします。

@@ -1,3 +1,4 @@
+import { emitEmbedded, lowerEmbedded } from "./embedded";
 import {
   isExtensionBlock,
   isExtensionBlockType,
@@ -857,6 +858,8 @@ export function jikuBlockToJs(
         listField: "findings",
         sectionKinds: ["finding"],
       });
+    case "embedded_diagram":
+      return lowerEmbedded(node, ctx, basePath);
     case "record_layout":
       return jikuToItemListBlock(node, ctx, basePath, {
         listField: "fields",
@@ -882,7 +885,7 @@ export function jikuBlockToJs(
   }
 }
 
-// ── Block -> Jiku AST (all 38 block types, exhaustively checked) ──────────
+// ── Block -> Jiku AST (all 39 block types, exhaustively checked) ──────────
 
 function emitMediaContent(
   prefix: string[],
@@ -1796,6 +1799,8 @@ export function blockToJikuNode(block: SpecBlock): JikuBlockNode {
         }),
       );
 
+    case "embedded_diagram":
+      return emitEmbedded(block);
     case "record_layout": {
       const stmts: JikuStatement[] = [
         prop("format", encodeSymbolOrString(block.format)),

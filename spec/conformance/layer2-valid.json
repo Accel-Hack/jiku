@@ -409,6 +409,33 @@
           }
         ]
       }
+    },
+    {
+      "id": "l2-embedded-timing",
+      "description": "timing drawing round trip",
+      "allowTbd": false,
+      "input": "[spec EMB] \"Example\"\n[[embedded_diagram #drawing]] \"Drawing\"\nmode = timing\nunit = us\nstep = 5\n[signal] \"RESET\"\nwave = \"0.1\"\n",
+      "expectedDocument": {
+        "version": 1,
+        "spec_key": "EMB",
+        "title": "Example",
+        "blocks": [
+          {
+            "id": "drawing",
+            "title": "Drawing",
+            "type": "embedded_diagram",
+            "mode": "timing",
+            "unit": "us",
+            "step": 5,
+            "signals": [
+              {
+                "name": "RESET",
+                "wave": "0.1"
+              }
+            ]
+          }
+        ]
+      }
     }
   ]
 }

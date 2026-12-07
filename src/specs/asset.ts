@@ -86,6 +86,7 @@ function collectBlockImageAssets(
     case "job_flow":
     case "impact_analysis":
     case "crud_matrix":
+    case "embedded_diagram":
     case "record_layout":
     case "data_flow":
     case "report_layout":

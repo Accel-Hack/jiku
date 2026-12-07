@@ -15,7 +15,7 @@
 3. **1 Fact Per Line（1 変更 = 1 行 diff）**: カラム・外部キー・状態遷移・ジョブ合流・CRUD 操作・パイプ表の行を 1 事実 1 行で記述し、スペース縦揃えを禁止する。複数行リスト・オブジェクトは末尾カンマを正規形として必須にする。
 4. **仕様書専用の 4 つの第一級リテラル**: 生テキストフェンス（`"""lang ... """`）、型付き参照（`&SPEC#id` / `&code:...` / `&asset:...`）、未決マーカー（`? "確認事項"`）、関係演算子（`->` / `--` / `=>` / `&` / `|`）。
 5. **厳格な型と正規形（Canonical Form）**: 正規形では単一行の自由文字列を `"..."` とし、YAML の暗黙型変換（`NO`・`on`・コロン入り文章の誤解釈）やパイプ表の独自エスケープを構文レベルで排除する。フォーマッタ（`formatSpecJiku`）により人間・AI の混在編集でも表現ゆれゼロを保つ。
-6. **2 層分離と共通データモデル**: 外部依存ゼロの汎用コア（Layer 1）と、38 種ブロックのアダプター＆厳格バリデーション（Layer 2）に分離し、仕様ページのデータモデル（`SpecDocument` JSON）と 1:1 に対応する。
+6. **2 層分離と共通データモデル**: 外部依存ゼロの汎用コア（Layer 1）と、39 種ブロックのアダプター＆厳格バリデーション（Layer 2）に分離し、仕様ページのデータモデル（`SpecDocument` JSON）と 1:1 に対応する。
 
 ### 1.1 既存フォーマットとの比較（YAML / JSON / TOML / Markdown）
 
@@ -422,7 +422,7 @@ type JikuSectionNode = {
 | ER・状態・マトリクス文 | `JIKU_PARSE_COL_NAME`, `JIKU_PARSE_COL_COLON`, `JIKU_PARSE_COL_TYPE`, `JIKU_PARSE_COL_NULLABLE`, `JIKU_PARSE_GROUP_OPEN`, `JIKU_PARSE_GROUP_IDENT`, `JIKU_PARSE_GROUP_SEP`, `JIKU_PARSE_GROUP_CLOSE`, `JIKU_PARSE_INDEX_NAME`, `JIKU_PARSE_INDEX_EXPR`, `JIKU_PARSE_INDEX_BODY`, `JIKU_PARSE_FK_ARROW`, `JIKU_PARSE_FK_TARGET`, `JIKU_PARSE_STATE_NAME`, `JIKU_PARSE_STATE_DESC`, `JIKU_PARSE_CRUD_RESOURCE`, `JIKU_PARSE_CRUD_COLON`, `JIKU_PARSE_CRUD_OPS`, `JIKU_PARSE_CRUD_EMPTY`, `JIKU_PARSE_PERM_ROLE`, `JIKU_PARSE_PERM_EQ`, `JIKU_PARSE_PERM_LEVEL` | `col` / `index` / `fk` / `state` / `crud` / `perm` ディレクティブの構文不備 |
 | パイプ表・パイプ区切り行 | `JIKU_PARSE_PIPE_EMPTY`, `JIKU_PARSE_PIPE_SEP_CELL`, `JIKU_PARSE_PIPE_ARROW_DUP`, `JIKU_PARSE_PIPE_TRAILING`, `JIKU_PARSE_PIPE_CLOSE` | 空パイプ行、区切り行の非 `---` セル、`=>` 重複、閉じ `\|` 後の不正トークン、行末 `\|` 欠落 |
 
-> Layer 2（文書変換・全 38 種ブロック意味検証・スキーマ検証）の診断コード一覧は [spec/blocks.md](./blocks.jp.md#診断コード一覧) を参照してください。
+> Layer 2（文書変換・全 39 種ブロック意味検証・スキーマ検証）の診断コード一覧は [spec/blocks.md](./blocks.jp.md#診断コード一覧) を参照してください。
 
 ---
 

@@ -31,6 +31,13 @@ export type Mutant = {
 
 export const mutants: readonly Mutant[] = [
   {
+    id: "embedded-timing-limit",
+    rule: "A duration exactly at the specified minimum is within range.",
+    file: "src/renderer/components/embedded/timing.tsx",
+    from: "elapsed >= (i.min ?? 0)",
+    to: "elapsed > (i.min ?? 0)",
+  },
+  {
     id: "lint-same-page-ref-severity",
     rule: "A missing anchor on the same page is an error (references.md 7 rule 2)",
     file: "src/tools/lint.ts",
@@ -172,7 +179,8 @@ function main() {
       if (count !== 1) throw new Error(`${mutant.id}: expected one match in ${mutant.file}, found ${count}`);
       writeFileSync(path, original.replace(mutant.from, mutant.to));
       try {
-        const run = spawnSync("bun", ["test", "./test"], { cwd: dir, encoding: "utf8" });
+        // The fixture-integrity test checks the unmodified source and would kill every mutant.
+        const run = spawnSync("bun", ["test", "--path-ignore-patterns", "**/mutation.test.ts", "./test"], { cwd: dir, encoding: "utf8" });
         const caught = run.status !== 0;
         console.log(`${caught ? "caught  " : "SURVIVED"} ${mutant.id}: ${mutant.rule}`);
         if (!caught) survived.push(mutant);

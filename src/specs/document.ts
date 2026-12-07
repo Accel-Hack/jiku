@@ -1,3 +1,4 @@
+import { embeddedDiagram } from "./embedded";
 import * as v from "valibot";
 import { specGroupKeySchema } from "./group-key";
 import {
@@ -1248,6 +1249,7 @@ export const blockSchema = v.variant("type", [
   image,
   html,
   diagram,
+  embeddedDiagram,
   disclosure,
   checklist,
   questions,
@@ -1326,7 +1328,7 @@ export const extensionBlockSchema = v.pipe(
     ),
   }),
   v.description(
-    "標準 38 種以外の拡張ブロック。内容は検証せず保持し、レンダラーは汎用表示する。",
+    "標準 39 種以外の拡張ブロック。内容は検証せず保持し、レンダラーは汎用表示する。",
   ),
 );
 export type ExtensionBlock = v.InferOutput<typeof extensionBlockSchema>;
@@ -1441,7 +1443,7 @@ const documentEntries = {
   blocks: v.pipe(
     v.array(specBlockSchema),
     v.minLength(1),
-    v.description("ページを構成する本文ブロック一覧（標準 38 種と x- 拡張ブロック、記載順に表示）。"),
+    v.description("ページを構成する本文ブロック一覧（標準 39 種と x- 拡張ブロック、記載順に表示）。"),
     v.check((blocks) => distinctIds(blocks), "ブロック ID が重複しています。"),
     v.check(
       (blocks) => hasValidSplitViews(blocks),
@@ -1461,13 +1463,13 @@ export const standardBlocksDocumentSchema = v.pipe(
       v.array(blockSchema),
       v.minLength(1),
       v.description(
-        "ページを構成する本文ブロック一覧（標準 38 種と x- 拡張ブロック、記載順に表示）。",
+        "ページを構成する本文ブロック一覧（標準 39 種と x- 拡張ブロック、記載順に表示）。",
       ),
     ),
   }),
   v.title("Jiku 仕様スキーマ (v1)"),
   v.description(
-    "Jiku の仕様書1ページを定義するスキーマ（version: 1、38 種のコアブロックと x- 拡張ブロック。Jiku .jiku および JSON 表現で共通）。",
+    "Jiku の仕様書1ページを定義するスキーマ（version: 1、39 種のコアブロックと x- 拡張ブロック。Jiku .jiku および JSON 表現で共通）。",
   ),
 );
 
@@ -1475,7 +1477,7 @@ export const documentSchema = v.pipe(
   v.strictObject(documentEntries),
   v.title("Jiku 仕様スキーマ (v1)"),
   v.description(
-    "Jiku の仕様書1ページを定義するスキーマ（version: 1、38 種のコアブロックと x- 拡張ブロック。Jiku .jiku および JSON 表現で共通）。",
+    "Jiku の仕様書1ページを定義するスキーマ（version: 1、39 種のコアブロックと x- 拡張ブロック。Jiku .jiku および JSON 表現で共通）。",
   ),
 );
 export type SpecDocument = v.InferOutput<typeof documentSchema>;

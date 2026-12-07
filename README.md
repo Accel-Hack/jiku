@@ -89,7 +89,7 @@ const page = parseSpecJiku(source);
 console.log(page.blocks[0]?.id); // adoption
 ```
 
-The [authoring catalog](examples/authoring-catalog.jiku) shows all 38 block types. The [Layer 2 specification](spec/lowering.en.md) describes how they map to JSON, and the [conformance specification](spec/governance.en.md) defines compatibility.
+The [authoring catalog](examples/authoring-catalog.jiku) shows all 39 block types. The [Layer 2 specification](spec/lowering.en.md) describes how they map to JSON, and the [conformance specification](spec/governance.en.md) defines compatibility.
 
 | Task | Package entry point |
 | --- | --- |

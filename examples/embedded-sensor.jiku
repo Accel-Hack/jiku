@@ -1,0 +1,20 @@
+[spec SENSOR-01] "温度センサーノードのファームウェア設計"
+version = 1
+lang = "ja"
+description = "温度センサーの起動からサンプル配送、ファームウェア更新までを扱う単一コア・マイコンの設計例。数値はこの作例の設計値。"
+
+[[embedded_diagram #reset-timing]] "電源投入と初回通信"
+mode = timing
+unit = us
+step = 10
+[signal] "POWER_GOOD"
+wave = "01......"
+[signal] "RESET_N"
+wave = "0..1...."
+[signal] "I2C_START"
+wave = "0.....10"
+[interval] "リセット解除後の待機"
+from = { signal = "RESET_N", at = 3 }
+to = { signal = "I2C_START", at = 6 }
+min = 30
+max = 50

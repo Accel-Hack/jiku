@@ -7794,3 +7794,12 @@
   font-size: var(--text-caption, 0.8125rem);
   color: #362506;
 }
+
+.embedded-diagram { margin: 0; min-width: 0; }
+.embedded-scroll { max-width: 100%; overflow-x: auto; padding: .6rem; border: 1px solid var(--line); border-radius: .5rem; }
+.embedded-diagram svg { display: block; max-width: none; }
+.embedded-diagram svg text { fill: currentColor; font: 13px system-ui, sans-serif; }
+.embedded-diagram .grid-line { stroke: var(--line); stroke-dasharray: 3 4; }
+.embedded-diagram .wave { fill: none; stroke: var(--accent); stroke-width: 2.5; }
+.embedded-diagram .measure { fill: none; stroke: currentColor; stroke-width: 1.5; }
+.embedded-diagram .design-table { margin-top: .75rem; }

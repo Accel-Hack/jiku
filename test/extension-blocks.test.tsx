@@ -31,12 +31,12 @@ test("sections in x- blocks need a kind", () => {
   );
 });
 
-test("the static JSON Schema accepts x- blocks next to the 38 standard variants", () => {
+test("the static JSON Schema accepts x- blocks next to the 39 standard variants", () => {
   const items = (
     (documentJsonSchema.properties as Record<string, Record<string, unknown>>)
       .blocks!.items as { oneOf: Array<{ properties: { type: Record<string, unknown> } }> }
   ).oneOf;
-  expect(items).toHaveLength(39);
+  expect(items).toHaveLength(40);
   expect(items.at(-1)?.properties.type.pattern).toBe(
     "^x-[a-z][a-z0-9-]*(?:\\.[a-z][a-z0-9-]*)*$",
   );

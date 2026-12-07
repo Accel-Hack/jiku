@@ -159,6 +159,7 @@ function blockLinks(
         ),
       ];
     case "swimlane":
+    case "embedded_diagram":
     case "record_layout":
     case "html":
     case "open_questions":
