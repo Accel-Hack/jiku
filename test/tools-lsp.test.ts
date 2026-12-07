@@ -22,9 +22,9 @@ afterEach(async () => {
 const page = (key: string, body: string) =>
   `[spec ${key}] "頁"\nversion = 1\n\n[[markdown #body]] "本文"\nbody = "${body}"\n`;
 
-function server() {
+function server(debounceMs = 0) {
   const sent: LspMessage[] = [];
-  const lsp = new JikuLanguageServer((m) => sent.push(m));
+  const lsp = new JikuLanguageServer((m) => sent.push(m), { debounceMs });
   const diagnosticsFor = (uri: string) =>
     sent.filter((m) => m.method === "textDocument/publishDiagnostics" && m.params.uri === uri).at(-1)?.params
       .diagnostics;
@@ -136,7 +136,7 @@ test("formatting returns one whole-document edit, or none", () => {
   expect(format(3)).toEqual([]);
 });
 
-test("the stdio server frames messages with Content-Length and exits 0 after shutdown", async () => {
+test("the stdio server frames messages with Content-Length, survives bad JSON and exits 0 after shutdown", async () => {
   const child = spawn("bun", [resolve(import.meta.dir, "../src/tools/lsp.ts")], { stdio: ["pipe", "pipe", "inherit"] });
   const frame = (m: object) => {
     const body = Buffer.from(JSON.stringify({ jsonrpc: "2.0", ...m }));
@@ -144,11 +144,56 @@ test("the stdio server frames messages with Content-Length and exits 0 after shu
   };
   let out = "";
   child.stdout.on("data", (c: Buffer) => (out += c.toString()));
+  // A body that is not JSON gets a parse error, and the next message is still read.
+  child.stdin.write(Buffer.from("Content-Length: 5\r\n\r\n{oops"));
   child.stdin.write(frame({ id: 1, method: "initialize", params: {} }));
   child.stdin.write(Buffer.concat([frame({ id: 2, method: "shutdown" }), frame({ method: "exit" })]));
   const code = await new Promise<number | null>((ok) => child.on("exit", ok));
   expect(code).toBe(0);
   expect(out).toContain('"positionEncoding":"utf-16"');
-  expect(out.match(/Content-Length: \d+\r\n\r\n/g)).toHaveLength(2);
+  expect(out).toContain('"code":-32700');
+  expect(out.match(/Content-Length: \d+\r\n\r\n/g)).toHaveLength(3);
   expect(typeof runLanguageServer).toBe("function");
+});
+
+test("edits in quick succession are checked once, with the last text", async () => {
+  const { lsp, sent, diagnosticsFor } = server(20);
+  const uri = "untitled:d";
+  lsp.handle({ jsonrpc: "2.0", method: "textDocument/didOpen", params: { textDocument: { uri, text: page("A", "x") } } });
+  const change = (text: string) =>
+    lsp.handle({ jsonrpc: "2.0", method: "textDocument/didChange", params: { textDocument: { uri }, contentChanges: [{ text }] } });
+  change('[spec A] "頁"\n[[markdown');
+  change('[spec A] "頁"\n[[mark');
+  change(page("A", "y"));
+  const published = () => sent.filter((m) => m.method === "textDocument/publishDiagnostics").length;
+  expect(published()).toBe(1); // didOpen only
+  await Bun.sleep(80);
+  expect(published()).toBe(2);
+  expect(diagnosticsFor(uri)).toEqual([]);
+  // Closing cancels a pending check.
+  change('[spec A] "頁"\n[[markdown');
+  lsp.handle({ jsonrpc: "2.0", method: "textDocument/didClose", params: { textDocument: { uri } } });
+  await Bun.sleep(80);
+  expect(diagnosticsFor(uri)).toEqual([]);
+});
+
+test("a message the server cannot use is answered, and the server keeps working", () => {
+  const { lsp, sent, diagnosticsFor } = server();
+  lsp.handle(null as unknown as LspMessage);
+  expect(sent.at(-1)).toMatchObject({ id: null, error: { code: -32600 } });
+  // A request with broken params gets an error response.
+  lsp.handle({ jsonrpc: "2.0", id: 7, method: "textDocument/formatting", params: {} });
+  expect(sent.at(-1)).toMatchObject({ id: 7, error: { code: -32602 } });
+  // A broken notification is logged, not answered.
+  lsp.handle({ jsonrpc: "2.0", method: "textDocument/didOpen", params: { textDocument: { uri: "untitled:x" } } });
+  expect(sent.at(-1)).toMatchObject({ method: "window/logMessage", params: { type: 1 } });
+  lsp.handle({ jsonrpc: "2.0", method: "textDocument/didChange", params: { textDocument: { uri: "untitled:none" }, contentChanges: [] } });
+  expect(sent.at(-1)).toMatchObject({ method: "window/logMessage" });
+  // Later messages are handled as usual.
+  lsp.handle({
+    jsonrpc: "2.0",
+    method: "textDocument/didOpen",
+    params: { textDocument: { uri: "untitled:ok", text: '[spec A] "頁"\n[[markdown' } },
+  });
+  expect(diagnosticsFor("untitled:ok").length).toBeGreaterThan(0);
 });
