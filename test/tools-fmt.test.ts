@@ -72,6 +72,25 @@ test("formatSpecs formats unaligned pipe tables and BOM/CRLF inputs to canonical
   });
 });
 
+test.each([
+  {
+    block: '[[diagram #d]] "Diagram"\nsource = "flowchart LR"\n[node #A] "First"\n[node #A] "Second"\n',
+    code: "JIKU_DUPLICATE_KEY", line: 5,
+  },
+  {
+    block: '[[links #l]] "Links"\nitems = "typo"\n[link] "Reference"\nhref = "https://example.com"\n',
+    code: "JIKU_INVALID_TYPE", line: 3,
+  },
+])("formatSpecs keeps the original on $code", async ({ block, code, line }) => {
+  const file = join(dir, "invalid.jiku");
+  const source = '[spec A] "A"\n' + block;
+  await writeFile(file, source);
+  const result = await formatSpecs(file);
+  expect(result.changed).toEqual([]);
+  expect(result.diagnostics.map((d) => [d.code, d.span?.start.line])).toEqual([[code, line]]);
+  expect(await readFile(file, "utf8")).toBe(source);
+});
+
 test("formatSpecs reports syntax errors without overwriting invalid files and processes valid siblings", async () => {
   const bad = join(dir, "BAD.jiku");
   const good = join(dir, "GOOD.jiku");
