@@ -1,6 +1,10 @@
 import {
-  defaultSpecType,
+  type DefaultedPageMetadataKey,
+  hasPageMetadataDefault,
   isExtensionBlock,
+  type PageMetadataKey,
+  pageMetadataFields,
+  pageMetadataKeys,
   type SpecDocument,
   specDocumentIssues,
 } from "../document";
@@ -12,14 +16,14 @@ import {
   tryMergeStructuredBlock,
 } from "./block-merge";
 
-export const defaultPageMetadata = {
-  type: defaultSpecType,
-  group_key: null,
-  sort_order: 0,
-  parent_key: null,
-  doc_status: null,
-  source_commit: null,
-} as const;
+const defaultedPageMetadataKeys = pageMetadataKeys.filter(hasPageMetadataDefault);
+
+/** Values an omitted page metadata field compares as (from pageMetadataFields). */
+export const defaultPageMetadata = Object.fromEntries(
+  defaultedPageMetadataKeys.map((key) => [key, pageMetadataFields[key].default]),
+) as {
+  readonly [K in DefaultedPageMetadataKey]: (typeof pageMetadataFields)[K]["default"];
+};
 
 export const mergeResolutionActions = [
   "use_result",
@@ -28,18 +32,12 @@ export const mergeResolutionActions = [
 ] as const;
 export type MergeResolutionAction = (typeof mergeResolutionActions)[number];
 
-export const specMergePageFields = [
+export type SpecMergePageField = "title" | PageMetadataKey;
+export const specMergePageFields: readonly SpecMergePageField[] = [
   "title",
-  "description",
-  "lang",
-  "type",
-  "group_key",
-  "parent_key",
-  "sort_order",
-  "doc_status",
-  "source_commit",
-] as const;
-export type SpecMergePageField = (typeof specMergePageFields)[number];
+  ...pageMetadataKeys,
+];
+
 
 export type SpecMergeConflict =
   | {
@@ -70,35 +68,21 @@ export function inheritPageMetadata(
   document: SpecDocument,
   prior?: SpecDocument,
 ) {
-  document.type ??= prior?.type;
-  document.sort_order ??= prior?.sort_order;
-  if (document.group_key === undefined) document.group_key = prior?.group_key;
-  if (document.parent_key === undefined)
-    document.parent_key = prior?.parent_key;
-  if (document.doc_status === undefined)
-    document.doc_status = prior?.doc_status;
-  if (document.source_commit === undefined)
-    document.source_commit = prior?.source_commit;
+  const target = document as Record<DefaultedPageMetadataKey, unknown>;
+  for (const key of defaultedPageMetadataKeys) {
+    if (target[key] === undefined) target[key] = prior?.[key];
+  }
 }
 
-export function withPageDefaults(doc: SpecDocument) {
-  const {
-    type = defaultPageMetadata.type,
-    group_key = defaultPageMetadata.group_key,
-    sort_order = defaultPageMetadata.sort_order,
-    parent_key = defaultPageMetadata.parent_key,
-    doc_status = defaultPageMetadata.doc_status,
-    source_commit = defaultPageMetadata.source_commit,
-  } = doc;
-  return {
-    ...doc,
-    type,
-    group_key,
-    sort_order,
-    parent_key,
-    doc_status,
-    source_commit,
-  };
+export function withPageDefaults(
+  doc: SpecDocument,
+): SpecDocument & Required<Pick<SpecDocument, DefaultedPageMetadataKey>> {
+  const filled: Record<string, unknown> = { ...doc };
+  for (const key of defaultedPageMetadataKeys) {
+    if (filled[key] === undefined) filled[key] = defaultPageMetadata[key];
+  }
+  return filled as SpecDocument &
+    Required<Pick<SpecDocument, DefaultedPageMetadataKey>>;
 }
 
 export function equalSpecDocument(
@@ -180,33 +164,20 @@ function mergeOrderedBlocks(
 }
 
 function resolveMergedMetadata(
-  base: SpecDocument | null,
   proposal: SpecDocument,
   current: SpecDocument,
   baseFields: ReturnType<typeof withPageDefaults> | null,
   draftFields: ReturnType<typeof withPageDefaults>,
-) {
-  const pickMetadata = <K extends keyof typeof defaultPageMetadata>(
-    field: K,
-  ) =>
-    draftFields[field] === baseFields?.[field]
-      ? current[field]
-      : proposal[field];
-  return {
-    type: pickMetadata("type"),
-    group_key: pickMetadata("group_key"),
-    parent_key: pickMetadata("parent_key"),
-    sort_order: pickMetadata("sort_order"),
-    doc_status: pickMetadata("doc_status"),
-    source_commit: pickMetadata("source_commit"),
-    title:
-      base && proposal.title === base.title ? current.title : proposal.title,
-    description:
-      base && proposal.description === base.description
-        ? current.description
-        : proposal.description,
-    lang: base && proposal.lang === base.lang ? current.lang : proposal.lang,
-  };
+): Pick<SpecDocument, SpecMergePageField> {
+  // A field the proposal left as in base keeps the current value.
+  const merged: Record<string, unknown> = {};
+  for (const field of specMergePageFields) {
+    merged[field] =
+      baseFields && draftFields[field] === baseFields[field]
+        ? current[field]
+        : proposal[field];
+  }
+  return merged as Pick<SpecDocument, SpecMergePageField>;
 }
 
 /**
@@ -257,7 +228,6 @@ export function mergeSpecDocuments(
     result: {
       ...proposal,
       ...resolveMergedMetadata(
-        base,
         proposal,
         current,
         baseFields,

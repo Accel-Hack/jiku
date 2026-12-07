@@ -4,7 +4,11 @@ import {
   describeSpecDocumentValidationIssues,
   documentSchema,
   maxSpecJikuLength,
+  type PageMetadataKey,
+  pageMetadataFields,
+  pageMetadataKeys,
   type SpecDocument,
+  specDocumentVersion,
 } from "../document";
 import { jikuBlockToJs, blockToJikuNode } from "./blocks/generic";
 import {
@@ -31,9 +35,10 @@ import type {
   JikuDocumentAst,
   JikuPropertyStatement,
   JikuSpan,
+  JikuValue,
 } from "../../core/types";
 
-export const JIKU_FORMAT_VERSION = 1;
+export const JIKU_FORMAT_VERSION = specDocumentVersion;
 export const JIKU_FILE_EXTENSION = ".jiku";
 export const JIKU_MEDIA_TYPE = "text/vnd.jiku";
 
@@ -211,64 +216,25 @@ export function parseSpecJiku(source: string): SpecDocument {
   return validateForFormat(source).document;
 }
 
+function encodePageMetadata(key: PageMetadataKey, value: unknown): JikuValue {
+  if (value === null) return { kind: "null" };
+  switch (pageMetadataFields[key].form) {
+    case "number":
+      return { kind: "number", value: value as number };
+    case "symbol":
+      return encodeSymbolOrString(value as string);
+    case "string":
+      return encodeString(value as string);
+  }
+}
+
 export function specDocumentToJikuAst(doc: SpecDocument): JikuDocumentAst {
   const properties: JikuPropertyStatement[] = [
     prop("version", { kind: "number", value: doc.version }),
   ];
-
-  if (doc.type !== undefined) {
-    properties.push(prop("type", encodeSymbolOrString(doc.type)));
-  }
-  if (doc.group_key !== undefined) {
-    properties.push(
-      prop(
-        "group_key",
-        doc.group_key === null
-          ? { kind: "null" }
-          : encodeSymbolOrString(doc.group_key),
-      ),
-    );
-  }
-  if (doc.parent_key !== undefined) {
-    properties.push(
-      prop(
-        "parent_key",
-        doc.parent_key === null
-          ? { kind: "null" }
-          : encodeSymbolOrString(doc.parent_key),
-      ),
-    );
-  }
-  if (doc.sort_order !== undefined) {
-    properties.push(
-      prop("sort_order", { kind: "number", value: doc.sort_order }),
-    );
-  }
-  if (doc.doc_status !== undefined) {
-    properties.push(
-      prop(
-        "doc_status",
-        doc.doc_status === null
-          ? { kind: "null" }
-          : encodeSymbolOrString(doc.doc_status),
-      ),
-    );
-  }
-  if (doc.source_commit !== undefined) {
-    properties.push(
-      prop(
-        "source_commit",
-        doc.source_commit === null
-          ? { kind: "null" }
-          : encodeString(doc.source_commit),
-      ),
-    );
-  }
-  if (doc.description !== undefined) {
-    properties.push(prop("description", encodeString(doc.description)));
-  }
-  if (doc.lang !== undefined) {
-    properties.push(prop("lang", encodeString(doc.lang)));
+  for (const key of pageMetadataKeys) {
+    const value = doc[key];
+    if (value !== undefined) properties.push(prop(key, encodePageMetadata(key, value)));
   }
 
   return {

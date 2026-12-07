@@ -1,13 +1,16 @@
 import * as v from "valibot";
 import {
+  type DefaultedPageMetadataKey,
   documentSchema,
   formatSpecDocumentValidationError,
+  hasPageMetadataDefault,
+  type PageMetadataKey,
+  pageMetadataKeys,
   type SpecDocument,
 } from "./document";
 import { availableBlocksHint } from "./block-outline";
 import { blockIdFromHeading } from "./importers/markdown";
 import { parseSpecMarkdown } from "./markdown-parser";
-import type { DocStatus } from "./spec-metadata";
 import { specKeyPattern } from "./spec-uri";
 
 export type SpecBlockPatchOp =
@@ -48,19 +51,15 @@ export type SpecBlockPatchOp =
       at?: readonly { before: string; id: string; title: string }[];
     };
 
+/** A patch value of `null` clears a nullable field or removes a field without a default. */
+type PageMetadataPatchValue<K extends PageMetadataKey> =
+  | Exclude<SpecDocument[K], undefined>
+  | (K extends DefaultedPageMetadataKey ? never : null);
+
 export type SpecPagePatch = {
   title?: string;
-  description?: string | null;
-  /** BCP 47 language tag of the page text; null removes it. */
-  lang?: string | null;
-  type?: string;
-  group_key?: string | null;
-  parent_key?: string | null;
-  sort_order?: number;
-  doc_status?: DocStatus | null;
-  source_commit?: string | null;
   block_ops?: readonly SpecBlockPatchOp[];
-};
+} & { [K in PageMetadataKey]?: PageMetadataPatchValue<K> };
 
 export type SpecBlockPatchChange =
   | { op: "upsert"; block_id: string; action: "added" | "replaced" }
@@ -90,17 +89,7 @@ export type SpecPatchChanges = {
   blocks?: SpecBlockPatchChange[];
 };
 
-const patchMetadataKeys = [
-  "title",
-  "description",
-  "lang",
-  "type",
-  "group_key",
-  "parent_key",
-  "sort_order",
-  "doc_status",
-  "source_commit",
-] as const satisfies readonly (keyof SpecPagePatch)[];
+const patchMetadataKeys = ["title", ...pageMetadataKeys] as const;
 
 const EXCERPT_CONTEXT_LENGTH = 40;
 const EXCERPT_REPLACEMENT_EDGE_LENGTH = 60;
@@ -229,15 +218,7 @@ export function countBlockTextOccurrences(block: unknown, text: string) {
 
 export function hasSpecPatchChanges(patch: SpecPagePatch): boolean {
   return (
-    patch.title !== undefined ||
-    patch.description !== undefined ||
-    patch.lang !== undefined ||
-    patch.type !== undefined ||
-    patch.group_key !== undefined ||
-    patch.parent_key !== undefined ||
-    patch.sort_order !== undefined ||
-    patch.doc_status !== undefined ||
-    patch.source_commit !== undefined ||
+    patchMetadataKeys.some((key) => patch[key] !== undefined) ||
     (patch.block_ops !== undefined && patch.block_ops.length > 0)
   );
 }
@@ -550,24 +531,12 @@ export function applySpecPatchWithChanges(
 
   const next: Record<string, unknown> = structuredClone(current);
   if (patch.title !== undefined) next.title = patch.title;
-  if (patch.description !== undefined) {
-    if (patch.description === null) {
-      delete next.description;
-    } else {
-      next.description = patch.description;
-    }
+  for (const key of pageMetadataKeys) {
+    const value = patch[key];
+    if (value === undefined) continue;
+    if (value === null && !hasPageMetadataDefault(key)) delete next[key];
+    else next[key] = value;
   }
-  if (patch.lang !== undefined) {
-    if (patch.lang === null) delete next.lang;
-    else next.lang = patch.lang;
-  }
-  if (patch.type !== undefined) next.type = patch.type;
-  if (patch.group_key !== undefined) next.group_key = patch.group_key;
-  if (patch.parent_key !== undefined) next.parent_key = patch.parent_key;
-  if (patch.sort_order !== undefined) next.sort_order = patch.sort_order;
-  if (patch.doc_status !== undefined) next.doc_status = patch.doc_status;
-  if (patch.source_commit !== undefined)
-    next.source_commit = patch.source_commit;
 
   const blocks: unknown[] = Array.isArray(next.blocks) ? next.blocks : [];
 

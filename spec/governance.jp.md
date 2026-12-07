@@ -245,7 +245,7 @@ type JikuTbdChange = {
 
 ### 4.3 メタデータ・順序・ブロック単位マージ
 
-- **ページメタデータ（`specMergePageFields` 9 項目）**: `title`, `description`, `lang`, `type`, `group_key`, `parent_key`, `sort_order`, `doc_status`, `source_commit`。それぞれ `diverged` なら `{ kind: <field> }` を競合に追加。`proposal` が `base` と同じ項目は `current` を採用、変更していれば `proposal` を採用。
+- **ページメタデータ（`specMergePageFields` 9 項目）**: `title` と、[lowering.md 第 3.1 節](./lowering.jp.md#31-ページメタデータspecdocument-トップレベル)の任意メタデータを正規出力の順に並べた `type`, `group_key`, `parent_key`, `sort_order`, `doc_status`, `source_commit`, `description`, `lang`。競合はこの順に報告します。それぞれ `diverged` なら `{ kind: <field> }` を競合に追加。`proposal` が `base` と同じ項目は `current` を採用、変更していれば `proposal` を採用。
 - **順序解決（`resolveThreeWayOrder` / `mergeOrderedKeys`）**:
   - 生存する共通キー列を比較し、双方が `base` から異なる順序へ並べ替えた場合、または双方で同一キーを異なる挿入位置アンカー（直前の新規追加キー `insertionAnchors`）に挿入した場合に `{ kind: "order" }` 競合を報告します。
   - `proposal` が既存要素を並べ替えた場合は `proposal` を主順序、そうでなければ `current` を主順序とし、副順序側の新規追加要素は副順序で直前にあった生存要素の直後へ挿入します。

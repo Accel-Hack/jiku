@@ -206,7 +206,7 @@ Apply early exits in order.
 4. If base or current violates the schema, return proposal with `invalid-source`.
 5. If base is null and both sides created the page, report `page-created`.
 
-For each of `title`, `description`, `type`, `group_key`, `parent_key`, `sort_order`, `doc_status`, and `source_commit`, report `{ kind: <field> }` on divergence. Select current when proposal equals base, otherwise select proposal.
+For `title` followed by the optional page metadata of [lowering section 3](lowering.en.md#3-page-metadata-and-shared-constraints) in canonical output order (`type`, `group_key`, `parent_key`, `sort_order`, `doc_status`, `source_commit`, `description`, `lang`), report `{ kind: <field> }` on divergence, in that order. Select current when proposal equals base, otherwise select proposal.
 
 Compare the surviving common keys in order. Report `{ kind: "order" }` when both sides reorder them differently from base and each other, or insert the same key at different insertion anchors. Use the proposal order when it reorders existing elements, otherwise use current. Insert additions from the secondary order immediately after their previous surviving neighbor in that order.
 

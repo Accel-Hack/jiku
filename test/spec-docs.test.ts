@@ -172,3 +172,12 @@ test("migration guide examples: old syntax is rejected, v1.0 syntax is valid", a
     }
   }
 });
+
+test("lowering.md 3.1 lists the page metadata of pageMetadataFields in order", async () => {
+  const { pageMetadataKeys } = await import("@jiku-lang/jiku/document");
+  const text = readFileSync(resolve(specDir, "lowering.jp.md"), "utf8");
+  const section = text.slice(text.indexOf("### 3.1"), text.indexOf("### 3.2"));
+  const keys = [...section.matchAll(/^\| `([a-z_]+)` \|/gm)].map((m) => m[1]);
+  const optional = keys.slice(keys.indexOf("version") + 1, keys.indexOf("blocks"));
+  expect(optional).toEqual(pageMetadataKeys);
+});
