@@ -135,9 +135,9 @@
     },
     {
       "id": "05-transitions-and-joins",
-      "description": "Directed, wildcard, ref, AND-join, OR-join edges, and compact sections.",
-      "input": "[spec TR-1] \"Edges\"\nversion = 1\n\n[[graph #flow]] \"Flow\"\n* -> draft : \"create\"\ndraft->active : \"approve\" { guard = \"ok\" }\nactive -> &EXT#target : \"handoff\"\na & b:failure -> c\nx | y -> z\n\n[node #draft] \"Draft\"\n[node #active] \"Active\"\n",
-      "canonical": "[spec TR-1] \"Edges\"\nversion = 1\n\n[[graph #flow]] \"Flow\"\n* -> draft : \"create\"\ndraft -> active : \"approve\" { guard = \"ok\" }\nactive -> &EXT#target : \"handoff\"\na & b:failure -> c\nx | y -> z\n\n[node #draft] \"Draft\"\n[node #active] \"Active\"\n",
+      "description": "Directed, wildcard, ref, AND-join and OR-join edges, explicit exits on both operators, and compact sections.",
+      "input": "[spec TR-1] \"Edges\"\nversion = 1\n\n[[graph #flow]] \"Flow\"\n* -> draft : \"create\"\ndraft->active : \"approve\" { guard = \"ok\" }\nactive -> &EXT#target : \"handoff\"\na:success & b:failure -> c\nx | y -> z\na:success -- b\n\n[node #draft] \"Draft\"\n[node #active] \"Active\"\n",
+      "canonical": "[spec TR-1] \"Edges\"\nversion = 1\n\n[[graph #flow]] \"Flow\"\n* -> draft : \"create\"\ndraft -> active : \"approve\" { guard = \"ok\" }\nactive -> &EXT#target : \"handoff\"\na:success & b:failure -> c\nx | y -> z\na:success -- b\n\n[node #draft] \"Draft\"\n[node #active] \"Active\"\n",
       "expected": {
         "header": {
           "specKey": "TR-1",
@@ -152,6 +152,7 @@
             "id": "flow",
             "title": "Flow",
             "statementKinds": [
+              "edge",
               "edge",
               "edge",
               "edge",
