@@ -168,7 +168,7 @@ function formatEdgeEndpoint(endpoint: JikuEdgeEndpoint): string {
       return endpoint.items
         .map((item) => {
           const base = formatNodeToken(item.id);
-          if (item.exit === undefined || item.exit === "success") {
+          if (item.exit === undefined) {
             return base;
           }
           return `${base}:${formatNodeToken(item.exit)}`;

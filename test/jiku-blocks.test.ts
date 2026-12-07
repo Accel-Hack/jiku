@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { formatJikuCore, parseJikuCore } from "@jiku-lang/jiku/core";
 import {
   JIKU_FILE_EXTENSION,
   JIKU_FORMAT_VERSION,
@@ -1124,6 +1125,43 @@ test("job joins keep matching attributes and single-job exit conditions", () => 
     expect(doc.blocks[0]).toMatchObject({ triggers: [{ match }] });
     expect(parseSpecJiku(formatSpecJiku(doc))).toEqual(doc);
   }
+});
+
+test("only the job flow formatter omits explicit success exits", () => {
+  const jobs = `[spec J] "Jobs"
+[[job_flow #flow]] "Flow"
+[job #a] "A"
+[job #b] "B"
+[job #c] "C"
+[triggers]
+a:success & b:failure -> c
+`;
+  expect(formatJikuCore(parseJikuCore(jobs).ast)).toContain("a:success & b:failure -> c");
+  const document = parseSpecJiku(jobs);
+  const canonical = formatSpecJiku(document);
+  expect(canonical).toContain("a & b:failure -> c");
+  expect(parseSpecJiku(canonical)).toEqual(document);
+});
+
+test("core formatting preserves the invalid endpoint and its diff in a logical relation", () => {
+  const source = `[spec ER] "ER"
+[[data_model #model]] "Model"
+[entity #a] "A"
+[entity #b] "B"
+[relations]
+a:success -- b : "owns" { from_count = "1", to_count = "0..*" }
+`;
+  const parsed = parseJikuCore(source);
+  expect(parsed.diagnostics).toEqual([]);
+  const formatted = formatJikuCore(parsed.ast);
+  for (const text of [source, formatted]) {
+    const result = validateSpecJiku(text);
+    expect(result.valid).toBe(false);
+    expect(result.diagnostics.map((d) => d.code)).toContain("JIKU_DATA_MODEL_RELATION_EDGE");
+  }
+  const valid = source.replace("a:success -- b", "a -- b");
+  expect(validateSpecJiku(valid).valid).toBe(true);
+  expect(diffSpecJiku(formatted, valid).blockChanges).toHaveLength(1);
 });
 
 test("lang is a BCP 47 tag that round-trips and rejects malformed tags", async () => {

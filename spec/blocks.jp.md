@@ -386,7 +386,7 @@ tenant -- order : "受注を所有する" { from_count = "1", to_count = "0..*" 
 #### ジョブフロー図
 
 - `[group #id]`・`[job #id]`・ジョブ内ステップ `[step #job_id.step_id]` をすべてフラットに記述します。
-- `[triggers]` 内では **AND 合流を `&`（`match = all`）**、**OR 合流を `|`（`match = any`）** で 1 行記述します。終了条件 `:exit` を省略した場合は `success` と解釈されます。
+- `[triggers]` 内では **AND 合流を `&`（`match = all`）**、**OR 合流を `|`（`match = any`）** で 1 行記述します。終了条件 `:exit` を省略した場合は `success` と解釈されます。ジョブの正規形は明示された `:success` も省略します。
 
 ```jiku
 [[job_flow #nightly_jobs]] "夜間バッチパイプライン"

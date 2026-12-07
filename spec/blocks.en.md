@@ -277,7 +277,7 @@ mode = logical
 tenant -- order : "owns orders" { from_count = "1", to_count = "0..*" }
 ```
 
-Use dotted step IDs to name the parent job. In triggers, join all predecessors with `&` or any predecessor with a pipe. An omitted exit condition means `success`.
+Use dotted step IDs to name the parent job. In triggers, join all predecessors with `&` or any predecessor with a pipe. An omitted exit condition means `success`. The canonical job flow also omits an explicit `:success`.
 
 ```jiku
 [[job_flow #nightly_jobs]] "Nightly batch pipeline"
