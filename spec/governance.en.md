@@ -43,18 +43,21 @@ The language version (`specVersion: "1.0"` in the fixtures) identifies the gramm
 
 A v1.x revision can add optional fields, new block types, service IDs, and lint warnings while retaining document version 1. Rejecting previously valid syntax, changing canonical output incompatibly, or changing mandatory schema requirements MUST increment both major language and document versions. The Layer 2 validator MUST reject `version !== 1` with `JIKU_SCHEMA_INVALID`.
 
-### Compatible input
+### One notation
 
-Version 1.0 MUST accept these forms and normalize them on output. Removal requires a deprecation period and a major release.
+Version 1.0 has no alternative notations kept for input compatibility. Several ways of writing the same thing make it harder to judge equivalence in diff review and to verify compatibility across implementations. The formatter normalizes non-canonical layout such as aligned pipe tables or extra whitespace, but a tool MUST NOT accept a notation with a different syntax or structure.
 
-| Accepted input | Canonical representation | Context |
+The following notations, accepted before the public release, have been removed.
+
+| Removed notation | Write instead | Diagnostic after removal |
 | --- | --- | --- |
-| `[spec #KEY]` | `[spec KEY]` | Document header |
-| `columns` plus `row [...]` or `[rows]` | Pipe table with a separator row | `table` |
-| `conditions` plus `[...] => [...]` or `[rules]` | Pipe decision table with `=>` | `decision_table` |
-| `[item]` | `[link]`, `[question]`, `[term]`, `[config]`, or `[req]` | Links, questions, glossary, settings, and requirements respectively |
-| `[parameter]` or `[environment]` | `[param]` or `[env]` | API operation or architecture |
-| `pk = [...]` | `pk = [...]` in source, `primary_key` in JSON | Physical data model |
+| `[spec #KEY]` | `[spec KEY]` | `JIKU_PARSE_SPEC_KEY` |
+| `table` with `columns = [...]`, `rows = [...]`, `row [...]`, or `[rows]` | Pipe table with a separator row | `JIKU_TABLE_PROPERTY` / `JIKU_PARSE_STATEMENT` / `JIKU_UNKNOWN_SECTION` |
+| `decision_table` with `conditions = [...]`, `outcome_columns = [...]`, `[...] => [...]`, or `[rules]` | Pipe decision table with `=>` | `JIKU_DECISION_PROPERTY` / `JIKU_PARSE_TRAILING_TOKENS` / `JIKU_UNKNOWN_SECTION` |
+| `[item]` aliases in links, questions, glossary, settings, and requirements | `[link]`, `[question]`, `[term]`, `[config]`, or `[req]` | `JIKU_UNKNOWN_SECTION` |
+| `[parameter]` or `[environment]` | `[param]` or `[env]` | `JIKU_UNKNOWN_SECTION` |
+
+A future change of notation will switch with a major release (`v2.0`) instead of keeping old and new side by side.
 
 Layer 1 MUST accept arbitrary block types, sections, and property keys, allowing domain-specific languages on top of the core. Layer 2 MUST validate every object as closed (no undeclared keys) and reject unknown block types, sections, and properties with `JIKU_SCHEMA_INVALID`, `JIKU_UNKNOWN_SECTION`, or `JIKU_UNEXPECTED_SECTION`.
 
@@ -104,7 +107,7 @@ An optional field without a value is omitted together with its key (never writte
 
 - **Header.** `headerChanges` records `spec_key: <old> -> <new>`, `title: "<old>" -> "<new>"`, and normalized attribute-line changes. Inline header attributes and top-level properties form one set. `headerChanged` is true when the list is nonempty.
 - **Blocks.** Match stable `block.id` values in deduplicated order from the new ID list followed by the old list. `blockOrderChanged` compares both length and position. Report `added` or `removed` for IDs present on one side. For matched IDs report `modified` when the title (`renamed`), type (`typeChanged`), zero-based position (`moved`), statements, or sections change. Include block and section attributes as a synthetic `@attrs = <inline object>` statement.
-- **Statements.** Normalize statements within each block or section. Compare ordinary statements as multisets, emitting `- <line>` for decreases and `+ <line>` for increases. Compare `row`, `rule`, `pipe_row`, and `pipe_sep` in order. Drop the common prefix and suffix. If the remaining ranges have equal length, drop matching lines at the same position. Report old lines before new lines. This preserves priority changes with `hit_policy = first`.
+- **Statements.** Normalize statements within each block or section. Compare statements other than table rows (`pipe_row` and `pipe_sep`) as multisets, emitting `- <line>` for decreases and `+ <line>` for increases. Compare table rows in order. Drop the common prefix and suffix. If the remaining ranges have equal length, drop matching lines at the same position. Report old lines before new lines. This preserves priority changes with `hit_policy = first`.
 - **Sections.** Take `kind = section.kind ?? "item"`. Use the first available identity in the order `kind#id`, `kind[key]`, `kind:"title"`, `kind@index` (zero-based). Append `#2`, `#3`, etc. to repeated identities within a block. A title-only change with zero statement changes is `renamed`. Other modifications are `modified`.
 - **TBD paths.** Use `document.<key>`, `#<blockId>.<key>`, or `#<blockId>.<sectionKey>.<key>`. Other statements use `<prefix>.<stmt.kind>[<stmtIdx>]`. Append `[<ci>]` for row cells, including pipe rows without an arrow. Rules and pipe rows with an arrow use `.conditions[<ci>]` and `.outcomes[<oi>]`. Append `.<attrKey>` for trailing attributes, `[<idx>]` for lists and tuples, and `.<key>` for objects.
 - **TBD changes.** A path present only afterward is `added` with `toNote`. A path present only before is `resolved` with `fromNote` and, when available, its inline canonical `resolvedValue`. A changed note at a shared path is `updated` with both notes.
@@ -189,8 +192,8 @@ Fragments follow the `spec://` convention: `#<block_id>`, `#<block_id>.<item_id>
 | Spec key | A project-unique identifier starting with a letter, such as `REV-001`. It forms the host part of a `spec://` link. |
 | Block | A page element declared as `[[type #id]] "Title"` with a stable page-unique ID. |
 | Section | A child declared at column zero inside a block, such as `[kind #id] "Title"` or `[kind "key"] "Title"`. |
-| Statement | One of the 14 line-oriented constructs listed in the [grammar](grammar.en.md). |
-| Soft keyword | A context-dependent directive word such as `row`. The same word can name a property. |
+| Statement | One of the 12 line-oriented constructs listed in the [grammar](grammar.en.md). |
+| Soft keyword | A context-dependent directive word such as `state`. The same word can name a property. |
 | Raw fence | Three or more double quotes delimit multiline text with an optional language hint. |
 | Reference literal | `&` followed by a token starting with a letter or underscore. |
 | TBD literal | `?` or `? "note"` records an unresolved value. Draft validation collects it and strict validation reports an error. |

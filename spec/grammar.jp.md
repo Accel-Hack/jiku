@@ -62,7 +62,7 @@ TOML は設定ファイル（`Cargo.toml` / `pyproject.toml`）として優れ�
 
 ### ソフトキーワード（予約語非衝突）
 
-ディレクティブキーワード（`col`・`index`・`fk`・`state`・`crud`・`perm`・`journey`・`row`）は**文脈依存キーワード**です。後ろに `=` または `.` が続く場合は通常の属性代入（例: `state = "open"`, `index.name = "idx"`）として解釈されるため、属性名と衝突しません。厳密な先読み条件と判定優先順位は [3.3 節](#33-文の曖昧さ解消と先読み優先順位) に定めます。
+ディレクティブキーワード（`col`・`index`・`fk`・`state`・`crud`・`perm`・`journey`）は**文脈依存キーワード**です。後ろに `=` または `.` が続く場合は通常の属性代入（例: `state = "open"`, `index.name = "idx"`）として解釈されるため、属性名と衝突しません。厳密な先読み条件と判定優先順位は [3.3 節](#33-文の曖昧さ解消と先読み優先順位) に定めます。
 
 ---
 
@@ -75,7 +75,7 @@ Core Layer 1 は外部依存ゼロの汎用構文であり、他言語でのパ�
 ```ebnf
 Document      := Newline* DocHeader? ( PropertyStmt ( Newline+ | EOF ) )* Block* EOF ;
 
-DocHeader     := "[" "spec" "#"? Ident "]" String InlineObject? ( Newline+ | EOF ) ;
+DocHeader     := "[" "spec" Ident "]" String InlineObject? ( Newline+ | EOF ) ;
 Block         := "[[" Ident "#" DottedIdent "]]" String InlineObject? ( Newline+ | EOF )
                  Statement* Section* ;
                  (* "[[" と "]]" は空白を挟まない隣接 2 文字の "[" / "]" でなければならない *)
@@ -86,7 +86,6 @@ Section       := "[" ( Ident ( "#" DottedIdent | String )? | "#" DottedIdent | S
 Statement     := ( PropertyStmt
                  | EdgeStmt
                  | RelationStmt
-                 | RuleStmt
                  | ColumnStmt
                  | IndexStmt
                  | FkStmt
@@ -94,7 +93,6 @@ Statement     := ( PropertyStmt
                  | CrudStmt
                  | PermStmt
                  | JourneyStmt
-                 | RowStmt
                  | PipeRowStmt
                  | PipeSepStmt ) ( Newline+ | EOF ) ;
 
@@ -119,8 +117,6 @@ RelationStmt  := NodeRef "(" Cardinality ")" "--" "(" Cardinality ")" NodeRef
 Cardinality   := (* Layer 1: "(" と ")" の間の空でないトークン列（同一行内）。
                     Layer 2 の論理 data_model では "0..1" | "1" | "0..*" | "1..*" に制約 *) ;
 
-RuleStmt      := SingleLineList "=>" ( List | Value ) InlineObject? ;
-                 (* 左辺のリストは改行を跨げず、隣接 "[[" で始めることもできない（Block ヘッダが優先） *)
 
 ColumnStmt    := "col" Ident ":" ColType ( "!" | "?" )
                  ( InlineObject String? | String InlineObject? )? ;
@@ -136,7 +132,6 @@ CrudStmt      := "crud" Ident ":" ( Ident | String ) ( "," Ident ":" ( Ident | S
 PermStmt      := "perm" Ident "=" ( Ident | String ) ;
 JourneyStmt   := "journey" "#" Ident String ":" Ident ( "->" Ident )* InlineObject? ;
                  (* Layer 2 の screen_flow では 2 ステップ以上を必須とする *)
-RowStmt       := "row" List ;
 
 PipeRowStmt   := "|" InlineValue ( "|" InlineValue )*
                  ( "=>" ( InlineValue ( "|" InlineValue )* )? )?
@@ -215,9 +210,9 @@ FatArrow      := "=>" ;
 
 空行を読み飛ばした後、現在位置のトークン列を上から順に評価します。
 
-1. **ブロック宣言 `[[...]]`**: 隣接 2 文字の `[`（`first.span.end.offset === second.span.start.offset`）なら `Block` ヘッダとして解析する。`[[1]] => [2]` のようなネスト配列ルールより優先する。
-2. **文書ヘッダ `[spec ...]`**: `[` で始まり `isRuleLineStart()` が偽、次トークンが識別子 `spec`、かつ「まだ `Block` に入っていない・`DocHeader` 未出現・トップレベル `PropertyStmt` が 0 件」のすべてを満たす場合のみ `DocHeader` として解析する。
-3. **子セクション宣言 `[...]`**: `[` で始まり `isRuleLineStart()` が偽なら `Section` ヘッダとして解析する。`Block` より前に現れた場合（2 つ目の `[spec ...]` やトップレベル属性の後ろの `[spec ...]` を含む）は `JIKU_PARSE_STRAY_SECTION` を報告して行末までスキップする。
+1. **ブロック宣言 `[[...]]`**: 隣接 2 文字の `[`（`first.span.end.offset === second.span.start.offset`）なら `Block` ヘッダとして解析する。
+2. **文書ヘッダ `[spec ...]`**: `[` で始まり、次トークンが識別子 `spec`、かつ「まだ `Block` に入っていない・`DocHeader` 未出現・トップレベル `PropertyStmt` が 0 件」のすべてを満たす場合のみ `DocHeader` として解析する。
+3. **子セクション宣言 `[...]`**: `[` で始まれば `Section` ヘッダとして解析する。行頭の単独の `[` は常にヘッダであり、文として解釈されることはない。`Block` より前に現れた場合（2 つ目の `[spec ...]` やトップレベル属性の後ろの `[spec ...]` を含む）は `JIKU_PARSE_STRAY_SECTION` を報告して行末までスキップする。
 4. **通常ステートメント**: 上記以外は `Statement` として解析する。`Block` より前では `property` のみ許可し、他の文は `JIKU_PARSE_TOPLEVEL_STMT` を報告する。
 
 #### ステートメント（`parseStatement`）の判定順
@@ -225,15 +220,14 @@ FatArrow      := "=>" ;
 | 優先順 | 判定条件 | 解析する規則 | 補足・衝突例 |
 | --- | --- | --- | --- |
 | 1 | 先頭が `\|` | `PipeRowStmt` / `PipeSepStmt` | `\|` 直後が `Dash3` なら区切り行、空行や `\|\|` は `JIKU_PARSE_PIPE_EMPTY` |
-| 2 | `isRuleLineStart()` | `RuleStmt` | 隣接 `[[` 以外の `[` から**同一行内**で括弧深度 0 の `]` を探し、直後が `=>` なら真（改行を跨ぐ条件リストは偽） |
-| 3 | 先頭が `*` | `EdgeStmt` | 作成遷移（`* -> state : "event"`） |
-| 4 | 先頭が `Ident` かつ `!isPropertyLineStart()` | ソフトキーワード 8 種 | 下表の先読み条件を満たす場合のみディレクティブとして解析 |
-| 5 | `isPropertyLineStart()` | `PropertyStmt` | `(Ident \| String) ( "." (Ident \| String) )* "="` に一致 |
-| 6 | `isRelationLineStart()` | `RelationStmt` | `(Ident \| String) "(" ... ")" "--"`（同一行内）に一致 |
-| 7 | 先頭が `Ident \| String` かつ `hasArrowOnLine()` | `EdgeStmt` | 同一行内で `->` が出現すれば真（`{` に達した時点で探索を打ち切る） |
-| 8 | 上記すべて不一致 | エラー | `JIKU_PARSE_STATEMENT` を報告し、改行／EOF までスキップ |
+| 2 | 先頭が `*` | `EdgeStmt` | 作成遷移（`* -> state : "event"`） |
+| 3 | 先頭が `Ident` かつ `!isPropertyLineStart()` | ソフトキーワード 7 種 | 下表の先読み条件を満たす場合のみディレクティブとして解析 |
+| 4 | `isPropertyLineStart()` | `PropertyStmt` | `(Ident \| String) ( "." (Ident \| String) )* "="` に一致 |
+| 5 | `isRelationLineStart()` | `RelationStmt` | `(Ident \| String) "(" ... ")" "--"`（同一行内）に一致 |
+| 6 | 先頭が `Ident \| String` かつ `hasArrowOnLine()` | `EdgeStmt` | 同一行内で `->` が出現すれば真（`{` に達した時点で探索を打ち切る） |
+| 7 | 上記すべて不一致 | エラー | `JIKU_PARSE_STATEMENT` を報告し、改行／EOF までスキップ |
 
-#### ソフトキーワード 8 種の先読み条件
+#### ソフトキーワード 7 種の先読み条件
 
 `!isPropertyLineStart()` を満たす（すなわち `kw = ...` や `kw.sub = ...` ではない）場合、次の追加先読みに一致したときのみディレクティブとして分岐します。
 
@@ -246,7 +240,6 @@ FatArrow      := "=>" ;
 | `crud` | `peek(1) == Ident && peek(2) == ":"` | `crud a:failure -> b` は `CrudStmt` に分岐する |
 | `perm` | `peek(1) == Ident && peek(2) == "="` | `perm -> next` は `EdgeStmt` |
 | `journey` | `peek(1) == "#"` | `journey -> next` は `EdgeStmt` |
-| `row` | `peek(1) == "["` | `row -> next` は `EdgeStmt` |
 
 ### 3.4 Unicode・数値・制御文字・位置単位・実装上限
 
@@ -296,17 +289,15 @@ FatArrow      := "=>" ;
      それ以外は 2 スペースインデント・1 要素 1 行・**末尾カンマ必須**で出力する。
    - **オブジェクト**: 空オブジェクトは `{}`。インライン文脈および付属属性（ヘッダ・ブロック・セクション・エッジ・関連・ルール・カラム・索引・外部キー・状態・経路・パイプ行の `attrs`）は `{ k = v, ... }`（内側 1 スペース、要素数 0 の `attrs` は省略）。複数行オブジェクトは 2 スペースインデント・1 エントリ 1 行・**末尾カンマ必須**で出力する。エントリの出現順は保持する。
 6. **ヘッダ・ディレクティブの正規化**:
-   - 文書ヘッダの任意 `#` は省略する（`[spec #KEY]` → `[spec KEY]`）。
    - `tbd` はメモなしなら `?`、メモありなら `? "..."`。
    - `edge` の `join` で `exit` が未指定または `"success"` の場合は `:success` を省略する（`a:success -> b` → `a -> b`）。`edge` / `relation` のラベルは常に JSON クォートする。
-   - `rule` の左辺の先頭要素がリストの場合、外側の開き括弧の直後に半角空白を入れる（`[ [1], 2] => [3]`）。右辺は単一値も `[...]` で出力する。Core の `crud` 操作値が裸の識別子として出力できない場合は JSON クォートする。
+   - Core の `crud` 操作値が裸の識別子として出力できない場合は JSON クォートする。
    - `col` は `col <name> : <type><!|?> [attrs] [description]` の順で出力する（`attrs` が `description` より先）。`dataType` は `canFormatBareColType`（空でなく前後空白なし・`/^[A-Za-z0-9_.,()[\] -]+$/` に一致・`()` と `[]` が均衡・第 3.2 節の字句規則でエラーなく字句解析できる）を満たすときのみ裸出力し、それ以外は JSON クォートする。
 7. **パイプ表の正規形（`table` / `decision_table`）**:
    - `table` と `decision_table` は常にパイプ表構文でシリアライズする。
    - セル区切りは常に単一スペース挟みの ` | `（行頭 `| `・行末 ` |`）、条件と結果の区切りは ` => ` とし、**列幅合わせのスペース縦揃えを禁止**する。
    - 区切り行の各列は常に 3 本ハイフン `---` に正規化する。各行のセルはインライン出力するため、**1 行（1 ルール）= 厳密 1 行 diff** を維持する。
    - `decision_table` で `outcome_columns` が未指定（`undefined`）の場合は `| "条件1" | "条件2" => |` と `| --- | --- => --- |` を出力し、明示指定（例: `outcome_columns = ["結果"]`）の `| "条件1" | "条件2" => "結果" |` と 100% ロスレスに区別する。
-   - 入力互換として、旧来の `columns = [...]` ＋ `row [...]`、`conditions = [...]` ＋ `[...] => [...]`、`[rows]` / `[rules]` セクションも引き続き受理し、フォーマット時に正規のパイプ表へ統一する。
 
 ---
 
@@ -349,11 +340,10 @@ type JikuSectionNode = {
 ```
 
 - **値ノード `JikuValue`（10 種）**: `string`（`value`, 任意の `raw?: boolean`, `lang?: string`）、`number`（`value`）、`boolean`（`value`）、`null`、`tbd`（任意の `note`）、`ref`（先頭 `&` を除いた `value`）、`symbol`（ドット区切りを含む `value`）、`list`（`items`）、`tuple`（`items`）、`object`（`entries: Array<{ key: string[], value, span? }>`）。
-- **ステートメントノード `JikuStatement`（14 種）**:
+- **ステートメントノード `JikuStatement`（12 種）**:
   - `property`（`key: string[]`, `value`）
   - `edge`（`from`, `to`, 任意の `label`, `attrs`）。端点 `JikuEdgeEndpoint` は `{ kind: "node", value }` / `{ kind: "wildcard" }` / `{ kind: "ref", value }` / `{ kind: "join", op: "all" | "any", items: Array<{ id, exit? }> }` の 4 種。**単一ノードでも `:exit` が付いた起点（例: `a:failure -> b`）は `{ kind: "join", op: "all", items: [{ id: "a", exit: "failure" }] }` として表現する**。
   - `relation`（`from`, `fromCount`, `to`, `toCount`, `label`, 任意の `attrs`）
-  - `rule`（`conditions: JikuValue[]`, `outcomes: JikuValue[]`, 任意の `attrs`）
   - `column`（`name`, `dataType`, `nullable`, 任意の `description`, `attrs`）
   - `index`（`name`, `columns?: string[]` または `expression?: string`, 任意の `attrs`）
   - `fk`（`columns`, `targetTable`, `targetColumns`, 任意の `attrs`）
@@ -361,7 +351,6 @@ type JikuSectionNode = {
   - `crud`（`entries: Array<{ resource, operations }>`）
   - `perm`（`role`, `level`）
   - `journey`（`id`, `title`, `steps: string[]`, 任意の `attrs`）
-  - `row`（`cells: JikuValue[]`）
   - `pipe_row`（`cells: JikuValue[]`, 任意の `outcomes?: JikuValue[]`, `attrs`）。`=>` がある場合のみ `outcomes` が定義される（`| "a" => |` では `outcomes: []`）。
   - `pipe_sep`（`leftCount: number`, 任意の `rightCount?: number`）。`=>` がある場合のみ `rightCount` が定義される（`| --- => |` では `rightCount: 0`）。
 
@@ -372,7 +361,7 @@ type JikuSectionNode = {
 | ファイル | 各ケースの主フィールド | 検証要件 |
 | --- | --- | --- |
 | `valid.json` | `id`, `description`, `input`, `canonical`, `expected`（`header`, `propertyKeys`, `blocks[].{type, id, title, statementKinds, sections}`） | `diagnostics` が空、AST 骨子が `expected` と一致、正規出力が `canonical` と完全一致、再パース＋再フォーマットがべき等 |
-| `invalid.json` | `id`, `description`, `input`, `expectedDiagnostics[]`（`{ code, line, col }`） | 各期待診断の `code`・開始 `line`・開始 `col` を含む診断が出力されること（エラー回復による追加診断の併出は許容）。到達可能な全 70 コードを網羅（残り 15 コードは `parseStatement` の先読みガード配下の防御的コード） |
+| `invalid.json` | `id`, `description`, `input`, `expectedDiagnostics[]`（`{ code, line, col }`） | 各期待診断の `code`・開始 `line`・開始 `col` を含む診断が出力されること（エラー回復による追加診断の併出は許容）。到達可能な全コードを網羅（それ以外は `parseStatement` の先読みガード配下の防御的コード） |
 | `diff.json` | `id`, `description`, `before`, `after`, `expected`（[governance.md 第 3 節](./governance.jp.md#3-ast-semantic-diff-仕様) の `JikuSemanticDiff` 全体） | 構造化差分が `expected` と完全一致すること（配列の要素順を含む） |
 | `layer2-valid.json` | `id`, `description`, `input`, `allowTbd`, `expectedDocument`, `expectedTbdPaths?` | Layer 2 変換・参照解決・`allowTbd: true` 時の任意項目省略・`formatSpecJiku` 往復が `expectedDocument` と一致すること |
 | `layer2-invalid.json` | `id`, `description`, `input`, `allowTbd`, `expectedCodes[]` | `valid === false` かつ `expectedCodes` の診断コードがすべて含まれること |
@@ -411,7 +400,7 @@ type JikuSectionNode = {
 | --- | --- | --- |
 | 文書・ブロック・セクション | `JIKU_PARSE_SPEC_KEY`, `JIKU_PARSE_HEADER_CLOSE`, `JIKU_PARSE_SPEC_TITLE`, `JIKU_PARSE_BLOCK_TYPE`, `JIKU_PARSE_BLOCK_ID`, `JIKU_PARSE_BLOCK_CLOSE`, `JIKU_PARSE_BLOCK_TITLE`, `JIKU_PARSE_SECTION_EMPTY`, `JIKU_PARSE_SECTION_CLOSE`, `JIKU_PARSE_STRAY_SECTION`, `JIKU_PARSE_TOPLEVEL_STMT`, `JIKU_PARSE_STATEMENT`, `JIKU_PARSE_TRAILING_TOKENS` | ヘッダ・ブロック・セクション枠組の構文不備、ブロック前の孤立セクション／非属性文、行末の余剰トークン |
 | 属性・値・コンテナ・深度制限 | `JIKU_PARSE_IDENT`, `JIKU_PARSE_KEY`, `JIKU_PARSE_KEY_SEGMENT`, `JIKU_PARSE_PROP_EQ`, `JIKU_PARSE_NUMBER`, `JIKU_PARSE_VALUE`, `JIKU_PARSE_LIST_OPEN`, `JIKU_PARSE_LIST_SEP`, `JIKU_PARSE_LIST_CLOSE`, `JIKU_PARSE_OBJECT_OPEN`, `JIKU_PARSE_OBJECT_EQ`, `JIKU_PARSE_OBJECT_SEP`, `JIKU_PARSE_OBJECT_CLOSE`, `JIKU_PARSE_TUPLE_OPEN`, `JIKU_PARSE_TUPLE_SEP`, `JIKU_PARSE_TUPLE_CLOSE`, `JIKU_PARSE_MAX_DEPTH` | キーパス・値リテラル・`[...]`・`{...}`・`(...)` の構文不備およびネスト深度上限超過（64 階層） |
-| 遷移・関連・ルール・経路 | `JIKU_PARSE_EDGE_NODE`, `JIKU_PARSE_EDGE_EXIT`, `JIKU_PARSE_JOIN_MIXED`, `JIKU_PARSE_EDGE_ARROW`, `JIKU_PARSE_EDGE_TO`, `JIKU_PARSE_EDGE_LABEL`, `JIKU_PARSE_CARDINALITY`, `JIKU_PARSE_REL_LPAREN`, `JIKU_PARSE_REL_RPAREN`, `JIKU_PARSE_REL_DASH`, `JIKU_PARSE_REL_TO`, `JIKU_PARSE_REL_COLON`, `JIKU_PARSE_REL_LABEL`, `JIKU_PARSE_RULE_ARROW`, `JIKU_PARSE_JOURNEY_HASH`, `JIKU_PARSE_JOURNEY_ID`, `JIKU_PARSE_JOURNEY_TITLE`, `JIKU_PARSE_JOURNEY_COLON`, `JIKU_PARSE_JOURNEY_STEP` | `->`（AND/OR 混在禁止）・`--`・`=>`・`journey` の構文不備 |
+| 遷移・関連・ルール・経路 | `JIKU_PARSE_EDGE_NODE`, `JIKU_PARSE_EDGE_EXIT`, `JIKU_PARSE_JOIN_MIXED`, `JIKU_PARSE_EDGE_ARROW`, `JIKU_PARSE_EDGE_TO`, `JIKU_PARSE_EDGE_LABEL`, `JIKU_PARSE_CARDINALITY`, `JIKU_PARSE_REL_LPAREN`, `JIKU_PARSE_REL_RPAREN`, `JIKU_PARSE_REL_DASH`, `JIKU_PARSE_REL_TO`, `JIKU_PARSE_REL_COLON`, `JIKU_PARSE_REL_LABEL`, `JIKU_PARSE_JOURNEY_HASH`, `JIKU_PARSE_JOURNEY_ID`, `JIKU_PARSE_JOURNEY_TITLE`, `JIKU_PARSE_JOURNEY_COLON`, `JIKU_PARSE_JOURNEY_STEP` | `->`（AND/OR 混在禁止）・`--`・`journey` の構文不備 |
 | ER・状態・マトリクス文 | `JIKU_PARSE_COL_NAME`, `JIKU_PARSE_COL_COLON`, `JIKU_PARSE_COL_TYPE`, `JIKU_PARSE_COL_NULLABLE`, `JIKU_PARSE_GROUP_OPEN`, `JIKU_PARSE_GROUP_IDENT`, `JIKU_PARSE_GROUP_SEP`, `JIKU_PARSE_GROUP_CLOSE`, `JIKU_PARSE_INDEX_NAME`, `JIKU_PARSE_INDEX_EXPR`, `JIKU_PARSE_INDEX_BODY`, `JIKU_PARSE_FK_ARROW`, `JIKU_PARSE_FK_TARGET`, `JIKU_PARSE_STATE_NAME`, `JIKU_PARSE_STATE_DESC`, `JIKU_PARSE_CRUD_RESOURCE`, `JIKU_PARSE_CRUD_COLON`, `JIKU_PARSE_CRUD_OPS`, `JIKU_PARSE_CRUD_EMPTY`, `JIKU_PARSE_PERM_ROLE`, `JIKU_PARSE_PERM_EQ`, `JIKU_PARSE_PERM_LEVEL` | `col` / `index` / `fk` / `state` / `crud` / `perm` ディレクティブの構文不備 |
 | パイプ表・パイプ区切り行 | `JIKU_PARSE_PIPE_EMPTY`, `JIKU_PARSE_PIPE_SEP_CELL`, `JIKU_PARSE_PIPE_ARROW_DUP`, `JIKU_PARSE_PIPE_TRAILING`, `JIKU_PARSE_PIPE_CLOSE` | 空パイプ行、区切り行の非 `---` セル、`=>` 重複、閉じ `\|` 後の不正トークン、行末 `\|` 欠落 |
 

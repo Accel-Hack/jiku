@@ -136,13 +136,7 @@ function collectAstTbdsAndValues(ast: JikuDocumentAst): {
       return;
     }
     const stmtPrefix = `${prefix}.${stmt.kind}[${stmtIdx}]`;
-    if (stmt.kind === "row") {
-      for (const [ci, cell] of stmt.cells.entries()) {
-        const p = `${stmtPrefix}[${ci}]`;
-        collectTbdsInValue(cell, p, tbds);
-        collectValuesInValue(cell, p, values);
-      }
-    } else if (stmt.kind === "pipe_row") {
+    if (stmt.kind === "pipe_row") {
       for (const [ci, cell] of stmt.cells.entries()) {
         const p =
           stmt.outcomes !== undefined
@@ -157,17 +151,6 @@ function collectAstTbdsAndValues(ast: JikuDocumentAst): {
           collectTbdsInValue(out, p, tbds);
           collectValuesInValue(out, p, values);
         }
-      }
-    } else if (stmt.kind === "rule") {
-      for (const [ci, cond] of stmt.conditions.entries()) {
-        const p = `${stmtPrefix}.conditions[${ci}]`;
-        collectTbdsInValue(cond, p, tbds);
-        collectValuesInValue(cond, p, values);
-      }
-      for (const [oi, out] of stmt.outcomes.entries()) {
-        const p = `${stmtPrefix}.outcomes[${oi}]`;
-        collectTbdsInValue(out, p, tbds);
-        collectValuesInValue(out, p, values);
       }
     }
     if ("attrs" in stmt && stmt.attrs) {
@@ -220,18 +203,11 @@ function collectBlockRefs(block: JikuBlockNode): Set<string> {
   const refs = new Set<string>();
   const visitStmt = (stmt: JikuStatement) => {
     if (stmt.kind === "property") collectRefsInValue(stmt.value, refs);
-    if (stmt.kind === "row") {
-      for (const cell of stmt.cells) collectRefsInValue(cell, refs);
-    }
     if (stmt.kind === "pipe_row") {
       for (const cell of stmt.cells) collectRefsInValue(cell, refs);
       if (stmt.outcomes) {
         for (const out of stmt.outcomes) collectRefsInValue(out, refs);
       }
-    }
-    if (stmt.kind === "rule") {
-      for (const cond of stmt.conditions) collectRefsInValue(cond, refs);
-      for (const out of stmt.outcomes) collectRefsInValue(out, refs);
     }
     if (stmt.kind === "edge") {
       if (stmt.from.kind === "ref") refs.add(stmt.from.value);
@@ -286,9 +262,7 @@ function statementLines(node: JikuSectionNode | JikuBlockNode) {
     : [];
   const rows: string[] = [];
   for (const stmt of node.statements) {
-    const isRow =
-      stmt.kind === "rule" || stmt.kind === "row" ||
-      stmt.kind === "pipe_row" || stmt.kind === "pipe_sep";
+    const isRow = stmt.kind === "pipe_row" || stmt.kind === "pipe_sep";
     (isRow ? rows : other).push(formatJikuStatement(stmt));
   }
   return { other, rows };

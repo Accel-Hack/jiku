@@ -13,8 +13,6 @@ import type {
   JikuPipeSeparatorStatement,
   JikuPropertyEntry,
   JikuRelationStatement,
-  JikuRowStatement,
-  JikuRuleStatement,
   JikuSectionNode,
   JikuStatement,
   JikuStateStatement,
@@ -225,18 +223,6 @@ function formatRelationStatement(stmt: JikuRelationStatement): string {
   return out;
 }
 
-function formatRuleStatement(stmt: JikuRuleStatement): string {
-  // Adjacent opening brackets at the start of a line introduce a block header.
-  const open = stmt.conditions[0]?.kind === "list" ? "[ " : "[";
-  const conds = `${open}${stmt.conditions.map((c) => formatJikuValue(c, { inline: true })).join(", ")}]`;
-  const outs = `[${stmt.outcomes.map((o) => formatJikuValue(o, { inline: true })).join(", ")}]`;
-  let out = `${conds} => ${outs}`;
-  if (stmt.attrs && stmt.attrs.entries.length > 0) {
-    out += ` ${formatJikuObject(stmt.attrs, { inline: true })}`;
-  }
-  return out;
-}
-
 function formatColumnStatement(stmt: JikuColumnStatement): string {
   const marker = stmt.nullable ? "?" : "!";
   const typeText = canFormatBareColType(stmt.dataType)
@@ -289,10 +275,6 @@ function formatJourneyStatement(stmt: JikuJourneyStatement): string {
   return out;
 }
 
-function formatRowStatement(stmt: JikuRowStatement): string {
-  return `row [${stmt.cells.map((cell) => formatJikuValue(cell, { inline: true })).join(", ")}]`;
-}
-
 function formatPipeRowStatement(stmt: JikuPipeRowStatement): string {
   const left = stmt.cells
     .map((cell) => formatJikuValue(cell, { inline: true }))
@@ -340,8 +322,6 @@ export function formatJikuStatement(stmt: JikuStatement): string {
       return formatEdgeStatement(stmt);
     case "relation":
       return formatRelationStatement(stmt);
-    case "rule":
-      return formatRuleStatement(stmt);
     case "column":
       return formatColumnStatement(stmt);
     case "index":
@@ -356,8 +336,6 @@ export function formatJikuStatement(stmt: JikuStatement): string {
       return `perm ${stmt.role} = ${formatNodeToken(stmt.level)}`;
     case "journey":
       return formatJourneyStatement(stmt);
-    case "row":
-      return formatRowStatement(stmt);
     case "pipe_row":
       return formatPipeRowStatement(stmt);
     case "pipe_sep":

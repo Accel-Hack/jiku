@@ -141,14 +141,6 @@ export type JikuRelationStatement = {
   span?: JikuSpan;
 };
 
-export type JikuRuleStatement = {
-  kind: "rule";
-  conditions: JikuValue[];
-  outcomes: JikuValue[];
-  attrs?: JikuObjectValue;
-  span?: JikuSpan;
-};
-
 export type JikuColumnStatement = {
   kind: "column";
   name: string;
@@ -207,12 +199,6 @@ export type JikuJourneyStatement = {
   span?: JikuSpan;
 };
 
-export type JikuRowStatement = {
-  kind: "row";
-  cells: JikuValue[];
-  span?: JikuSpan;
-};
-
 export type JikuPipeRowStatement = {
   kind: "pipe_row";
   cells: JikuValue[];
@@ -234,7 +220,6 @@ export type JikuStatement =
   | JikuPropertyStatement
   | JikuEdgeStatement
   | JikuRelationStatement
-  | JikuRuleStatement
   | JikuColumnStatement
   | JikuIndexStatement
   | JikuForeignKeyStatement
@@ -242,7 +227,6 @@ export type JikuStatement =
   | JikuCrudStatement
   | JikuPermStatement
   | JikuJourneyStatement
-  | JikuRowStatement
   | JikuPipeRowStatement
   | JikuPipeSeparatorStatement;
 

@@ -269,17 +269,19 @@ draft->done : "完了"
     ).toBe(true);
   });
 
-  test("tracks TBDs and refs inside row/rule statements, disambiguates edge TBDs, and deduplicates duplicate section titles", () => {
+  test("tracks TBDs and refs inside pipe rows, disambiguates edge TBDs, and deduplicates duplicate section titles", () => {
     const before = `[spec DIFF-2] "詳細差分"
 version = 1
 
 [[table #t1]] "表"
-columns = ["A", "B"]
-row ["v1", ? "B列確認中"]
+| "A" | "B" |
+| --- | --- |
+| "v1" | ? "B列確認中" |
 
 [[decision_table #dt1]] "判定"
-conditions = ["条件1"]
-["はい"] => [? "出力確認中"] { ref = &SPEC-A#blk }
+| "条件1" => |
+| --- => --- |
+| "はい" => ? "出力確認中" | { ref = &SPEC-A#blk }
 
 [[state_transitions #st1]] "状態"
 a -> b : "e1" { guard = ? "条件1" }
@@ -298,12 +300,14 @@ perm admin = allow
 version = 1
 
 [[table #t1]] "表"
-columns = ["A", "B"]
-row ["v1", "確定値"]
+| "A" | "B" |
+| --- | --- |
+| "v1" | "確定値" |
 
 [[decision_table #dt1]] "判定"
-conditions = ["条件1"]
-["はい"] => ["許可"] { ref = &SPEC-A#blk }
+| "条件1" => |
+| --- => --- |
+| "はい" => "許可" | { ref = &SPEC-A#blk }
 
 [[state_transitions #st1]] "状態"
 a -> b : "e1" { guard = "管理者" }
@@ -325,9 +329,9 @@ perm admin = allow
 
     expect(diff.impactedRefs).toContain("SPEC-A#blk");
     expect(diff.tbdChanges.map((c) => c.path).sort()).toEqual([
-      "#dt1.rule[1].outcomes[0]",
+      "#dt1.pipe_row[2].outcomes[0]",
       "#st1.edge[0].guard",
-      "#t1.row[1][1]",
+      "#t1.pipe_row[2][1]",
     ]);
     expect(diff.tbdChanges.every((c) => c.action === "resolved")).toBe(true);
 
@@ -624,16 +628,16 @@ version = 1
   });
 });
 
-test("diff preserves order inside legacy rule sections and treats header properties consistently", () => {
-  const rule = (value: string) => `["condition"] => ["${value}"]`;
+test("diff preserves decision row order and treats header properties consistently", () => {
+  const rule = (value: string) => `| "condition" => "${value}" |`;
   const oldRules = [rule("allow"), rule("deny"), rule("allow")];
   const newRules = [rule("deny"), rule("allow"), rule("allow")];
   const page = (metadata: string, rules: string[]) =>
-    parseJikuCore(`[spec A] "A"${metadata}\n[[decision_table #d]] "D"\n[rules]\n${rules.join("\n")}\n`).ast;
+    parseJikuCore(`[spec A] "A"${metadata}\n[[decision_table #d]] "D"\n| "c" => "o" |\n| --- => --- |\n${rules.join("\n")}\n`).ast;
   const result = diffJikuAst(page(" { description = ? }", oldRules), page('\ndescription = "ok"', newRules));
   expect(result.headerChanges).toEqual(["- description = ?", '+ description = "ok"']);
   expect(result.tbdChanges).toMatchObject([{ path: "document.description", action: "resolved" }]);
-  expect(result.blockChanges[0]?.sectionChanges[0]?.statementChanges).toEqual([
+  expect(result.blockChanges[0]?.statementChanges).toEqual([
     `- ${rule("allow")}`, `- ${rule("deny")}`, `+ ${rule("deny")}`, `+ ${rule("allow")}`,
   ]);
   expect(diffJikuAst(page(" { description = ? }", []), page("\ndescription = ?", [])).headerChanged).toBe(false);

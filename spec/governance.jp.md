@@ -27,7 +27,7 @@ Jiku 仕様書群におけるキーワード **MUST**（必須）・**MUST NOT**
 規範は、本文に書かれた入力・出力・診断の振る舞いだけで定まります。参照実装（TypeScript）のソースやライブラリを読まなければ決まらない要件を、規範節に置いてはなりません（**MUST NOT**）。
 
 - `参照実装:` で始まる注記と、規範節の括弧内に添えた関数名（例: `（diffLineSets）`）は参考情報です。実装を探す手がかりであり、他言語実装が同じ名前や分割を持つ必要はありません。
-- 仕様の中で定義した名前は規範です。先読み述語（`isRuleLineStart()` など）、AST や `SpecDocument` のフィールド名、診断コード、差分・マージ結果のフィールド名がこれにあたります。
+- 仕様の中で定義した名前は規範です。先読み述語（`isPropertyLineStart()` など）、AST や `SpecDocument` のフィールド名、診断コード、差分・マージ結果のフィールド名がこれにあたります。
 - 外部標準は名前を挙げて参照します（RFC 8259、ECMAScript `Number::toString`、WHATWG URL Standard、CommonMark / GFM など）。特定のライブラリ名（スキーマ検証ライブラリなど）を規範の根拠にしてはなりません（**MUST NOT**）。
 - `test/spec-docs.test.ts` は、規範節にソースファイルのパスやライブラリ固有の語が混入していないことを検査します。
 
@@ -61,20 +61,21 @@ Jiku 仕様書群におけるキーワード **MUST**（必須）・**MUST NOT**
 - **破壊的変更（`v2.0` / `version = 2`）**: 既存有効文書の構文拒否、正規形の非互換変更、または必須スキーマの変更を行う場合は、仕様のメジャー版および文書 `version` を上げる必要があります（**MUST**）。
 - **未知の `version` 値**: Layer 2 バリデータは `version !== 1` を `JIKU_SCHEMA_INVALID` で拒否します（**MUST**）。
 
-### 2.2 入力互換（レガシー）記法の扱い
+### 2.2 記法は 1 通り
 
-以下の記法は `v1.0` で入力として引き続き受理し（**MUST**）、正規フォーマット時に推奨記法へ統一します（**MUST**）。
+`v1.0` は入力互換のための別記法を持ちません。同じ意味の書き方が複数あると、差分レビューで同値かどうかを判断する負担が増え、他言語実装の互換性検証も難しくなるためです。正規形以外の書き方（列幅をそろえたパイプ表や余分な空白など）はフォーマッターが正規形にそろえますが、構文や構造が異なる別記法は受理しません（**MUST NOT**）。
 
-| 入力互換記法 | 正規形 | 対象 |
+正式公開前に受理していた次の記法は削除しました。
+
+| 削除した記法 | 書き方 | 削除後の診断 |
 | --- | --- | --- |
-| `[spec #KEY]` | `[spec KEY]` | 文書ヘッダ |
-| `columns = [...]` ＋ `row [...]` / `[rows]` | パイプ表 `\| "列" \|` ＋ `\| --- \|` | `table` |
-| `conditions = [...]` ＋ `[...] => [...]` / `[rules]` | パイプ判定表 `\| "条件" => "結果" \|` | `decision_table` |
-| `[item]` 別名（`links`, `open_questions`, `glossary_items`, `config_definitions`, `requirements`） | `[link]`, `[question]`, `[term]`, `[config]`, `[req]` | 各ブロック |
-| `[parameter]` / `[environment]` | `[param]` / `[env]` | `api_operation` / `architecture` |
-| `pk = [...]` | `pk = [...]`（JSON 側は `primary_key`） | `data_model`（`physical`） |
+| `[spec #KEY]` | `[spec KEY]` | `JIKU_PARSE_SPEC_KEY` |
+| `table` の `columns = [...]`・`rows = [...]`・`row [...]`・`[rows]` | パイプ表 `\| "列" \|` ＋ `\| --- \|` | `JIKU_TABLE_PROPERTY` / `JIKU_PARSE_STATEMENT` / `JIKU_UNKNOWN_SECTION` |
+| `decision_table` の `conditions = [...]`・`outcome_columns = [...]`・`[...] => [...]`・`[rules]` | パイプ判定表 `\| "条件" => "結果" \|` | `JIKU_DECISION_PROPERTY` / `JIKU_PARSE_TRAILING_TOKENS` / `JIKU_UNKNOWN_SECTION` |
+| `[item]` 別名（`links`, `open_questions`, `glossary_items`, `config_definitions`, `requirements`） | `[link]`, `[question]`, `[term]`, `[config]`, `[req]` | `JIKU_UNKNOWN_SECTION` |
+| `[parameter]` / `[environment]` | `[param]` / `[env]` | `JIKU_UNKNOWN_SECTION` |
 
-互換記法を削除する場合は、事前に非推奨期間を設けたうえでメジャー版上げ（`v2.0`）で行います。
+今後、記法を置き換える場合は、新旧を併存させずにメジャー版を上げて（`v2.0`）切り替えます。
 
 ### 2.3 拡張性（カスタムブロック・未知属性）
 
@@ -132,7 +133,7 @@ type JikuTbdChange = {
   - 片側のみに存在すれば `action: "added"` または `"removed"`。
   - 両側に存在する場合、`renamed`（`title` 変化）・`typeChanged`（`type` 変化）・`moved`（0-based インデックス変化）・`statementChanges`・`sectionChanges` のいずれかが非空なら `action: "modified"` を出力します。
   - ブロック／セクションの付属属性 `attrs` は存在時に擬似行 `@attrs = <inline object>` として `statementChanges` に含めます。
-- **ステートメント差分（`diffLineSets`）**: ブロック・セクションごとに文を正規化します。表の行（`row`・`rule`・`pipe_row`・`pipe_sep`）以外は多重集合で比較し、減少を `- <line>`、増加を `+ <line>` で報告します。続いて表の行を出現順に比較し、一致する先頭・末尾を除いた旧行を `-`、新行を `+` で報告します。比較範囲が同じ長さのときは、同じ位置で一致する行も除きます。これにより `hit_policy = first` の優先順だけを交換した場合も変更が残ります。
+- **ステートメント差分（`diffLineSets`）**: ブロック・セクションごとに文を正規化します。表の行（`pipe_row`・`pipe_sep`）以外は多重集合で比較し、減少を `- <line>`、増加を `+ <line>` で報告します。続いて表の行を出現順に比較し、一致する先頭・末尾を除いた旧行を `-`、新行を `+` で報告します。比較範囲が同じ長さのときは、同じ位置で一致する行も除きます。これにより `hit_policy = first` の優先順だけを交換した場合も変更が残ります。
 - **セクション同一性（`sectionIdentity` / `assignSectionKeys`）**: `kind = section.kind ?? "item"` として、次の優先順で基底キーを決定します。
   1. `section.id` あり → `${kind}#${section.id}`
   2. `section.key !== undefined` → `${kind}[${section.key}]`
@@ -140,7 +141,7 @@ type JikuTbdChange = {
   4. いずれもなし → `${kind}@${index}`（0-based）
   同一ブロック内で基底キーが重複した場合、2 件目以降に `#2`, `#3`, ... を付与します。`title` のみ変更かつステートメント差分 0 件なら `action: "renamed"`、それ以外の変更は `"modified"`。
 - **未決項目差分（`tbdChanges`）**:
-  - パス形式: トップレベル属性は `document.<key>`、ブロック内属性は `#<blockId>.<key>`、セクション内属性は `#<blockId>.<sectionKey>.<key>`。非属性文は `<prefix>.<stmt.kind>[<stmtIdx>]`（`row` は `[<ci>]`、`pipe_row` は `=>` なしなら `[<ci>]`・`=>` ありなら `.conditions[<ci>]` / `.outcomes[<oi>]`、`rule` は `.conditions[<ci>]` / `.outcomes[<oi>]`、末尾 `attrs` は `.<attrKey>`）。リスト／タプル要素は `[<idx>]`、オブジェクトは `.<key>`。
+  - パス形式: トップレベル属性は `document.<key>`、ブロック内属性は `#<blockId>.<key>`、セクション内属性は `#<blockId>.<sectionKey>.<key>`。非属性文は `<prefix>.<stmt.kind>[<stmtIdx>]`（`pipe_row` は `=>` なしなら `[<ci>]`・`=>` ありなら `.conditions[<ci>]` / `.outcomes[<oi>]`、末尾 `attrs` は `.<attrKey>`）。リスト／タプル要素は `[<idx>]`、オブジェクトは `.<key>`。
   - 判定: `after` のみに存在 → `added`（`toNote`）、`before` のみに存在 → `resolved`（`fromNote`, 同じパスに確定値があればインライン正規形の `resolvedValue`）、両方に存在し `note` が変化 → `updated`（`fromNote`, `toNote`）。
 - **影響参照（`impactedRefs`）**: 追加・削除・変更されたブロック（`before` / `after` 双方）に含まれるすべての `ref` 値（先頭 `&` なし）を重複除去し、UTF-16 コード単位の昇順で返します。
 
@@ -252,8 +253,8 @@ type JikuTbdChange = {
 | **仕様キー（Spec Key / `spec_key`）** | プロジェクト内で仕様ページを一意に識別する英字始まりの識別子（例: `REV-001`）。`spec://` 参照のホスト部に使用。 |
 | **ブロック（Block）** | `[[type #id]] "見出し"` で宣言するページ内の構成要素。`id` はページ内で一意かつ不変。 |
 | **セクション（Section）** | ブロック内に `[kind #id \| "key"] "タイトル"` で列 0 宣言する子要素。 |
-| **ステートメント（Statement）** | ブロックまたはセクション内に記述する 1 行単位の文（全 14 種: `property`, `edge`, `relation`, `rule`, `column`, `index`, `fk`, `state`, `crud`, `perm`, `journey`, `row`, `pipe_row`, `pipe_sep`）。 |
-| **ソフトキーワード（Soft Keyword）** | 文脈依存でディレクティブとして解釈される 8 語（`col`, `index`, `fk`, `state`, `crud`, `perm`, `journey`, `row`）。`kw = ...` / `kw.sub = ...` では通常キーとして扱う。 |
+| **ステートメント（Statement）** | ブロックまたはセクション内に記述する 1 行単位の文（全 12 種: `property`, `edge`, `relation`, `column`, `index`, `fk`, `state`, `crud`, `perm`, `journey`, `pipe_row`, `pipe_sep`）。 |
+| **ソフトキーワード（Soft Keyword）** | 文脈依存でディレクティブとして解釈される 7 語（`col`, `index`, `fk`, `state`, `crud`, `perm`, `journey`）。`kw = ...` / `kw.sub = ...` では通常キーとして扱う。 |
 | **生テキストフェンス（Raw Fence）** | 3 個以上の `"` で囲むエスケープ不要の複数行文字列リテラル（任意の言語ヒント付き）。 |
 | **型付き参照リテラル（Reference Literal）** | `&` に続けて英字または `_` で始まるトークン（`&SPEC#id`, `&code:...`, `&asset:...`, `&https://...`）。 |
 | **未決リテラル（TBD Literal）** | 未確定の仕様値を表す `?` または `? "メモ"`。厳格モードではエラー、下書きモード（`allowTbd: true`）では省略して収集。 |

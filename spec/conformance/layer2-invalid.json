@@ -67,12 +67,12 @@
       ]
     },
     {
-      "id": "l2-invalid-type",
-      "description": "Non-array value assigned to table rows.",
+      "id": "l2-table-property",
+      "description": "Table columns and rows must be written as a pipe table, not as properties.",
       "allowTbd": false,
       "input": "[spec I7] \"T\"\n[[table #t]] \"T\"\ncolumns = [\"A\"]\nrows = \"bad\"\n",
       "expectedCodes": [
-        "JIKU_INVALID_TYPE"
+        "JIKU_TABLE_PROPERTY"
       ]
     },
     {
@@ -325,6 +325,24 @@
       "input": "[spec A] \"A\"\nblocks = []\n[[markdown #m]] \"M\"\nbody = \"ok\"\n",
       "expectedCodes": [
         "JIKU_DUPLICATE_KEY"
+      ]
+    },
+    {
+      "id": "l2-decision-property",
+      "description": "Decision table conditions must be written as a pipe header, not as properties.",
+      "allowTbd": false,
+      "input": "[spec I8] \"T\"\n[[decision_table #d]] \"D\"\nconditions = [\"A\"]\n| \"A\" => |\n| --- => --- |\n| \"x\" => \"y\" |\n",
+      "expectedCodes": [
+        "JIKU_DECISION_PROPERTY"
+      ]
+    },
+    {
+      "id": "l2-legacy-section-alias",
+      "description": "Legacy [item] aliases are unknown sections in links.",
+      "allowTbd": false,
+      "input": "[spec I9] \"T\"\n[[links #l]] \"L\"\n\n[item] \"A\"\nhref = \"https://example.com\"\n",
+      "expectedCodes": [
+        "JIKU_UNKNOWN_SECTION"
       ]
     }
   ]
