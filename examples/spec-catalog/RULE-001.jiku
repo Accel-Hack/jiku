@@ -18,23 +18,23 @@ description = "架空の経費精算システムの記入例。本人承認の�
 
 [action] "下書きを作成・提出する"
 resource = "経費申請"
-perm applicant = allow
-perm approver = deny
-perm operator = deny
+permissions.applicant = allow
+permissions.approver = deny
+permissions.operator = deny
 
 [action] "申請を承認・差し戻しする"
 resource = "経費申請"
-perm applicant = deny
-perm approver = conditional
-perm operator = deny
+permissions.applicant = deny
+permissions.approver = conditional
+permissions.operator = deny
 condition = "申請者本人以外かつ「申請中」で表示中の版が最新であること"
 ref = &RULE-001#approval
 
 [action] "リマインド登録・配送を再実行する"
 resource = "通知キュー"
-perm applicant = deny
-perm approver = deny
-perm operator = allow
+permissions.applicant = deny
+permissions.approver = deny
+permissions.operator = allow
 ref = &OPS-001#replay
 
 [[decision_record #adr-lock]] "版番号による楽観ロックで同時承認を防ぐ"

@@ -112,12 +112,13 @@ set_when = "与信スコア審査を通過"
 [axis #order] "注文ステータス"
 initial = draft
 terminal = [completed, cancelled]
-state draft "下書き"
-state confirmed "注文確定"
 * -> draft : "注文作成" { guard = "カートに1件以上商品がある" }
 draft -> confirmed : "確定" { guard = "在庫引当成功", requires.flags.fraud_checked = true }
 confirmed -> completed : "配送完了" { requires.axes.payment = [captured] }
 confirmed -> cancelled : "キャンセル" { ref = &ERR-001#CANCEL_POLICY }
+
+[state #draft] "下書き"
+[state #confirmed] "注文確定"
 
 [axis #payment] "決済ステータス"
 initial = unauthorized
@@ -152,8 +153,7 @@ cart -> confirm : "購入手続きへ" { action = "次へ", trigger = ui, hotspo
 confirm -> done : "注文を確定" { action = "確定する", trigger = ui }
 confirm -> &ERR-001#TIMEOUT : "セッション切れ" { to_title = "タイムアウト画面", trigger = timer, tone = error }
 
-[journeys]
-journey #happy "正常購入ルート" : cart -> confirm -> done
+[journey #happy] "正常購入ルート" { steps = [cart, confirm, done] }
 
 [[data_model #physical_er]] "物理 ER 図"
 mode = physical
@@ -221,12 +221,12 @@ fetch_orders:failure | verify_totals:failure | build_report:failure -> dlq_alert
 [resource #orders] "注文" { ref = &COMPLEX-001#physical_er.orders }
 
 [function #create_order] "注文作成"
-crud tenants : R
-crud orders : C
+access.tenants = R
+access.orders = C
 
 [function #confirm_order] "注文確定" { ref = &COMPLEX-001#order_states }
-crud tenants : R
-crud orders : RU
+access.tenants = R
+access.orders = RU
 `;
 
     const validation = validateSpecJiku(source);
@@ -249,41 +249,103 @@ crud orders : RU
     if (!crudBlock) throw new Error("expected crud block");
     const crudBlockText = formatBlockJiku(crudBlock);
     expect(crudBlockText).toContain("[[crud_matrix #order_crud]]");
-    expect(crudBlockText).toContain("crud orders : RU");
+    expect(crudBlockText).toContain("access.orders = RU");
   });
 
-  test("accepts shorthand trailing edges and inline comma-separated CRUD entries", () => {
-    const source = `[spec SHORT-1] "省略記法の受理確認"
+  test("round-trips quoted non-ASCII [state] sections, single-line and multiline [journey], access.<res>, and permissions.<role>", () => {
+    const source = `[spec GENERIC-1] "汎用構文の往復確認"
+
+[[state_transitions #wf]] "申請状態"
+"申請中" -> "差し戻し" : "差戻し"
+
+[state "申請中"] "承認待ち"
+[state "差し戻し"] "修正待ち" { attributes = ["return_reason"] }
 
 [[crud_matrix #m]] "CRUD"
 [resource #a] "A"
 [resource #b] "B"
 [function #f] "処理"
-crud a : R, b : CRU
+access.a = R
+access.b = CRU
+
+[[permission_matrix #p]] "権限"
+[role #viewer] "閲覧者"
+[role #admin] "管理者"
+[action] "承認"
+permissions.viewer = deny
+permissions.admin = allow
 
 [[screen_flow #sf]] "画面"
 [screen #s1] "画面1"
 [screen #s2] "画面2"
 s1 -> s2 : "遷移"
-journey #j1 "経路" : s1 -> s2
+
+[journey #j1] "経路" { steps = [s1, s2] }
+[journey #j2] "説明付き経路"
+description = "詳細な説明"
+steps = [s1, s2]
 `;
 
     const doc = parseSpecJiku(source);
     expect(doc.version).toBe(1);
-    const crud = doc.blocks[0];
-    expect(crud?.type).toBe("crud_matrix");
-    if (crud?.type === "crud_matrix") {
-      expect(crud.functions[0]?.access).toEqual([
-        { resource: "a", operations: ["R"] },
-        { resource: "b", operations: ["C", "R", "U"] },
-      ]);
-    }
-    const sf = doc.blocks[1];
-    expect(sf?.type).toBe("screen_flow");
-    if (sf?.type === "screen_flow") {
-      expect(sf.transitions).toHaveLength(1);
-      expect(sf.journeys?.[0]?.steps).toEqual(["s1", "s2"]);
-    }
+    const formatted = formatSpecJiku(doc);
+    expect(parseSpecJiku(formatted)).toEqual(doc);
+    expect(formatSpecJiku(parseSpecJiku(formatted))).toBe(formatted);
+    expect(formatted).toContain('[state "差し戻し"] "修正待ち" { attributes = ["return_reason"] }');
+    expect(formatted).toContain("access.b = CRU");
+    expect(formatted).toContain("permissions.admin = allow");
+  });
+
+  test("rejects duplicate permissions/access, access = [...], orphan [state], and legacy statements/sections", () => {
+    const dupPerm = validateSpecJiku(`[spec E-1] "重複権限"
+[[permission_matrix #p]] "権限"
+[role #a] "A"
+[action] "操作"
+permissions.a = allow
+permissions.a = deny
+`);
+    expect(dupPerm.valid).toBe(false);
+    expect(dupPerm.diagnostics.map((d) => d.code)).toContain("JIKU_DUPLICATE_KEY");
+
+    const dupAccess = validateSpecJiku(`[spec E-2] "重複CRUD"
+[[crud_matrix #m]] "CRUD"
+[resource #r] "R"
+[function #f] "F"
+access.r = R
+access.r = RU
+`);
+    expect(dupAccess.valid).toBe(false);
+    expect(dupAccess.diagnostics.map((d) => d.code)).toContain("JIKU_DUPLICATE_KEY");
+
+    const rawAccess = validateSpecJiku(`[spec E-3] "配列CRUD"
+[[crud_matrix #m]] "CRUD"
+[resource #r] "R"
+[function #f] "F"
+access = [{ resource = r, operations = ["R"] }]
+`);
+    expect(rawAccess.valid).toBe(false);
+    expect(rawAccess.diagnostics.map((d) => d.code)).toContain("JIKU_CRUD_ACCESS_PROPERTY");
+
+    const orphanState = validateSpecJiku(`[spec E-4] "孤立state"
+[[state_transitions #s]] "多軸"
+mode = multi
+[state #draft] "下書き"
+[axis #a] "A"
+draft -> done : "完了"
+[axis #b] "B"
+x -> y : "次"
+`);
+    expect(orphanState.valid).toBe(false);
+    expect(orphanState.diagnostics.map((d) => d.code)).toContain("JIKU_ORPHAN_STATE");
+
+    const legacyJourneys = validateSpecJiku(`[spec E-5] "旧journeys"
+[[screen_flow #sf]] "画面"
+[screen #s1] "1"
+[screen #s2] "2"
+[journeys]
+`);
+    expect(legacyJourneys.valid).toBe(false);
+    expect(legacyJourneys.diagnostics.map((d) => d.code)).toContain("JIKU_UNKNOWN_SECTION");
   });
 });
 

@@ -566,6 +566,153 @@
           }
         ]
       }
+    },
+    {
+      "id": "l2_valid_generic_flow_and_matrices",
+      "description": "state_transitions [state], screen_flow [journey], crud_matrix access.<res>, permission_matrix permissions.<role>",
+      "input": "[spec FLOW-MAT-1] \"汎用構文の遷移とマトリクス\"\nversion = 1\n\n[[state_transitions #st]] \"多軸状態\"\nmode = multi\n\n[axis #order] \"注文\"\ninitial = draft\nterminal = [done]\n* -> draft : \"作成\"\ndraft -> done : \"完了\"\n\n[state #draft] \"下書き\"\n[state #done] \"完了\"\n\n[axis #pay] \"決済\"\ninitial = unpaid\nunpaid -> paid : \"支払\"\n\n[state \"unpaid\"] \"未払\"\n\n[[screen_flow #sf]] \"画面\"\n[screen #s1] \"入力\"\n[screen #s2] \"完了\"\n\n[transitions]\ns1 -> s2 : \"送信\"\n\n[journey #main] \"基本経路\" { steps = [s1, s2] }\n\n[[crud_matrix #crud]] \"CRUD\"\n[resource #orders] \"注文\"\n[function #create] \"作成\"\naccess.orders = CR\n\n[[permission_matrix #perm]] \"権限\"\n[role #admin] \"管理者\"\n[action] \"承認\"\npermissions.admin = allow\n",
+      "allowTbd": false,
+      "expectedDocument": {
+        "version": 1,
+        "spec_key": "FLOW-MAT-1",
+        "title": "汎用構文の遷移とマトリクス",
+        "blocks": [
+          {
+            "id": "st",
+            "title": "多軸状態",
+            "type": "state_transitions",
+            "mode": "multi",
+            "axes": [
+              {
+                "id": "order",
+                "title": "注文",
+                "initial": "draft",
+                "terminal": [
+                  "done"
+                ],
+                "states": [
+                  {
+                    "name": "draft",
+                    "description": "下書き"
+                  },
+                  {
+                    "name": "done",
+                    "description": "完了"
+                  }
+                ],
+                "creation_transitions": [
+                  {
+                    "event": "作成",
+                    "to": "draft"
+                  }
+                ],
+                "transitions": [
+                  {
+                    "from": "draft",
+                    "event": "完了",
+                    "to": "done"
+                  }
+                ]
+              },
+              {
+                "id": "pay",
+                "title": "決済",
+                "initial": "unpaid",
+                "states": [
+                  {
+                    "name": "unpaid",
+                    "description": "未払"
+                  }
+                ],
+                "transitions": [
+                  {
+                    "from": "unpaid",
+                    "event": "支払",
+                    "to": "paid"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "sf",
+            "title": "画面",
+            "type": "screen_flow",
+            "screens": [
+              {
+                "id": "s1",
+                "title": "入力"
+              },
+              {
+                "id": "s2",
+                "title": "完了"
+              }
+            ],
+            "transitions": [
+              {
+                "from": "s1",
+                "to": "s2",
+                "condition": "送信"
+              }
+            ],
+            "journeys": [
+              {
+                "id": "main",
+                "title": "基本経路",
+                "steps": [
+                  "s1",
+                  "s2"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "crud",
+            "title": "CRUD",
+            "type": "crud_matrix",
+            "resources": [
+              {
+                "id": "orders",
+                "title": "注文"
+              }
+            ],
+            "functions": [
+              {
+                "id": "create",
+                "title": "作成",
+                "access": [
+                  {
+                    "resource": "orders",
+                    "operations": [
+                      "C",
+                      "R"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "perm",
+            "title": "権限",
+            "type": "permission_matrix",
+            "roles": [
+              {
+                "id": "admin",
+                "title": "管理者"
+              }
+            ],
+            "actions": [
+              {
+                "action": "承認",
+                "permissions": {
+                  "admin": "allow"
+                }
+              }
+            ]
+          }
+        ]
+      }
     }
   ]
 }

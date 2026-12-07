@@ -17,7 +17,6 @@ import {
   jikuValueToJs,
   applyEntriesAndProperties,
   buildBaseBlockObject,
-  defineProp,
   encodeAssetValue,
   encodeJsonValue,
   encodeRefValue,
@@ -424,8 +423,6 @@ export function jikuToCrudMatrix(
     ? [...(obj.functions as Record<string, unknown>[])]
     : [];
 
-  const fnAllowed = new Set<JikuStatement["kind"]>(["crud"]);
-
   for (const sec of node.sections) {
     const kind = sec.kind ?? "";
     if (kind === "resource") {
@@ -442,24 +439,85 @@ export function jikuToCrudMatrix(
       if (sec.id) fn.id = sec.id;
       if (sec.title !== undefined) fn.title = sec.title;
       recordSpan(ctx, fPath, sec.span);
-      applyEntriesAndProperties(fn, sec.attrs, sec.statements, ctx, fPath, {
-        allowedKinds: fnAllowed,
-      });
-      const access: Record<string, unknown>[] = Array.isArray(fn.access)
-        ? [...(fn.access as Record<string, unknown>[])]
-        : [];
-      for (const stmt of sec.statements) {
-        if (stmt.kind === "crud") {
-          for (const item of stmt.entries) {
-            const accPath = `${fPath}.access.${access.length}`;
-            recordSpan(ctx, accPath, stmt.span);
-            access.push({
-              resource: item.resource,
-              operations: [...item.operations],
-            });
-          }
+
+      const access: Array<{ resource: string; operations: string[] }> = [];
+      const seenResources = new Set<string>();
+      const consumeAccess = (
+        key: readonly string[],
+        value: JikuValue,
+        span?: JikuSpan,
+      ): boolean => {
+        if (key[0] !== "access") return false;
+        if (key.length === 1) {
+          addConvertError(
+            ctx,
+            "JIKU_CRUD_ACCESS_PROPERTY",
+            "crud_matrix の操作権限は access = ... ではなく access.<リソースID> = CRUD 形式で記述してください。",
+            `${fPath}.access`,
+            span ?? sec.span,
+          );
+          return true;
         }
+        if (key.length > 2) {
+          addConvertError(
+            ctx,
+            "JIKU_PATH_CONFLICT",
+            `access.${key.slice(1).join(".")} はネストできません（access.<リソースID> = CRUD の形式で記述してください）。`,
+            `${fPath}.access`,
+            span ?? sec.span,
+          );
+          return true;
+        }
+        const resource = key[1]!;
+        const accPath = `${fPath}.access.${access.length}`;
+        if (seenResources.has(resource)) {
+          addConvertError(
+            ctx,
+            "JIKU_DUPLICATE_KEY",
+            `リソース ${resource} の access が重複しています。`,
+            `${fPath}.access.${resource}`,
+            span ?? sec.span,
+          );
+          return true;
+        }
+        seenResources.add(resource);
+        recordSpan(ctx, accPath, span);
+        const converted = jikuValueToJs(value, ctx, `${accPath}.operations`);
+        if (converted === TBD_SENTINEL) return true;
+        if (typeof converted !== "string") {
+          addConvertError(
+            ctx,
+            "JIKU_INVALID_TYPE",
+            `access.${resource} には C/R/U/D の文字列またはシンボルを指定してください。`,
+            `${accPath}.operations`,
+            span ?? value.span,
+          );
+          return true;
+        }
+        access.push({ resource, operations: [...converted] });
+        return true;
+      };
+
+      const filteredAttrs: JikuObjectValue | undefined = sec.attrs
+        ? {
+            ...sec.attrs,
+            entries: sec.attrs.entries.filter(
+              (item) => !consumeAccess(item.key, item.value, item.span),
+            ),
+          }
+        : undefined;
+      const nonAccessStmts: JikuStatement[] = [];
+      for (const stmt of sec.statements) {
+        if (
+          stmt.kind === "property" &&
+          consumeAccess(stmt.key, stmt.value, stmt.span)
+        ) {
+          continue;
+        }
+        nonAccessStmts.push(stmt);
       }
+
+      applyEntriesAndProperties(fn, filteredAttrs, nonAccessStmts, ctx, fPath);
       fn.access = access;
       functions.push(fn);
     } else {
@@ -498,15 +556,9 @@ export function crudMatrixToJiku(block: CrudMatrixBlock): JikuBlockNode {
     const attrs = formatInlineObjectFromEntries(
       fn.ref !== undefined ? [entry("ref", encodeRefValue(fn.ref))] : [],
     );
-    const stmts: JikuStatement[] = fn.access.map((acc) => ({
-      kind: "crud",
-      entries: [
-        {
-          resource: acc.resource,
-          operations: acc.operations.join(""),
-        },
-      ],
-    }));
+    const stmts: JikuStatement[] = fn.access.map((acc) =>
+      prop(["access", acc.resource], encodeSymbolOrString(acc.operations.join(""))),
+    );
     sections.push({
       kind: "function",
       id: fn.id,
@@ -534,8 +586,6 @@ export function jikuToPermissionMatrix(
     ? [...(obj.actions as Record<string, unknown>[])]
     : [];
 
-  const actionAllowed = new Set<JikuStatement["kind"]>(["perm"]);
-
   for (const sec of node.sections) {
     const kind = sec.kind ?? "";
     if (kind === "role") {
@@ -551,22 +601,7 @@ export function jikuToPermissionMatrix(
       const act: Record<string, unknown> = {};
       if (sec.title !== undefined) act.action = sec.title;
       recordSpan(ctx, aPath, sec.span);
-      applyEntriesAndProperties(act, sec.attrs, sec.statements, ctx, aPath, {
-        allowedKinds: actionAllowed,
-      });
-      const perms: Record<string, unknown> =
-        typeof act.permissions === "object" &&
-        act.permissions !== null &&
-        !Array.isArray(act.permissions)
-          ? { ...(act.permissions as Record<string, unknown>) }
-          : {};
-      for (const stmt of sec.statements) {
-        if (stmt.kind === "perm") {
-          recordSpan(ctx, `${aPath}.permissions.${stmt.role}`, stmt.span);
-          defineProp(perms, stmt.role, stmt.level);
-        }
-      }
-      act.permissions = perms;
+      applyEntriesAndProperties(act, sec.attrs, sec.statements, ctx, aPath);
       actions.push(act);
     } else {
       addConvertError(
@@ -608,7 +643,7 @@ export function permissionMatrixToJiku(
       stmts.push(prop("resource", encodeString(act.resource)));
     }
     for (const [roleId, level] of Object.entries(act.permissions)) {
-      stmts.push({ kind: "perm", role: roleId, level });
+      stmts.push(prop(["permissions", roleId], encodeSymbolOrString(level)));
     }
     if (act.condition !== undefined) {
       stmts.push(prop("condition", encodeString(act.condition)));

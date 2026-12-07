@@ -198,7 +198,7 @@ export function encodeJsonValue(value: unknown): JikuValue {
   return { kind: "string", value: String(value) };
 }
 
-export function defineProp(
+function defineProp(
   target: Record<string, unknown>,
   key: string,
   value: unknown,

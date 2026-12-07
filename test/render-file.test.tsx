@@ -24,7 +24,7 @@ test("renderFile renders examples/jiku-showcase.jiku into standalone HTML with J
     expect(html).toContain("機能とデータの CRUD 表");
     // --show-source embeds canonical Jiku block source rather than YAML
     expect(html).toContain("[[crud_matrix #order_crud]]");
-    expect(html).toContain("crud orders : CRU");
+    expect(html).toContain("access.orders = CRU");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

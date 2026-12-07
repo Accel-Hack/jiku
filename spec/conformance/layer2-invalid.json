@@ -506,6 +506,33 @@
       "expectedCodes": [
         "JIKU_SCHEMA_INVALID"
       ]
+    },
+    {
+      "id": "l2_invalid_orphan_state_in_multi",
+      "description": "[state] before [axis] in multi-axis state_transitions emits JIKU_ORPHAN_STATE",
+      "input": "[spec INV-S] \"孤立state\"\n[[state_transitions #st]] \"状態\"\nmode = multi\n[state #draft] \"下書き\"\n[axis #a] \"A\"\ndraft -> done : \"完了\"\n[axis #b] \"B\"\nx -> y : \"次\"\n",
+      "allowTbd": false,
+      "expectedCodes": [
+        "JIKU_ORPHAN_STATE"
+      ]
+    },
+    {
+      "id": "l2_invalid_crud_access_property",
+      "description": "direct access = [...] assignment in crud_matrix emits JIKU_CRUD_ACCESS_PROPERTY",
+      "input": "[spec INV-C] \"配列CRUD\"\n[[crud_matrix #m]] \"CRUD\"\n[resource #r] \"R\"\n[function #f] \"F\"\naccess = [{ resource = r, operations = [\"R\"] }]\n",
+      "allowTbd": false,
+      "expectedCodes": [
+        "JIKU_CRUD_ACCESS_PROPERTY"
+      ]
+    },
+    {
+      "id": "l2_invalid_duplicate_permission_role",
+      "description": "duplicate permissions.<role> in permission_matrix emits JIKU_DUPLICATE_KEY",
+      "input": "[spec INV-P] \"重複権限\"\n[[permission_matrix #p]] \"権限\"\n[role #a] \"A\"\n[action] \"操作\"\npermissions.a = allow\npermissions.a = deny\n",
+      "allowTbd": false,
+      "expectedCodes": [
+        "JIKU_DUPLICATE_KEY"
+      ]
     }
   ]
 }
