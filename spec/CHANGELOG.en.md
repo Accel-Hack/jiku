@@ -63,6 +63,10 @@ Before the public release of v1.0, gaps in the specification were filled and alt
 - Conformance suites `merge.json` and `lint.json`, and whole-value comparison of expected diffs ([grammar, conformance fixtures](grammar.en.md#conformance-fixtures)).
 - The revision process and criteria for adding standard blocks ([conformance, revision process](governance.en.md#revision-process)).
 
+### Changed
+
+- Semantic diffs match attributed sections without an ID, key, or title (such as `[fk] { ... }`) by their canonical attributes instead of position, so inserting or removing an earlier section no longer pairs unrelated foreign keys ([governance](governance.en.md)).
+
 ### Documentation
 
 - Added the PR [Layer Boundary Review Guide](../docs/layer-review-guide.en.md) and updated `ARCHITECTURE.md`, `README.md`, and `rationale.md` for the 4-layer + Registry architecture.

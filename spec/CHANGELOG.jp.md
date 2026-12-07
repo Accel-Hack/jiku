@@ -63,6 +63,10 @@ v1.0 の正式公開前に、仕様書の欠落を埋め、別記法を削除し
 - 適合テスト `merge.json` と `lint.json`、差分の期待値の全体比較（[grammar.md 第 4.2 節](./grammar.jp.md#42-コンフォーマンススイート形式specconformance)）。
 - 改訂の手続きと標準ブロックの追加基準（[governance.md 第 2.4 節](./governance.jp.md#24-改訂の手続き)）。
 
+### 変更
+
+- 意味差分で、ID・キー・タイトルのない属性付きセクション（`[fk] { ... }` など）を位置ではなく正規形の属性で対応付けるようにしました。前方に節を追加・削除しても、無関係な外部キー同士が対応付けられなくなります（[governance.md](./governance.jp.md)）。
+
 ### 文書
 
 - PR レビュー向けの [レイヤー境界レビューガイド](../docs/layer-review-guide.jp.md) を追加し、`ARCHITECTURE.md` / `README.md` / `rationale.md` を 4 層 + レジストリ構成に更新しました。

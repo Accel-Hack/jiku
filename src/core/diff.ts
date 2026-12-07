@@ -75,6 +75,10 @@ function sectionIdentity(section: JikuSectionNode, index: number): string {
   if (section.id) return `${kind}#${section.id}`;
   if (section.key !== undefined) return `${kind}[${section.key}]`;
   if (section.title !== undefined) return `${kind}:"${section.title}"`;
+  // Anonymous sections with inline attributes (for example `[fk] { ... }`)
+  // are matched by their canonical attributes so that inserting or removing
+  // an earlier section does not re-pair unrelated sections by position.
+  if (section.attrs) return `${kind}${formatJikuValue(section.attrs, { inline: true })}`;
   return `${kind}@${index}`;
 }
 

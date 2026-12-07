@@ -226,7 +226,8 @@ type JikuTbdChange = {
   1. `section.id` あり → `${kind}#${section.id}`
   2. `section.key !== undefined` → `${kind}[${section.key}]`
   3. `section.title !== undefined` → `${kind}:"${section.title}"`
-  4. いずれもなし → `${kind}@${index}`（0-based）
+  4. `section.attrs` あり → `${kind}${attrs}`（`attrs` は正規形のインライン表記。例: `fk{ columns = [tenant_id], table = tenants, references = [id] }`）
+  5. いずれもなし → `${kind}@${index}`（0-based）
   同一ブロック内で基底キーが重複した場合、2 件目以降に `#2`, `#3`, ... を付与します。対応するセクションのブロック内インデックス（0 始まり）が変われば、追加や削除による位置のずれも含め、`action: "modified"` に `moved: { fromIndex, toIndex }` を付けます。すべてのセクションの原稿順を比較するため、復旧手順のステップを入れ替えると実行順の変更が差分に現れます。対応するセクションと削除は旧順、続いて追加を新順で報告します。同じ位置で `title` のみ変更かつステートメント差分 0 件なら `action: "renamed"`、それ以外の変更は `"modified"`。
 - **未決項目差分（`tbdChanges`）**:
   - パス形式: トップレベル属性は `document.<key>`、ブロック内属性は `#<blockId>.<key>`、セクション内属性は `#<blockId>.<sectionKey>.<key>`。非属性文は `<prefix>.<stmt.kind>[<stmtIdx>]`（`pipe_row` は `=>` なしなら `[<ci>]`・`=>` ありなら `.conditions[<ci>]` / `.outcomes[<oi>]`、末尾 `attrs` は `.<attrKey>`）。リスト／タプル要素は `[<idx>]`、オブジェクトは `.<key>`。 キーはセグメント単位で照合し、配列の添字とも区別する。出力では各キーセグメントを正規形のプロパティキーと同じ規則で引用する（例: 単一キー `#form."a.b"` と階層 `#form.a.b`）。

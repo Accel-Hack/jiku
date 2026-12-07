@@ -683,3 +683,22 @@ test("TBD paths distinguish literal keys inside list objects from nested propert
     { path: "document.field[0].x.y", action: "resolved", fromNote: "nested", resolvedValue: '"B"' },
   ]);
 });
+
+test("anonymous sections with attributes keep their identity when earlier sections are inserted", () => {
+  const page = (extra: string) =>
+    parseJikuCore(
+      `[spec A] "A"\n[[data_model #m]] "M"\nmode = physical\n` +
+        `[table #a] "A"\n${extra}[fk] { columns = [x], table = t, references = [id] }\n` +
+        `[table #b] "B"\n[fk] { columns = [y], table = t, references = [id] }\n`,
+    ).ast;
+  const result = diffJikuAst(page(""), page("[index #ix_a] { columns = [x] }\n"));
+  const sections = result.blockChanges[0]?.sectionChanges ?? [];
+  // Only the inserted index is added; both foreign keys are matched by content
+  // and merely shift position.
+  expect(sections.filter((s) => s.action !== "modified" || s.statementChanges.length > 0)).toEqual([
+    expect.objectContaining({ key: "index#ix_a", action: "added" }),
+  ]);
+  expect(sections.map((s) => s.key)).toContain(
+    "fk{ columns = [x], table = t, references = [id] }",
+  );
+});
