@@ -112,7 +112,7 @@ console.log(page.blocks[0]?.id); // adoption
 | 仕様ページを検証し、原稿に戻す | `@jiku-lang/jiku/spec-blocks` の `validateSpecJiku`、`formatSpecJiku`（静的 [JSON Schema](spec/document.schema.json)）。共通の祖先を持つ 2 つの版のマージには `@jiku-lang/jiku/merge` |
 | React で仕様ページを表示する | `@jiku-lang/jiku/renderer` の `DocumentView` にページと画像・リンクの解決関数を渡す |
 | ファイルを一括で検査・整形・変換する | `@jiku-lang/jiku/tools/lint` の `lintSpecs`、同じ `tools/` 配下の `fmt` の `formatSpecs` と `convert` の `convertSpec`。単体で実行できる [ネイティブ lint](native/README.jp.md) も利用可能 |
-| エディタで診断と整形を使う | `bun run lsp` を言語サーバーとして起動する（標準入出力で通信）。入力中に診断を表示し、要求に応じてページ全体を整形する |
+| エディタで診断と整形を使う | `bun run lsp` を言語サーバーとして起動する（標準入出力で通信）。入力中に診断を表示し、要求に応じてページ全体を整形する。VS Code と Neovim の設定は [editors/](editors/README.jp.md) |
 
 ## 開発
 
