@@ -9,7 +9,7 @@ import {
 } from "@jiku-lang/jiku/core";
 import type { SpecDocument } from "@jiku-lang/jiku/document";
 import { collectSpecLintWarnings, type SpecLintWarning } from "@jiku-lang/jiku/lint";
-import { mergeSpecDocuments, type SpecMergeConflict } from "@jiku-lang/jiku/merge";
+import { availableMergeActions, mergeSpecDocuments, type SpecMergeConflict } from "@jiku-lang/jiku/merge";
 import { documentJsonSchema } from "@jiku-lang/jiku/document-json-schema";
 import { formatSpecJiku, parseSpecJiku, validateSpecJiku } from "@jiku-lang/jiku/spec-blocks";
 
@@ -228,7 +228,7 @@ describe("Jiku v1.0 language-agnostic conformance suite: merge", () => {
     const kinds = new Set(
       suite.cases.flatMap((c) => c.expected.conflicts.map((x) => x.kind)),
     );
-    for (const kind of ["page-created", "page-removed", "invalid-source", "title", "order", "block"]) {
+    for (const kind of ["page-created", "page-removed", "invalid-source", "invalid-result", "title", "order", "block"]) {
       expect(kinds.has(kind as SpecMergeConflict["kind"])).toBe(true);
     }
   });
@@ -242,6 +242,15 @@ describe("Jiku v1.0 language-agnostic conformance suite: merge", () => {
       );
       expect(formatSpecJiku(merged.result)).toBe(c.expected.result);
       expect(merged.conflicts).toEqual(c.expected.conflicts);
+      if (c.expected.conflicts.some((conflict) => conflict.kind === "invalid-result")) {
+        const actions = availableMergeActions({
+          key: merged.result.spec_key,
+          proposal: toDocument(c.proposal),
+          current: toDocument(c.current),
+          ...merged,
+        });
+        expect(actions).toEqual(["keep_proposal", "keep_current"]);
+      }
     });
   }
 });

@@ -467,6 +467,19 @@
           }
         ]
       }
+    },
+    {
+      "id": "paired-surrogate-in-fence",
+      "description": "A valid surrogate pair remains a Unicode scalar in a multiline raw fence.",
+      "input": "body = \"emoji: \\uD83D\\uDE00\\nend\"\n",
+      "canonical": "body = \"\"\"\nemoji: 😀\nend\n\"\"\"\n",
+      "expected": {
+        "header": null,
+        "propertyKeys": [
+          "body"
+        ],
+        "blocks": []
+      }
     }
   ]
 }

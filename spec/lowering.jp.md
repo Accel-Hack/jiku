@@ -84,6 +84,8 @@ Layer 2 変換（`validateSpecJiku` / `parseSpecJiku`）は、次の手順で実
 
 すべてのブロックは `[[<type> #<id>]] "<title>" [attrs]` から `{ id, type, title, ...attrs, ...properties }` を構築します。正規シリアライズでは `display.*` プロパティをブロック先頭に出力します（`display.menu_group` は常にクォート文字列、他の `display.*` はシンボル化可能なら裸出力）。
 
+以下の生フェンス出力には[文法第 3.5 節](./grammar.jp.md#35-正規形規約canonical-formatting-rules)の JSON クォート規則も適用します。
+
 ### 4.1 子セクションなしブロック（6 種）
 
 子セクションを書くと `JIKU_UNEXPECTED_SECTION` を報告します。
@@ -99,7 +101,7 @@ Layer 2 変換（`validateSpecJiku` / `parseSpecJiku`）は、次の手順で実
 
 ### 4.2 単一リスト型ブロック（12 種、`jikuToItemListBlock`）
 
-既存プロパティ配列（例: `items = [...]`）が直下にある場合、子セクションから生成した要素がその末尾に追加されます。未対応セクションは `JIKU_UNKNOWN_SECTION`。
+既存プロパティ配列（例: `items = [...]`）が直下にある場合、子セクションから生成した要素がその末尾に追加されます。対象フィールドに配列以外の値を指定した場合は、そのプロパティで `JIKU_INVALID_TYPE` を報告します。未対応セクションは `JIKU_UNKNOWN_SECTION`。
 
 | `type` | 対象配列フィールド | 許可セクション `kind` | `#id` 写像先 | `"key"`（無ければ `#id`）写像先 | `"title"` 写像先 |
 | --- | --- | --- | --- | --- | --- |
@@ -124,7 +126,7 @@ Layer 2 変換（`validateSpecJiku` / `parseSpecJiku`）は、次の手順で実
 | --- | --- | --- |
 | `image` | `[annotation] "<title>"` → `annotations[]` | セクション 0 件なら `annotations` 未設定 |
 | `embedded_diagram` | モード固有の名前付き子セクションを配列に変換します。見出しは各要素の `name`、属性と本文プロパティは残りのフィールドです。コレクションは子セクションで記述します。 |
-| `diagram` | `[node "<ID>" \| #ID] "<summary>"` → `nodes[ID]`、`[edge "<ID>" \| #ID] "<summary>"` → `edges[ID]` | `ID` 欠落時は `JIKU_UNKNOWN_SECTION`。正規出力の `source` は `"""mermaid ... """`。任意の `display.tone_prefix`（`/^[A-Za-z][A-Za-z0-9_-]*$/`・最大 32 文字、既定 `jiku`）で Mermaid テーマ適応クラス接頭辞（`<prefix>-info` 等）をカスタマイズ可能 |
+| `diagram` | `[node "<ID>" \| #ID] "<summary>"` → `nodes[ID]`、`[edge "<ID>" \| #ID] "<summary>"` → `edges[ID]` | 同じ種類・同じ ID の注釈を二重定義すると、プロパティ形式との併用も含め、二度目の宣言で `JIKU_DUPLICATE_KEY`。ノードとエッジは別の名前空間。注釈マップに配列やスカラーを指定してセクションを追加すると `JIKU_PATH_CONFLICT`。`ID` 欠落時は `JIKU_UNKNOWN_SECTION`。正規出力の `source` は `"""mermaid ... """`。任意の `display.tone_prefix`（`/^[A-Za-z][A-Za-z0-9_-]*$/`・最大 32 文字、既定 `jiku`）で Mermaid テーマ適応クラス接頭辞（`<prefix>-info` 等）をカスタマイズ可能 |
 | `acceptance_criteria` | `[scenario] "<title>"` → `scenarios[]`、`[case #id]` → 直前シナリオの `cases[]` | `[scenario]` なしの `[case]` は `JIKU_ORPHAN_CASE`。`[case]` 内の `input.<name> = <val>`（`key.length >= 2`）は `inputs[]` の `{ name, value }` へ展開（既存 `inputs` 配列の後ろに結合） |
 | `api_operation` | `[param "<name>" \| #name \| "<name>"]` → `parameters[]`、`[request_body] "<description>"` → `request_body`、`[response "<status>" \| #status] "<description>"` → `responses[status]`、`[header "<name>" \| #name \| "<name>"]` → 直前応答の `headers[]` | `[response]` のキー欠落は `JIKU_RESPONSE_STATUS`、`[response]` なしの `[header]` は `JIKU_ORPHAN_HEADER`。`[param]`/`[header]` の名前は `key ?? id ?? title` の優先順。同じステータスの応答または単一のリクエスト本文を二度宣言したときは、プロパティ形式との併用も含めて二度目に `JIKU_DUPLICATE_KEY` を返す。正規出力のメディア本文は `content."type/subtype".schema` / `.example` |
 | `use_case` | `[step #id]` → `main_flow[]`、`[extension #id]` → `extensions[]` | `extensions` が 0 件なら省略 |
