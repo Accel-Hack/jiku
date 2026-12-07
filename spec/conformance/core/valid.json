@@ -1,5 +1,6 @@
 {
   "specVersion": "1.0",
+  "layer": "L1-core",
   "suite": "jiku-core-valid",
   "description": "Language-agnostic Jiku v1.0 Core Layer 1 valid syntax and canonical formatting conformance fixtures.",
   "cases": [

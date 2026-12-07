@@ -8,8 +8,8 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join, resolve } from "node:path";
-import invalidSyntax from "../../spec/conformance/invalid.json";
-import invalidPages from "../../spec/conformance/layer2-invalid.json";
+import invalidSyntax from "../../spec/conformance/core/invalid.json";
+import invalidPages from "../../spec/conformance/catalog/invalid.json";
 import { formatToolReportJson } from "../../src/tools/diagnostics";
 import { lintSpecs } from "../../src/tools/lint";
 

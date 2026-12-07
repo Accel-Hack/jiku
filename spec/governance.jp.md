@@ -54,16 +54,16 @@ MUST・MUST NOT・SHOULD の要件には、文書ごとの接頭辞と連番で 
 
 実装は次の 8 プロファイル単位で準拠を宣言できます。各プロファイルの適合テストデータは `spec/conformance/` にあり、形式は [grammar.md 第 4.2 節](./grammar.jp.md#42-コンフォーマンススイート形式specconformance) に定めます。
 
-1. **Layer 1 Core Parser**: [grammar.md](./grammar.jp.md) 第 2〜5 節に従い、`spec/conformance/valid.json` の全ケースをエラー 0 件で期待 AST へ解析し、`spec/conformance/invalid.json` の全ケースで期待診断（`code`・開始 `line`・開始 `col`）を報告すること（**MUST**）。
-   - **エラー回復**: 不正入力時に行末スキップ等で後続の診断を続けて報告することは **MAY**（任意）であり、`invalid.json` は期待診断以外の追加診断の併出を許容します。ただしネスト深度上限超過時を含め、未捕捉例外・スタックオーバーフローで異常終了してはなりません（**MUST NOT**）。
+1. **Layer 1 Core Parser**: [grammar.md](./grammar.jp.md) 第 2〜5 節に従い、`spec/conformance/core/valid.json` の全ケースをエラー 0 件で期待 AST へ解析し、`spec/conformance/core/invalid.json` の全ケースで期待診断（`code`・開始 `line`・開始 `col`）を報告すること（**MUST**）。
+   - **エラー回復**: 不正入力時に行末スキップ等で後続の診断を続けて報告することは **MAY**（任意）であり、`core/invalid.json` は期待診断以外の追加診断の併出を許容します。ただしネスト深度上限超過時を含め、未捕捉例外・スタックオーバーフローで異常終了してはなりません（**MUST NOT**）。
    - **位置単位**: 参照実装の `col` / `offset` は UTF-16 コード単位です。他言語実装が UTF-8 バイト数または Unicode スカラー値数を用いる場合、その単位を明示しなければなりません（**MUST**）。
-2. **Layer 1 Canonical Formatter**: [grammar.md 第 3.5 節](./grammar.jp.md#35-正規形規約canonical-formatting-rules) に従い、`valid.json` の `canonical` とバイト単位で一致し、任意の有効文書に対して `format(parse(format(doc))) === format(doc)`（べき等性）を満たすこと（**MUST**）。
-3. **Layer 1 AST Semantic Diff**: 本書第 3 節に従い、`spec/conformance/diff.json` の全ケースで差分結果（`JikuSemanticDiff`）全体が期待値と一致すること（**MUST**）。配列の要素順も比較対象です。
-4. **Layer 2 Spec Validator**: Layer 1 Core Parser に加えて [lowering.md](./lowering.jp.md) の全変換・スキーマ・不変条件検証および `spec/conformance/layer2-valid.json` / `layer2-invalid.json` を満たし、`allowTbd: false` 時に未決 `?` を `JIKU_UNRESOLVED_TBD` で拒否すること（**MUST**）。
-5. **Layer 2 3-way Merge**: Layer 2 Spec Validator に加えて本書第 4 節に従い、`spec/conformance/merge.json` の全ケースで、マージ結果の正規形 `.jiku` と競合一覧（要素順を含む）が期待値と一致すること（**MUST**）。
-6. **Layer 2 Design Lint**: Layer 2 Spec Validator に加えて [lowering.md 第 6 節](./lowering.jp.md#6-設計品質-lint-ルール全-10-種) に従い、`spec/conformance/lint.json` の全ケースで警告の集合が期待値と一致すること（**MUST**）。警告の順序と `message` の文面は比較しません。
-7. **Renderer**: Layer 2 Spec Validator に加えて本書[第 6 節](#6-表示renderer要件)の MUST 要件をすべて満たすこと（**MUST**）。参照実装の確認テストは `test/renderer-profile.test.tsx` です。
-8. **Tooling**: Layer 2 Spec Validator に加えて [tooling.md](./tooling.jp.md) の MUST 要件をすべて満たすこと（**MUST**）。整形ツールは Layer 1 Canonical Formatter、検査ツールは Layer 2 Design Lint にも準拠します。参照実装の確認テストは `test/tools-fmt.test.ts`・`test/tools-lint.test.ts` と、ネイティブ lint との互換性テスト `native/test/compatibility.ts` です。
+2. **Layer 1 Canonical Formatter**: [grammar.md 第 3.5 節](./grammar.jp.md#35-正規形規約canonical-formatting-rules) に従い、`core/valid.json` の `canonical` とバイト単位で一致し、任意の有効文書に対して `format(parse(format(doc))) === format(doc)`（べき等性）を満たすこと（**MUST**）。
+3. **Layer 1 AST Semantic Diff**: 本書第 3 節に従い、`spec/conformance/core/diff.json` の全ケースで差分結果（`JikuSemanticDiff`）全体が期待値と一致すること（**MUST**）。配列の要素順も比較対象です。
+4. **Layer 2/3 Spec Validator**: Layer 1 Core Parser に加えて [lowering.md](./lowering.jp.md) の全変換・スキーマ・不変条件検証および `spec/conformance/catalog/valid.json` / `catalog/invalid.json` を満たし、`allowTbd: false` 時に未決 `?` を `JIKU_UNRESOLVED_TBD` で拒否すること（**MUST**）。
+5. **Layer 2 3-way Merge**: Spec Validator に加えて本書第 4 節に従い、`spec/conformance/protocol/merge.json` の全ケースで、マージ結果の正規形 `.jiku` と競合一覧（要素順を含む）が期待値と一致すること（**MUST**）。
+6. **Layer 3 Design Lint**: Spec Validator に加えて [lowering.md 第 6 節](./lowering.jp.md#6-設計品質-lint-ルール全-10-種) に従い、`spec/conformance/catalog/lint.json` の全ケースで警告の集合が期待値と一致すること（**MUST**）。警告の順序と `message` の文面は比較しません。
+7. **Renderer**: Spec Validator に加えて本書[第 6 節](#6-表示renderer要件)の MUST 要件をすべて満たすこと（**MUST**）。参照実装の確認テストは `test/renderer-profile.test.tsx` です。
+8. **Tooling**: Spec Validator に加えて [tooling.md](./tooling.jp.md) の MUST 要件をすべて満たすこと（**MUST**）。整形ツールは Layer 1 Canonical Formatter、検査ツールは Layer 3 Design Lint にも準拠します。参照実装の確認テストは `test/tools-fmt.test.ts`・`test/tools-lint.test.ts` と、ネイティブ lint との互換性テスト `native/test/compatibility.ts` です。
 
 ---
 
@@ -73,7 +73,7 @@ MUST・MUST NOT・SHOULD の要件には、文書ごとの接頭辞と連番で 
 
 | 種類 | 現在値 | 役割 |
 | --- | --- | --- |
-| 言語仕様バージョン | `v1.0`（`spec/conformance/*.json` の `specVersion: "1.0"`） | 文法・正規形・AST・コンフォーマンス契約の版 |
+| 言語仕様バージョン | `v1.0`（`spec/conformance/**/*.json` の `specVersion: "1.0"`） | 文法・正規形・AST・コンフォーマンス契約の版 |
 | 文書スキーマバージョン | `version = 1`（`JIKU_FORMAT_VERSION`） | `.jiku` / `SpecDocument` JSON 内に記録するデータモデル版 |
 | リファレンス実装パッケージ | `package.json` の `version`（semver） | TypeScript ライブラリ／レンダラー／CLI の配布版（`0.x` 期間中も文書は `version = 1` 準拠） |
 
@@ -152,7 +152,7 @@ MUST・MUST NOT・SHOULD の要件には、文書ごとの接頭辞と連番で 
 - [lowering.md 第 4 節](./lowering.jp.md#4-全-39-種ブロックの-jiku--specdocument-写像) の写像（ブロックの総数の表記も更新する）
 - [references.md 第 3 節](./references.jp.md#3-spec-uri) のアンカー対象表（要素に ID がある場合）
 - 本書第 4.3 節の要素単位マージの対象かどうか
-- 静的 JSON Schema の再生成と、`layer2-valid.json` / `layer2-invalid.json` の適合テスト
+- 静的 JSON Schema の再生成と、`catalog/valid.json` / `catalog/invalid.json` の適合テスト
 - 表示要件 R-2 を満たす参照レンダラーの表示
 
 `service` ID の追加は、[lowering.md 第 5 節](./lowering.jp.md#5-組み込み-service-id-一覧全-60-種) の表と適合テストの更新を含みます。

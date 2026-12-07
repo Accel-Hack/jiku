@@ -480,7 +480,7 @@ access.orders = RU
 
 ### 診断コード一覧
 
-すべての診断オブジェクト（`JikuDiagnostic`）は `{ code, severity, message, path?, span? }` の構造を持ち、`span` は 1-based の `line` / `col` と 0-based の `offset` を返します（リファレンス TypeScript 実装の `col` / `offset` は UTF-16 コード単位。`invalid.json` コンフォーマンスフィクスチャは他言語実装との互換性のためエラー位置手前を ASCII 文字で構成しています）。
+すべての診断オブジェクト（`JikuDiagnostic`）は `{ code, severity, message, path?, span? }` の構造を持ち、`span` は 1-based の `line` / `col` と 0-based の `offset` を返します（リファレンス TypeScript 実装の `col` / `offset` は UTF-16 コード単位。`core/invalid.json` コンフォーマンスフィクスチャは他言語実装との互換性のためエラー位置手前を ASCII 文字で構成しています）。
 
 <a name="layer-1-字句解析エラーjiku_lex_"></a>
 <a name="layer-1-構文解析エラーjiku_parse_"></a>

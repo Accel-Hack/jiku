@@ -9,11 +9,14 @@ import {
   hasValidGroupRefs,
   id,
   itemScope,
+  jsonValue,
   nonemptyStrings,
   text,
   titled,
   unique,
 } from "./block-fields";
+
+export { isPlainObject, jsonValue } from "./block-fields";
 
 export const maxDataModelTables = 200;
 export const maxDataModelGroups = 50;
@@ -241,36 +244,6 @@ export const dataModel = v.variant("mode", [
   dataModelLogical,
 ]);
 
-export function isPlainObject(
-  value: unknown,
-): value is Record<string, unknown> {
-  if (value === null || typeof value !== "object" || Array.isArray(value))
-    return false;
-  const proto = Object.getPrototypeOf(value);
-  return proto === Object.prototype || proto === null;
-}
-
-function isJsonValue(input: unknown, parents = new Set<object>()): boolean {
-  if (input === null || typeof input === "boolean" || typeof input === "string")
-    return true;
-  if (typeof input === "number") return Number.isFinite(input);
-  if (typeof input !== "object" || parents.has(input)) return false;
-  if (!Array.isArray(input) && !isPlainObject(input)) return false;
-  parents.add(input);
-  const valid = Object.values(input).every((value) =>
-    isJsonValue(value, parents),
-  );
-  parents.delete(input);
-  return valid;
-}
-
-export const jsonValue = v.pipe(
-  v.unknown(),
-  v.check(
-    (value) => isJsonValue(value),
-    "JSON で表現できる値を指定してください。",
-  ),
-);
 export const media = v.strictObject({
   schema: v.pipe(
     jsonValue,

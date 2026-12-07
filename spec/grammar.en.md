@@ -260,18 +260,18 @@ Value node kinds are `string` (value and optional raw flag and language), `numbe
 
 ### Conformance fixtures
 
-Each [fixture](conformance/) has `specVersion: "1.0"` and a `cases` array. Cases carry an ID and description. See the [reference runner](../test/jiku-conformance.test.ts).
+Each [fixture](conformance/) has `specVersion: "1.0"`, `layer` (`"L1-core"` / `"L2-protocol"` / `"L3-catalog"` matching its directory), and a `cases` array. Cases carry an ID and description. See the [reference runner](../test/jiku-conformance.test.ts).
 
-| Fixture | Required check |
-| --- | --- |
-| `valid.json` | Parse `input` with empty diagnostics. Match the expected header, property keys, block types, IDs, titles, statement kinds, and sections. Match `canonical` byte for byte and check idempotence. |
-| `invalid.json` | Include every `expectedDiagnostics` code, starting line, and column. Recovery may add diagnostics. Fixtures cover all 46 reachable Layer 1 codes. The other 4 are defensive checks behind lookahead guards. |
-| `diff.json` | Compare `before` and `after`; the structured diff MUST equal `expected`, the whole `JikuSemanticDiff` of [governance section 3](governance.en.md#3-ast-semantic-diff), including array order. |
-| `merge.json` | `base`, `proposal`, and `current` are `.jiku` strings, `SpecDocument` JSON objects (to express schema-invalid input), or `null` (`proposal` cannot be `null`). The canonical `.jiku` of the result MUST equal `result`, and the conflicts MUST equal `conflicts` in order. |
-| `decision.json` | Each `input` is a decision table page. Evaluate `selection` and compare zero-based matching and active row indices, ordered outcomes, and whether the simulator reports a warning (including a first-match overlap notice). |
-| `lint.json` | The warnings of `input`, without `message` and `blockTitle`, MUST equal `expectedWarnings[]` as a set. Every one of the ten rules fires at least once. |
-| `layer2-valid.json` | With the specified `allowTbd`, match `expectedDocument`, optional `expectedTbdPaths`, reference resolution, and the round trip through `formatSpecJiku`. |
-| `layer2-invalid.json` | Require `valid === false` and a diagnostic for every entry in `expectedCodes`. |
+| Fixture | Layer | Required check |
+| --- | --- | --- |
+| `core/valid.json` | `L1-core` | Parse `input` with empty diagnostics. Match the expected header, property keys, block types, IDs, titles, statement kinds, and sections. Match `canonical` byte for byte and check idempotence. |
+| `core/invalid.json` | `L1-core` | Include every `expectedDiagnostics` code, starting line, and column. Recovery may add diagnostics. Fixtures cover all 46 reachable Layer 1 codes. The other 4 are defensive checks behind lookahead guards. |
+| `core/diff.json` | `L1-core` | Compare `before` and `after`; the structured diff MUST equal `expected`, the whole `JikuSemanticDiff` of [governance section 3](governance.en.md#3-ast-semantic-diff), including array order. |
+| `protocol/merge.json` | `L2-protocol` | `base`, `proposal`, and `current` are `.jiku` strings, `SpecDocument` JSON objects (to express schema-invalid input), or `null` (`proposal` cannot be `null`). The canonical `.jiku` of the result MUST equal `result`, and the conflicts MUST equal `conflicts` in order. |
+| `catalog/valid.json` | `L3-catalog` | With the specified `allowTbd`, match `expectedDocument`, optional `expectedTbdPaths`, reference resolution, and the round trip through `formatSpecJiku`. |
+| `catalog/invalid.json` | `L3-catalog` | Require `valid === false` and a diagnostic for every entry in `expectedCodes`. |
+| `catalog/lint.json` | `L3-catalog` | The warnings of `input`, without `message` and `blockTitle`, MUST equal `expectedWarnings[]` as a set. Every one of the ten rules fires at least once. |
+| `catalog/decision.json` | `L3-catalog` | Each `input` is a decision table page. Evaluate `selection` and compare zero-based matching and active row indices, ordered outcomes, and whether the simulator reports a warning (including a first-match overlap notice). |
 
 ## 5. Core diagnostics
 

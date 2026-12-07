@@ -48,14 +48,14 @@ MUST, MUST NOT, and SHOULD requirements carry an ID made of a per-document prefi
 
 Implementations declare conformance per profile. The fixtures for each profile live in `spec/conformance/`; their format is defined in [grammar section 4.2](grammar.en.md#conformance-fixtures).
 
-1. **Layer 1 Core Parser.** Implementations MUST satisfy grammar sections 2–5, parse every `valid.json` case into the expected AST without errors, and report each expected code, starting line, and starting column in `invalid.json`. Recovery MAY yield additional diagnostics. Invalid input, including excessive nesting, MUST NOT cause an uncaught exception or stack overflow. The reference implementation counts UTF-16 code units. An implementation using UTF-8 bytes or Unicode scalar values MUST document its units.
+1. **Layer 1 Core Parser.** Implementations MUST satisfy grammar sections 2–5, parse every [core/valid.json](conformance/core/valid.json) case into the expected AST without errors, and report each expected code, starting line, and starting column in [core/invalid.json](conformance/core/invalid.json). Recovery MAY yield additional diagnostics. Invalid input, including excessive nesting, MUST NOT cause an uncaught exception or stack overflow. The reference implementation counts UTF-16 code units. An implementation using UTF-8 bytes or Unicode scalar values MUST document its units.
 2. **Layer 1 Canonical Formatter.** Output MUST match the `canonical` fixture byte for byte and satisfy `format(parse(format(doc))) === format(doc)` for every valid document.
-3. **Layer 1 AST Semantic Diff.** The whole diff result (`JikuSemanticDiff`) MUST equal the expected value of every case in [diff.json](conformance/diff.json), following section 3. Array order is compared too.
-4. **Layer 2 Spec Validator.** In addition to the core parser profile, the implementation MUST satisfy the lowering rules, schema, invariants, and both `layer2-*.json` suites. With `allowTbd: false` it MUST reject `?` with `JIKU_UNRESOLVED_TBD`.
-5. **Layer 2 3-way Merge.** In addition to the Layer 2 validator, the canonical `.jiku` of the merge result and the conflict list (including order) MUST equal the expected values of every case in [merge.json](conformance/merge.json), following section 4.
-6. **Layer 2 Design Lint.** In addition to the Layer 2 validator, the set of warnings MUST equal the expected set of every case in [lint.json](conformance/lint.json), following [lowering section 6](lowering.en.md#6-design-lint-rules). Warning order and `message` text are not compared.
-7. **Renderer.** In addition to the Layer 2 validator, a renderer MUST satisfy every MUST requirement of [section 6](#6-renderer-requirements). The reference implementation checks them in `test/renderer-profile.test.tsx`.
-8. **Tooling.** In addition to the Layer 2 validator, a tool MUST satisfy every MUST requirement of the [tooling specification](tooling.en.md). A formatting tool also conforms to the Layer 1 Canonical Formatter profile and a checking tool to the Layer 2 Design Lint profile. The reference implementation checks them in `test/tools-fmt.test.ts`, `test/tools-lint.test.ts`, and the native lint compatibility test `native/test/compatibility.ts`.
+3. **Layer 1 AST Semantic Diff.** The whole diff result (`JikuSemanticDiff`) MUST equal the expected value of every case in [core/diff.json](conformance/core/diff.json), following section 3. Array order is compared too.
+4. **Layer 2/3 Spec Validator.** In addition to the core parser profile, the implementation MUST satisfy the lowering rules, schema, invariants, and both [catalog/valid.json](conformance/catalog/valid.json) and [catalog/invalid.json](conformance/catalog/invalid.json) suites. With `allowTbd: false` it MUST reject `?` with `JIKU_UNRESOLVED_TBD`.
+5. **Layer 2 3-way Merge.** In addition to the Spec Validator, the canonical `.jiku` of the merge result and the conflict list (including order) MUST equal the expected values of every case in [protocol/merge.json](conformance/protocol/merge.json), following section 4.
+6. **Layer 3 Design Lint.** In addition to the Spec Validator, the set of warnings MUST equal the expected set of every case in [catalog/lint.json](conformance/catalog/lint.json), following [lowering section 6](lowering.en.md#6-design-lint-rules). Warning order and `message` text are not compared.
+7. **Renderer.** In addition to the Spec Validator, a renderer MUST satisfy every MUST requirement of [section 6](#6-renderer-requirements). The reference implementation checks them in `test/renderer-profile.test.tsx`.
+8. **Tooling.** In addition to the Spec Validator, a tool MUST satisfy every MUST requirement of the [tooling specification](tooling.en.md). A formatting tool also conforms to the Layer 1 Canonical Formatter profile and a checking tool to the Layer 3 Design Lint profile. The reference implementation checks them in `test/tools-fmt.test.ts`, `test/tools-lint.test.ts`, and the native lint compatibility test `native/test/compatibility.ts`.
 
 ## 2. Versions, compatibility, and extensions
 
@@ -135,7 +135,7 @@ A change that adds a standard block MUST include all of:
 - Its mapping in [lowering section 4](lowering.en.md#4-mappings-for-the-39-block-types), including the updated block count
 - The anchor target table in [references section 3](references.en.md#3-spec-uris), if its elements have IDs
 - Whether it takes part in element-level merge (section 4)
-- A regenerated static JSON Schema and conformance cases in `layer2-valid.json` and `layer2-invalid.json`
+- A regenerated static JSON Schema and conformance cases in `catalog/valid.json` and `catalog/invalid.json`
 - Display by the reference renderer that satisfies R-2
 
 Adding a `service` ID includes updating the table in [lowering section 5](lowering.en.md#5-built-in-service-ids) and the conformance tests.

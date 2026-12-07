@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import decisionSuite from "../../spec/conformance/decision.json";
+import decisionSuite from "../../spec/conformance/catalog/decision.json";
 import { parseSpecJiku } from "@jiku-lang/jiku/spec-blocks";
 import type { BlockOf } from "@jiku-lang/jiku/document";
 import {

@@ -1,5 +1,6 @@
 {
   "specVersion": "1.0",
+  "layer": "L1-core",
   "suite": "jiku-core-invalid",
   "description": "Language-agnostic Jiku v1.0 Core Layer 1 lexical and syntax error diagnostic conformance fixtures with exact 1-based line and column positions.",
   "cases": [

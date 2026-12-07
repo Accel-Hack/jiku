@@ -208,7 +208,7 @@ FatArrow      := "=>" ;
   - 単一行文字列内で拒否される生の制御文字は ASCII C0（`U+0000`–`U+001F`）のみ（`JIKU_LEX_CONTROL_CHAR`）。`U+007F`（DEL）および生テキストフェンス内の C0 は字句エラーにしない（文中の不可視文字は Layer 2 設計品質 lint の `invisible_character` で警告する）。
   - `Whitespace` は ASCII のスペース（`U+0020`）と水平タブ（`U+0009`）のみ。`U+00A0` や全角スペース `U+3000` 等の非 ASCII 空白は区切り文字ではない（リテラル外では `JIKU_LEX_UNEXPECTED_CHAR`、`RefLiteral` 内では本体の一部として取り込まれる）。
   - `&` の直後に `IdentStart`（`[A-Za-z_]`）が続く場合は常に `RefLiteral` とみなすため、ジョブ合流等の二項 AND 演算子では `a & b -> c` のように `&` の後ろに空白が必須である（`a&b -> c` は `&b` が参照リテラルとして字句解析される）。
-- **位置情報（`JikuSpan`）の単位**: `line` と `col` は 1-based、`offset` は 0-based とし、いずれも**先頭 BOM 除去・改行正規化後のソース**を基準にする。リファレンス TypeScript 実装の `col` / `offset` は UTF-16 コード単位である。他言語実装（UTF-8 バイト／Unicode スカラー値）との互換性のため、`spec/conformance/invalid.json` のエラー位置より手前は ASCII 文字で構成する。
+- **位置情報（`JikuSpan`）の単位**: `line` と `col` は 1-based、`offset` は 0-based とし、いずれも**先頭 BOM 除去・改行正規化後のソース**を基準にする。リファレンス TypeScript 実装の `col` / `offset` は UTF-16 コード単位である。他言語実装（UTF-8 バイト／Unicode スカラー値）との互換性のため、`spec/conformance/core/invalid.json` のエラー位置より手前は ASCII 文字で構成する。
 - **実装上限値**:
 
 | 項目 | 上限 | 超過時の診断コード | 計測基準 |
@@ -317,18 +317,18 @@ type JikuSectionNode = {
 
 ### 4.2 コンフォーマンススイート形式（`spec/conformance/`）
 
-他言語実装の検証用に、言語非依存の JSON フィクスチャを `spec/conformance/` に配置しています。すべてのファイルはトップレベルに `specVersion`（`"1.0"`）と `cases` 配列を持ちます。
+他言語実装の検証用に、言語非依存の JSON フィクスチャを層別のサブディレクトリ（`spec/conformance/{core,protocol,catalog}/`）に配置しています。すべてのファイルはトップレベルに `specVersion`（`"1.0"`）、ディレクトリと対応する `layer`（`"L1-core"` / `"L2-protocol"` / `"L3-catalog"`）、および `cases` 配列を持ちます。
 
-| ファイル | 各ケースの主フィールド | 検証要件 |
-| --- | --- | --- |
-| `valid.json` | `id`, `description`, `input`, `canonical`, `expected`（`header`, `propertyKeys`, `blocks[].{type, id, title, statementKinds, sections}`） | `diagnostics` が空、AST 骨子が `expected` と一致、正規出力が `canonical` と完全一致、再パース＋再フォーマットがべき等 |
-| `invalid.json` | `id`, `description`, `input`, `expectedDiagnostics[]`（`{ code, line, col }`） | 各期待診断の `code`・開始 `line`・開始 `col` を含む診断が出力されること（エラー回復による追加診断の併出は許容）。到達可能な全コードを網羅（それ以外は `parseStatement` の先読みガード配下の防御的コード） |
-| `diff.json` | `id`, `description`, `before`, `after`, `expected`（[governance.md 第 3 節](./governance.jp.md#3-ast-semantic-diff-仕様) の `JikuSemanticDiff` 全体） | 構造化差分が `expected` と完全一致すること（配列の要素順を含む） |
-| `layer2-valid.json` | `id`, `description`, `input`, `allowTbd`, `expectedDocument`, `expectedTbdPaths?` | Layer 2 変換・参照解決・`allowTbd: true` 時の任意項目省略・`formatSpecJiku` 往復が `expectedDocument` と一致すること |
-| `layer2-invalid.json` | `id`, `description`, `input`, `allowTbd`, `expectedCodes[]` | `valid === false` かつ `expectedCodes` の診断コードがすべて含まれること |
-| `merge.json` | `id`, `description`, `base`, `proposal`, `current`, `expected`（`result`, `conflicts[]`） | 各版は `.jiku` 文字列、`SpecDocument` JSON オブジェクト（スキーマ違反の入力を表すため）、または `null`（`proposal` は `null` 不可）。マージ結果の正規形 `.jiku` が `result` と、競合一覧が `conflicts` と要素順を含めて一致すること |
-| `decision.json` | `input`, `selection`, `matched`, `active`, `outcomes`, `warning` | 判定表の原稿 `input` に `selection` を適用し、一致行・採用行のインデックス（0 始まり）、採用行の結果配列の順序、警告の有無（先頭行の採用通知を含む）を比較します。 |
-| `lint.json` | `id`, `description`, `input`, `expectedWarnings[]`（警告から `message` と `blockTitle` を除いたもの） | 警告の集合が順序を問わず一致すること。全 10 ルールを 1 回以上発火させる |
+| ファイル | `layer` | 各ケースの主フィールド | 検証要件 |
+| --- | --- | --- | --- |
+| `core/valid.json` | `L1-core` | `id`, `description`, `input`, `canonical`, `expected`（`header`, `propertyKeys`, `blocks[].{type, id, title, statementKinds, sections}`） | `diagnostics` が空、AST 骨子が `expected` と一致、正規出力が `canonical` と完全一致、再パース＋再フォーマットがべき等 |
+| `core/invalid.json` | `L1-core` | `id`, `description`, `input`, `expectedDiagnostics[]`（`{ code, line, col }`） | 各期待診断の `code`・開始 `line`・開始 `col` を含む診断が出力されること（エラー回復による追加診断の併出は許容）。到達可能な全コードを網羅（それ以外は `parseStatement` の先読みガード配下の防御的コード） |
+| `core/diff.json` | `L1-core` | `id`, `description`, `before`, `after`, `expected`（[governance.md 第 3 節](./governance.jp.md#3-ast-semantic-diff-仕様) の `JikuSemanticDiff` 全体） | 構造化差分が `expected` と完全一致すること（配列の要素順を含む） |
+| `protocol/merge.json` | `L2-protocol` | `id`, `description`, `base`, `proposal`, `current`, `expected`（`result`, `conflicts[]`） | 各版は `.jiku` 文字列、`SpecDocument` JSON オブジェクト（スキーマ違反の入力を表すため）、または `null`（`proposal` は `null` 不可）。マージ結果の正規形 `.jiku` が `result` と、競合一覧が `conflicts` と要素順を含めて一致すること |
+| `catalog/valid.json` | `L3-catalog` | `id`, `description`, `input`, `allowTbd`, `expectedDocument`, `expectedTbdPaths?` | Layer 2/3 変換・参照解決・`allowTbd: true` 時の任意項目省略・`formatSpecJiku` 往復が `expectedDocument` と一致すること |
+| `catalog/invalid.json` | `L3-catalog` | `id`, `description`, `input`, `allowTbd`, `expectedCodes[]` | `valid === false` かつ `expectedCodes` の診断コードがすべて含まれること |
+| `catalog/lint.json` | `L3-catalog` | `id`, `description`, `input`, `expectedWarnings[]`（警告から `message` と `blockTitle` を除いたもの） | 警告の集合が順序を問わず一致すること。全 10 ルールを 1 回以上発火させる |
+| `catalog/decision.json` | `L3-catalog` | `input`, `selection`, `matched`, `active`, `outcomes`, `warning` | 判定表の原稿 `input` に `selection` を適用し、一致行・採用行のインデックス（0 始まり）、採用行の結果配列の順序、警告の有無（先頭行の採用通知を含む）を比較します。 |
 
 ---
 
