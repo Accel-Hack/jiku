@@ -1851,3 +1851,13 @@ describe("@jiku-lang/jiku/merge: deterministic property-based & fuzz invariants"
     }
   });
 });
+
+test("the same change on both sides is not a conflict", () => {
+  const base: SpecDocument = { ...docOf(md("a")), description: "旧" };
+  const proposal: SpecDocument = { ...base, title: "新しい題", description: "提案" };
+  const current: SpecDocument = { ...base, title: "新しい題" };
+  expect(mergeSpecDocuments(base, proposal, current)).toEqual({
+    result: { ...current, description: "提案" },
+    conflicts: [],
+  });
+});

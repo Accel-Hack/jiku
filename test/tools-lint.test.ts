@@ -76,3 +76,13 @@ test("lint warnings carry the rule as JIKU_LINT_<RULE>", async () => {
     "JIKU_LINT_INVISIBLE_CHARACTER",
   );
 });
+
+test("partial input skips absent pages but still checks anchors on present pages", async () => {
+  const a = join(dir, "A.jiku");
+  const b = join(dir, "B.jiku");
+  await writeFile(a, page("A", "[他](spec://Z) [欠落](spec://B#missing) [有](spec://B#body)"));
+  await writeFile(b, page("B", "対象"));
+  const { warnings, errors } = await lintSpecs([a, b], { partial: true });
+  expect(errors).toEqual([]);
+  expect(warnings).toEqual([`${a}: 入力内に参照先が見つかりません（spec://B#missing）。`]);
+});

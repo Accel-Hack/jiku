@@ -27,3 +27,7 @@
 ## 未使用コード
 
 `tsconfig.json` の `noUnusedLocals` / `noUnusedParameters` と、`test/code-health.test.ts` の検査（内部モジュールは他から使われる名前だけを export する）で、未使用のコードを残しません。公開エントリ（`package.json` の `exports`）の関数は下流のパッケージが使うため残しますが、`test/public-api.test.tsx` などのテストで必ず動作を確認します（同じく `test/code-health.test.ts` が検査）。
+
+## テストの強さ
+
+`bun run test:mutation`（`scripts/mutation.ts`）は、仕様の重要な判定（参照の実在、マージの分岐、未決値、正規形のコメント、表示の安全性など）を 1 つずつ壊した複製でテストを実行し、すべてのテストが通ってしまう変更（見逃し）がないことを確かめます。CI でも実行します。対象の箇所がリファクタで見つからなくなった場合は、`test/mutation.test.ts` が通常のテストで知らせます。
