@@ -2,12 +2,13 @@ import * as v from "valibot";
 import { base, entries, text, unique } from "../block-fields";
 
 const bit = v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(511));
+const resetLiteral = /^0x[0-9a-fA-F]{1,128}$/;
 const field = v.strictObject({
   name: text,
   lsb: bit,
   msb: bit,
   access: v.optional(v.picklist(["RO", "RW", "WO", "W1C", "reserved"])),
-  reset: v.optional(v.pipe(text, v.regex(/^0x[0-9a-fA-F]{1,128}$/))),
+  reset: v.optional(v.pipe(text, v.regex(resetLiteral))),
   covers: v.optional(v.strictObject({ first_byte: bit, last_byte: bit })),
   description: v.optional(text),
 });
@@ -25,7 +26,9 @@ export const bitLayout = v.pipe(
     let previous = -1;
     for (const f of [...fields].sort((a,b) => a.lsb - b.lsb)) {
       if (f.lsb <= previous || f.msb < f.lsb || f.msb >= width) return false;
-      if (f.reset && BigInt(f.reset) >= (1n << BigInt(f.msb - f.lsb + 1))) return false;
+      // Valibot can run object checks after a field constraint has reported an issue.
+      if (f.reset && resetLiteral.test(f.reset) &&
+          BigInt(f.reset).toString(2).length > f.msb - f.lsb + 1) return false;
       if (kind === "frame" && (f.access || f.reset)) return false;
       if (f.covers && (kind !== "frame" || f.covers.first_byte > f.covers.last_byte || f.covers.last_byte >= width / 8)) return false;
       previous = f.msb;
