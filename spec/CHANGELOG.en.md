@@ -18,6 +18,8 @@ Before the public release of v1.0, gaps in the specification were filled and alt
 
 ### Breaking changes
 
+- Acceptance cases can be referenced as `&SPEC#block.case`. Give each case a distinct ID in documents that previously reused case IDs across scenarios in the same block.
+
 - Decision table conditions use `"*"` for a wildcard. If an existing table relied on words such as `"any"`, `"任意"`, `"該当なし"` or dashes matching every input in the simulator, change those cells to `"*"`.
 
 - Removed alternative notations. `[spec #KEY]`, the array forms of `table` and `decision_table` with `row` and `rule` statements, and section aliases such as `[item]` are no longer accepted ([conformance, one notation](governance.en.md#one-notation)).

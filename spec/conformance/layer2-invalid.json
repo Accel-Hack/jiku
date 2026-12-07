@@ -416,6 +416,15 @@
       "expectedCodes": [
         "JIKU_UNKNOWN_SECTION"
       ]
+    },
+    {
+      "id": "l2-duplicate-case-anchor",
+      "description": "Case IDs share a namespace across all scenarios in an acceptance block.",
+      "input": "[spec A] \"A\"\n[[acceptance_criteria #accept]] \"Accept\"\n[scenario] \"One\"\ngiven = \"G\"\nwhen = \"W\"\nthen = \"T\"\n[case #boundary]\ninput.elapsed = 48\nexpected = \"expired\"\n[scenario] \"Two\"\ngiven = \"G\"\nwhen = \"W\"\nthen = \"T\"\n[case #boundary]\ninput.elapsed = 48\nexpected = \"expired\"\n",
+      "allowTbd": false,
+      "expectedCodes": [
+        "JIKU_SCHEMA_INVALID"
+      ]
     }
   ]
 }

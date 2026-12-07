@@ -52,7 +52,7 @@ Segment  = ALPHA *( ALPHA / DIGIT / "_" / "-" )
 | 形式 | 指す対象 |
 | --- | --- |
 | `#<block>` | ページ内のブロック（全種別） |
-| `#<block>.<item>` | `requirements` の要件、`architecture`（`logical`）のノード、`data_model`（`logical`）のエンティティ、`data_model`（`physical`）のテーブル、`field_definitions` の ID 付き項目、`data_flow`（`pipeline`）のステージ、`report_layout` の項目、`state_transitions` の軸（`multi`）・フラグ、`screen_flow` の画面 |
+| `#<block>.<item>` | `acceptance_criteria` のケース（全シナリオを通じてブロック内で一意な ID）、`requirements` の要件、`architecture`（`logical`）のノード、`data_model`（`logical`）のエンティティ、`data_model`（`physical`）のテーブル、`field_definitions` の ID 付き項目、`data_flow`（`pipeline`）のステージ、`report_layout` の項目、`state_transitions` の軸（`multi`）・フラグ、`screen_flow` の画面 |
 | `#<block>.<table>.<column>` | `data_model`（`physical`）の列 |
 
 上の表にない要素はアンカーの対象になりません。ブロックの種別を追加・変更する場合は、この表も同時に更新しなければなりません（**MUST**）。
