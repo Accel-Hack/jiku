@@ -307,6 +307,7 @@ export function jikuToDataModel(
       const ix: Record<string, unknown> = {};
       if (sec.id) ix.name = sec.id;
       else if (sec.key !== undefined) ix.name = sec.key;
+      if (sec.title !== undefined) ix.description = sec.title;
       recordSpan(ctx, ixPath, sec.span);
       applyEntriesAndProperties(ix, sec.attrs, sec.statements, ctx, ixPath);
       list.push(ix);
