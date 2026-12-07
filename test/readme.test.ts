@@ -19,3 +19,13 @@ test("ARCHITECTURE.md matches the English edition", async () => {
   );
   expect(entry).toBe(english);
 });
+
+test("docs/layer-review-guide.md matches the English edition", async () => {
+  const docs = join(import.meta.dir, "..", "docs");
+  const [entry, english] = await Promise.all(
+    ["layer-review-guide.md", "layer-review-guide.en.md"].map((file) =>
+      readFile(join(docs, file), "utf8"),
+    ),
+  );
+  expect(entry).toBe(english);
+});

@@ -110,7 +110,7 @@ def hello():
     expect(formatJikuCore(second.ast)).toBe(formatted);
   });
 
-  test("context-sensitive soft keywords never conflict with property names", () => {
+  test("identifiers formerly used as directives work freely as property names", () => {
     const source = `[spec SOFT-1] "ソフトキーワード確認"
 version = 1
 

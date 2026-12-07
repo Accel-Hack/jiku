@@ -18,6 +18,9 @@ v1.0 の正式公開前に、仕様書の欠落を埋め、別記法を削除し
 
 ### 破壊的変更
 
+- **Layer 1 コア構文の汎用 4 プリミティブ化（Plan A）**: 単一ブロック専用文 8 種（`perm`・`crud`・`state`・`journey`・`col`・`index`・`fk`・`relation`）、ソフトキーワード先読み 7 規則、専用トークン（`..`・`!`）、`pk` 別名、および `[journeys]` ラッパーを削除し、Layer 1 を `property`・`edge`（有向 `->` / 無向 `--`）・`pipe_row`・`pipe_sep` の 4 種に統一しました。対象 5 ブロック（`permission_matrix`・`crud_matrix`・`state_transitions`・`screen_flow`・`data_model`）の書き換え手順は [migration.md 第 6 節](./migration.jp.md) を参照してください。`SpecDocument` JSON 表現は変わりません。
+- **適合テストの層別ディレクトリ分離**: `spec/conformance/` を `core/`（`L1-core`）・`protocol/`（`L2-protocol`）・`catalog/`（`L3-catalog`）へ分離し、`layer2-valid.json` / `layer2-invalid.json` を `catalog/valid.json` / `catalog/invalid.json` へ改名しました。各ファイルに `layer` フィールドを必須化しました（[layers.md 第 6 節](./layers.jp.md#6-変更の受入基準と適合テストの分離)）。
+
 - 孤立サロゲートを受理する実装では、生テキストフェンスに書けない値を JSON クォートで出力し、UTF-8 に保存して再読込したときの値を保持します。
 
 - 単一リスト型の対象フィールドに配列以外を指定した原稿と、図の同じ種類・ID の注釈を重複定義した原稿を整形前に拒否します。
@@ -31,6 +34,9 @@ v1.0 の正式公開前に、仕様書の欠落を埋め、別記法を削除し
 
 ### 追加
 
+- Layer 1 の `edge` 文に無向エッジ演算子 `--`（`op: "->" | "--"`）を追加しました（[grammar.md](./grammar.jp.md)）。
+- 4 層 + レジストリの規範仕様（[layers.md](./layers.jp.md)、要件 ID `L-1`〜`L-16`）を追加し、Layer 3 パック（`base` 15 種・`software` 23 種・`embedded` 1 種）の独立と Layer 3+ Registry 分離を定めました。
+
 - `embedded_diagram` / `communication` ([組み込み設計例](../examples/embedded-sensor.jiku)).
 
 - `embedded_diagram` / `memory` ([組み込み設計例](../examples/embedded-sensor.jiku)).
@@ -41,7 +47,7 @@ v1.0 の正式公開前に、仕様書の欠落を埋め、別記法を削除し
 
 - 意味差分の未決パスで、ドットや角括弧を含む単一キーを識別できるようにしました。
 
-- 物理テーブルの `col` 宣言の並べ替えを意味差分に含めます。
+- 物理テーブルの列宣言の並べ替えを意味差分に含めます（Plan A 移行後は `pipe_row` の順序比較で自然に処理されます）。
 
 - マージ後のページが検証に失敗した場合は、修復用の候補と `invalid-result` 競合を返します。
 
@@ -59,9 +65,12 @@ v1.0 の正式公開前に、仕様書の欠落を埋め、別記法を削除し
 
 ### 文書
 
+- PR レビュー向けの [レイヤー境界レビューガイド](../docs/layer-review-guide.jp.md) を追加し、`ARCHITECTURE.md` / `README.md` / `rationale.md` を 4 層 + レジストリ構成に更新しました。
+- `lowering.jp.md` 第 4 節の合計式（`6 + 12 + 11 + 10 = 39`）と `blocks.{jp,en}.md` の `embedded_diagram` 記載漏れ・判別子一覧（6 種）を修正しました。
+
 - 単一リスト型ブロックと API 操作の変換表を、削除済みセクション別名の規則に合わせました。
 
 - 規範節から参照実装の内部の語を除きました（[governance.md 第 1.1 節](./governance.jp.md#11-規範的normative節と参考informative節)）。
 - 国際化の方針（[i18n.md](./i18n.jp.md)）と、設計判断と非目標（[rationale.md](./rationale.jp.md)）を追加しました。
-- 旧記法からの移行ガイド（[migration.md](./migration.jp.md)）と、要件 ID（`R-`・`T-`・`I-`。[governance.md 第 1.1 節](./governance.jp.md#要件-id)）を追加しました。
+- 旧記法からの移行ガイド（[migration.md](./migration.jp.md)）と、要件 ID（`R-`・`T-`・`I-`・`L-`。[governance.md 第 1.1 節](./governance.jp.md#要件-id)）を追加しました。
 - 静的 JSON Schema に `$id` を付けました。

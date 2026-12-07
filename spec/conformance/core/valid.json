@@ -102,7 +102,7 @@
     },
     {
       "id": "04-soft-keywords",
-      "description": "Context-sensitive soft keywords used as property names and dotted paths without colliding with directive statements.",
+      "description": "Identifiers formerly used as single-block directives work freely as property names and dotted paths (Layer 1 has no soft keywords).",
       "input": "[spec CORE-004] \"ソフトキーワード\"\nversion = 1\n\n[[custom #soft]] \"属性名非衝突\"\ncol = \"c\"\nindex.name = \"idx\"\nfk = \"f\"\nstate = \"open\"\ncrud = \"CRU\"\nperm = \"allow\"\njourney = \"main\"\nrow = [1, 2]\n",
       "canonical": "[spec CORE-004] \"ソフトキーワード\"\nversion = 1\n\n[[custom #soft]] \"属性名非衝突\"\ncol = \"c\"\nindex.name = \"idx\"\nfk = \"f\"\nstate = \"open\"\ncrud = \"CRU\"\nperm = \"allow\"\njourney = \"main\"\nrow = [1, 2]\n",
       "expected": {

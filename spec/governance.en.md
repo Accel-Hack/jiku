@@ -11,6 +11,7 @@ The terms **MUST**, **MUST NOT**, **SHOULD**, **SHOULD NOT**, and **MAY** have t
 | Document | Normative material | Informative material |
 | --- | --- | --- |
 | [Grammar](grammar.en.md) | Sections 2–5, including lexical rules, lookahead, limits, canonical formatting, AST, fixtures, and diagnostics | Design principles and Git integration |
+| [Layers](layers.en.md) | Sections 1–6: 4-layer + Registry boundaries, pack isolation, admission criteria, and layered conformance (`L-` IDs) | — |
 | [Lowering](lowering.en.md) | Sections 1–7, including all block mappings, lint rules, and embedded languages (input files moved to tooling) | — |
 | [References](references.en.md) | Sections 1–7: reference syntax, resolution, and projects | — |
 | [Tooling](tooling.en.md) | Sections 1–7: exit status, diagnostic output, input sets, formatting, checking, and editor integration | — |
@@ -39,10 +40,11 @@ MUST, MUST NOT, and SHOULD requirements carry an ID made of a per-document prefi
 | `R-` | Section 6 of this document (renderer requirements) |
 | `T-` | [Tooling](tooling.en.md) |
 | `I-` | [I18n](i18n.en.md) |
+| `L-` | [Layers](layers.en.md) |
 
 - An ID never changes once assigned. When a requirement is removed, its ID MUST NOT be reused for another requirement. A new requirement takes the next number after the largest in its document.
 - Rules of the grammar, conversion, and references are cited by section and rule number (for example references section 7 rule 2).
-- `test/spec-docs.test.ts` checks that the Japanese editions of the `T-` and `I-` documents have no MUST or SHOULD sentence without an ID and no duplicate IDs.
+- `test/spec-docs.test.ts` checks that the Japanese editions of the `T-`, `I-`, and `L-` documents have no MUST or SHOULD sentence without an ID and no duplicate IDs.
 
 ### Conformance profiles
 
@@ -131,6 +133,7 @@ Proposals are filed as repository issues (template "仕様の改訂提案", spec
 
 A change that adds a standard block MUST include all of:
 
+- Pack assignment (`base`, `software`, `embedded`, etc.) per [layers section 4](layers.en.md#4-layer-3-block-catalog-and-pack-isolation) with zero Layer 1 syntax changes (reference implementation: register in `src/specs/block-manifest.ts`)
 - How to write it, its schema constraints, and its diagnostic codes in [blocks](blocks.en.md)
 - Its mapping in [lowering section 4](lowering.en.md#4-mappings-for-the-39-block-types), including the updated block count
 - The anchor target table in [references section 3](references.en.md#3-spec-uris), if its elements have IDs
@@ -285,13 +288,15 @@ Fragments follow the `spec://` convention: `#<block_id>`, `#<block_id>.<item_id>
 | Spec key | A project-unique identifier starting with a letter, such as `REV-001`. It forms the host part of a `spec://` link. |
 | Block | A page element declared as `[[type #id]] "Title"` with a stable page-unique ID. |
 | Section | A child declared at column zero inside a block, such as `[kind #id] "Title"` or `[kind "key"] "Title"`. |
-| Statement | One of the 12 line-oriented constructs listed in the [grammar](grammar.en.md). |
-| Soft keyword | A context-dependent directive word such as `state`. The same word can name a property. |
+| Statement | One of the 4 generic line-oriented primitives (`property`, `edge` with `->`/`--`, `pipe_row`, `pipe_sep`) listed in the [grammar](grammar.en.md). Layer 1 has no single-block statements or soft keywords. |
 | Raw fence | Three or more double quotes delimit multiline text with an optional language hint. |
 | Reference literal | `&` followed by a token starting with a letter or underscore. |
 | TBD literal | `?` or `? "note"` records an unresolved value. Draft validation collects it and strict validation reports an error. |
 | Canonical form | The deterministic, idempotent output of `formatJikuCore` or `formatSpecJiku`. |
-| Layer 1 | Dependency-free lexer, parser, AST, canonical formatter, and semantic diff in `@jiku-lang/jiku/core`. |
-| Layer 2 | Conversion and strict validation between Layer 1 and the 39-block `SpecDocument` model in `@jiku-lang/jiku/spec-blocks`. |
-| Lowering | Conversion of AST blocks, sections, and specialized statements to `SpecDocument` JSON. |
+| Layer 1 (Core Syntax) | Dependency-free, schema-agnostic lexer, parser, AST, canonical formatter, and semantic diff ([layers](layers.en.md)). |
+| Layer 2 (Document Protocol) | Page envelope metadata, shared field primitives, URI references, unresolved `?`, `x-` extension blocks, and page-level three-way merge. |
+| Layer 3 (Block Catalog) | The 39 standard block types partitioned into isolated packs (`base`, `software`, `embedded`) with strict `SpecDocument` JSON validation. |
+| Layer 3+ Registry | Independently evolving external vocabulary data such as the 60 built-in cloud `service` IDs. |
+| Layer 4 (Tooling & Renderer) | Consumers of Layers 1–3 such as CLI, LSP, editors, HTML/SVG renderer, and native linter. |
+| Lowering | Conversion of AST blocks, sections, and generic statements to `SpecDocument` JSON. |
 | Soft warning | A nonblocking diagnostic about recommended fields or design quality after schema validation. |

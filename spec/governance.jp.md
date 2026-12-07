@@ -17,6 +17,7 @@ Jiku 仕様書群におけるキーワード **MUST**（必須）・**MUST NOT**
 | 文書 | 規範的（Normative） | 参考（Informative） |
 | --- | --- | --- |
 | [grammar.md](./grammar.jp.md) | 第 2 節（字句と型）・第 3 節（EBNF / 先読み / 境界条件 / 正規形）・第 4 節（AST / 適合スイート形式）・第 5 節（Layer 1 診断コード） | 第 1 節（設計原則・他フォーマット比較）・第 6 節（`git diff` 連携） |
+| [layers.md](./layers.jp.md) | 第 1〜6 節（4 層 + レジストリの責務・依存方向・パック分離・受入基準・層別適合テスト、要件 ID `L-`） | — |
 | [lowering.md](./lowering.jp.md) | 第 1〜5 節（値変換・TBD・参照解決・メタデータ・全 39 種ブロック写像・`service` ID）・第 6 節（lint ルール）・第 7 節（埋め込み言語。入力ファイルは tooling.md へ移した） | — |
 | [references.md](./references.jp.md) | 第 1〜7 節（参照の文法・解決・プロジェクト） | — |
 | [migration.md](./migration.jp.md) | — | 全節（旧記法からの移行） |
@@ -45,10 +46,11 @@ MUST・MUST NOT・SHOULD の要件には、文書ごとの接頭辞と連番で 
 | `R-` | 本書第 6 節（表示要件） |
 | `T-` | [tooling.md](./tooling.jp.md) |
 | `I-` | [i18n.md](./i18n.jp.md) |
+| `L-` | [layers.md](./layers.jp.md) |
 
 - ID は一度付けたら変えません。要件を削除しても、その ID を別の要件に再利用してはなりません（**MUST NOT**）。新しい要件には、その文書の最大の番号の次を付けます。
 - 文法・変換・参照の規則は、節番号と規則番号（例: references.md 第 7 節 規則 2）で指します。
-- `test/spec-docs.test.ts` は、`T-`・`I-` の文書で ID のない MUST・SHOULD の文がないこと、ID が重複しないことを検査します。
+- `test/spec-docs.test.ts` は、`T-`・`I-`・`L-` の文書で ID のない MUST・SHOULD の文がないこと、ID が重複しないことを検査します。
 
 ### 1.2 準拠プロファイル
 
@@ -148,6 +150,7 @@ MUST・MUST NOT・SHOULD の要件には、文書ごとの接頭辞と連番で 
 
 新しい標準ブロックを追加する変更は、次をすべて含みます（**MUST**）。
 
+- [layers.md 第 4 節](./layers.jp.md#4-layer-3-block-catalog-とパック分離) に従った所属パック（`base` / `software` / `embedded` 等）の決定と、Layer 1 構文を変更しない設計（参照実装: `src/specs/block-manifest.ts` の登録）
 - [blocks.md](./blocks.jp.md) の書き方・スキーマ制約・診断コード
 - [lowering.md 第 4 節](./lowering.jp.md#4-全-39-種ブロックの-jiku--specdocument-写像) の写像（ブロックの総数の表記も更新する）
 - [references.md 第 3 節](./references.jp.md#3-spec-uri) のアンカー対象表（要素に ID がある場合）
@@ -340,13 +343,15 @@ type JikuTbdChange = {
 | **仕様キー（Spec Key / `spec_key`）** | プロジェクト内で仕様ページを一意に識別する英字始まりの識別子（例: `REV-001`）。`spec://` 参照のホスト部に使用。 |
 | **ブロック（Block）** | `[[type #id]] "見出し"` で宣言するページ内の構成要素。`id` はページ内で一意かつ不変。 |
 | **セクション（Section）** | ブロック内に `[kind #id \| "key"] "タイトル"` で列 0 宣言する子要素。 |
-| **ステートメント（Statement）** | ブロックまたはセクション内に記述する 1 行単位の文（全 12 種: `property`, `edge`, `relation`, `column`, `index`, `fk`, `state`, `crud`, `perm`, `journey`, `pipe_row`, `pipe_sep`）。 |
-| **ソフトキーワード（Soft Keyword）** | 文脈依存でディレクティブとして解釈される 7 語（`col`, `index`, `fk`, `state`, `crud`, `perm`, `journey`）。`kw = ...` / `kw.sub = ...` では通常キーとして扱う。 |
+| **ステートメント（Statement）** | ブロックまたはセクション内に記述する 1 行単位の汎用文（全 4 種: `property`, `edge`［`->` / `--`］, `pipe_row`, `pipe_sep`）。単一ブロック専用の文やソフトキーワードは持たない。 |
 | **生テキストフェンス（Raw Fence）** | 3 個以上の `"` で囲むエスケープ不要の複数行文字列リテラル（任意の言語ヒント付き）。 |
 | **型付き参照リテラル（Reference Literal）** | `&` に続けて英字または `_` で始まるトークン（`&SPEC#id`, `&code:...`, `&asset:...`, `&https://...`）。 |
 | **未決リテラル（TBD Literal）** | 未確定の仕様値を表す `?` または `? "メモ"`。厳格モードではエラー、下書きモード（`allowTbd: true`）では省略して収集。 |
 | **正規形（Canonical Form）** | `formatJikuCore` / `formatSpecJiku` が生成する決定論的・べき等な `.jiku` 表現。 |
-| **Layer 1（Core）** | 外部依存ゼロの汎用字句・構文解析・AST・正規フォーマット・セマンティック差分層（`@jiku-lang/jiku/core`）。 |
-| **Layer 2（Spec Blocks）** | Layer 1 AST と全 39 種ブロックの `SpecDocument` JSON を相互変換・厳格検証する層（`@jiku-lang/jiku/spec-blocks`）。 |
-| **Lowering（変換）** | Layer 1 AST のブロック／セクション／専用ステートメントを `SpecDocument` JSON 構造へ展開する処理。 |
+| **Layer 1（Core Syntax）** | 外部依存ゼロ・スキーマ非依存の字句・構文解析・AST・正規フォーマット・セマンティック差分層（[layers.md](./layers.jp.md)）。 |
+| **Layer 2（Document Protocol）** | ページ封筒メタデータ・共通値制約・URI 参照・未決 `?`・`x-` 拡張ブロック・ページ単位 3-way マージを定める層。 |
+| **Layer 3（Block Catalog）** | 標準 39 種ブロックを相互独立の 3 パック（`base` / `software` / `embedded`）で構成し、`SpecDocument` JSON へ変換・検証する層。 |
+| **Layer 3+ Registry** | 組み込みクラウド `service` ID（60 種）など、外部都合で独立に増減する語彙レジストリ。 |
+| **Layer 4（Tooling & Renderer）** | CLI・LSP・エディタ・HTML/SVG レンダラー・ネイティブ lint など、Layer 1〜3 を消費するツール層。 |
+| **Lowering（変換）** | Layer 1 AST のブロック／セクション／汎用ステートメントを `SpecDocument` JSON 構造へ展開する処理。 |
 | **ソフト警告（Soft Warning）** | スキーマ検証自体は通るが、推奨項目欠落や設計品質 lint（全 10 ルール）として報告される非ブロッキング診断。 |

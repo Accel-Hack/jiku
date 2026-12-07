@@ -12,8 +12,9 @@
 
 <p align="center">
   <a href="spec/grammar.jp.md">言語仕様</a> ·
+  <a href="spec/layers.jp.md">レイヤー設計</a> ·
   <a href="spec/blocks.jp.md">ブロックの書き方</a> ·
-  <a href="spec/lowering.jp.md">Layer 2 変換仕様</a> ·
+  <a href="spec/lowering.jp.md">変換・カタログ仕様</a> ·
   <a href="spec/references.jp.md">参照と名前解決</a> ·
   <a href="spec/tooling.jp.md">ツール連携仕様</a> ·
   <a href="spec/i18n.jp.md">国際化と言語</a> ·
@@ -21,6 +22,7 @@
   <a href="spec/CHANGELOG.jp.md">仕様の変更履歴</a> ·
   <a href="spec/migration.jp.md">移行ガイド</a> ·
   <a href="spec/governance.jp.md">適合性・運用仕様</a> ·
+  <a href="docs/layer-review-guide.jp.md">レビューガイド</a> ·
   <a href="examples/spec-catalog/README.jp.md">作例集</a>
 </p>
 
@@ -116,7 +118,7 @@ console.log(page.blocks[0]?.id); // adoption
 
 ## 開発
 
-リポジトリのルートで依存をインストールしたあと、型検査とテストを実行します。参照実装の層と依存の規則は [ARCHITECTURE.jp.md](ARCHITECTURE.jp.md) にあります。
+リポジトリのルートで依存をインストールしたあと、型検査とテストを実行します。参照実装の層と依存の規則は [ARCHITECTURE.jp.md](ARCHITECTURE.jp.md)、4 層の規範は [spec/layers.jp.md](spec/layers.jp.md)、PR レビュー時の実践ガイドは [docs/layer-review-guide.jp.md](docs/layer-review-guide.jp.md) にあります。
 
 ```sh
 bun run typecheck

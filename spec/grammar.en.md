@@ -1,6 +1,6 @@
 # Jiku v1.0 syntax
 
-[English](grammar.en.md) · [日本語](grammar.jp.md) · [Block guide](blocks.en.md) · [Layer 2](lowering.en.md) · [References](references.en.md) · [Tooling](tooling.en.md) · [I18n](i18n.en.md) · [Conformance](governance.en.md)
+[English](grammar.en.md) · [日本語](grammar.jp.md) · [Layers](layers.en.md) · [Block guide](blocks.en.md) · [Lowering](lowering.en.md) · [References](references.en.md) · [Tooling](tooling.en.md) · [I18n](i18n.en.md) · [Conformance](governance.en.md)
 
 One UTF-8 `.jiku` file represents one page. Its media type is `text/vnd.jiku` and its document version is `version = 1`. Canonical files use LF. A specification page accepts up to 1,000,000 UTF-16 code units of input.
 
@@ -13,7 +13,7 @@ Specifications combine prose, structured records such as API parameters and deci
 3. **One fact per line.** A column, foreign key, edge, job join, CRUD entry, or table row has a line of its own. Canonical output skips column alignment and uses trailing commas for multiline lists and objects.
 4. **Specification notation.** Raw fences embed prose or diagrams, `&REV-001#id` links specifications, `&code:` and `&asset:` reference code and images, and `? "note"` marks pending decisions. Operators such as `->`, `--`, and `=>` express relationships directly.
 5. **Explicit types and canonical form.** Quote single-line free text. Symbols are distinct from booleans and table cells use ordinary value syntax. `formatSpecJiku` produces one representation for human and automated edits.
-6. **Two layers.** A dependency-free core handles syntax. A separate adapter validates 39 block types and converts them to and from `SpecDocument` JSON.
+6. **Four layers + registry.** Jiku separates a dependency-free core (Layer 1), the document protocol (Layer 2), isolated block packs (Layer 3: `base`, `software`, `embedded`), external vocabularies (Layer 3+ Registry), and tooling/renderers (Layer 4) ([layers](layers.en.md)), all mapping 1:1 to `SpecDocument` JSON.
 
 ### Format comparison
 
@@ -23,7 +23,7 @@ Specifications combine prose, structured records such as API parameters and deci
 | Null and unresolved values | Both are literals | Neither | Null | Null | Prose |
 | Nested lists and records | Blocks and sections | Repeated hierarchical headers | Nested indentation | Nested brackets | No structured schema |
 | Multiline inline objects | Supported, including trailing comma | Single line only in v1.0 | Supported | Supported without trailing comma | No object syntax |
-| Transitions, ER relationships, joins, CRUD | Dedicated statements | Application fields | Application fields | Application fields | No built-in diagram validation |
+| Transitions, ER relationships, joins, CRUD | Edge and dotted-path syntax | Application fields | Application fields | Application fields | No built-in diagram validation |
 | Tables and decisions | Typed pipe rows, one line per change | Arrays of arrays | Arrays of arrays | Arrays of arrays | Pipe rows, with escaping and optional alignment |
 | Stable IDs and typed links | Syntax and semantic diff | Strings | Anchors support reuse | Application fields | No typed IDs |
 | Raw text with language hints | Variable-length fence and optional language | No language hint or variable fence | Indented scalars | Escaped strings | Fenced code |
