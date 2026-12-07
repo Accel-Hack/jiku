@@ -1296,3 +1296,31 @@ ${table}${header} { columns = [parent_id], table = t, references = [id] }
     expect(result.diagnostics.map((d) => d.code)).toContain("JIKU_UNEXPECTED_SECTION");
   }
 });
+
+test("data_model reports [index]/[fk] separated from their table by another section as orphaned", () => {
+  const table = `[table #t]
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | null |
+`;
+  const afterGroup = validateSpecJiku(`[spec DM-10] "group後のindex"
+[[data_model #db]] "DB"
+${table}[group #billing] "Billing"
+[index #ix_billing] { columns = [id] }
+[fk] { columns = [id], table = t, references = [id] }
+`);
+  expect(afterGroup.valid).toBe(false);
+  const codes = afterGroup.diagnostics.map((d) => d.code);
+  expect(codes).toContain("JIKU_ORPHAN_INDEX");
+  expect(codes).toContain("JIKU_ORPHAN_FK");
+
+  // Consecutive [index] / [fk] sections after the same table stay attached.
+  const consecutive = validateSpecJiku(`[spec DM-11] "連続した子"
+[[data_model #db]] "DB"
+${table}[index #ix_a] { columns = [id] }
+[fk] { columns = [id], table = t, references = [id] }
+[index #ix_b] { columns = [id], unique = true }
+`);
+  expect(consecutive.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+});

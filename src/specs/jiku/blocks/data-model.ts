@@ -263,6 +263,10 @@ export function jikuToDataModel(
 
   for (const sec of node.sections) {
     const kind = sec.kind ?? "";
+    // [index] / [fk] attach only to a [table] they directly follow (possibly
+    // after other [index] / [fk] sections of that table). Any other section in
+    // between ends the table, so a misplaced child is reported as orphaned.
+    if (kind !== "table" && kind !== "index" && kind !== "fk") lastTable = undefined;
     if (kind === "group") {
       physicalItems.push({ label: "[group]", span: sec.span });
       const gPath = `${basePath}.groups.${groups.length}`;
