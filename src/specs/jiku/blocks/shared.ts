@@ -388,6 +388,74 @@ function handleTbd(
   return TBD_SENTINEL;
 }
 
+/** Read a collection before adding entries lowered from child sections or statements. */
+export function readArrayProperty(
+  target: Record<string, unknown>,
+  key: string,
+  ctx: JikuConvertContext,
+  basePath: string,
+): unknown[] {
+  const value = target[key];
+  if (value === undefined) return [];
+  if (Array.isArray(value)) return value;
+  const path = joinDotPath(basePath, key);
+  addConvertError(
+    ctx,
+    "JIKU_INVALID_TYPE",
+    `${key} には配列を指定してください。`,
+    path,
+    ctx.spanMap.get(path),
+  );
+  return [];
+}
+
+export function readObjectProperty(
+  target: Record<string, unknown>,
+  key: string,
+  ctx: JikuConvertContext,
+  basePath: string,
+): Record<string, unknown> {
+  const value = target[key];
+  if (value === undefined) return {};
+  if (value !== null && typeof value === "object" && !Array.isArray(value)) {
+    return value as Record<string, unknown>;
+  }
+  const path = joinDotPath(basePath, key);
+  addConvertError(
+    ctx,
+    "JIKU_INVALID_TYPE",
+    `${key} にはオブジェクトを指定してください。`,
+    path,
+    ctx.spanMap.get(path),
+  );
+  return {};
+}
+
+export function readRecordList(
+  target: Record<string, unknown>,
+  key: string,
+  ctx: JikuConvertContext,
+  basePath: string,
+): Record<string, unknown>[] {
+  const records: Record<string, unknown>[] = [];
+  const items = readArrayProperty(target, key, ctx, basePath);
+  for (const [index, item] of items.entries()) {
+    if (typeof item === "object" && item !== null && !Array.isArray(item)) {
+      records.push(item as Record<string, unknown>);
+    } else {
+      const path = `${basePath}.${key}.${index}`;
+      addConvertError(
+        ctx,
+        "JIKU_INVALID_TYPE",
+        `${key} の要素にはオブジェクトを指定してください。`,
+        path,
+        ctx.spanMap.get(path) ?? ctx.spanMap.get(`${basePath}.${key}`),
+      );
+    }
+  }
+  return records;
+}
+
 export function applyEntriesAndProperties(
   target: Record<string, unknown>,
   attrs: JikuObjectValue | undefined,

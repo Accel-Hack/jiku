@@ -25,6 +25,7 @@ import {
   mergeSafeAttrs,
   parseInlineAttrsRecord,
   prop,
+  readRecordList,
   recordSpan,
   TBD_SENTINEL,
 } from "./shared";
@@ -234,18 +235,10 @@ export function jikuToDataModel(
   const allowedTop = new Set<JikuStatement["kind"]>(["edge"]);
   const obj = buildBaseBlockObject(node, ctx, basePath, allowedTop);
 
-  const groups: Record<string, unknown>[] = Array.isArray(obj.groups)
-    ? [...(obj.groups as Record<string, unknown>[])]
-    : [];
-  const tables: Record<string, unknown>[] = Array.isArray(obj.tables)
-    ? [...(obj.tables as Record<string, unknown>[])]
-    : [];
-  const entities: Record<string, unknown>[] = Array.isArray(obj.entities)
-    ? [...(obj.entities as Record<string, unknown>[])]
-    : [];
-  const relations: Record<string, unknown>[] = Array.isArray(obj.relations)
-    ? [...(obj.relations as Record<string, unknown>[])]
-    : [];
+  const groups = readRecordList(obj, "groups", ctx, basePath);
+  const tables = readRecordList(obj, "tables", ctx, basePath);
+  const entities = readRecordList(obj, "entities", ctx, basePath);
+  const relations = readRecordList(obj, "relations", ctx, basePath);
 
   const physicalItems: Array<{ label: string; span?: JikuSpan }> = [];
   const logicalItems: Array<{ label: string; span?: JikuSpan }> = [];
@@ -309,22 +302,7 @@ export function jikuToDataModel(
         orphanIndexes.push(sec.span);
         continue;
       }
-      if (
-        lastTable.table.indexes !== undefined &&
-        !Array.isArray(lastTable.table.indexes)
-      ) {
-        addConvertError(
-          ctx,
-          "JIKU_INVALID_TYPE",
-          "indexes には配列を指定するか [index] セクションで記述してください。",
-          `${lastTable.path}.indexes`,
-          sec.span,
-        );
-        continue;
-      }
-      const list = Array.isArray(lastTable.table.indexes)
-        ? (lastTable.table.indexes as Record<string, unknown>[])
-        : [];
+      const list = readRecordList(lastTable.table, "indexes", ctx, lastTable.path);
       const ixPath = `${lastTable.path}.indexes.${list.length}`;
       const ix: Record<string, unknown> = {};
       if (sec.id) ix.name = sec.id;
@@ -339,22 +317,7 @@ export function jikuToDataModel(
         orphanFks.push(sec.span);
         continue;
       }
-      if (
-        lastTable.table.foreign_keys !== undefined &&
-        !Array.isArray(lastTable.table.foreign_keys)
-      ) {
-        addConvertError(
-          ctx,
-          "JIKU_INVALID_TYPE",
-          "foreign_keys には配列を指定するか [fk] セクションで記述してください。",
-          `${lastTable.path}.foreign_keys`,
-          sec.span,
-        );
-        continue;
-      }
-      const list = Array.isArray(lastTable.table.foreign_keys)
-        ? (lastTable.table.foreign_keys as Record<string, unknown>[])
-        : [];
+      const list = readRecordList(lastTable.table, "foreign_keys", ctx, lastTable.path);
       const fkPath = `${lastTable.path}.foreign_keys.${list.length}`;
       const fk: Record<string, unknown> = {};
       recordSpan(ctx, fkPath, sec.span);

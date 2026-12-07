@@ -75,7 +75,7 @@ A child section produces `JIKU_UNEXPECTED_SECTION`.
 
 ### Single-list blocks
 
-Append items built from sections to any existing array property. An explicit non-array value for the list field gives `JIKU_INVALID_TYPE` at that property. Unknown sections yield `JIKU_UNKNOWN_SECTION`. A key falls back to the section ID. For `record_layout`, explicitly set `format` to `fixed` or `delimited`.
+When a section or statement extends an array property, retain its existing entries first. Report `JIKU_INVALID_TYPE` for a non-array collection or a non-object entry in a list of records. Report the same error when extending a non-object map. Unknown sections yield `JIKU_UNKNOWN_SECTION`. A key falls back to the section ID. For `record_layout`, explicitly set `format` to `fixed` or `delimited`.
 
 | Type | Array | Section kinds | ID field | Key field | Title field |
 | --- | --- | --- | --- | --- | --- |

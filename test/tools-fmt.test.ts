@@ -92,6 +92,10 @@ test("formatSpecs formats unaligned pipe tables and BOM/CRLF inputs to canonical
 
 test.each([
   {
+    block: '[[acceptance_criteria #accept]] "Acceptance"\nscenarios = "keep this note"\n[scenario] "Review"\ngiven = "draft"\nwhen = "review"\nthen = "approved"\n',
+    code: "JIKU_INVALID_TYPE", line: 3,
+  },
+  {
     block: '[[diagram #d]] "Diagram"\nsource = "flowchart LR"\n[node #A] "First"\n[node #A] "Second"\n',
     code: "JIKU_DUPLICATE_KEY", line: 5,
   },

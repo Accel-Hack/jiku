@@ -579,6 +579,42 @@
       "expectedCodes": [
         "JIKU_UNEXPECTED_STATEMENT"
       ]
+    },
+    {
+      "id": "l2-invalid-scenario-list",
+      "description": "Validate scenario-list before appending child sections",
+      "allowTbd": false,
+      "input": "[spec A] \"A\"\n[[acceptance_criteria #a]] \"A\"\nscenarios = \"draft\"\n[scenario] \"S\"\ngiven = \"g\"\nwhen = \"w\"\nthen = \"t\"\n",
+      "expectedCodes": [
+        "JIKU_INVALID_TYPE"
+      ]
+    },
+    {
+      "id": "l2-invalid-case-list",
+      "description": "Validate case-list before appending child sections",
+      "allowTbd": false,
+      "input": "[spec A] \"A\"\n[[acceptance_criteria #a]] \"A\"\n[scenario] \"S\"\ngiven = \"g\"\nwhen = \"w\"\nthen = \"t\"\ncases = false\n[case #c]\nexpected = \"e\"\n",
+      "expectedCodes": [
+        "JIKU_INVALID_TYPE"
+      ]
+    },
+    {
+      "id": "l2-invalid-job-list-item",
+      "description": "Validate job-list-item before appending child sections",
+      "allowTbd": false,
+      "input": "[spec A] \"A\"\n[[job_flow #j]] \"Jobs\"\njobs = [null]\n[job #one] \"One\"\n",
+      "expectedCodes": [
+        "JIKU_INVALID_TYPE"
+      ]
+    },
+    {
+      "id": "l2-invalid-response-map",
+      "description": "Preserve the diagnostic for a malformed response map with a status section",
+      "allowTbd": false,
+      "input": "[spec A] \"A\"\n[[api_operation #api]] \"API\"\nmethod = GET\npath = \"/\"\nresponses = false\n[response \"200\"] \"OK\"\n",
+      "expectedCodes": [
+        "JIKU_INVALID_TYPE"
+      ]
     }
   ]
 }
