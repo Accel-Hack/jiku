@@ -1,49 +1,20 @@
-import { lexJiku } from "./lexer";
 import type {
   JikuBlockNode,
   JikuComments,
-  JikuColumnStatement,
   JikuDocumentAst,
   JikuEdgeEndpoint,
   JikuEdgeStatement,
-  JikuForeignKeyStatement,
-  JikuIndexStatement,
-  JikuJourneyStatement,
   JikuObjectValue,
   JikuPipeRowStatement,
   JikuPipeSeparatorStatement,
   JikuPropertyEntry,
-  JikuRelationStatement,
   JikuSectionNode,
   JikuStatement,
-  JikuStateStatement,
   JikuValue,
 } from "./types";
 
 const BARE_IDENT_PATTERN = /^[A-Za-z_][A-Za-z0-9_-]*$/;
 const RESERVED_IDENT_VALUES = new Set(["true", "false", "null"]);
-const BARE_COL_TYPE_PATTERN = /^[A-Za-z0-9_.,()[\] -]+$/;
-
-function canFormatBareColType(dataType: string): boolean {
-  if (!dataType || dataType.trim() !== dataType) return false;
-  if (!BARE_COL_TYPE_PATTERN.test(dataType)) return false;
-  let parenDepth = 0;
-  let bracketDepth = 0;
-  for (let i = 0; i < dataType.length; i += 1) {
-    const ch = dataType[i] ?? "";
-    if (ch === "(") parenDepth += 1;
-    else if (ch === ")") {
-      parenDepth -= 1;
-      if (parenDepth < 0) return false;
-    } else if (ch === "[") bracketDepth += 1;
-    else if (ch === "]") {
-      bracketDepth -= 1;
-      if (bracketDepth < 0) return false;
-    }
-  }
-  if (parenDepth !== 0 || bracketDepth !== 0) return false;
-  return lexJiku(dataType).diagnostics.length === 0;
-}
 
 export function isBareIdent(value: string): boolean {
   return BARE_IDENT_PATTERN.test(value) && !RESERVED_IDENT_VALUES.has(value);
@@ -218,66 +189,6 @@ function formatEdgeStatement(stmt: JikuEdgeStatement): string {
   return out;
 }
 
-function formatRelationStatement(stmt: JikuRelationStatement): string {
-  let out = `${formatNodeToken(stmt.from)} (${stmt.fromCount}) -- (${stmt.toCount}) ${formatNodeToken(stmt.to)} : ${JSON.stringify(stmt.label)}`;
-  if (stmt.attrs && stmt.attrs.entries.length > 0) {
-    out += ` ${formatJikuObject(stmt.attrs, { inline: true })}`;
-  }
-  return out;
-}
-
-function formatColumnStatement(stmt: JikuColumnStatement): string {
-  const marker = stmt.nullable ? "?" : "!";
-  const typeText = canFormatBareColType(stmt.dataType)
-    ? stmt.dataType
-    : JSON.stringify(stmt.dataType);
-  let out = `col ${stmt.name} : ${typeText}${marker}`;
-  if (stmt.attrs && stmt.attrs.entries.length > 0) {
-    out += ` ${formatJikuObject(stmt.attrs, { inline: true })}`;
-  }
-  if (stmt.description !== undefined) {
-    out += ` ${JSON.stringify(stmt.description)}`;
-  }
-  return out;
-}
-
-function formatIndexStatement(stmt: JikuIndexStatement): string {
-  let out = `index ${stmt.name}`;
-  if (stmt.columns) {
-    out += ` (${stmt.columns.join(", ")})`;
-  } else if (stmt.expression !== undefined) {
-    out += ` expr ${JSON.stringify(stmt.expression)}`;
-  }
-  if (stmt.attrs && stmt.attrs.entries.length > 0) {
-    out += ` ${formatJikuObject(stmt.attrs, { inline: true })}`;
-  }
-  return out;
-}
-
-function formatFkStatement(stmt: JikuForeignKeyStatement): string {
-  let out = `fk (${stmt.columns.join(", ")}) -> ${stmt.targetTable}(${stmt.targetColumns.join(", ")})`;
-  if (stmt.attrs && stmt.attrs.entries.length > 0) {
-    out += ` ${formatJikuObject(stmt.attrs, { inline: true })}`;
-  }
-  return out;
-}
-
-function formatStateStatement(stmt: JikuStateStatement): string {
-  let out = `state ${formatNodeToken(stmt.name)} ${JSON.stringify(stmt.description)}`;
-  if (stmt.attrs && stmt.attrs.entries.length > 0) {
-    out += ` ${formatJikuObject(stmt.attrs, { inline: true })}`;
-  }
-  return out;
-}
-
-function formatJourneyStatement(stmt: JikuJourneyStatement): string {
-  let out = `journey #${stmt.id} ${JSON.stringify(stmt.title)} : ${stmt.steps.join(" -> ")}`;
-  if (stmt.attrs && stmt.attrs.entries.length > 0) {
-    out += ` ${formatJikuObject(stmt.attrs, { inline: true })}`;
-  }
-  return out;
-}
-
 function formatPipeRowStatement(stmt: JikuPipeRowStatement): string {
   const left = stmt.cells
     .map((cell) => formatJikuValue(cell, { inline: true }))
@@ -323,22 +234,6 @@ export function formatJikuStatement(stmt: JikuStatement): string {
       return `${formatKeyPath(stmt.key)} = ${formatJikuValue(stmt.value, { indent: 0, inline: false })}`;
     case "edge":
       return formatEdgeStatement(stmt);
-    case "relation":
-      return formatRelationStatement(stmt);
-    case "column":
-      return formatColumnStatement(stmt);
-    case "index":
-      return formatIndexStatement(stmt);
-    case "fk":
-      return formatFkStatement(stmt);
-    case "state":
-      return formatStateStatement(stmt);
-    case "crud":
-      return `crud ${stmt.entries.map((e) => `${e.resource} : ${formatNodeToken(e.operations)}`).join(", ")}`;
-    case "perm":
-      return `perm ${stmt.role} = ${formatNodeToken(stmt.level)}`;
-    case "journey":
-      return formatJourneyStatement(stmt);
     case "pipe_row":
       return formatPipeRowStatement(stmt);
     case "pipe_sep":

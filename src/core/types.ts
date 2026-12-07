@@ -1,4 +1,4 @@
-/* Jiku syntax tree and diagnostic types. */
+/* Jiku Layer 1 (Core) syntax tree and diagnostic types. */
 export type JikuPosition = {
   /** 1-indexed line number */
   line: number;
@@ -56,14 +56,14 @@ export type JikuTbdValue = {
 
 export type JikuRefValue = {
   kind: "ref";
-  /** Text following `&`, e.g. `REV-001#permissions`, `code:src/a.ts`, `asset:a.png` */
+  /** Text following `&`, e.g. `KEY#section`, `code:src/a.ts`, `asset:a.png` */
   value: string;
   span?: JikuSpan;
 };
 
 export type JikuSymbolValue = {
   kind: "symbol";
-  /** Bare identifier or dot-qualified symbol, e.g. `active`, `aws.s3` */
+  /** Bare identifier or dot-qualified symbol, e.g. `active`, `ns.item` */
   value: string;
   span?: JikuSpan;
 };
@@ -104,6 +104,20 @@ export type JikuValue =
   | JikuTupleValue
   | JikuObjectValue;
 
+/** Closed set of Layer 1 AST value node kinds. */
+export const JIKU_VALUE_KINDS = [
+  "string",
+  "number",
+  "boolean",
+  "null",
+  "tbd",
+  "ref",
+  "symbol",
+  "list",
+  "tuple",
+  "object",
+] as const satisfies readonly JikuValue["kind"][];
+
 /** Comments kept with a node: full-line comments above it and one comment at the end of its line. */
 export type JikuComments = {
   leading?: string[];
@@ -119,16 +133,18 @@ export type JikuPropertyStatement = {
 };
 
 export type JikuEdgeEndpoint =
-  | { kind: "node"; value: string }
+  | { kind: "node", value: string }
   | { kind: "wildcard" }
-  | { kind: "ref"; value: string }
+  | { kind: "ref", value: string }
   | {
       kind: "join";
       op: "all" | "any";
       items: Array<{ id: string; exit?: string }>;
     };
 
-export type JikuEdgeOperator = "->" | "--";
+/** Closed set of Layer 1 edge operators (`->` directed, `--` undirected). */
+export const JIKU_EDGE_OPERATORS = ["->", "--"] as const;
+export type JikuEdgeOperator = (typeof JIKU_EDGE_OPERATORS)[number];
 
 export type JikuEdgeStatement = {
   kind: "edge";
@@ -141,87 +157,10 @@ export type JikuEdgeStatement = {
   comments?: JikuComments;
 };
 
-export type JikuRelationStatement = {
-  kind: "relation";
-  from: string;
-  fromCount: string;
-  to: string;
-  toCount: string;
-  label: string;
-  attrs?: JikuObjectValue;
-  span?: JikuSpan;
-  comments?: JikuComments;
-};
-
-export type JikuColumnStatement = {
-  kind: "column";
-  name: string;
-  dataType: string;
-  nullable: boolean;
-  description?: string;
-  attrs?: JikuObjectValue;
-  span?: JikuSpan;
-  comments?: JikuComments;
-};
-
-export type JikuIndexStatement = {
-  kind: "index";
-  name: string;
-  columns?: string[];
-  expression?: string;
-  attrs?: JikuObjectValue;
-  span?: JikuSpan;
-  comments?: JikuComments;
-};
-
-export type JikuForeignKeyStatement = {
-  kind: "fk";
-  columns: string[];
-  targetTable: string;
-  targetColumns: string[];
-  attrs?: JikuObjectValue;
-  span?: JikuSpan;
-  comments?: JikuComments;
-};
-
-export type JikuStateStatement = {
-  kind: "state";
-  name: string;
-  description: string;
-  attrs?: JikuObjectValue;
-  span?: JikuSpan;
-  comments?: JikuComments;
-};
-
-export type JikuCrudStatement = {
-  kind: "crud";
-  entries: Array<{ resource: string; operations: string }>;
-  span?: JikuSpan;
-  comments?: JikuComments;
-};
-
-export type JikuPermStatement = {
-  kind: "perm";
-  role: string;
-  level: string;
-  span?: JikuSpan;
-  comments?: JikuComments;
-};
-
-export type JikuJourneyStatement = {
-  kind: "journey";
-  id: string;
-  title: string;
-  steps: string[];
-  attrs?: JikuObjectValue;
-  span?: JikuSpan;
-  comments?: JikuComments;
-};
-
 export type JikuPipeRowStatement = {
   kind: "pipe_row";
   cells: JikuValue[];
-  /** Present when the pipe line uses `=>` to separate conditions from outcomes. */
+  /** Present when the pipe line uses `=>` to separate left cells from right cells. */
   outcomes?: JikuValue[];
   attrs?: JikuObjectValue;
   span?: JikuSpan;
@@ -240,16 +179,16 @@ export type JikuPipeSeparatorStatement = {
 export type JikuStatement =
   | JikuPropertyStatement
   | JikuEdgeStatement
-  | JikuRelationStatement
-  | JikuColumnStatement
-  | JikuIndexStatement
-  | JikuForeignKeyStatement
-  | JikuStateStatement
-  | JikuCrudStatement
-  | JikuPermStatement
-  | JikuJourneyStatement
   | JikuPipeRowStatement
   | JikuPipeSeparatorStatement;
+
+/** Closed set of Layer 1 AST statement node kinds (data, relationship, table). */
+export const JIKU_STATEMENT_KINDS = [
+  "property",
+  "edge",
+  "pipe_row",
+  "pipe_sep",
+] as const satisfies readonly JikuStatement["kind"][];
 
 export type JikuSectionNode = {
   kind?: string;
@@ -261,7 +200,6 @@ export type JikuSectionNode = {
   span?: JikuSpan;
   comments?: JikuComments;
 };
-
 
 export type JikuBlockNode = {
   type: string;

@@ -231,15 +231,13 @@ function statementLines(node: JikuSectionNode | JikuBlockNode) {
     ? [`@attrs = ${formatJikuValue(node.attrs, { inline: true })}`]
     : [];
   const rows: string[] = [];
-  const columns: string[] = [];
   for (const stmt of node.statements) {
     const line = formatJikuStatement(stmt);
     const isRow = stmt.kind === "pipe_row" || stmt.kind === "pipe_sep";
     if (isRow) rows.push(line);
-    else if (stmt.kind === "column") columns.push(line);
     else other.push(line);
   }
-  return { other, rows, columns };
+  return { other, rows };
 }
 
 function diffOrderedLines(before: readonly string[], after: readonly string[]): string[] {
@@ -277,7 +275,6 @@ function diffStatements(
   return [
     ...diffLineSets(prev.other, next.other),
     ...diffOrderedLines(prev.rows, next.rows),
-    ...diffOrderedLines(prev.columns, next.columns),
   ];
 }
 

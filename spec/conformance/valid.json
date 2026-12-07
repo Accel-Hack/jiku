@@ -134,160 +134,132 @@
     },
     {
       "id": "05-transitions-and-joins",
-      "description": "State declarations, wildcard/node/ref/AND-join/OR-join edge statements, compact arrows, and journey statements.",
-      "input": "[spec CORE-005] \"遷移と合流\"\nversion = 1\n\n[[state_transitions #st]] \"状態\"\nstate draft \"下書き\"\n* -> draft : \"作成\"\ndraft->done : \"完了\" { guard = \"承認済\", ref = &SPEC-1#rule }\ndone -> &ERR-001#EXPIRED : \"期限切れ\"\n\n[[job_flow #jf]] \"ジョブ\"\n[triggers]\nextract & verify -> load\nextract:failure | verify:failure -> dlq\n\n[[screen_flow #sf]] \"画面\"\n[journeys]\njourney #happy \"正常ルート\" : cart -> confirm -> done\n",
-      "canonical": "[spec CORE-005] \"遷移と合流\"\nversion = 1\n\n[[state_transitions #st]] \"状態\"\nstate draft \"下書き\"\n* -> draft : \"作成\"\ndraft -> done : \"完了\" { guard = \"承認済\", ref = &SPEC-1#rule }\ndone -> &ERR-001#EXPIRED : \"期限切れ\"\n\n[[job_flow #jf]] \"ジョブ\"\n\n[triggers]\nextract & verify -> load\nextract:failure | verify:failure -> dlq\n\n[[screen_flow #sf]] \"画面\"\n\n[journeys]\njourney #happy \"正常ルート\" : cart -> confirm -> done\n",
+      "description": "Directed, wildcard, ref, AND-join, OR-join edges, and compact sections.",
+      "input": "[spec TR-1] \"Edges\"\nversion = 1\n\n[[graph #flow]] \"Flow\"\n* -> draft : \"create\"\ndraft->active : \"approve\" { guard = \"ok\" }\nactive -> &EXT#target : \"handoff\"\na & b:failure -> c\nx | y -> z\n\n[node #draft] \"Draft\"\n[node #active] \"Active\"\n",
+      "canonical": "[spec TR-1] \"Edges\"\nversion = 1\n\n[[graph #flow]] \"Flow\"\n* -> draft : \"create\"\ndraft -> active : \"approve\" { guard = \"ok\" }\nactive -> &EXT#target : \"handoff\"\na & b:failure -> c\nx | y -> z\n\n[node #draft] \"Draft\"\n[node #active] \"Active\"\n",
       "expected": {
         "header": {
-          "specKey": "CORE-005",
-          "title": "遷移と合流"
+          "specKey": "TR-1",
+          "title": "Edges"
         },
         "propertyKeys": [
           "version"
         ],
         "blocks": [
           {
-            "type": "state_transitions",
-            "id": "st",
-            "title": "状態",
+            "type": "graph",
+            "id": "flow",
+            "title": "Flow",
             "statementKinds": [
-              "state",
+              "edge",
+              "edge",
               "edge",
               "edge",
               "edge"
             ],
-            "sections": []
-          },
+            "sections": [
+              {
+                "kind": "node",
+                "id": "draft",
+                "title": "Draft",
+                "statementKinds": []
+              },
+              {
+                "kind": "node",
+                "id": "active",
+                "title": "Active",
+                "statementKinds": []
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "06-undirected-edges-and-typed-tables",
+      "description": "Undirected -- edges with labels/attributes and typed pipe tables with trailing attributes inside sections.",
+      "input": "[spec DM-1] \"Tables and Undirected Edges\"\nversion = 1\n\n[[records #phys]] \"Records\"\n\n[group #orders] \"Orders\"\nprimary_key = [id]\n| \"name\" | \"type\" | \"nullable\" | \"description\" |\n| --- | --- | --- | --- |\n| id | uuid | false | \"ID\" |\n| status | \"varchar(32)\" | false | null | { default = \"open\" }\n\n[index #idx_status] { columns = [status], unique = false }\n\n[[graph #rel]] \"Relations\"\n\n[links]\nalpha -- beta : \"relates\" { from_count = \"1\", to_count = \"0..*\" }\n",
+      "canonical": "[spec DM-1] \"Tables and Undirected Edges\"\nversion = 1\n\n[[records #phys]] \"Records\"\n\n[group #orders] \"Orders\"\nprimary_key = [id]\n| \"name\" | \"type\" | \"nullable\" | \"description\" |\n| --- | --- | --- | --- |\n| id | uuid | false | \"ID\" |\n| status | \"varchar(32)\" | false | null | { default = \"open\" }\n\n[index #idx_status] { columns = [status], unique = false }\n\n[[graph #rel]] \"Relations\"\n\n[links]\nalpha -- beta : \"relates\" { from_count = \"1\", to_count = \"0..*\" }\n",
+      "expected": {
+        "header": {
+          "specKey": "DM-1",
+          "title": "Tables and Undirected Edges"
+        },
+        "propertyKeys": [
+          "version"
+        ],
+        "blocks": [
           {
-            "type": "job_flow",
-            "id": "jf",
-            "title": "ジョブ",
+            "type": "records",
+            "id": "phys",
+            "title": "Records",
             "statementKinds": [],
             "sections": [
               {
-                "kind": "triggers",
+                "kind": "group",
+                "id": "orders",
+                "title": "Orders",
                 "statementKinds": [
-                  "edge",
+                  "property",
+                  "pipe_row",
+                  "pipe_sep",
+                  "pipe_row",
+                  "pipe_row"
+                ]
+              },
+              {
+                "kind": "index",
+                "id": "idx_status",
+                "statementKinds": []
+              }
+            ]
+          },
+          {
+            "type": "graph",
+            "id": "rel",
+            "title": "Relations",
+            "statementKinds": [],
+            "sections": [
+              {
+                "kind": "links",
+                "statementKinds": [
                   "edge"
                 ]
               }
             ]
-          },
-          {
-            "type": "screen_flow",
-            "id": "sf",
-            "title": "画面",
-            "statementKinds": [],
-            "sections": [
-              {
-                "kind": "journeys",
-                "statementKinds": [
-                  "journey"
-                ]
-              }
-            ]
           }
         ]
       }
     },
     {
-      "id": "06-data-model-directives",
-      "description": "Physical ER col/index/fk statements and logical ER cardinality relation statements.",
-      "input": "[spec CORE-006] \"ER構文\"\nversion = 1\n\n[[data_model #phys]] \"物理\"\nmode = physical\n\n[table #orders]\npk = [tenant_id, id]\ncol tenant_id : uuid! \"テナントID\"\ncol total : numeric(12, 2)! { check = \"total >= 0\" } \"合計\"\ncol deleted_at : timestamptz? \"削除日時\"\nindex idx_orders (tenant_id, total) { where = \"deleted_at IS NULL\" }\nindex idx_orders_expr expr \"lower(id::text)\"\nfk (tenant_id) -> tenants(id) { on_delete = RESTRICT }\n\n[[data_model #log]] \"論理\"\nmode = logical\n\n[relations]\ntenant (1) -- (0..*) order : \"所有する\"\n",
-      "canonical": "[spec CORE-006] \"ER構文\"\nversion = 1\n\n[[data_model #phys]] \"物理\"\nmode = physical\n\n[table #orders]\npk = [tenant_id, id]\ncol tenant_id : uuid! \"テナントID\"\ncol total : numeric(12, 2)! { check = \"total >= 0\" } \"合計\"\ncol deleted_at : timestamptz? \"削除日時\"\nindex idx_orders (tenant_id, total) { where = \"deleted_at IS NULL\" }\nindex idx_orders_expr expr \"lower(id::text)\"\nfk (tenant_id) -> tenants(id) { on_delete = RESTRICT }\n\n[[data_model #log]] \"論理\"\nmode = logical\n\n[relations]\ntenant (1) -- (0..*) order : \"所有する\"\n",
+      "id": "07-dotted-property-matrices",
+      "description": "Dotted property paths including former directive words used freely as identifiers and edge nodes.",
+      "input": "[spec MX-1] \"Dotted Paths\"\nversion = 1\n\n[[matrix #m]] \"Matrix\"\n\n[entry #f] \"Action\"\naccess.orders = CRU\npermissions.admin = allow\ncol -> index : \"ordinary identifiers\"\nstate -- journey : \"undirected\"\n",
+      "canonical": "[spec MX-1] \"Dotted Paths\"\nversion = 1\n\n[[matrix #m]] \"Matrix\"\n\n[entry #f] \"Action\"\naccess.orders = CRU\npermissions.admin = allow\ncol -> index : \"ordinary identifiers\"\nstate -- journey : \"undirected\"\n",
       "expected": {
         "header": {
-          "specKey": "CORE-006",
-          "title": "ER構文"
+          "specKey": "MX-1",
+          "title": "Dotted Paths"
         },
         "propertyKeys": [
           "version"
         ],
         "blocks": [
           {
-            "type": "data_model",
-            "id": "phys",
-            "title": "物理",
-            "statementKinds": [
-              "property"
-            ],
+            "type": "matrix",
+            "id": "m",
+            "title": "Matrix",
+            "statementKinds": [],
             "sections": [
               {
-                "kind": "table",
-                "id": "orders",
+                "kind": "entry",
+                "id": "f",
+                "title": "Action",
                 "statementKinds": [
                   "property",
-                  "column",
-                  "column",
-                  "column",
-                  "index",
-                  "index",
-                  "fk"
-                ]
-              }
-            ]
-          },
-          {
-            "type": "data_model",
-            "id": "log",
-            "title": "論理",
-            "statementKinds": [
-              "property"
-            ],
-            "sections": [
-              {
-                "kind": "relations",
-                "statementKinds": [
-                  "relation"
-                ]
-              }
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "id": "07-matrix-directives",
-      "description": "CRUD and permission matrix directive statements.",
-      "input": "[spec CORE-007] \"マトリクス構文\"\nversion = 1\n\n[[crud_matrix #cm]] \"CRUD\"\n[function #create] \"登録\"\ncrud tenants : R, orders : C\n\n[[permission_matrix #pm]] \"権限\"\n[action] \"承認\"\nperm viewer = deny\nperm admin = allow\n",
-      "canonical": "[spec CORE-007] \"マトリクス構文\"\nversion = 1\n\n[[crud_matrix #cm]] \"CRUD\"\n\n[function #create] \"登録\"\ncrud tenants : R, orders : C\n\n[[permission_matrix #pm]] \"権限\"\n\n[action] \"承認\"\nperm viewer = deny\nperm admin = allow\n",
-      "expected": {
-        "header": {
-          "specKey": "CORE-007",
-          "title": "マトリクス構文"
-        },
-        "propertyKeys": [
-          "version"
-        ],
-        "blocks": [
-          {
-            "type": "crud_matrix",
-            "id": "cm",
-            "title": "CRUD",
-            "statementKinds": [],
-            "sections": [
-              {
-                "kind": "function",
-                "id": "create",
-                "title": "登録",
-                "statementKinds": [
-                  "crud"
-                ]
-              }
-            ]
-          },
-          {
-            "type": "permission_matrix",
-            "id": "pm",
-            "title": "権限",
-            "statementKinds": [],
-            "sections": [
-              {
-                "kind": "action",
-                "title": "承認",
-                "statementKinds": [
-                  "perm",
-                  "perm"
+                  "property",
+                  "edge",
+                  "edge"
                 ]
               }
             ]
@@ -426,21 +398,25 @@
       }
     },
     {
-      "id": "canonical-raw-list-and-crud",
-      "description": "A short fenced list item formats in one pass, and quoted CRUD operations remain one token.",
-      "input": "[[custom #s]] \"S\"\nx = [\"\"\"\nabc\n\"\"\"\n]\ncrud item : \"C R\"\n",
-      "canonical": "[[custom #s]] \"S\"\nx = [\"abc\"]\ncrud item : \"C R\"\n",
+      "id": "canonical-raw-list-item",
+      "description": "A short fenced string inside a list formats inline in one pass.",
+      "input": "[spec CR-1] \"Raw List\"\nversion = 1\n\n[[custom #c]] \"C\"\nitems = [\n\"\"\"\nshort\n\"\"\"\n,\n]\n",
+      "canonical": "[spec CR-1] \"Raw List\"\nversion = 1\n\n[[custom #c]] \"C\"\nitems = [\"short\"]\n",
       "expected": {
-        "header": null,
-        "propertyKeys": [],
+        "header": {
+          "specKey": "CR-1",
+          "title": "Raw List"
+        },
+        "propertyKeys": [
+          "version"
+        ],
         "blocks": [
           {
             "type": "custom",
-            "id": "s",
-            "title": "S",
+            "id": "c",
+            "title": "C",
             "statementKinds": [
-              "property",
-              "crud"
+              "property"
             ],
             "sections": []
           }

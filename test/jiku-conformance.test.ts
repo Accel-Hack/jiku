@@ -19,19 +19,9 @@ const CORE_DIR = resolve(import.meta.dir, "../src/core");
 
 // Codes emitted only behind lookahead guards in src/core/parser.ts that always hold via parseStatement().
 const DEFENSIVE_LAYER1_CODES = new Set([
-  "JIKU_PARSE_COL_COLON",
-  "JIKU_PARSE_COL_NAME",
-  "JIKU_PARSE_CRUD_EMPTY",
-  "JIKU_PARSE_INDEX_NAME",
-  "JIKU_PARSE_JOURNEY_HASH",
   "JIKU_PARSE_LIST_OPEN",
   "JIKU_PARSE_OBJECT_OPEN",
-  "JIKU_PARSE_PERM_EQ",
-  "JIKU_PARSE_PERM_ROLE",
   "JIKU_PARSE_PROP_EQ",
-  "JIKU_PARSE_REL_DASH",
-  "JIKU_PARSE_STATE_DESC",
-  "JIKU_PARSE_STATE_NAME",
   "JIKU_PARSE_TUPLE_OPEN",
 ]);
 

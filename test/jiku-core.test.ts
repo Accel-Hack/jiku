@@ -1,5 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import {
+  JIKU_EDGE_OPERATORS,
+  JIKU_STATEMENT_KINDS,
+  JIKU_TOKEN_KINDS,
+  JIKU_VALUE_KINDS,
   diffJikuAst,
   formatJikuCore,
   formatJikuDiffSummary,
@@ -26,10 +30,11 @@ body = """markdown
 mode = single
 initial = draft
 terminal = [active, rejected]
-state draft "下書き"
 * -> draft : "作成"
 draft -> active : "承認" { guard = "Admin", ref = &REV-001#permissions }
 draft -> rejected : "却下" { guard = ? "却下条件の確認待ち" }
+
+[state #draft] "下書き"
 `;
 
     const { ast, diagnostics } = parseJikuCore(source);
@@ -55,9 +60,11 @@ draft -> rejected : "却下" { guard = ? "却下条件の確認待ち" }
         value: "1 行目の本文です。\n2 行目の本文です。",
       },
     });
-    expect(ast.blocks[1]?.statements.some((s) => s.kind === "state")).toBe(
-      true,
-    );
+    expect(ast.blocks[1]?.sections[0]).toMatchObject({
+      kind: "state",
+      id: "draft",
+      title: "下書き",
+    });
     expect(
       ast.blocks[1]?.statements.filter((s) => s.kind === "edge"),
     ).toHaveLength(3);
@@ -290,10 +297,10 @@ b -> c : "e2" { guard = ? "条件2" }
 [[permission_matrix #pm1]] "権限"
 [action] "閲覧"
 resource = "注文"
-perm admin = allow
+permissions.admin = allow
 [action] "閲覧"
 resource = "請求"
-perm admin = allow
+permissions.admin = allow
 `;
 
     const after = `[spec DIFF-2] "詳細差分"
@@ -316,10 +323,10 @@ b -> c : "e2" { guard = ? "条件2" }
 [[permission_matrix #pm1]] "権限"
 [action] "閲覧"
 resource = "注文"
-perm admin = deny
+permissions.admin = deny
 [action] "閲覧"
 resource = "請求"
-perm admin = allow
+permissions.admin = allow
 `;
 
     const diff = diffJikuAst(
@@ -339,8 +346,8 @@ perm admin = allow
     expect(pmDiff?.sectionChanges).toHaveLength(1);
     expect(pmDiff?.sectionChanges[0]?.key).toBe('action:"閲覧"');
     expect(pmDiff?.sectionChanges[0]?.statementChanges).toEqual([
-      "- perm admin = allow",
-      "+ perm admin = deny",
+      "- permissions.admin = allow",
+      "+ permissions.admin = deny",
     ]);
   });
 
@@ -586,11 +593,11 @@ version = 1
       blockFence.diagnostics.some((d) => d.code === "JIKU_PARSE_BLOCK_TITLE"),
     ).toBe(true);
 
-    const relFence = parseJikuCore(
-      `[spec RF] "T"\n[[data_model #dm]] "ER"\na (1) -- (0..*) b : """\nlabel\n"""\n`,
+    const edgeFence = parseJikuCore(
+      `[spec EF] "T"\n[[custom #c]] "ER"\na -- b : """\nlabel\n"""\n`,
     );
     expect(
-      relFence.diagnostics.some((d) => d.code === "JIKU_PARSE_REL_LABEL"),
+      edgeFence.diagnostics.some((d) => d.code === "JIKU_PARSE_EDGE_LABEL"),
     ).toBe(true);
 
     // DocHeader must precede top-level PropertyStmt
@@ -611,20 +618,44 @@ version = 1
     });
     expect(formatJikuCore(reserved.ast)).toContain('"true" = 1');
 
-    // Adjacent [[ vs spaced [ [, BareColType nested (!/?), IdentGroup/CrudStmt trailing commas
+    // Adjacent [[ vs spaced [ [, undirected edges, and removed legacy statements/tokens
     const spaced = parseJikuCore(`[spec SP] "T"\n[ [markdown #m]] "T"\n`);
     expect(spaced.diagnostics.length).toBeGreaterThan(0);
 
-    const extras = parseJikuCore(
-      `[spec EX] "T"\n[[data_model #dm]] "DM"\n[table #t]\ncol c : custom(a?)!\nindex idx (a, b,)\nindex empty ()\ncrud a : R, b : RU,\n`,
+    const undirected = parseJikuCore(
+      `[spec UG] "T"\n[[custom #c]] "Graph"\na -- b : "links" { weight = 2 }\nindex -- col : "no soft keywords"\n`,
     );
-    expect(extras.diagnostics).toEqual([]);
-    expect(extras.ast.blocks[0]?.sections[0]?.statements[0]).toMatchObject({
-      kind: "column",
-      name: "c",
-      dataType: "custom(a?)",
-      nullable: false,
+    expect(undirected.diagnostics).toEqual([]);
+    expect(undirected.ast.blocks[0]?.statements[0]).toMatchObject({
+      kind: "edge",
+      op: "--",
+      from: { kind: "node", value: "a" },
+      to: { kind: "node", value: "b" },
+      label: "links",
     });
+    expect(formatJikuCore(undirected.ast)).toContain('a -- b : "links" { weight = 2 }');
+
+    // Removed tokens and single-block statements are rejected by Layer 1
+    expect(lexJiku("!").diagnostics.map((d) => d.code)).toContain("JIKU_LEX_UNEXPECTED_CHAR");
+    for (const legacy of [
+      "col id : uuid",
+      "index ix (id)",
+      "fk (a) -> b(id)",
+      "state draft \"desc\"",
+      "crud orders : R",
+      "perm admin = allow",
+      "journey #j \"t\" : a -> b",
+      "a (1) -- (1) b : \"r\"",
+    ]) {
+      const res = parseJikuCore(`[spec LG] "T"\n[[custom #c]] "C"\n${legacy}\n`);
+      expect(res.diagnostics.length, legacy).toBeGreaterThan(0);
+    }
+
+    // Frozen Layer 1 AST/token inventories
+    expect(JIKU_STATEMENT_KINDS).toEqual(["property", "edge", "pipe_row", "pipe_sep"]);
+    expect(JIKU_EDGE_OPERATORS).toEqual(["->", "--"]);
+    expect(JIKU_VALUE_KINDS).toHaveLength(10);
+    expect(JIKU_TOKEN_KINDS).toHaveLength(26);
   });
 });
 

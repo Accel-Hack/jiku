@@ -1,34 +1,36 @@
 import type { JikuDiagnostic, JikuPosition, JikuSpan } from "./types";
 
-export type JikuTokenKind =
-  | "lbracket"
-  | "rbracket"
-  | "lbrace"
-  | "rbrace"
-  | "lparen"
-  | "rparen"
-  | "eq"
-  | "colon"
-  | "comma"
-  | "dot"
-  | "dotdot"
-  | "hash"
-  | "star"
-  | "bang"
-  | "question"
-  | "amp"
-  | "pipe"
-  | "arrow"
-  | "fat_arrow"
-  | "dash2"
-  | "dash3"
-  | "string"
-  | "raw_string"
-  | "number"
-  | "ident"
-  | "ref"
-  | "newline"
-  | "eof";
+/** Closed set of Layer 1 lexical token kinds. */
+export const JIKU_TOKEN_KINDS = [
+  "lbracket",
+  "rbracket",
+  "lbrace",
+  "rbrace",
+  "lparen",
+  "rparen",
+  "eq",
+  "colon",
+  "comma",
+  "dot",
+  "hash",
+  "star",
+  "question",
+  "amp",
+  "pipe",
+  "arrow",
+  "fat_arrow",
+  "dash2",
+  "dash3",
+  "string",
+  "raw_string",
+  "number",
+  "ident",
+  "ref",
+  "newline",
+  "eof",
+] as const;
+
+export type JikuTokenKind = (typeof JIKU_TOKEN_KINDS)[number];
 
 export type JikuToken = {
   kind: JikuTokenKind;
@@ -67,7 +69,7 @@ function isHexDigit(ch: string): boolean {
   );
 }
 
-export function normalizeJikuSource(source: string): string {
+function normalizeJikuSource(source: string): string {
   // Strip optional leading UTF-8 BOM and normalize CRLF/CR -> LF so lexer offsets match parser slices.
   const withoutBom = source.startsWith("\ufeff") ? source.slice(1) : source;
   return withoutBom.replaceAll("\r\n", "\n").replaceAll("\r", "\n");
@@ -77,7 +79,7 @@ export function lexJiku(source: string): LexResult {
   return lexNormalizedJiku(normalizeJikuSource(source));
 }
 
-export function lexNormalizedJiku(input: string): LexResult {
+function lexNormalizedJiku(input: string): LexResult {
   const tokens: JikuToken[] = [];
   const diagnostics: JikuDiagnostic[] = [];
   const comments: JikuComment[] = [];
@@ -207,12 +209,6 @@ export function lexNormalizedJiku(input: string): LexResult {
       advance();
       advance();
       pushToken("dash2", "--", start, pos());
-      continue;
-    }
-    if (ch === "." && peek(1) === ".") {
-      advance();
-      advance();
-      pushToken("dotdot", "..", start, pos());
       continue;
     }
 
@@ -478,9 +474,6 @@ export function lexNormalizedJiku(input: string): LexResult {
         break;
       case "*":
         pushToken("star", "*", start, pos());
-        break;
-      case "!":
-        pushToken("bang", "!", start, pos());
         break;
       case "?":
         pushToken("question", "?", start, pos());

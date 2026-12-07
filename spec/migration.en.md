@@ -88,13 +88,127 @@ hit_policy = first
 
 A section with an old name gives `JIKU_UNKNOWN_SECTION`. IDs, keys, titles, and bodies stay as they are.
 
-## 6. Comments
+## 6. Removed single-block statements
+
+Layer 1 in v1.0 keeps only generic primitives: properties (`key = value`), edges (`->` / `--`), and pipe tables (`| ... |`). The eight single-block statements (`perm`, `crud`, `state`, `journey`, `col`, `index`, `fk`, and cardinality `--`) and the `pk` alias were removed.
+
+```jiku
+// Old notation (v1.0 gives JIKU_PARSE_STATEMENT)
+[[permission_matrix #perm]] "Permissions"
+[role #admin] "Admin"
+[action] "Approve"
+perm admin = allow
+```
+
+```jiku
+// v1.0
+[[permission_matrix #perm]] "Permissions"
+[role #admin] "Admin"
+[action] "Approve"
+permissions.admin = allow
+```
+
+```jiku
+// Old notation (v1.0 gives JIKU_PARSE_STATEMENT)
+[[crud_matrix #crud]] "CRUD"
+[resource #orders] "Orders"
+[function #create] "Create"
+crud orders : C
+```
+
+```jiku
+// v1.0
+[[crud_matrix #crud]] "CRUD"
+[resource #orders] "Orders"
+[function #create] "Create"
+access.orders = C
+```
+
+```jiku
+// Old notation (v1.0 gives JIKU_PARSE_STATEMENT)
+[[state_transitions #wf]] "States"
+state draft "Draft"
+draft -> done : "Done"
+```
+
+```jiku
+// v1.0
+[[state_transitions #wf]] "States"
+draft -> done : "Done"
+
+[state #draft] "Draft"
+```
+
+```jiku
+// Old notation (v1.0 gives JIKU_UNKNOWN_SECTION / JIKU_PARSE_EDGE_ARROW)
+[[screen_flow #sf]] "Screens"
+[screen #a] "A"
+[screen #b] "B"
+[transitions]
+a -> b : "Next"
+[journeys]
+journey #main "Main" : a -> b
+```
+
+```jiku
+// v1.0
+[[screen_flow #sf]] "Screens"
+[screen #a] "A"
+[screen #b] "B"
+[transitions]
+a -> b : "Next"
+
+[journey #main] "Main" { steps = [a, b] }
+```
+
+```jiku
+// Old notation (v1.0 gives JIKU_LEX_UNEXPECTED_CHAR / JIKU_PARSE_STATEMENT)
+[[data_model #db]] "Physical ER"
+[table #orders]
+pk = [id]
+col id : uuid! "Order ID"
+index ix_id (id)
+```
+
+```jiku
+// v1.0
+[[data_model #db]] "Physical ER"
+[table #orders]
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "Order ID" |
+
+[index #ix_id] { columns = [id] }
+```
+
+```jiku
+// Old notation (v1.0 gives JIKU_PARSE_EDGE_ARROW)
+[[data_model #er]] "Logical ER"
+mode = logical
+[entity #a] "A"
+[entity #b] "B"
+[relations]
+a (1) -- (0..*) b : "owns"
+```
+
+```jiku
+// v1.0
+[[data_model #er]] "Logical ER"
+mode = logical
+[entity #a] "A"
+[entity #b] "B"
+[relations]
+a -- b : "owns" { from_count = "1", to_count = "0..*" }
+```
+
+## 7. Comments
 
 The old formatter removed `//` comments. The v1.0 formatter keeps them ([grammar section 3.5](grammar.en.md#35-canonical-formatting-rules) rule 8). No rewrite is needed, but `fmt --check` may report files with comments as differing from canonical form, so run `fmt` once.
 
-## 7. Verification steps
+## 8. Verification steps
 
 1. Check the target directory with the checking tool and list files that report the diagnostic codes in the tables above ([tooling section 6](tooling.en.md#6-checking-lint)).
 2. Rewrite them following each section.
 3. Run `fmt` to reach canonical form and confirm that `fmt --check` returns exit status `0`.
-4. Files in old notation cannot be parsed by v1.0, so semantic diff is not available. Compare HTML output from a display tool with the version before rewriting, and confirm that row order (especially in decision tables) and values are preserved.
+4. Files in old notation cannot be parsed by v1.0, so semantic diff is not available. Compare HTML output from a display tool with the version before rewriting, and confirm that row order (especially in decision tables and physical column tables) and values are preserved.
