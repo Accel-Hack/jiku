@@ -8,7 +8,7 @@ use std::{
     process::ExitCode,
 };
 
-const USAGE: &str = "使い方: jiku-lint [--no-cache] [--format text|json] [--] <.jiku ファイルまたはディレクトリ>...";
+const USAGE: &str = "使い方: jiku-lint [--no-cache] [--partial] [--format text|json] [--] <.jiku ファイルまたはディレクトリ>...";
 
 fn at_path(path: &Path, error: io::Error) -> String {
     format!("{}: {error}", path.display())
@@ -157,6 +157,9 @@ fn lint(
     files: &[PathBuf],
     cache: Option<&cache::Cache>,
     format: Format,
+    // The input is only part of a project: skip references to pages outside it
+    // (references.md section 7 rule 4).
+    partial: bool,
 ) -> Result<ExitCode, String> {
     let inspected = schema::inspect_files(files, cache)?;
     let mut documents: Vec<(&PathBuf, &schema::Page)> = Vec::new();
@@ -200,6 +203,9 @@ fn lint(
                 .push(ToolDiagnostic::new(file, "warning", warning));
         }
         for reference in &page.references {
+            if partial && !by_key.contains_key(reference.key.as_str()) {
+                continue;
+            }
             let exists = by_key.get(reference.key.as_str()).is_some_and(|&index| {
                 reference
                     .anchor
@@ -260,6 +266,7 @@ fn run() -> Result<ExitCode, String> {
     let mut options = true;
     let mut use_cache = true;
     let mut format = Format::Text;
+    let mut partial = false;
     let mut args = env::args_os().skip(1);
     while let Some(arg) = args.next() {
         if options && arg == "--" {
@@ -269,6 +276,8 @@ fn run() -> Result<ExitCode, String> {
             return Ok(ExitCode::SUCCESS);
         } else if options && arg == "--no-cache" {
             use_cache = false;
+        } else if options && arg == "--partial" {
+            partial = true;
         } else if options && arg == "--version" {
             println!("jiku-lint {}", env!("CARGO_PKG_VERSION"));
             return Ok(ExitCode::SUCCESS);
@@ -293,7 +302,7 @@ fn run() -> Result<ExitCode, String> {
     } else {
         None
     };
-    lint(&files, cache.as_ref(), format)
+    lint(&files, cache.as_ref(), format, partial)
 }
 
 fn main() -> ExitCode {
