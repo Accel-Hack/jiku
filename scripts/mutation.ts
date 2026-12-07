@@ -170,6 +170,34 @@ export const mutants: readonly Mutant[] = [
     from: "lang={spec.lang}",
     to: "lang={undefined}",
   },
+  {
+    id: "edge-undirected-lookahead",
+    rule: "Layer 1 recognizes -- as an undirected edge operator (grammar.md 3.3)",
+    file: "src/core/parser.ts",
+    from: 'if (tok.kind === "arrow" || tok.kind === "dash2") return true;',
+    to: 'if (tok.kind === "arrow") return true;',
+  },
+  {
+    id: "require-directed-edge",
+    rule: "Directed-edge blocks reject undirected -- edges (lowering.md 4.4)",
+    file: "src/specs/jiku/blocks/shared.ts",
+    from: 'if (stmt.op === "->") return true;',
+    to: "return true;",
+  },
+  {
+    id: "data-model-columns-property",
+    rule: "Physical data_model rejects columns = [...] property syntax (lowering.md 4.4)",
+    file: "src/specs/jiku/blocks/data-model.ts",
+    from: "if (tbl.columns !== undefined) {",
+    to: "if (false) {",
+  },
+  {
+    id: "crud-access-property",
+    rule: "crud_matrix rejects direct access = ... property assignment (lowering.md 4.4)",
+    file: "src/specs/jiku/blocks/workflows.ts",
+    from: '"JIKU_CRUD_ACCESS_PROPERTY",',
+    to: '"JIKU_INVALID_TYPE",',
+  },
 ];
 
 const root = resolve(import.meta.dir, "..");

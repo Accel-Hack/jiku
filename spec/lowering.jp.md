@@ -2,8 +2,6 @@
 
 [English](lowering.en.md) · [日本語](lowering.jp.md)
 
-[値変換と衝突](#1-値変換とキー衝突規則) · [未決 `?` と `&` 参照](#2-未決リテラルと型付き参照の評価規則) · [メタデータと共通制約](#3-ページメタデータと共通制約) · [全39ブロック写像](#4-全-39-種ブロックの-jiku--specdocument-写像) · [組み込み service ID](#5-組み込み-service-id-一覧全-60-種) · [設計品質 lint](#6-設計品質-lint-ルール全-10-種) · [入力ファイルと埋め込み言語](#7-入力ファイルと埋め込み言語サブセット) · [適合性・運用仕様](./governance.jp.md)
-
 [値変換と衝突](#1-値変換とキー衝突規則) · [未決 `?` と `&` 参照](#2-未決リテラルと型付き参照の評価規則) · [メタデータと共通制約](#3-ページメタデータと共通制約) · [全39ブロック写像](#4-全-39-種ブロックの-jiku--specdocument-写像) · [組み込み service ID](#5-組み込み-service-id-一覧全-60-種) · [設計品質 lint](#6-設計品質-lint-ルール全-10-種) · [入力ファイルと埋め込み言語](#7-入力ファイルと埋め込み言語サブセット) · [参照と名前解決](./references.jp.md) · [適合性・運用仕様](./governance.jp.md)
 
 本書は、Core Layer 1 の AST（[spec/grammar.md](./grammar.jp.md)）と `SpecDocument` JSON（静的 JSON Schema: [spec/document.schema.json](./document.schema.json)）の間の変換規則・境界制約・lint ルール・マルチファイル解決を定めます。執筆ガイドは [spec/blocks.md](./blocks.jp.md) を参照してください。
@@ -151,7 +149,7 @@ Layer 2 変換（`validateSpecJiku` / `parseSpecJiku`）は、次の手順で実
 | `swimlane` | — | `[step #id] "<title>"`（`edge` 可）、`[handoffs]`、直下 `edge`（ラベル → `deliverable`） | `handoff`: `from`, `to` |
 | `data_flow` | `mappings` が 1 件以上かつ `stages`/`flows` が 0 件なら `mapping`、それ以外は `pipeline` | `pipeline`: `[stage #id] "<title>"`（`edge` 可）、`[flows]`、直下 `edge`（ラベル → `title`）。`mapping`: `[mapping]` → `mappings[]`。モード不整合は `JIKU_MODE_MISMATCH` | `flow`: `from`, `to` |
 
-> 計 `6 + 12 + 10 + 10 = 39` 種（[document.schema.json](./document.schema.json) の `blocks` 要素の定義と一致）。
+> 計 `6 + 12 + 11 + 10 = 39` 種（[document.schema.json](./document.schema.json) の `blocks` 要素の定義と一致）。
 
 判定表を評価するときは、各条件セルと入力値の前後の空白を取り除きます（第 3.2 節の `text` と同じ空白集合）。条件セル `"*"` はすべての入力値に一致します。ほかの値は大文字・小文字を区別し、文字列が完全に一致したときだけ一致します。全列が一致した行を原稿順に集めます。シミュレーターで未選択の列は絞り込みに使いません。
 

@@ -21,7 +21,7 @@ function proseLines(file: string): Array<{ line: number; text: string }> {
 }
 
 const specFiles = [...new Bun.Glob("*.md").scanSync(specDir)].sort();
-const libraryTerms = /Valibot|strictObject|TextDecoder|Array\.prototype|Object\.defineProperty|Object\.hasOwn/;
+const libraryTerms = /Valibot|v\.variant|strictObject|TextDecoder|Array\.prototype|Object\.defineProperty|Object\.hasOwn/;
 const sourcePath = /(?<![:/\w])(?:\.\.\/)?src\/[\w./-]+\.(?:ts|tsx|js)\b/;
 
 test("normative prose does not depend on library-specific terms", () => {
@@ -118,6 +118,23 @@ test("every diagnostic code reported by the reference implementation is document
   expect(codes.size).toBeGreaterThan(100);
   expect(undocumented).toEqual([]);
   for (const code of codes) expect(code).toMatch(/^JIKU_[A-Z0-9_]+$/);
+
+  const nonDiagnosticIdentifiers = new Set([
+    "JIKU_FORMAT_VERSION",
+    "JIKU_LINT_UNUSED_GROUP",
+  ]);
+  const orphaned: string[] = [];
+  for (const file of specFiles) {
+    const text = readFileSync(resolve(specDir, file), "utf8");
+    for (const code of new Set(
+      [...text.matchAll(/\bJIKU_[A-Z0-9_]*[A-Z0-9]\b/g)].map((m) => m[0]),
+    )) {
+      if (!codes.has(code) && !nonDiagnosticIdentifiers.has(code)) {
+        orphaned.push(`${file}: ${code}`);
+      }
+    }
+  }
+  expect(orphaned.sort()).toEqual([]);
 });
 
 test("conformance suites declare the latest version and layer matching their directory", () => {
