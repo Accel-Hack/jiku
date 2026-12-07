@@ -103,9 +103,9 @@ hit_policy = first
 | 基本文書 | `markdown`, `callout`, `html`, `split_view` | ブロック直下プロパティ（`body = """markdown ..."""` / `source = """html ..."""` / `left`・`right`） |
 | 表・リンク・画像・図 | `table`, `links`, `image`, `diagram`, `disclosure` | `\| "列" \|` ＋ `\| --- \|`, `[link]`, `[annotation]`, `[node "ID"]` / `[edge "ID"]`, `[item]` |
 | 要件・ルール | `checklist`, `open_questions`, `glossary_items`, `acceptance_criteria`, `field_definitions`, `decision_table`, `requirements` | `[item #id]`, `[question]`, `[term #id]`, `[scenario]` + `[case #id]`（`input."項目" = 値`）, `[field #id]`, `\| "条件" => "結果" \|`, `[req #id]` |
-| 遷移図 | `state_transitions`, `screen_flow` | `[flag #id]`, `[axis #id]`, `state`, `* ->`, `from -> to : "label"`, `[group #id]`, `[screen #id]`, `[transitions]`, `[journeys]`, `journey` |
+| 遷移図 | `state_transitions`, `screen_flow` | `[flag #id]`, `[axis #id]`, `[state #name]`, `* ->`, `from -> to : "label"`, `[group #id]`, `[screen #id]`, `[transitions]`, `[journey #id]` |
 | API・DB・エラー | `api_operation`, `data_model`, `error_definition`, `event_contract` | `[param "name"]`, `[request_body]`, `[response "200"]` + `[header "name"]`, `[table #name]`（`col`/`pk`/`index`/`fk`）, `[entity #id]` + `a (1) -- (0..*) b`, 直下プロパティ |
-| 横断・運用・設計 | `permission_matrix`, `decision_record`, `config_definitions`, `compare`, `code_tabs`, `runbook`, `use_case`, `slo_targets`, `architecture`, `swimlane`, `job_flow`, `impact_analysis`, `crud_matrix`, `record_layout`, `data_flow`, `report_layout` | `[role #id]` + `[action]` + `perm`, `[alternative]`, `[config "KEY"]`, `[left]` / `[right]`, `[tab]`, `[step #id]`, `[extension #id]`, `[target]` + `[alert]`, `[env]` / `[node #id]` + `[connections]`, `[handoffs]`, `[job #id]` + `[triggers]`, `[finding]`, `[resource #id]` + `[function #id]` + `crud`, `[field]`, `[stage #id]` + `[flows]` / `[mapping]`, `[section]` + `[field #id]` |
+| 横断・運用・設計 | `permission_matrix`, `decision_record`, `config_definitions`, `compare`, `code_tabs`, `runbook`, `use_case`, `slo_targets`, `architecture`, `swimlane`, `job_flow`, `impact_analysis`, `crud_matrix`, `record_layout`, `data_flow`, `report_layout` | `[role #id]` + `[action]` + `permissions.<role>`, `[alternative]`, `[config "KEY"]`, `[left]` / `[right]`, `[tab]`, `[step #id]`, `[extension #id]`, `[target]` + `[alert]`, `[env]` / `[node #id]` + `[connections]`, `[handoffs]`, `[job #id]` + `[triggers]`, `[finding]`, `[resource #id]` + `[function #id]` + `access.<resource>`, `[field]`, `[stage #id]` + `[flows]` / `[mapping]`, `[section]` + `[field #id]` |
 
 ### よくある用途と既存ブロックの使い分け
 
@@ -288,7 +288,7 @@ bun run render:spec examples/invitations.jiku INV-001.html --show-source
 
 - 作成遷移は `* -> state : "イベント"`、通常遷移は `from -> to : "イベント" { guard, requires, ref }` で記述します。
 - 多軸状態遷移では `[flag #id]` と `[axis #id]` をフラットに並べ、他軸条件は `requires.axes.<axis_id> = [...]`、フラグ条件は `requires.flags.<flag_id> = true` で記述します。
-- 画面遷移では外部ページへの遷移を `from -> &SPEC-KEY#block : "条件" { to_title = "..." }`、ホットスポットを `hotspot = (x, y, width, height)`、代表経路を `journey #id "名称" : a -> b -> c` で 1 行記述できます。
+- 画面遷移では外部ページへの遷移を `from -> &SPEC-KEY#block : "条件" { to_title = "..." }`、ホットスポットを `hotspot = (x, y, width, height)`、代表経路を `[journey #id] "名称" { steps = [a, b, c] }` で 1 行記述できます。
 
 ```jiku
 [[state_transitions #order_states]] "注文と決済の多軸状態遷移"
@@ -301,12 +301,13 @@ default = false
 [axis #order] "注文ステータス"
 initial = draft
 terminal = [completed, cancelled]
-state draft "下書き"
-state confirmed "注文確定"
 * -> draft : "注文作成" { guard = "カートに1件以上" }
 draft -> confirmed : "確定" { requires.flags.fraud_checked = true }
 confirmed -> completed : "配送完了" { requires.axes.payment = [captured] }
 confirmed -> cancelled : "キャンセル"
+
+[state #draft] "下書き"
+[state #confirmed] "注文確定"
 
 [axis #payment] "決済ステータス"
 initial = unauthorized
@@ -329,8 +330,7 @@ cart -> confirm : "レジへ進む" { action = "次へ", trigger = ui, hotspot =
 confirm -> done : "注文を確定" { action = "確定する", trigger = ui }
 confirm -> &ERR-001#TIMEOUT : "タイムアウト" { to_title = "期限切れ画面", trigger = timer, tone = error }
 
-[journeys]
-journey #happy "正常購入ルート" : cart -> confirm -> done
+[journey #happy] "正常購入ルート" { steps = [cart, confirm, done] }
 ```
 
 <a name="52-er-図物理-data_model--論理-data_model"></a>
@@ -415,7 +415,7 @@ extract_orders:failure | extract_payments:failure | reconcile:failure -> sales_d
 
 #### CRUD 表
 
-- `[resource #id]` と `[function #id]` を定義し、`crud <resource_id> : <C|R|U|D>` を 1 リソース 1 行（正規形）で記述します。手書き時は `crud tenants : R, orders : CRU` のようにカンマ区切り併記も受理します。
+- `[resource #id]` と `[function #id]` を定義し、`access.<resource_id> = <C|R|U|D>` を 1 リソース 1 行で記述します。
 
 ```jiku
 [[crud_matrix #order_crud]] "機能とデータの CRUD 表"
@@ -424,12 +424,12 @@ extract_orders:failure | extract_payments:failure | reconcile:failure -> sales_d
 [resource #orders] "受注ヘッダ" { ref = &DB-001#physical_er.orders }
 
 [function #create_order] "注文作成" { ref = &UI-001#checkout_flow }
-crud tenants : R
-crud orders : C
+access.tenants = R
+access.orders = C
 
 [function #confirm_order] "注文確定"
-crud tenants : R
-crud orders : RU
+access.tenants = R
+access.orders = RU
 ```
 
 <a name="8-バリデーションとエラー診断"></a>
@@ -488,8 +488,8 @@ Layer 1 の字句解析エラー（`JIKU_LEX_*`）および構文解析エラー
 | カテゴリ | コード群 | 概要 |
 | --- | --- | --- |
 | 文書境界・TBD・スキーマ検証 | `JIKU_MAX_LENGTH`, `JIKU_MISSING_HEADER`, `JIKU_MAX_DEPTH`, `JIKU_UNRESOLVED_TBD`, `JIKU_SCHEMA_INVALID`, `JIKU_SCHEMA_HINT`（info）, `JIKU_EXTENSION_BLOCK`（warning） | 100 万文字超過、`[spec KEY]` 欠落、変換ネスト超過（64 階層）、厳格モード（`allowTbd: false`）での未決 `?` 拒否（`allowTbd: true` 時は `tbdItems[]` へ収集して該当項目を省略）、全 39 種ブロックのスキーマ＆不変条件検証（未定義キー・`__proto__` 等も独自プロパティ安全化の上で `JIKU_SCHEMA_INVALID` で拒否） |
-| 構造・型・モード整合性 | `JIKU_DUPLICATE_KEY`, `JIKU_PATH_CONFLICT`, `JIKU_CONFLICTING_ATTR`, `JIKU_INVALID_TYPE`, `JIKU_MODE_MISMATCH`, `JIKU_UNEXPECTED_STATEMENT`, `JIKU_UNEXPECTED_SECTION`, `JIKU_UNKNOWN_SECTION`, `JIKU_RESPONSE_STATUS`, `JIKU_HOTSPOT_TUPLE` | キー重複・パス衝突・構造属性衝突・型不一致・`mode` とセクションの不整合・未対応セクション／ステートメント・HTTP ステータス／hotspot 形式不備 |
-| 親セクション欠落（孤立子セクション） | `JIKU_ORPHAN_CASE`, `JIKU_ORPHAN_HEADER`, `JIKU_ORPHAN_ALERT`, `JIKU_ORPHAN_REPORT_FIELD`, `JIKU_ORPHAN_MOCK_ACTION`, `JIKU_ORPHAN_JOB_STEP`, `JIKU_ORPHAN_ENV_NODE`, `JIKU_ORPHAN_ENV_CONN` | 親セクション（`[scenario]` / `[response]` / `[target]` / `[section]` / `[screen]` / `[job]` / `[env]` 等）なしで子セクションを宣言した |
+| 構造・型・モード整合性 | `JIKU_DUPLICATE_KEY`, `JIKU_PATH_CONFLICT`, `JIKU_CONFLICTING_ATTR`, `JIKU_INVALID_TYPE`, `JIKU_MODE_MISMATCH`, `JIKU_UNEXPECTED_STATEMENT`, `JIKU_UNEXPECTED_SECTION`, `JIKU_UNKNOWN_SECTION`, `JIKU_RESPONSE_STATUS`, `JIKU_HOTSPOT_TUPLE`, `JIKU_CRUD_ACCESS_PROPERTY` | キー重複・パス衝突・構造属性衝突・型不一致・`mode` とセクションの不整合・未対応セクション／ステートメント・HTTP ステータス／hotspot 形式不備・`crud_matrix` での `access = ...` 直接代入 |
+| 親セクション欠落（孤立子セクション） | `JIKU_ORPHAN_CASE`, `JIKU_ORPHAN_HEADER`, `JIKU_ORPHAN_ALERT`, `JIKU_ORPHAN_REPORT_FIELD`, `JIKU_ORPHAN_MOCK_ACTION`, `JIKU_ORPHAN_JOB_STEP`, `JIKU_ORPHAN_ENV_NODE`, `JIKU_ORPHAN_ENV_CONN`, `JIKU_ORPHAN_STATE` | 親セクション（`[scenario]` / `[response]` / `[target]` / `[section]` / `[screen]` / `[job]` / `[env]` / `[axis]` 等）なしで子セクションを宣言した |
 | グラフ・エッジ意味検証 | `JIKU_STATE_EDGE_FROM`, `JIKU_STATE_EDGE_TO`, `JIKU_STATE_EDGE_EVENT`, `JIKU_SCREEN_EDGE_FROM`, `JIKU_SCREEN_EDGE_TO`, `JIKU_JOB_TRIGGER_FROM`, `JIKU_JOB_TRIGGER_TO`, `JIKU_ARCH_EDGE`, `JIKU_SWIMLANE_EDGE`, `JIKU_DATAFLOW_EDGE` | 各図表ブロックで許容されないエッジ始点・終点・イベント形式 |
 | パイプ表（`table` / `decision_table`） | `JIKU_TABLE_PIPE_ARROW`, `JIKU_TABLE_PIPE_ATTRS`, `JIKU_TABLE_PROPERTY`, `JIKU_TABLE_DUPLICATE_SEP`, `JIKU_TABLE_MISSING_HEADER`, `JIKU_TABLE_HEADER_ROWS`, `JIKU_TABLE_SEP_MISMATCH`, `JIKU_TABLE_MISSING_SEP`, `JIKU_DECISION_PIPE_ARROW`, `JIKU_DECISION_PROPERTY`, `JIKU_DECISION_DUPLICATE_SEP`, `JIKU_DECISION_MISSING_HEADER`, `JIKU_DECISION_HEADER_ROWS`, `JIKU_DECISION_HEADER_ATTRS`, `JIKU_DECISION_SEP_MISMATCH`, `JIKU_DECISION_MISSING_SEP` | 表をプロパティで書いた場合、見出し・区切り行の欠落／重複／列数不一致、`table` での `=>`・末尾属性禁止、`decision_table` ルール行の `=>` 欠落・見出し末尾属性禁止 |
 

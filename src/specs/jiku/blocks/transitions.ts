@@ -1,12 +1,11 @@
+import { isBareIdent } from "../../../core/formatter";
 import type {
   JikuBlockNode,
   JikuEdgeStatement,
-  JikuJourneyStatement,
   JikuObjectValue,
   JikuPropertyEntry,
   JikuSectionNode,
   JikuSpan,
-  JikuStateStatement,
   JikuStatement,
   JikuValue,
 } from "../../../core/types";
@@ -35,9 +34,7 @@ type ScreenFlowBlock = BlockOf<"screen_flow">;
 
 const STATE_CREATION_PROTECTED = new Set(["to", "event"]);
 const STATE_EDGE_PROTECTED = new Set(["from", "to", "event"]);
-const STATE_STMT_PROTECTED = new Set(["name", "description"]);
 const SCREEN_EDGE_PROTECTED = new Set(["from", "to", "to_ref", "condition"]);
-const JOURNEY_PROTECTED = new Set(["id", "title", "steps"]);
 const EXTENDED_REF_URI_PATTERN = /^(?:spec|code|https?):\/\//i;
 
 function parseStateEdge(
@@ -116,26 +113,36 @@ function parseStateEdge(
   return { isCreation: false, entry: out };
 }
 
-function parseStateStatement(
-  stmt: JikuStateStatement,
-  ctx: JikuConvertContext,
-  path: string,
-): Record<string, unknown> {
-  const attrs = parseInlineAttrsRecord(stmt.attrs, ctx, path);
-  recordSpan(ctx, path, stmt.span);
-  const out: Record<string, unknown> = {
-    name: stmt.name,
-    description: stmt.description,
-  };
-  mergeSafeAttrs(
-    out,
-    attrs,
-    ctx,
-    path,
-    stmt.attrs?.span ?? stmt.span,
-    STATE_STMT_PROTECTED,
-  );
-  return out;
+function formatStateSections(
+  states:
+    | readonly {
+        name: string;
+        description: string;
+        attributes?: readonly string[];
+      }[]
+    | undefined,
+  out: JikuSectionNode[],
+): void {
+  if (!states) return;
+  for (const st of states) {
+    const attrs = formatInlineObjectFromEntries(
+      st.attributes
+        ? [
+            entry("attributes", {
+              kind: "list",
+              items: st.attributes.map((a) => encodeString(a)),
+            }),
+          ]
+        : [],
+    );
+    out.push({
+      kind: "state",
+      ...(isBareIdent(st.name) ? { id: st.name } : { key: st.name }),
+      title: st.description,
+      ...(attrs ? { attrs } : {}),
+      statements: [],
+    });
+  }
 }
 
 function encodeRequiresEntries(
@@ -174,11 +181,6 @@ function formatStateGraphStatements(
   graph: {
     initial?: string;
     terminal?: readonly string[];
-    states?: readonly {
-      name: string;
-      description: string;
-      attributes?: readonly string[];
-    }[];
     creation_transitions?: readonly {
       event: string;
       to: string;
@@ -213,26 +215,6 @@ function formatStateGraphStatements(
         items: graph.terminal.map(encodeSymbolOrString),
       }),
     );
-  }
-  if (graph.states) {
-    for (const st of graph.states) {
-      const attrs = formatInlineObjectFromEntries(
-        st.attributes
-          ? [
-              entry("attributes", {
-                kind: "list",
-                items: st.attributes.map((a) => encodeString(a)),
-              }),
-            ]
-          : [],
-      );
-      out.push({
-        kind: "state",
-        name: st.name,
-        description: st.description,
-        ...(attrs ? { attrs } : {}),
-      });
-    }
   }
   if (graph.creation_transitions) {
     for (const edge of graph.creation_transitions) {
@@ -279,7 +261,7 @@ export function jikuToStateTransitions(
   ctx: JikuConvertContext,
   basePath: string,
 ): Record<string, unknown> {
-  const allowed = new Set<JikuStatement["kind"]>(["state", "edge"]);
+  const allowed = new Set<JikuStatement["kind"]>(["edge"]);
   const obj = buildBaseBlockObject(node, ctx, basePath, allowed);
 
   const states: Record<string, unknown>[] = Array.isArray(obj.states)
@@ -302,14 +284,11 @@ export function jikuToStateTransitions(
 
   const singleModeItems: Array<{ label: string; span?: JikuSpan }> = [];
   const multiModeItems: Array<{ label: string; span?: JikuSpan }> = [];
+  const topLevelStateSpans: Array<JikuSpan | undefined> = [];
+  let lastAxis: { axis: Record<string, unknown>; path: string } | undefined;
 
   for (const stmt of node.statements) {
-    if (stmt.kind === "state") {
-      singleModeItems.push({ label: "state 文", span: stmt.span });
-      states.push(
-        parseStateStatement(stmt, ctx, `${basePath}.states.${states.length}`),
-      );
-    } else if (stmt.kind === "edge") {
+    if (stmt.kind === "edge") {
       singleModeItems.push({ label: "遷移文（->）", span: stmt.span });
       const edgePath =
         stmt.from.kind === "wildcard"
@@ -364,15 +343,7 @@ export function jikuToStateTransitions(
         ? [...(axis.transitions as Record<string, unknown>[])]
         : [];
       for (const stmt of sec.statements) {
-        if (stmt.kind === "state") {
-          axisStates.push(
-            parseStateStatement(
-              stmt,
-              ctx,
-              `${axisPath}.states.${axisStates.length}`,
-            ),
-          );
-        } else if (stmt.kind === "edge") {
+        if (stmt.kind === "edge") {
           const edgePath =
             stmt.from.kind === "wildcard"
               ? `${axisPath}.creation_transitions.${axisCreations.length}`
@@ -388,18 +359,43 @@ export function jikuToStateTransitions(
       if (axisCreations.length > 0) axis.creation_transitions = axisCreations;
       axis.transitions = axisTransitions;
       axes.push(axis);
+      lastAxis = { axis, path: axisPath };
+    } else if (kind === "state") {
+      const stateName = sec.id ?? sec.key;
+      if (lastAxis) {
+        const list = Array.isArray(lastAxis.axis.states)
+          ? (lastAxis.axis.states as Record<string, unknown>[])
+          : [];
+        const stPath = `${lastAxis.path}.states.${list.length}`;
+        const st: Record<string, unknown> = {};
+        if (stateName !== undefined) st.name = stateName;
+        if (sec.title !== undefined) st.description = sec.title;
+        recordSpan(ctx, stPath, sec.span);
+        applyEntriesAndProperties(st, sec.attrs, sec.statements, ctx, stPath);
+        list.push(st);
+        lastAxis.axis.states = list;
+      } else if (obj.mode === "multi") {
+        addConvertError(
+          ctx,
+          "JIKU_ORPHAN_STATE",
+          "mode = multi では [state] を [axis #id] の後ろに記述してください。",
+          basePath,
+          sec.span,
+        );
+      } else {
+        const stPath = `${basePath}.states.${states.length}`;
+        const st: Record<string, unknown> = {};
+        if (stateName !== undefined) st.name = stateName;
+        if (sec.title !== undefined) st.description = sec.title;
+        recordSpan(ctx, stPath, sec.span);
+        applyEntriesAndProperties(st, sec.attrs, sec.statements, ctx, stPath);
+        states.push(st);
+        topLevelStateSpans.push(sec.span);
+      }
     } else if (kind === "transitions") {
       singleModeItems.push({ label: "[transitions]", span: sec.span });
       for (const stmt of sec.statements) {
-        if (stmt.kind === "state") {
-          states.push(
-            parseStateStatement(
-              stmt,
-              ctx,
-              `${basePath}.states.${states.length}`,
-            ),
-          );
-        } else if (stmt.kind === "edge") {
+        if (stmt.kind === "edge") {
           const edgePath =
             stmt.from.kind === "wildcard"
               ? `${basePath}.creation_transitions.${creations.length}`
@@ -413,7 +409,7 @@ export function jikuToStateTransitions(
           addConvertError(
             ctx,
             "JIKU_UNEXPECTED_STATEMENT",
-            `[transitions] 内では遷移（->）または state 文のみ記述できます。`,
+            "[transitions] 内では遷移（->）のみ記述できます。",
             basePath,
             stmt.span,
           );
@@ -435,6 +431,15 @@ export function jikuToStateTransitions(
   }
 
   if (obj.mode === "multi") {
+    for (const span of topLevelStateSpans) {
+      addConvertError(
+        ctx,
+        "JIKU_ORPHAN_STATE",
+        "mode = multi では [state] を [axis #id] の後ろに記述してください。",
+        basePath,
+        span,
+      );
+    }
     for (const item of singleModeItems) {
       addConvertError(
         ctx,
@@ -501,6 +506,7 @@ export function stateTransitionsToJiku(
 
   if (block.mode === "single") {
     formatStateGraphStatements(block, topStatements);
+    formatStateSections(block.states, sections);
   } else {
     for (const axis of block.axes) {
       const axisStmts: JikuStatement[] = [];
@@ -514,6 +520,7 @@ export function stateTransitionsToJiku(
         title: axis.title,
         statements: axisStmts,
       });
+      formatStateSections(axis.states, sections);
     }
   }
 
@@ -632,35 +639,12 @@ function parseScreenEdge(
   return out;
 }
 
-function parseJourneyStmt(
-  stmt: JikuJourneyStatement,
-  ctx: JikuConvertContext,
-  path: string,
-): Record<string, unknown> {
-  const attrs = parseInlineAttrsRecord(stmt.attrs, ctx, path);
-  recordSpan(ctx, path, stmt.span);
-  const out: Record<string, unknown> = {
-    id: stmt.id,
-    title: stmt.title,
-    steps: stmt.steps,
-  };
-  mergeSafeAttrs(
-    out,
-    attrs,
-    ctx,
-    path,
-    stmt.attrs?.span ?? stmt.span,
-    JOURNEY_PROTECTED,
-  );
-  return out;
-}
-
 export function jikuToScreenFlow(
   node: JikuBlockNode,
   ctx: JikuConvertContext,
   basePath: string,
 ): Record<string, unknown> {
-  const allowed = new Set<JikuStatement["kind"]>(["edge", "journey"]);
+  const allowed = new Set<JikuStatement["kind"]>(["edge"]);
   const obj = buildBaseBlockObject(node, ctx, basePath, allowed);
 
   const groups: Record<string, unknown>[] = Array.isArray(obj.groups)
@@ -684,10 +668,6 @@ export function jikuToScreenFlow(
         `${basePath}.transitions.${transitions.length}`,
       );
       if (parsed) transitions.push(parsed);
-    } else if (stmt.kind === "journey") {
-      journeys.push(
-        parseJourneyStmt(stmt, ctx, `${basePath}.journeys.${journeys.length}`),
-      );
     }
   }
 
@@ -707,7 +687,7 @@ export function jikuToScreenFlow(
       if (sec.id) scr.id = sec.id;
       if (sec.title !== undefined) scr.title = sec.title;
       recordSpan(ctx, sPath, sec.span);
-      // Allow trailing edges / journeys directly after the last [screen] as shorthand
+      // Allow trailing edges directly after the last [screen] as shorthand
       applyEntriesAndProperties(scr, sec.attrs, sec.statements, ctx, sPath, {
         allowedKinds: allowed,
       });
@@ -719,14 +699,6 @@ export function jikuToScreenFlow(
             `${basePath}.transitions.${transitions.length}`,
           );
           if (parsed) transitions.push(parsed);
-        } else if (stmt.kind === "journey") {
-          journeys.push(
-            parseJourneyStmt(
-              stmt,
-              ctx,
-              `${basePath}.journeys.${journeys.length}`,
-            ),
-          );
         }
       }
       screens.push(scr);
@@ -752,7 +724,15 @@ export function jikuToScreenFlow(
       applyEntriesAndProperties(ma, sec.attrs, sec.statements, ctx, maPath);
       list.push(ma);
       lastScreen.mock_actions = list;
-    } else if (kind === "transitions" || kind === "journeys") {
+    } else if (kind === "journey") {
+      const jPath = `${basePath}.journeys.${journeys.length}`;
+      const journey: Record<string, unknown> = {};
+      if (sec.id) journey.id = sec.id;
+      if (sec.title !== undefined) journey.title = sec.title;
+      recordSpan(ctx, jPath, sec.span);
+      applyEntriesAndProperties(journey, sec.attrs, sec.statements, ctx, jPath);
+      journeys.push(journey);
+    } else if (kind === "transitions") {
       for (const stmt of sec.statements) {
         if (stmt.kind === "edge") {
           const parsed = parseScreenEdge(
@@ -761,19 +741,11 @@ export function jikuToScreenFlow(
             `${basePath}.transitions.${transitions.length}`,
           );
           if (parsed) transitions.push(parsed);
-        } else if (stmt.kind === "journey") {
-          journeys.push(
-            parseJourneyStmt(
-              stmt,
-              ctx,
-              `${basePath}.journeys.${journeys.length}`,
-            ),
-          );
         } else {
           addConvertError(
             ctx,
             "JIKU_UNEXPECTED_STATEMENT",
-            `[${kind}] 内では遷移（->）または journey 文のみ記述できます。`,
+            "[transitions] 内では遷移（->）のみ記述できます。",
             basePath,
             stmt.span,
           );
@@ -973,21 +945,33 @@ export function screenFlowToJiku(block: ScreenFlowBlock): JikuBlockNode {
   }
 
   if (block.journeys && block.journeys.length > 0) {
-    const journeyStmts: JikuStatement[] = block.journeys.map((j) => {
-      const attrs = formatInlineObjectFromEntries(
-        j.description !== undefined
-          ? [entry("description", encodeString(j.description))]
-          : [],
-      );
-      return {
-        kind: "journey",
-        id: j.id,
-        title: j.title,
-        steps: [...j.steps],
-        ...(attrs ? { attrs } : {}),
+    for (const j of block.journeys) {
+      const stepsValue: JikuValue = {
+        kind: "list",
+        items: j.steps.map(encodeSymbolOrString),
       };
-    });
-    sections.push({ kind: "journeys", statements: journeyStmts });
+      if (j.description === undefined && j.steps.length <= 8) {
+        sections.push({
+          kind: "journey",
+          id: j.id,
+          title: j.title,
+          attrs: { kind: "object", entries: [entry("steps", stepsValue)] },
+          statements: [],
+        });
+      } else {
+        const stmts: JikuStatement[] = [];
+        if (j.description !== undefined) {
+          stmts.push(prop("description", encodeString(j.description)));
+        }
+        stmts.push(prop("steps", stepsValue));
+        sections.push({
+          kind: "journey",
+          id: j.id,
+          title: j.title,
+          statements: stmts,
+        });
+      }
+    }
   }
 
   return makeBlockNode(block, topStatements, sections);

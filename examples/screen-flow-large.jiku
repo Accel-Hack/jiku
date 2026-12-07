@@ -2013,7 +2013,28 @@ adm_roles_matrix -> auth_error_403 : "権限不足時の表示画面仕様を確
 bil_accounting_export -> &API-001 : "外部会計システム連携仕様を確認" { action = "API仕様を見る", tone = secondary, to_title = "会計連携API仕様 (API-001)" }
 adm_erp_sync -> &JOB-001 : "マスタ同期バッチ設計仕様を参照" { action = "バッチ仕様を見る", tone = secondary, to_title = "基幹ERP夜間同期バッチ (JOB-001)" }
 
-[journeys]
-journey #purchase_flow "新規発注〜決済〜配送追跡" : home_dashboard -> cat_list -> cat_detail -> cat_quote_add_modal -> ord_cart -> ord_checkout_shipping -> ord_checkout_approval -> ord_checkout_confirm -> bil_payment_method -> bil_invoice_credit_check -> ord_checkout_complete -> ord_detail -> shp_tracking { description = "商品探索からカート・承認・掛け払い決済・出荷追跡までの主要業務導線" }
-journey #delay_to_refund "配送遅延相談〜返金承認" : shp_tracking -> sup_ticket_create -> sup_ticket_detail -> sup_refund_trigger -> bil_refund_create -> bil_refund_approve -> bil_refund_list { description = "配送追跡からサポート起票・経理返金承認までの領域横断フロー" }
-journey #sso_admin_setup "SSOログイン〜権限・監査確認" : auth_login -> auth_sso_select -> auth_sso_callback -> home_dashboard -> adm_org_settings -> adm_roles_matrix { description = "SSOサインインから管理者設定・監査ログ確認までの管理導線" }
+[journey #purchase_flow] "新規発注〜決済〜配送追跡"
+description = "商品探索からカート・承認・掛け払い決済・出荷追跡までの主要業務導線"
+steps = [
+  home_dashboard,
+  cat_list,
+  cat_detail,
+  cat_quote_add_modal,
+  ord_cart,
+  ord_checkout_shipping,
+  ord_checkout_approval,
+  ord_checkout_confirm,
+  bil_payment_method,
+  bil_invoice_credit_check,
+  ord_checkout_complete,
+  ord_detail,
+  shp_tracking,
+]
+
+[journey #delay_to_refund] "配送遅延相談〜返金承認"
+description = "配送追跡からサポート起票・経理返金承認までの領域横断フロー"
+steps = [shp_tracking, sup_ticket_create, sup_ticket_detail, sup_refund_trigger, bil_refund_create, bil_refund_approve, bil_refund_list]
+
+[journey #sso_admin_setup] "SSOログイン〜権限・監査確認"
+description = "SSOサインインから管理者設定・監査ログ確認までの管理導線"
+steps = [auth_login, auth_sso_select, auth_sso_callback, home_dashboard, adm_org_settings, adm_roles_matrix]

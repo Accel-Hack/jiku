@@ -241,12 +241,12 @@ display.menu_group = "要件・ルール・設計判断"
 [role #admin] "管理者"
 
 [action] "招待を発行する"
-perm recipient = deny
-perm admin = allow
+permissions.recipient = deny
+permissions.admin = allow
 
 [action] "自分宛ての招待を承諾する"
-perm recipient = conditional
-perm admin = conditional
+permissions.recipient = conditional
+permissions.admin = conditional
 condition = "有効期限内かつログイン中のアドレスと宛先が一致"
 ref = &INV-CATALOG#invite-decisions
 
@@ -717,11 +717,11 @@ display.menu_group = "設計書の作例"
 [resource #invitation] "招待" { ref = &INV-CATALOG#data.invitation }
 
 [function #issue] "招待の発行"
-crud project : R
-crud invitation : C
+access.project = R
+access.invitation = C
 
 [function #accept] "招待の承諾" { ref = &INV-CATALOG#accept-api }
-crud invitation : RU
+access.invitation = RU
 
 [[record_layout #exchange]] "ファイル仕様｜失効件数の固定長レコード"
 display.menu_group = "設計書の作例"
@@ -899,8 +899,9 @@ description = "注釈付き画面モックと画面項目定義を左右に並�
 
 [[embedded_diagram #reset]] "タイミングチャート｜周辺機器のリセット"
 display.menu_group = "設計書の作例"
-mode = timing
-unit = us
+mode = "timing"
+unit = "us"
 step = 5
+
 [signal] "RESET_N"
 wave = "0.1."

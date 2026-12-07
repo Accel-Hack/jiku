@@ -11,21 +11,21 @@ display.menu_group = "権限と判断"
 
 [action] "公開済みの仕様書を閲覧する"
 resource = "仕様書"
-perm viewer = allow
-perm editor = allow
-perm admin = allow
+permissions.viewer = allow
+permissions.editor = allow
+permissions.admin = allow
 
 [action] "ブランチに案を保存する"
 resource = "仕様書"
-perm viewer = deny
-perm editor = allow
-perm admin = allow
+permissions.viewer = deny
+permissions.editor = allow
+permissions.admin = allow
 
 [action] "レビュー待ちの仕様書を承認・公開する"
 resource = "仕様書"
-perm viewer = deny
-perm editor = deny
-perm admin = conditional
+permissions.viewer = deny
+permissions.editor = deny
+permissions.admin = conditional
 condition = "対象プロジェクトのワークスペース管理者かつ表示中の版が最新であること"
 ref = &PAT-001#adr-approval
 

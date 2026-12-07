@@ -40,27 +40,29 @@ clear_when = "注文内容が変更されたとき"
 [axis #order] "注文ステータス"
 initial = draft
 terminal = [completed, cancelled]
-state draft "カートから作成された下書き注文"
-state confirmed "決済与信および在庫引当が完了した注文"
-state completed "配送および売上確定が完了した注文"
-state cancelled "キャンセル済みの注文"
 * -> draft : "注文作成" { guard = "カートに1件以上の商品がある" }
 draft -> confirmed : "注文確定" { guard = "在庫引当に成功", requires.flags.fraud_checked = true }
 confirmed -> completed : "配送完了" { requires.axes.payment = [captured] }
 confirmed -> cancelled : "キャンセル" { guard = "出荷指示前である" }
 
+[state #draft] "カートから作成された下書き注文"
+[state #confirmed] "決済与信および在庫引当が完了した注文"
+[state #completed] "配送および売上確定が完了した注文"
+[state #cancelled] "キャンセル済みの注文"
+
 [axis #payment] "決済ステータス"
 initial = unauthorized
 terminal = [refunded, voided]
-state unauthorized "与信未取得"
-state authorized "与信枠を確保済み"
-state captured "売上確定済み"
-state refunded "返金完了"
-state voided "与信取消済み"
 unauthorized -> authorized : "与信確保"
 authorized -> captured : "売上確定" { requires.axes.order = [confirmed] }
 authorized -> voided : "与信取消" { requires.axes.order = [cancelled] }
 captured -> refunded : "返金処理"
+
+[state #unauthorized] "与信未取得"
+[state #authorized] "与信枠を確保済み"
+[state #captured] "売上確定済み"
+[state #refunded] "返金完了"
+[state #voided] "与信取消済み"
 
 [[screen_flow #checkout_flow]] "購入画面遷移"
 display.menu_group = "遷移図"
@@ -72,23 +74,23 @@ initial = cart
 
 [screen #cart] "カート確認"
 group = shop
-kind = page
 path = "/cart"
+kind = page
 preview.heading = "ショッピングカート"
 preview.body = "選択した商品の数量と合計金額を確認し、購入手続きへ進みます。"
 
 [screen #confirm] "注文内容の最終確認"
 group = shop
-kind = page
 path = "/checkout/confirm"
+kind = page
 preview.heading = "ご注文の確認"
 preview.body = "配送先と決済手段を確認し、「注文を確定する」を押します。"
 
 [screen #done] "注文完了"
 group = shop
 scope = shared
-kind = page
 path = "/checkout/complete"
+kind = page
 preview.heading = "ご注文を受け付けました"
 preview.body = "注文番号と配送予定日を表示します。"
 
@@ -104,9 +106,8 @@ confirm -> done : "在庫引当・与信成功" { action = "注文を確定す�
 confirm -> timeout : "確認画面のまま 15 分経過" { trigger = timer, tone = error }
 timeout -> cart : "カートへ戻る" { action = "カートへ戻る", trigger = ui, tone = secondary }
 
-[journeys]
-journey #happy_checkout "正常購入ルート" : cart -> confirm -> done
-journey #timeout_retry "タイムアウト復帰ルート" : cart -> confirm -> timeout -> cart
+[journey #happy_checkout] "正常購入ルート" { steps = [cart, confirm, done] }
+[journey #timeout_retry] "タイムアウト復帰ルート" { steps = [cart, confirm, timeout, cart] }
 
 [[data_model #physical_er]] "基幹物理 ER 図"
 display.menu_group = "ER図"
@@ -229,15 +230,15 @@ display.menu_group = "ジョブフロー・CRUD"
 [resource #payments] "決済トランザクション" { ref = &JIKU-SHOWCASE#physical_er.payments }
 
 [function #create_order] "注文作成・確定" { ref = &JIKU-SHOWCASE#checkout_flow }
-crud tenants : R
-crud orders : CRU
-crud payments : C
+access.tenants = R
+access.orders = CRU
+access.payments = C
 
 [function #capture_payment] "売上確定・返金" { ref = &JIKU-SHOWCASE#order_states }
-crud orders : RU
-crud payments : RU
+access.orders = RU
+access.payments = RU
 
 [function #nightly_reconcile] "夜間売上突合バッチ" { ref = &JIKU-SHOWCASE#nightly_jobs }
-crud tenants : R
-crud orders : R
-crud payments : R
+access.tenants = R
+access.orders = R
+access.payments = R

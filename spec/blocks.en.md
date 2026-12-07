@@ -203,12 +203,13 @@ default = false
 [axis #order] "Order status"
 initial = draft
 terminal = [completed, cancelled]
-state draft "Draft"
-state confirmed "Order confirmed"
 * -> draft : "Create order" { guard = "Cart contains at least one item" }
 draft -> confirmed : "Confirm" { requires.flags.fraud_checked = true }
 confirmed -> completed : "Delivery complete" { requires.axes.payment = [captured] }
 confirmed -> cancelled : "Cancel"
+
+[state #draft] "Draft"
+[state #confirmed] "Order confirmed"
 
 [axis #payment] "Payment status"
 initial = unauthorized
@@ -231,8 +232,7 @@ cart -> confirm : "Go to checkout" { action = "Next", trigger = ui, hotspot = (8
 confirm -> done : "Place order" { action = "Confirm order", trigger = ui }
 confirm -> &ERR-001#TIMEOUT : "Timeout" { to_title = "Expired session", trigger = timer, tone = error }
 
-[journeys]
-journey #happy "Successful checkout" : cart -> confirm -> done
+[journey #happy] "Successful checkout" { steps = [cart, confirm, done] }
 ```
 
 A physical column uses `!` for nonnull and `?` for nullable. Give each column, index, and foreign key its own line. A logical ER diagram uses entity IDs and cardinalities. In the 64-table example, the source occupies less than a quarter of the equivalent JSON line count.
@@ -302,7 +302,7 @@ extract_orders & extract_payments -> reconcile
 extract_orders:failure | extract_payments:failure | reconcile:failure -> sales_dlq
 ```
 
-A CRUD matrix uses one resource per line in canonical form. Handwritten input may combine entries, such as `crud tenants : R, orders : CRU`.
+A CRUD matrix maps each resource with `access.<resource_id> = <C|R|U|D>`, one resource per line.
 
 ```jiku
 [[crud_matrix #order_crud]] "CRUD matrix for order operations"
@@ -311,12 +311,12 @@ A CRUD matrix uses one resource per line in canonical form. Handwritten input ma
 [resource #orders] "Order headers" { ref = &DB-001#physical_er.orders }
 
 [function #create_order] "Create order" { ref = &UI-001#checkout_flow }
-crud tenants : R
-crud orders : C
+access.tenants = R
+access.orders = C
 
 [function #confirm_order] "Order confirmed"
-crud tenants : R
-crud orders : RU
+access.tenants = R
+access.orders = RU
 ```
 
 ### Embedded firmware diagrams
@@ -349,8 +349,8 @@ A diagnostic contains `code`, `severity`, `message`, and optional `path` and `sp
 | Layer 2 condition | Codes |
 | --- | --- |
 | Document bounds, missing header, depth, unresolved values, schema errors, informational hints, and extension-block warnings | `JIKU_MAX_LENGTH`, `JIKU_MISSING_HEADER`, `JIKU_MAX_DEPTH`, `JIKU_UNRESOLVED_TBD`, `JIKU_SCHEMA_INVALID`, `JIKU_SCHEMA_HINT`, `JIKU_EXTENSION_BLOCK` |
-| Duplicate or conflicting keys, bad types, incompatible modes, unexpected structures, response statuses and hotspot tuples | `JIKU_DUPLICATE_KEY`, `JIKU_PATH_CONFLICT`, `JIKU_CONFLICTING_ATTR`, `JIKU_INVALID_TYPE`, `JIKU_MODE_MISMATCH`, `JIKU_UNEXPECTED_STATEMENT`, `JIKU_UNEXPECTED_SECTION`, `JIKU_UNKNOWN_SECTION`, `JIKU_RESPONSE_STATUS`, `JIKU_HOTSPOT_TUPLE` |
-| Child section without its required parent | `JIKU_ORPHAN_CASE`, `JIKU_ORPHAN_HEADER`, `JIKU_ORPHAN_ALERT`, `JIKU_ORPHAN_REPORT_FIELD`, `JIKU_ORPHAN_MOCK_ACTION`, `JIKU_ORPHAN_JOB_STEP`, `JIKU_ORPHAN_ENV_NODE`, `JIKU_ORPHAN_ENV_CONN` |
+| Duplicate or conflicting keys, bad types, incompatible modes, unexpected structures, response statuses, hotspot tuples, and direct `access` property assignment | `JIKU_DUPLICATE_KEY`, `JIKU_PATH_CONFLICT`, `JIKU_CONFLICTING_ATTR`, `JIKU_INVALID_TYPE`, `JIKU_MODE_MISMATCH`, `JIKU_UNEXPECTED_STATEMENT`, `JIKU_UNEXPECTED_SECTION`, `JIKU_UNKNOWN_SECTION`, `JIKU_RESPONSE_STATUS`, `JIKU_HOTSPOT_TUPLE`, `JIKU_CRUD_ACCESS_PROPERTY` |
+| Child section without its required parent | `JIKU_ORPHAN_CASE`, `JIKU_ORPHAN_HEADER`, `JIKU_ORPHAN_ALERT`, `JIKU_ORPHAN_REPORT_FIELD`, `JIKU_ORPHAN_MOCK_ACTION`, `JIKU_ORPHAN_JOB_STEP`, `JIKU_ORPHAN_ENV_NODE`, `JIKU_ORPHAN_ENV_CONN`, `JIKU_ORPHAN_STATE` |
 | Invalid edge source, destination, or event | `JIKU_STATE_EDGE_FROM`, `JIKU_STATE_EDGE_TO`, `JIKU_STATE_EDGE_EVENT`, `JIKU_SCREEN_EDGE_FROM`, `JIKU_SCREEN_EDGE_TO`, `JIKU_JOB_TRIGGER_FROM`, `JIKU_JOB_TRIGGER_TO`, `JIKU_ARCH_EDGE`, `JIKU_SWIMLANE_EDGE`, `JIKU_DATAFLOW_EDGE` |
 | Tables written as properties, missing, duplicate, or mismatched pipe headers or separators, disallowed attributes and malformed arrows | `JIKU_TABLE_PIPE_ARROW`, `JIKU_TABLE_PIPE_ATTRS`, `JIKU_TABLE_PROPERTY`, `JIKU_TABLE_DUPLICATE_SEP`, `JIKU_TABLE_MISSING_HEADER`, `JIKU_TABLE_HEADER_ROWS`, `JIKU_TABLE_SEP_MISMATCH`, `JIKU_TABLE_MISSING_SEP`, `JIKU_DECISION_PIPE_ARROW`, `JIKU_DECISION_PROPERTY`, `JIKU_DECISION_DUPLICATE_SEP`, `JIKU_DECISION_MISSING_HEADER`, `JIKU_DECISION_HEADER_ROWS`, `JIKU_DECISION_HEADER_ATTRS`, `JIKU_DECISION_SEP_MISMATCH`, `JIKU_DECISION_MISSING_SEP` |
 
