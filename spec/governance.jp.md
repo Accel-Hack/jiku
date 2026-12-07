@@ -191,6 +191,7 @@ type JikuSectionDiff = {
   action: "added" | "removed" | "modified" | "renamed";
   fromTitle?: string;
   toTitle?: string;
+  moved?: { fromIndex: number; toIndex: number };
   statementChanges: string[];
 };
 
@@ -217,7 +218,7 @@ type JikuTbdChange = {
   2. `section.key !== undefined` → `${kind}[${section.key}]`
   3. `section.title !== undefined` → `${kind}:"${section.title}"`
   4. いずれもなし → `${kind}@${index}`（0-based）
-  同一ブロック内で基底キーが重複した場合、2 件目以降に `#2`, `#3`, ... を付与します。`title` のみ変更かつステートメント差分 0 件なら `action: "renamed"`、それ以外の変更は `"modified"`。
+  同一ブロック内で基底キーが重複した場合、2 件目以降に `#2`, `#3`, ... を付与します。対応するセクションのブロック内インデックス（0 始まり）が変われば、追加や削除による位置のずれも含め、`action: "modified"` に `moved: { fromIndex, toIndex }` を付けます。すべてのセクションの原稿順を比較するため、復旧手順のステップを入れ替えると実行順の変更が差分に現れます。対応するセクションと削除は旧順、続いて追加を新順で報告します。同じ位置で `title` のみ変更かつステートメント差分 0 件なら `action: "renamed"`、それ以外の変更は `"modified"`。
 - **未決項目差分（`tbdChanges`）**:
   - パス形式: トップレベル属性は `document.<key>`、ブロック内属性は `#<blockId>.<key>`、セクション内属性は `#<blockId>.<sectionKey>.<key>`。非属性文は `<prefix>.<stmt.kind>[<stmtIdx>]`（`pipe_row` は `=>` なしなら `[<ci>]`・`=>` ありなら `.conditions[<ci>]` / `.outcomes[<oi>]`、末尾 `attrs` は `.<attrKey>`）。リスト／タプル要素は `[<idx>]`、オブジェクトは `.<key>`。
   - 判定: `after` のみに存在 → `added`（`toNote`）、`before` のみに存在 → `resolved`（`fromNote`, 同じパスに確定値があればインライン正規形の `resolvedValue`）、両方に存在し `note` が変化 → `updated`（`fromNote`, `toNote`）。

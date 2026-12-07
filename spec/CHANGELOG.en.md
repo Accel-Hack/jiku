@@ -23,6 +23,8 @@ Before the public release of v1.0, gaps in the specification were filled and alt
 
 ### Added
 
+- Section diffs record changes of position, including reordered runbook steps.
+
 - Extension blocks `x-<name>` (namespaced as `x-<org>.<name>`) and the warning `JIKU_EXTENSION_BLOCK` ([conformance, extension blocks](governance.en.md#extension-blocks-x-)).
 - Page metadata `lang` (BCP 47) and renderer requirement R-15 ([i18n](i18n.en.md)).
 - The references and name resolution specification ([references](references.en.md)).
