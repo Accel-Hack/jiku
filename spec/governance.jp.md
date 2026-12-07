@@ -212,7 +212,7 @@ type JikuTbdChange = {
   - 片側のみに存在すれば `action: "added"` または `"removed"`。
   - 両側に存在する場合、`renamed`（`title` 変化）・`typeChanged`（`type` 変化）・`moved`（0-based インデックス変化）・`statementChanges`・`sectionChanges` のいずれかが非空なら `action: "modified"` を出力します。
   - ブロック／セクションの付属属性 `attrs` は存在時に擬似行 `@attrs = <inline object>` として `statementChanges` に含めます。
-- **ステートメント差分（`diffLineSets`）**: ブロック・セクションごとに文を正規化します。表の行（`pipe_row`・`pipe_sep`）以外は多重集合で比較し、減少を `- <line>`、増加を `+ <line>` で報告します。続いて表の行を出現順に比較し、一致する先頭・末尾を除いた旧行を `-`、新行を `+` で報告します。比較範囲が同じ長さのときは、同じ位置で一致する行も除きます。これにより `hit_policy = first` の優先順だけを交換した場合も変更が残ります。
+- **ステートメント差分（`diffLineSets`）**: ブロック・セクションごとに文を正規化します。表の行（`pipe_row`・`pipe_sep`）と列宣言（`column`）以外は多重集合で比較し、減少を `- <line>`、増加を `+ <line>` で報告します。続いて表の行、最後に列宣言を、それぞれ独立した出現順の列として比較し、一致する先頭・末尾を除いた旧行を `-`、新行を `+` で報告します。比較範囲が同じ長さのときは、同じ位置で一致する行も除きます。これにより `hit_policy = first` の優先順だけを交換した場合も変更が残ります。
 - **セクション同一性（`sectionIdentity` / `assignSectionKeys`）**: `kind = section.kind ?? "item"` として、次の優先順で基底キーを決定します。
   1. `section.id` あり → `${kind}#${section.id}`
   2. `section.key !== undefined` → `${kind}[${section.key}]`
@@ -220,7 +220,7 @@ type JikuTbdChange = {
   4. いずれもなし → `${kind}@${index}`（0-based）
   同一ブロック内で基底キーが重複した場合、2 件目以降に `#2`, `#3`, ... を付与します。対応するセクションのブロック内インデックス（0 始まり）が変われば、追加や削除による位置のずれも含め、`action: "modified"` に `moved: { fromIndex, toIndex }` を付けます。すべてのセクションの原稿順を比較するため、復旧手順のステップを入れ替えると実行順の変更が差分に現れます。対応するセクションと削除は旧順、続いて追加を新順で報告します。同じ位置で `title` のみ変更かつステートメント差分 0 件なら `action: "renamed"`、それ以外の変更は `"modified"`。
 - **未決項目差分（`tbdChanges`）**:
-  - パス形式: トップレベル属性は `document.<key>`、ブロック内属性は `#<blockId>.<key>`、セクション内属性は `#<blockId>.<sectionKey>.<key>`。非属性文は `<prefix>.<stmt.kind>[<stmtIdx>]`（`pipe_row` は `=>` なしなら `[<ci>]`・`=>` ありなら `.conditions[<ci>]` / `.outcomes[<oi>]`、末尾 `attrs` は `.<attrKey>`）。リスト／タプル要素は `[<idx>]`、オブジェクトは `.<key>`。
+  - パス形式: トップレベル属性は `document.<key>`、ブロック内属性は `#<blockId>.<key>`、セクション内属性は `#<blockId>.<sectionKey>.<key>`。非属性文は `<prefix>.<stmt.kind>[<stmtIdx>]`（`pipe_row` は `=>` なしなら `[<ci>]`・`=>` ありなら `.conditions[<ci>]` / `.outcomes[<oi>]`、末尾 `attrs` は `.<attrKey>`）。リスト／タプル要素は `[<idx>]`、オブジェクトは `.<key>`。 キーはセグメント単位で照合し、配列の添字とも区別する。出力では各キーセグメントを正規形のプロパティキーと同じ規則で引用する（例: 単一キー `#form."a.b"` と階層 `#form.a.b`）。
   - 判定: `after` のみに存在 → `added`（`toNote`）、`before` のみに存在 → `resolved`（`fromNote`, 同じパスに確定値があればインライン正規形の `resolvedValue`）、両方に存在し `note` が変化 → `updated`（`fromNote`, `toNote`）。
 - **影響参照（`impactedRefs`）**: 追加・削除・変更されたブロック（`before` / `after` 双方）に含まれるすべての `ref` 値（先頭 `&` なし）を重複除去し、UTF-16 コード単位の昇順で返します。
 
@@ -255,6 +255,7 @@ type JikuTbdChange = {
     `data_model`, `screen_flow`, `api_operation`, `job_flow`, `field_definitions`, `architecture`, `requirements`, `runbook`, `use_case`, `crud_matrix`, `permission_matrix`, `config_definitions`, `glossary_items`, `checklist`, `state_transitions`, `swimlane`, `data_flow`, `record_layout`, `code_tabs`, `diagram`。
   - マージ後に `specBlockIssues(merged)` でスキーマおよびクロス要素不変条件を検証します。**マージ結果がスキーマ違反になる場合は壊れたブロックを `result` に漏らさず `proposed` へフォールバック**し、`{ kind: "block", blockId, detail? }` 競合を報告します（**MUST**）。
   - 対象外ブロック（18 種）や `type`/`mode`/`format` 変更で `diverged` の場合はブロック全体競合 `{ kind: "block", blockId }` を報告し、`proposal` を採用します。
+- **ページ全体の検証**: 早期終了を含め、返す前に結果のページ全体を検証します。空のブロック一覧や分割表示の参照切れなどで無効なら、修復用に候補を保持し、既存の競合の末尾にページ単位の `{ kind: "invalid-result" }` を 1 件追加します。この候補は `use_result` で採用できません。
 - **解決ガード**: `hasOutsideConflictEdits` は報告された競合範囲（および `allowedBlockIds`・スキーマ修復対象）以外への変更を検出し、`availableMergeActions` は安全な解決操作（`use_result` / `keep_proposal` / `keep_current`）の部分集合を返します。
 
 ---

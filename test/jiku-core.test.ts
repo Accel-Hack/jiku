@@ -642,3 +642,13 @@ test("diff preserves decision row order and treats header properties consistentl
   ]);
   expect(diffJikuAst(page(" { description = ? }", []), page("\ndescription = ?", [])).headerChanged).toBe(false);
 });
+
+test("TBD paths distinguish literal keys inside list objects from nested properties", () => {
+  const before = 'field = [{ "x.y" = ? "literal", x.y = ? "nested" }]\n';
+  const after = 'field = [{ "x.y" = "A", x = { y = "B" } }]\n';
+  const diff = diffJikuAst(parseJikuCore(before).ast, parseJikuCore(after).ast);
+  expect(diff.tbdChanges).toEqual([
+    { path: 'document.field[0]."x.y"', action: "resolved", fromNote: "literal", resolvedValue: '"A"' },
+    { path: "document.field[0].x.y", action: "resolved", fromNote: "nested", resolvedValue: '"B"' },
+  ]);
+});

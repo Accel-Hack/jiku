@@ -427,6 +427,42 @@
       ]
     },
     {
+      "id": "l2-list-type-with-section",
+      "description": "list type with section",
+      "allowTbd": false,
+      "input": "[spec A] \"A\"\n[[links #l]] \"Links\"\nitems = \"typo\"\n[link] \"Reference\"\nhref = \"https://example.com\"\n",
+      "expectedCodes": [
+        "JIKU_INVALID_TYPE"
+      ]
+    },
+    {
+      "id": "l2-diagram-node-duplicate",
+      "description": "diagram node duplicate",
+      "allowTbd": false,
+      "input": "[spec A] \"A\"\n[[diagram #d]] \"Graph\"\nsource = \"flowchart LR\\nA --> B\"\n[node #A] \"First\"\n[node \"A\"] \"Second\"\n",
+      "expectedCodes": [
+        "JIKU_DUPLICATE_KEY"
+      ]
+    },
+    {
+      "id": "l2-diagram-edge-property-duplicate",
+      "description": "diagram edge property duplicate",
+      "allowTbd": false,
+      "input": "[spec A] \"A\"\n[[diagram #d]] \"Graph\"\nsource = \"flowchart LR\\nA --> B\"\nedges.route.summary = \"First\"\n[edge #route] \"Second\"\n",
+      "expectedCodes": [
+        "JIKU_DUPLICATE_KEY"
+      ]
+    },
+    {
+      "id": "l2-diagram-map-conflict",
+      "description": "diagram map conflict",
+      "allowTbd": false,
+      "input": "[spec A] \"A\"\n[[diagram #d]] \"Graph\"\nsource = \"flowchart LR\\nA --> B\"\nnodes = []\n[node #A] \"First\"\n",
+      "expectedCodes": [
+        "JIKU_PATH_CONFLICT"
+      ]
+    },
+    {
       "id": "l2-embedded-timing",
       "description": "timing drawing rejects invalid geometry or references",
       "allowTbd": false,
