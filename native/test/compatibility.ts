@@ -25,7 +25,9 @@ const options = {
 } as const;
 
 async function compare(paths: string[], flags: string[] = []) {
-  const { files, errors, warnings, diagnostics } = await lintSpecs(paths);
+  const { files, errors, warnings, diagnostics } = await lintSpecs(paths, {
+    partial: flags.includes("--partial"),
+  });
   const result = spawnSync(binary, [...flags, ...paths], options);
   assert.ifError(result.error);
   const expectedStderr = [
@@ -74,6 +76,8 @@ try {
   writeFileSync(b, page);
   await compare([dir, a, b]); // overlapping directory and explicit inputs
   await compare([dir]); // every page cached
+  await compare([a], ["--partial"]); // pages outside the input are skipped, A#missing is not
+  await compare([a, b], ["--partial"]); // missing anchors on present pages still warn
   const relative = spawnSync(binary, ["."], options);
   const explicit = spawnSync(binary, ["A.jiku", "B.jiku"], options);
   assert.equal(relative.stderr, explicit.stderr);
