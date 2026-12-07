@@ -112,6 +112,7 @@
       "code_tabs",
       "data_flow",
       "record_layout",
+      "embedded_diagram",
       "architecture",
       "job_flow",
       "crud_matrix",
