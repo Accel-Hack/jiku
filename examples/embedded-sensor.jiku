@@ -73,3 +73,21 @@ spans = [{ start = 200, end = 260, state = running }]
 kind = task
 deadline = 1000
 spans = [{ start = 0, end = 700, state = blocked }, { start = 700, end = 1000, state = running }]
+
+[[embedded_diagram #flash-bank]] "内蔵Flashの更新範囲"
+mode = memory
+base_address = "0x08000000"
+size = 262144
+[region] "ブートローダー"
+start = "0x08000000"
+size = 32768
+update = preserve
+[region] "アプリケーション"
+start = "0x08008000"
+size = 221184
+update = replace
+[region] "校正値"
+start = "0x0803E000"
+size = 8192
+update = preserve
+description = "工場出荷時の温度補正値を保持する。"

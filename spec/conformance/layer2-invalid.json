@@ -488,6 +488,15 @@
       "expectedCodes": [
         "JIKU_SCHEMA_INVALID"
       ]
+    },
+    {
+      "id": "l2-embedded-memory",
+      "description": "memory drawing rejects invalid geometry or references",
+      "allowTbd": false,
+      "input": "[spec EMB] \"Example\"\n[[embedded_diagram #drawing]] \"Drawing\"\nmode = memory\nbase_address = \"0xFFFFFFFE\"\nsize = 2\n[region] \"Last\"\nstart = \"0xFFFFFFFF\"\nsize = 2\n",
+      "expectedCodes": [
+        "JIKU_SCHEMA_INVALID"
+      ]
     }
   ]
 }

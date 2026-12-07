@@ -31,6 +31,13 @@ export type Mutant = {
 
 export const mutants: readonly Mutant[] = [
   {
+    id: "embedded-memory-end",
+    rule: "A region may occupy the final byte of its bank.",
+    file: "src/specs/embedded/memory.ts",
+    from: "start + r.size > end",
+    to: "start + r.size >= end",
+  },
+  {
     id: "embedded-deadline",
     rule: "Completion at the deadline is on time.",
     file: "src/renderer/components/embedded/execution.tsx",

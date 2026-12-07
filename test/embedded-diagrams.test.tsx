@@ -32,3 +32,11 @@ test("on one core the IRQ preempts acquisition and transmission completes on its
   expect(() => render(source.replace("end = 200, state = running", "end = 201, state = running"))).toThrow();
   expect(() => render(source.replace("spans = [{ start = 200", "spans = [{ start = 199"))).toThrow();
 });
+
+test("an update ends immediately before calibration, including the last flash byte", () => {
+  expect(render()).toContain("0x0803DFFF");
+  expect(render()).toContain("0x0803FFFF");
+  expect(() => render(source.replace("size = 221184", "size = 221185"))).toThrow();
+  expect(() => render(source.replace("size = 8192", "size = 8193"))).toThrow();
+  expect(render(source.replace("size = 8192", "size = 8191"))).toContain("未割り当て 1 B");
+});
