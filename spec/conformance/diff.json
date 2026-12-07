@@ -381,6 +381,47 @@
         "tbdChanges": [],
         "impactedRefs": []
       }
+    },
+    {
+      "id": "runbook-step-order",
+      "description": "Swapping two identified steps changes execution order.",
+      "before": "[spec OPS] \"Recovery\"\n[[runbook #replay]] \"Replay\"\n[step #check] \"Stop\"\naction = \"Check stopped\"\n[step #rerun] \"Rerun\"\naction = \"Start\"\n",
+      "after": "[spec OPS] \"Recovery\"\n[[runbook #replay]] \"Replay\"\n[step #rerun] \"Rerun\"\naction = \"Start\"\n[step #check] \"Stop\"\naction = \"Check stopped\"\n",
+      "expected": {
+        "headerChanged": false,
+        "headerChanges": [],
+        "blockOrderChanged": false,
+        "blockChanges": [
+          {
+            "id": "replay",
+            "type": "runbook",
+            "action": "modified",
+            "statementChanges": [],
+            "sectionChanges": [
+              {
+                "key": "step#check",
+                "action": "modified",
+                "moved": {
+                  "fromIndex": 0,
+                  "toIndex": 1
+                },
+                "statementChanges": []
+              },
+              {
+                "key": "step#rerun",
+                "action": "modified",
+                "moved": {
+                  "fromIndex": 1,
+                  "toIndex": 0
+                },
+                "statementChanges": []
+              }
+            ]
+          }
+        ],
+        "tbdChanges": [],
+        "impactedRefs": []
+      }
     }
   ]
 }

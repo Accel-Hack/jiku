@@ -56,6 +56,13 @@ export function itemTargets(
       return storedItems(block.fields).flatMap((f) =>
         f.id ? [{ id: f.id, label: f.name }] : [],
       );
+    case "acceptance_criteria":
+      return storedItems(block.scenarios).flatMap((scenario) =>
+        storedItems(scenario.cases).map((c) => ({
+          id: c.id,
+          label: `${scenario.title} / ${c.id}`,
+        })),
+      );
     case "requirements":
       return storedItems(block.items).map((r) => ({ id: r.id, label: r.goal }));
     case "architecture":

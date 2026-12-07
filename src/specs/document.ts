@@ -483,30 +483,24 @@ const acceptanceCriteria = v.pipe(
         v.strictObject({
           title: text,
           cases: v.optional(
-            v.pipe(
-              entries(
-                v.strictObject({
-                  id,
-                  inputs: v.pipe(
-                    entries(
-                      v.strictObject({
-                        name: text,
-                        value: jsonValue,
-                      }),
-                    ),
-                    v.check(
-                      (fields) => unique(fields.map((f) => f.name)),
-                      "テスト入力名が重複しています。",
-                    ),
+            entries(
+              v.strictObject({
+                id,
+                inputs: v.pipe(
+                  entries(
+                    v.strictObject({
+                      name: text,
+                      value: jsonValue,
+                    }),
                   ),
-                  expected: text,
-                  requirement_ref: v.optional(extendedRef),
-                }),
-              ),
-              v.check(
-                (rows) => distinctIds(rows),
-                "ケース ID が重複しています。",
-              ),
+                  v.check(
+                    (fields) => unique(fields.map((f) => f.name)),
+                    "テスト入力名が重複しています。",
+                  ),
+                ),
+                expected: text,
+                requirement_ref: v.optional(extendedRef),
+              }),
             ),
           ),
           given: text,
@@ -517,6 +511,10 @@ const acceptanceCriteria = v.pipe(
         }),
       ),
       v.minLength(1),
+      v.check(
+        (scenarios) => distinctIds(scenarios.flatMap((scenario) => scenario.cases ?? [])),
+        "同じ受け入れ条件ブロック内でケース ID が重複しています。",
+      ),
       v.description(
         "Given / When / Then 形式の受け入れシナリオとテストケース表一覧。",
       ),

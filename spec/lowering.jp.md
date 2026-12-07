@@ -101,18 +101,18 @@ Layer 2 変換（`validateSpecJiku` / `parseSpecJiku`）は、次の手順で実
 
 既存プロパティ配列（例: `items = [...]`）が直下にある場合、子セクションから生成した要素がその末尾に追加されます。未対応セクションは `JIKU_UNKNOWN_SECTION`。
 
-| `type` | 対象配列フィールド | 許可セクション `kind`（先頭が正規形） | `#id` 写像先 | `"key"`（無ければ `#id`）写像先 | `"title"` 写像先 |
+| `type` | 対象配列フィールド | 許可セクション `kind` | `#id` 写像先 | `"key"`（無ければ `#id`）写像先 | `"title"` 写像先 |
 | --- | --- | --- | --- | --- | --- |
-| `links` | `items` | `link`, `item` | — | — | `title` |
+| `links` | `items` | `link` | — | — | `title` |
 | `disclosure` | `items` | `item` | — | — | `title` |
 | `checklist` | `items` | `item` | `id` | — | `title` |
-| `open_questions` | `items` | `question`, `item` | — | — | `question` |
-| `glossary_items` | `items` | `term`, `item` | `id` | — | `term` |
+| `open_questions` | `items` | `question` | — | — | `question` |
+| `glossary_items` | `items` | `term` | `id` | — | `term` |
 | `field_definitions` | `fields` | `field` | `id` | — | `name` |
 | `runbook` | `steps` | `step` | `id` | — | `title` |
-| `config_definitions` | `items` | `config`, `item` | — | `key` | — |
+| `config_definitions` | `items` | `config` | — | `key` | — |
 | `code_tabs` | `tabs` | `tab` | — | — | `title` |
-| `requirements` | `items` | `req`, `item` | `id` | — | — |
+| `requirements` | `items` | `req` | `id` | — | — |
 | `impact_analysis` | `findings` | `finding` | — | — | — |
 | `record_layout` | `fields` | `field` | — | — | `name` |
 
@@ -126,7 +126,7 @@ Layer 2 変換（`validateSpecJiku` / `parseSpecJiku`）は、次の手順で実
 | `embedded_diagram` | モード固有の名前付き子セクションを配列に変換します。見出しは各要素の `name`、属性と本文プロパティは残りのフィールドです。コレクションは子セクションで記述します。 |
 | `diagram` | `[node "<ID>" \| #ID] "<summary>"` → `nodes[ID]`、`[edge "<ID>" \| #ID] "<summary>"` → `edges[ID]` | `ID` 欠落時は `JIKU_UNKNOWN_SECTION`。正規出力の `source` は `"""mermaid ... """`。任意の `display.tone_prefix`（`/^[A-Za-z][A-Za-z0-9_-]*$/`・最大 32 文字、既定 `jiku`）で Mermaid テーマ適応クラス接頭辞（`<prefix>-info` 等）をカスタマイズ可能 |
 | `acceptance_criteria` | `[scenario] "<title>"` → `scenarios[]`、`[case #id]` → 直前シナリオの `cases[]` | `[scenario]` なしの `[case]` は `JIKU_ORPHAN_CASE`。`[case]` 内の `input.<name> = <val>`（`key.length >= 2`）は `inputs[]` の `{ name, value }` へ展開（既存 `inputs` 配列の後ろに結合） |
-| `api_operation` | `[param \| parameter "<name>" \| #name \| "<name>"]` → `parameters[]`、`[request_body] "<description>"` → `request_body`、`[response "<status>" \| #status] "<description>"` → `responses[status]`、`[header "<name>" \| #name \| "<name>"]` → 直前応答の `headers[]` | `[response]` のキー欠落は `JIKU_RESPONSE_STATUS`、`[response]` なしの `[header]` は `JIKU_ORPHAN_HEADER`。`[param]`/`[header]` の名前は `key ?? id ?? title` の優先順。同じステータスの応答または単一のリクエスト本文を二度宣言したときは、プロパティ形式との併用も含めて二度目に `JIKU_DUPLICATE_KEY` を返す。正規出力のメディア本文は `content."type/subtype".schema` / `.example` |
+| `api_operation` | `[param "<name>" \| #name \| "<name>"]` → `parameters[]`、`[request_body] "<description>"` → `request_body`、`[response "<status>" \| #status] "<description>"` → `responses[status]`、`[header "<name>" \| #name \| "<name>"]` → 直前応答の `headers[]` | `[response]` のキー欠落は `JIKU_RESPONSE_STATUS`、`[response]` なしの `[header]` は `JIKU_ORPHAN_HEADER`。`[param]`/`[header]` の名前は `key ?? id ?? title` の優先順。同じステータスの応答または単一のリクエスト本文を二度宣言したときは、プロパティ形式との併用も含めて二度目に `JIKU_DUPLICATE_KEY` を返す。正規出力のメディア本文は `content."type/subtype".schema` / `.example` |
 | `use_case` | `[step #id]` → `main_flow[]`、`[extension #id]` → `extensions[]` | `extensions` が 0 件なら省略 |
 | `slo_targets` | `[target] "<title>"` → `targets[]`、`[alert]` → 直前ターゲットの `alerts[]` | `[target]` なしの `[alert]` は `JIKU_ORPHAN_ALERT` |
 | `decision_record` | `[alternative] "<option>"` → `alternatives[]` | セクション 0 件なら省略 |
@@ -150,6 +150,13 @@ Layer 2 変換（`validateSpecJiku` / `parseSpecJiku`）は、次の手順で実
 | `data_flow` | `mappings` が 1 件以上かつ `stages`/`flows` が 0 件なら `mapping`、それ以外は `pipeline` | `pipeline`: `[stage #id] "<title>"`（`edge` 可）、`[flows]`、直下 `edge`（ラベル → `title`）。`mapping`: `[mapping]` → `mappings[]`。モード不整合は `JIKU_MODE_MISMATCH` | `flow`: `from`, `to` |
 
 > 計 `6 + 12 + 10 + 10 = 39` 種（[document.schema.json](./document.schema.json) の `blocks` 要素の定義と一致）。
+
+判定表を評価するときは、各条件セルと入力値の前後の空白を取り除きます（第 3.2 節の `text` と同じ空白集合）。条件セル `"*"` はすべての入力値に一致します。ほかの値は大文字・小文字を区別し、文字列が完全に一致したときだけ一致します。全列が一致した行を原稿順に集めます。シミュレーターで未選択の列は絞り込みに使いません。
+
+- `first`（省略時の既定値）は先頭の一致行を採用します。
+- `unique` は一致行が複数あると違反です。`any` は一致行の結果配列が列順も含めてすべて等しい場合に重複を許します。違反時は該当行を示します。
+- `collect` は一致行の結果を原稿順で返し、同じ結果も保持します。
+- どの方針でも、一致が 0 件なら結果は未定義です。
 
 ### 4.5 拡張ブロック（`x-`）
 
