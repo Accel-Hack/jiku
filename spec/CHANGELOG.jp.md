@@ -31,6 +31,8 @@ v1.0 の正式公開前に、仕様書の欠落を埋め、別記法を削除し
 
 ### 追加
 
+- `embedded_diagram` / `execution` ([組み込み設計例](../examples/embedded-sensor.jiku)).
+
 - `embedded_diagram` / `bits` ([組み込み設計例](../examples/embedded-sensor.jiku)).
 
 - 意味差分の未決パスで、ドットや角括弧を含む単一キーを識別できるようにしました。

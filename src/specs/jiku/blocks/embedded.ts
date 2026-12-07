@@ -6,6 +6,7 @@ import {
 } from "./shared";
 
 const collections = new Map([
+  ["lane", "lanes"],
   ["field", "fields"],
   ["signal", "signals"],
   ["interval", "intervals"],

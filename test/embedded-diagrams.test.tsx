@@ -24,3 +24,11 @@ test("a register has disjoint inclusive fields and stores the reset value in tho
   expect(() => render(source.replace('reset = "0x00"', 'reset = "0x20"'))).toThrow();
   expect(() => render(source.replace("last_byte = 2", "last_byte = 4"))).toThrow();
 });
+
+test("on one core the IRQ preempts acquisition and transmission completes on its deadline", () => {
+  expect(render()).toContain("締切内");
+  expect(render()).not.toContain("締切超過");
+  expect(render(source.replace("end = 1000", "end = 1001"))).toContain("締切超過");
+  expect(() => render(source.replace("end = 200, state = running", "end = 201, state = running"))).toThrow();
+  expect(() => render(source.replace("spans = [{ start = 200", "spans = [{ start = 199"))).toThrow();
+});

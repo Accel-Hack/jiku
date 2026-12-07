@@ -31,6 +31,8 @@ Before the public release of v1.0, gaps in the specification were filled and alt
 
 ### Added
 
+- `embedded_diagram` / `execution` ([sensor firmware example](../examples/embedded-sensor.jiku)).
+
 - `embedded_diagram` / `bits` ([sensor firmware example](../examples/embedded-sensor.jiku)).
 
 - TBD diffs distinguish literal keys containing dots or brackets from nested paths and list indices.

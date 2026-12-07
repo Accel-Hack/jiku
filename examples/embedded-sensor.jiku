@@ -58,3 +58,18 @@ msb = 7
 lsb = 0
 covers = { first_byte = 0, last_byte = 2 }
 description = "先頭から3バイトを対象とする。"
+
+[[embedded_diagram #acquire-deadline]] "計測タスクの中断・再開と締切"
+mode = execution
+unit = us
+[lane] "計測タスク"
+kind = task
+deadline = 1000
+spans = [{ start = 0, end = 200, state = running }, { start = 200, end = 260, state = ready }, { start = 260, end = 700, state = running }]
+[lane] "受信割り込み"
+kind = isr
+spans = [{ start = 200, end = 260, state = running }]
+[lane] "送信タスク"
+kind = task
+deadline = 1000
+spans = [{ start = 0, end = 700, state = blocked }, { start = 700, end = 1000, state = running }]
