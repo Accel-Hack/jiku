@@ -361,3 +361,5 @@ Group findings by field and code point. Each warning includes `blockId`, `codePo
 **`embedded_diagram` / `execution`** — Each named `[lane]` describes one task or ISR activation on one core. Its contiguous half-open spans (running, ready or blocked) run from release to completion; the last span is running. Running spans cannot overlap between lanes. Optional deadlines are absolute times in the chart unit. Finishing at the deadline meets it.
 
 **`embedded_diagram` / `memory`** — Map one 32-bit address space per block. Supply base_address and each region start as hexadecimal strings; sizes are positive byte counts. Named `[region]` entries may be adjacent or separated by gaps. They cannot overlap or extend beyond the bank. Tables show the inclusive end and optional preserve/replace update policy.
+
+**`embedded_diagram` / `communication`** — Declare tasks/ISRs with `[actor]` and directed resources with `[channel]`. Every writer and reader must name a declared actor. Queues require a positive capacity and a full policy; ISR producers cannot block. Shared buffers require a synchronization rule. Notifications carry a described event.

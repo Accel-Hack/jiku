@@ -6,6 +6,8 @@ import {
 } from "./shared";
 
 const collections = new Map([
+  ["channel", "channels"],
+  ["actor", "actors"],
   ["region", "regions"],
   ["lane", "lanes"],
   ["field", "fields"],

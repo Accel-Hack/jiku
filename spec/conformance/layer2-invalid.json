@@ -398,6 +398,15 @@
       "expectedCodes": [
         "JIKU_SCHEMA_INVALID"
       ]
+    },
+    {
+      "id": "l2-embedded-communication",
+      "description": "communication drawing rejects invalid geometry or references",
+      "allowTbd": false,
+      "input": "[spec EMB] \"Example\"\n[[embedded_diagram #drawing]] \"Drawing\"\nmode = communication\n[actor] \"A\"\nkind = task\n[channel] \"Q\"\nkind = queue\nwriters = [\"A\"]\nreaders = [\"B\"]\npayload = \"sample\"\ncapacity = 1\non_full = block\n",
+      "expectedCodes": [
+        "JIKU_SCHEMA_INVALID"
+      ]
     }
   ]
 }

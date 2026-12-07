@@ -19,7 +19,7 @@ export function MemoryChart({block}: {block: Memory}) {
           const width = 700 * r.size / block.size;
           const label = width >= r.name.length*14 + 12 ? r.name : String(i+1);
           return <g key={r.name}>
-            <title>{r.name} · {hex(Number(r.start))}–{hex(Number(r.start)+r.size-1)}</title>
+            <title>{`${r.name} · ${hex(Number(r.start))}–${hex(Number(r.start)+r.size-1)}`}</title>
             <rect className={r.update === "replace" ? "execution-running" : "bit-field"} x={x} y={30} width={width} height={42}/>
             {width >= label.length * 8 + 6 && <text x={x+width/2} y={56} textAnchor="middle">{label}</text>}
           </g>;

@@ -526,6 +526,46 @@
           }
         ]
       }
+    },
+    {
+      "id": "l2-embedded-communication",
+      "description": "communication drawing round trip",
+      "allowTbd": false,
+      "input": "[spec EMB] \"Example\"\n[[embedded_diagram #drawing]] \"Drawing\"\nmode = communication\n[actor] \"A\"\nkind = task\n[channel] \"Q\"\nkind = queue\nwriters = [\"A\"]\nreaders = [\"A\"]\npayload = \"sample\"\ncapacity = 1\non_full = block\n",
+      "expectedDocument": {
+        "version": 1,
+        "spec_key": "EMB",
+        "title": "Example",
+        "blocks": [
+          {
+            "id": "drawing",
+            "title": "Drawing",
+            "type": "embedded_diagram",
+            "mode": "communication",
+            "actors": [
+              {
+                "name": "A",
+                "kind": "task"
+              }
+            ],
+            "channels": [
+              {
+                "name": "Q",
+                "kind": "queue",
+                "writers": [
+                  "A"
+                ],
+                "readers": [
+                  "A"
+                ],
+                "payload": "sample",
+                "capacity": 1,
+                "on_full": "block"
+              }
+            ]
+          }
+        ]
+      }
     }
   ]
 }

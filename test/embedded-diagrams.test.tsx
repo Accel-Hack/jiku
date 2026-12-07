@@ -40,3 +40,11 @@ test("an update ends immediately before calibration, including the last flash by
   expect(() => render(source.replace("size = 8192", "size = 8193"))).toThrow();
   expect(render(source.replace("size = 8192", "size = 8191"))).toContain("未割り当て 1 B");
 });
+
+test("sample delivery names its producers, queue capacity, full policy and synchronization", () => {
+  expect(render()).toContain("8 件 · 満杯時は最古を破棄");
+  expect(render()).toContain("読み書きとも同じミューテックス");
+  expect(() => render(source.replace('readers = ["送信タスク"]', 'readers = ["存在しない"]'))).toThrow();
+  const blocked = source.replace("on_full = drop_oldest", "on_full = block");
+  expect(() => render(blocked.replace('writers = ["計測タスク"]', 'writers = ["受信割り込み"]'))).toThrow();
+});

@@ -91,3 +91,70 @@ start = "0x0803E000"
 size = 8192
 update = preserve
 description = "工場出荷時の温度補正値を保持する。"
+
+[[embedded_diagram #sample-delivery]] "割り込みから送信タスクまでのデータ受け渡し"
+mode = communication
+[actor] "受信割り込み"
+kind = isr
+[actor] "計測タスク"
+kind = task
+[actor] "送信タスク"
+kind = task
+[channel] "受信完了"
+kind = notification
+writers = ["受信割り込み"]
+readers = ["計測タスク"]
+payload = "変換完了イベント"
+[channel] "送信待ち"
+kind = queue
+writers = ["計測タスク"]
+readers = ["送信タスク"]
+payload = "連番・温度・CRC"
+capacity = 8
+on_full = drop_oldest
+[channel] "直近の計測値"
+kind = shared_buffer
+writers = ["計測タスク"]
+readers = ["送信タスク"]
+payload = "温度と採取時刻"
+synchronization = "読み書きとも同じミューテックスを取得する。"
+
+[[architecture #hardware-software]] "センサーとソフトウェアの構成"
+mode = logical
+[node #sensor] "温度センサー"
+kind = external
+zone = "基板"
+responsibility = "温度の変換と値の保持"
+[node #driver] "I²Cドライバ"
+kind = service
+zone = "マイコン"
+responsibility = "バス制御と受信完了割り込みの処理"
+[node #firmware] "計測タスク"
+kind = compute
+zone = "マイコン"
+responsibility = "計測周期と送信キューの管理"
+[connections]
+firmware -> driver : "変換値を要求" { transport = sync }
+driver -> sensor : "レジスタ読み出し" { transport = sync, protocol = "I²C" }
+
+[[state_transitions #measurement-states]] "計測状態とエラー復旧"
+mode = single
+initial = "待機"
+"待機" -> "計測" : "周期タイマー"
+"計測" -> "送信" : "変換完了"
+"送信" -> "待機" : "配送完了"
+"計測" -> "復旧" : "通信タイムアウト"
+"復旧" -> "待機" : "センサー再初期化完了"
+
+[[diagram #startup]] "電源投入から初回計測まで"
+description = "リセット解除後の待機時間と初回通信の順序を合わせて確認する。"
+source = """mermaid
+sequenceDiagram
+  participant MCU as マイコン
+  participant SENSOR as センサー
+  MCU->>SENSOR: リセット解除
+  Note over MCU: 30 us以上待機
+  MCU->>SENSOR: CTRLに計測モードを設定
+  SENSOR-->>MCU: 計測可能
+  MCU->>SENSOR: 初回計測
+"""

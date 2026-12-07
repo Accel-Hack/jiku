@@ -253,7 +253,7 @@ type JikuTbdChange = {
   - `original` / `proposed` / `live` の 3 者が同一 `type`・同一 `mode`・同一 `format`（`sameBlockVariant`）であり、かつ以下の **20 種** に該当する場合、キー付き配列／レコード単位で 3-way マージを試みます:
     `data_model`, `screen_flow`, `api_operation`, `job_flow`, `field_definitions`, `architecture`, `requirements`, `runbook`, `use_case`, `crud_matrix`, `permission_matrix`, `config_definitions`, `glossary_items`, `checklist`, `state_transitions`, `swimlane`, `data_flow`, `record_layout`, `code_tabs`, `diagram`。
   - マージ後に `specBlockIssues(merged)` でスキーマおよびクロス要素不変条件を検証します。**マージ結果がスキーマ違反になる場合は壊れたブロックを `result` に漏らさず `proposed` へフォールバック**し、`{ kind: "block", blockId, detail? }` 競合を報告します（**MUST**）。
-  - 対象外ブロック（18 種）や `type`/`mode`/`format` 変更で `diverged` の場合はブロック全体競合 `{ kind: "block", blockId }` を報告し、`proposal` を採用します。
+  - 対象外ブロック（19 種）（`embedded_diagram` を含む）や `type`/`mode`/`format` 変更で `diverged` の場合はブロック全体競合 `{ kind: "block", blockId }` を報告し、`proposal` を採用します。
 - **解決ガード**: `hasOutsideConflictEdits` は報告された競合範囲（および `allowedBlockIds`・スキーマ修復対象）以外への変更を検出し、`availableMergeActions` は安全な解決操作（`use_result` / `keep_proposal` / `keep_current`）の部分集合を返します。
 
 ---
@@ -342,5 +342,3 @@ type JikuTbdChange = {
 | **Layer 2（Spec Blocks）** | Layer 1 AST と全 39 種ブロックの `SpecDocument` JSON を相互変換・厳格検証する層（`@jiku-lang/jiku/spec-blocks`）。 |
 | **Lowering（変換）** | Layer 1 AST のブロック／セクション／専用ステートメントを `SpecDocument` JSON 構造へ展開する処理。 |
 | **ソフト警告（Soft Warning）** | スキーマ検証自体は通るが、推奨項目欠落や設計品質 lint（全 10 ルール）として報告される非ブロッキング診断。 |
-
-組み込み設計図（`embedded_diagram`）はブロック単位でマージします。
