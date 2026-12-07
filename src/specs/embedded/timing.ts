@@ -1,8 +1,8 @@
 import * as v from "valibot";
 import { base, entries, text, unique } from "../block-fields";
 
-const timeUnit = v.picklist(["ns", "us", "ms"]);
-const tick = v.pipe(v.number(), v.safeInteger(), v.minValue(0), v.maxValue(1_000_000_000));
+import { tick, timeUnit } from "./time";
+
 const point = v.strictObject({ signal: text, at: tick });
 const interval = v.strictObject({
   name: text, from: point, to: point, min: v.optional(tick), max: v.optional(tick),

@@ -930,6 +930,124 @@
                   "fields"
                 ],
                 "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "ページ内で一意の不変ブロック ID（リンク先アンカーに使用）。",
+                    "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "ブロックの見出し（読者に表示される名称）。"
+                  },
+                  "display": {
+                    "type": "object",
+                    "properties": {
+                      "menu_group": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "ページ内目次で同じ見出しの下にまとめるグループ名。"
+                      }
+                    },
+                    "required": [],
+                    "additionalProperties": false,
+                    "description": "目次グループや初期ビューなどの表示制御オプション。"
+                  },
+                  "type": {
+                    "const": "embedded_diagram"
+                  },
+                  "mode": {
+                    "const": "execution"
+                  },
+                  "unit": {
+                    "enum": [
+                      "ns",
+                      "us",
+                      "ms"
+                    ],
+                    "type": "string"
+                  },
+                  "lanes": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "kind": {
+                          "enum": [
+                            "task",
+                            "isr"
+                          ],
+                          "type": "string"
+                        },
+                        "deadline": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 1000000000
+                        },
+                        "spans": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "start": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 1000000000
+                              },
+                              "end": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 1000000000
+                              },
+                              "state": {
+                                "enum": [
+                                  "running",
+                                  "ready",
+                                  "blocked"
+                                ],
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "start",
+                              "end",
+                              "state"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "minItems": 1,
+                          "maxItems": 128
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "kind",
+                        "spans"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "minItems": 1,
+                    "maxItems": 64
+                  }
+                },
+                "required": [
+                  "id",
+                  "title",
+                  "type",
+                  "mode",
+                  "unit",
+                  "lanes"
+                ],
+                "additionalProperties": false
               }
             ]
           },

@@ -3,4 +3,6 @@ import { timing } from "./timing";
 
 import { bitLayout } from "./bits";
 
-export const embeddedDiagram = v.variant("mode", [timing, bitLayout]);
+import { execution } from "./execution";
+
+export const embeddedDiagram = v.variant("mode", [timing, bitLayout, execution]);

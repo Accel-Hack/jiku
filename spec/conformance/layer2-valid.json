@@ -464,6 +464,40 @@
           }
         ]
       }
+    },
+    {
+      "id": "l2-embedded-execution",
+      "description": "execution drawing round trip",
+      "allowTbd": false,
+      "input": "[spec EMB] \"Example\"\n[[embedded_diagram #drawing]] \"Drawing\"\nmode = execution\nunit = us\n[lane] \"ISR\"\nkind = isr\ndeadline = 8\nspans = [{ start = 2, end = 8, state = running }]\n",
+      "expectedDocument": {
+        "version": 1,
+        "spec_key": "EMB",
+        "title": "Example",
+        "blocks": [
+          {
+            "id": "drawing",
+            "title": "Drawing",
+            "type": "embedded_diagram",
+            "mode": "execution",
+            "unit": "us",
+            "lanes": [
+              {
+                "name": "ISR",
+                "kind": "isr",
+                "deadline": 8,
+                "spans": [
+                  {
+                    "start": 2,
+                    "end": 8,
+                    "state": "running"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
     }
   ]
 }

@@ -380,6 +380,15 @@
       "expectedCodes": [
         "JIKU_SCHEMA_INVALID"
       ]
+    },
+    {
+      "id": "l2-embedded-execution",
+      "description": "execution drawing rejects invalid geometry or references",
+      "allowTbd": false,
+      "input": "[spec EMB] \"Example\"\n[[embedded_diagram #drawing]] \"Drawing\"\nmode = execution\nunit = us\n[lane] \"ISR\"\nkind = isr\ndeadline = 8\nspans = [{ start = 2, end = 2, state = running }]\n",
+      "expectedCodes": [
+        "JIKU_SCHEMA_INVALID"
+      ]
     }
   ]
 }
