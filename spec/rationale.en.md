@@ -82,7 +82,8 @@ The starting point is the six principles in [grammar section 1](grammar.en.md#1-
 | Comments | No meaning; kept in the AST and canonical form; not in JSON | Dropping them on formatting loses working notes. Putting them in JSON mixes annotations with data |
 | Failed references between pages | An error within a page, a warning across pages | Making all of them errors blocks work while someone else is editing the target page |
 | Position unit | UTF-16 code units | Matches the reference implementation and the LSP default. Implementations using another unit state it ([conformance profiles](governance.en.md#conformance-profiles)) |
-| Two layers | Separate the generic Layer 1 from block-specific Layer 2 | A single layer could not reuse the parser, and adding a block would change the syntax |
+| Four layers + registry | Separate L1 core syntax, L2 document protocol, isolated L3 block packs (`base`, `software`, `embedded`), L3+ external vocabulary registry, and L4 tooling/renderer ([layers](layers.en.md)) | A single layer could not reuse the parser; a coarse two-layer split still couples protocol, domain packs, and cloud IDs |
+| Layer 1 statement primitives | Fix L1 to 4 generic primitives (`property`, `edge` with `->`/`--`, `pipe_row`, `pipe_sep`), reusing every non-`property` kind across >= 2 standard blocks | Single-block directives (`perm`, `crud`, `state`, `journey`, `col`, `index`, `fk`, `relation`) with soft keywords bloat every parser; untyped positional directives hurt readability and canonical clarity |
 | Authoritative language of the specification | Japanese | The main language of the intended users and authors. The English edition is informative ([i18n section 1](i18n.en.md#1-language-of-the-specification)) |
 
 ## 4. When to revisit a decision

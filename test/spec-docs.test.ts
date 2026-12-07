@@ -82,6 +82,12 @@ test("relative links between spec documents point to existing files and headings
     "README.md",
     "README.en.md",
     "README.jp.md",
+    "ARCHITECTURE.md",
+    "ARCHITECTURE.en.md",
+    "ARCHITECTURE.jp.md",
+    "docs/layer-review-guide.md",
+    "docs/layer-review-guide.en.md",
+    "docs/layer-review-guide.jp.md",
     ...specFiles.map((file) => `spec/${file}`),
   ];
   const hits: string[] = [];
@@ -155,10 +161,11 @@ test("conformance suites declare the latest version and layer matching their dir
   }
 });
 
-test("tooling and i18n requirements carry unique IDs", () => {
+test("tooling, i18n, and layer requirements carry unique IDs", () => {
   for (const [file, prefix] of [
     ["tooling.jp.md", "T"],
     ["i18n.jp.md", "I"],
+    ["layers.jp.md", "L"],
   ] as const) {
     const lines = proseLines(file);
     const missing = lines.filter(

@@ -9,7 +9,7 @@
 
 Jiku is a text format for writing specifications. You can describe a workflow in prose, record its approval rules in a decision table, and draw its state transitions from the same `.jiku` file. Render the file as HTML to share the specification with someone who needs to read the diagrams.
 
-[Language specification](spec/grammar.en.md) · [Writing blocks](spec/blocks.en.md) · [Layer 2 conversion](spec/lowering.en.md) · [References](spec/references.en.md) · [Tooling](spec/tooling.en.md) · [Internationalization](spec/i18n.en.md) · [Design decisions](spec/rationale.en.md) · [Specification changelog](spec/CHANGELOG.en.md) · [Migration guide](spec/migration.en.md) · [Conformance](spec/governance.en.md) · [Example catalog](examples/spec-catalog/README.en.md)
+[Language specification](spec/grammar.en.md) · [Layer architecture](spec/layers.en.md) · [Writing blocks](spec/blocks.en.md) · [Lowering & catalog](spec/lowering.en.md) · [References](spec/references.en.md) · [Tooling](spec/tooling.en.md) · [Internationalization](spec/i18n.en.md) · [Design decisions](spec/rationale.en.md) · [Specification changelog](spec/CHANGELOG.en.md) · [Migration guide](spec/migration.en.md) · [Conformance](spec/governance.en.md) · [Review guide](docs/layer-review-guide.en.md) · [Example catalog](examples/spec-catalog/README.en.md)
 
 <p align="center">
   <a href="examples/hello-jiku.en.jiku">
@@ -101,7 +101,7 @@ The [authoring catalog](examples/authoring-catalog.jiku) shows all 39 block type
 
 ## Development
 
-Install dependencies at the repository root, then run the type checker and tests. [ARCHITECTURE.en.md](ARCHITECTURE.en.md) describes the layers of the reference implementation and their dependency rules.
+Install dependencies at the repository root, then run the type checker and tests. See [ARCHITECTURE.en.md](ARCHITECTURE.en.md) for the implementation layers, [spec/layers.en.md](spec/layers.en.md) for the normative 4-layer contract, and [docs/layer-review-guide.en.md](docs/layer-review-guide.en.md) for the PR review guide.
 
 ```sh
 bun run typecheck

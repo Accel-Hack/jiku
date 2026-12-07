@@ -30,7 +30,7 @@ function prose(text: string): string {
 }
 
 const requirementIds = (text: string) =>
-  [...new Set([...text.matchAll(/\*\*([RTI]-\d+)\b/g)].map((m) => m[1]!))].sort();
+  [...new Set([...text.matchAll(/\*\*([RTIL]-\d+)\b/g)].map((m) => m[1]!))].sort();
 const diagnosticCodes = (text: string) =>
   [...new Set([...text.matchAll(/\bJIKU_[A-Z0-9_]*[A-Z0-9]\b/g)].map((m) => m[0]))].sort();
 const sectionNumbers = (text: string) =>

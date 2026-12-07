@@ -18,6 +18,9 @@ Before the public release of v1.0, gaps in the specification were filled and alt
 
 ### Breaking changes
 
+- **Slimmed Layer 1 core syntax to 4 generic primitives (Plan A):** Removed 8 single-block statements (`perm`, `crud`, `state`, `journey`, `col`, `index`, `fk`, `relation`), 7 soft-keyword lookaheads, 2 specialized tokens (`..`, `!`), the `pk` alias, and the `[journeys]` wrapper. Layer 1 now has only `property`, `edge` (`->` / `--`), `pipe_row`, and `pipe_sep`. See [migration section 6](migration.en.md) for updating the 5 affected blocks (`permission_matrix`, `crud_matrix`, `state_transitions`, `screen_flow`, `data_model`). The `SpecDocument` JSON model is unchanged.
+- **Layered conformance directories:** Split `spec/conformance/` into `core/` (`L1-core`), `protocol/` (`L2-protocol`), and `catalog/` (`L3-catalog`), renaming `layer2-valid.json` / `layer2-invalid.json` to `catalog/valid.json` / `catalog/invalid.json` and requiring a matching `layer` field in every suite ([layers section 6](layers.en.md#6-admission-criteria-and-layered-conformance)).
+
 - Formatters that accept isolated surrogates preserve their values across a UTF-8 file round trip by using JSON quoting for affected fences.
 
 - Reject non-array list fields in single-list blocks and duplicate diagram annotation IDs within each map before formatting.
@@ -31,6 +34,9 @@ Before the public release of v1.0, gaps in the specification were filled and alt
 
 ### Added
 
+- Undirected edge operator `--` (`op: "->" | "--"`) on Layer 1 `edge` statements ([grammar](grammar.en.md)).
+- Normative 4-Layer + Registry specification ([layers](layers.en.md), requirement IDs `L-1`–`L-16`) defining isolated Layer 3 packs (`base`: 15, `software`: 23, `embedded`: 1) and Layer 3+ Registry separation.
+
 - `embedded_diagram` / `communication` ([sensor firmware example](../examples/embedded-sensor.jiku)).
 
 - `embedded_diagram` / `memory` ([sensor firmware example](../examples/embedded-sensor.jiku)).
@@ -41,7 +47,7 @@ Before the public release of v1.0, gaps in the specification were filled and alt
 
 - TBD diffs distinguish literal keys containing dots or brackets from nested paths and list indices.
 
-- Semantic diffs report changes to the declaration order of physical table columns.
+- Semantic diffs report changes to the declaration order of physical table columns (handled directly via ordered `pipe_row` diffing after Plan A).
 
 - Page merges retain invalid candidates for repair and report an `invalid-result` conflict.
 
@@ -59,9 +65,12 @@ Before the public release of v1.0, gaps in the specification were filled and alt
 
 ### Documentation
 
+- Added the PR [Layer Boundary Review Guide](../docs/layer-review-guide.en.md) and updated `ARCHITECTURE.md`, `README.md`, and `rationale.md` for the 4-layer + Registry architecture.
+- Fixed the section 4 sum formula in `lowering.jp.md` (`6 + 12 + 11 + 10 = 39`) and added `embedded_diagram` to the summary table and 6-block discriminator list in `blocks.{jp,en}.md`.
+
 - Corrected the list-block and API conversion tables to match the removal of section aliases.
 
 - Removed internal terms of the reference implementation from normative sections ([conformance section 1](governance.en.md#1-conformance)).
 - Added the internationalization policy ([i18n](i18n.en.md)) and design decisions and non-goals ([rationale](rationale.en.md)).
-- Added the migration guide from old notations ([migration](migration.en.md)) and requirement IDs (`R-`, `T-`, `I-`; [conformance, requirement IDs](governance.en.md#requirement-ids)).
+- Added the migration guide from old notations ([migration](migration.en.md)) and requirement IDs (`R-`, `T-`, `I-`, `L-`; [conformance, requirement IDs](governance.en.md#requirement-ids)).
 - Added `$id` to the static JSON Schema.
