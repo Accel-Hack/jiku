@@ -1,5 +1,11 @@
 import { formatBlockJiku } from "./jiku/document";
-import type { Block, BlockOf, SpecDocument } from "./document";
+import {
+  type Block,
+  type BlockOf,
+  isExtensionBlock,
+  type SpecBlock,
+  type SpecDocument,
+} from "./document";
 import {
   parseInlineMarkdownLineTree,
   splitInlineLines,
@@ -399,9 +405,12 @@ function renderDecisionTable(block: BlockOf<"decision_table">): string {
 }
 
 function renderBlock(
-  block: Block,
+  block: SpecBlock,
   linkLabels?: Readonly<Record<string, string>>,
 ): string {
+  if (isExtensionBlock(block)) {
+    return `拡張ブロック \`${block.type}\`\n\n\`\`\`json\n${JSON.stringify({ properties: block.properties ?? {}, sections: block.sections ?? [] }, null, 2)}\n\`\`\``;
+  }
   switch (block.type) {
     case "markdown":
       return resolveInlineLinks(block.body, linkLabels);

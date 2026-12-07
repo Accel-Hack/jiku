@@ -1,7 +1,10 @@
 import {
   docStatusLabels,
+  isExtensionBlock,
   specBlockStructuralIssues,
   type Block,
+  type ExtensionBlock,
+  type SpecBlock,
   type SpecDocument,
 } from "@jiku-lang/jiku/document";
 import {
@@ -140,23 +143,58 @@ function LegacyBlockFallback({
   );
 }
 
+function ExtensionBlockView({ block }: { block: ExtensionBlock }) {
+  const json = (value: unknown) => JSON.stringify(value, null, 2);
+  return (
+    <div className="extension-block" data-extension-type={block.type}>
+      <p className="extension-note" role="note">
+        拡張ブロック <code>{block.type}</code>{" "}
+        はこのレンダラーに専用の表示がないため、内容をそのまま表示しています。
+      </p>
+      {block.properties && Object.keys(block.properties).length > 0 ? (
+        <pre>
+          <code>{json(block.properties)}</code>
+        </pre>
+      ) : null}
+      {(block.sections ?? []).map((section, index) => (
+        <section
+          key={`${section.kind}:${section.id ?? section.key ?? index}`}
+          className="extension-section"
+        >
+          <h3>
+            <code>{section.kind}</code>
+            {section.title ? ` ${section.title}` : ""}
+          </h3>
+          {section.properties ? (
+            <pre>
+              <code>{json(section.properties)}</code>
+            </pre>
+          ) : null}
+        </section>
+      ))}
+    </div>
+  );
+}
+
 export function BlockContent({
-  block,
+  block: specBlock,
   resources,
   scope,
   allBlocks,
   structuralIssues,
 }: {
-  block: Block;
+  block: SpecBlock;
   resources: DocumentResources;
   scope?: string;
-  allBlocks?: readonly Block[];
+  allBlocks?: readonly SpecBlock[];
   structuralIssues?: readonly { path: string; message: string }[];
 }) {
-  const blockIssues = structuralIssues ?? specBlockStructuralIssues(block);
+  const blockIssues = structuralIssues ?? specBlockStructuralIssues(specBlock);
   if (blockIssues.length > 0) {
-    return <LegacyBlockFallback block={block} issues={blockIssues} />;
+    return <LegacyBlockFallback block={specBlock as Block} issues={blockIssues} />;
   }
+  if (isExtensionBlock(specBlock)) return <ExtensionBlockView block={specBlock} />;
+  const block = specBlock;
   const itemBlockId = scopedItemBlockId(block.id, scope);
   switch (block.type) {
     case "architecture":
@@ -480,9 +518,9 @@ export function DocumentView({
   coverActions?: React.ReactNode;
   spec: SpecDocument;
   resources: DocumentResources;
-  blockSource?: (block: Block) => string;
+  blockSource?: (block: SpecBlock) => string;
   diagramStyle?: DiagramStyle;
-  renderBlockFooter?: (block: Block) => React.ReactNode;
+  renderBlockFooter?: (block: SpecBlock) => React.ReactNode;
 }) {
   return (
     <div
@@ -525,12 +563,12 @@ export function DocumentSections({
 }: {
   spec: SpecDocument;
   resources: DocumentResources;
-  blockSource?: (block: Block) => string;
+  blockSource?: (block: SpecBlock) => string;
   diagramStyle?: DiagramStyle;
   linkLabels?: Readonly<Record<string, string>>;
   glossary?: readonly GlossaryEntry[];
   overlayMetrics?: DocumentOverlayExternalMetrics;
-  renderBlockFooter?: (block: Block) => React.ReactNode;
+  renderBlockFooter?: (block: SpecBlock) => React.ReactNode;
 }) {
   const allBlocks = Array.isArray(spec.blocks) ? spec.blocks : [];
   const issuesByIndex = allBlocks.map((block) =>

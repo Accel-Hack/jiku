@@ -1,6 +1,6 @@
 import type { Block, SpecDocument } from "@jiku-lang/jiku/document";
 
-const mermaidBlockTypes = new Set<Block["type"]>([
+const mermaidBlockTypes: ReadonlySet<string> = new Set<Block["type"]>([
   "diagram",
   "data_model",
   "state_transitions",
@@ -9,7 +9,7 @@ const mermaidBlockTypes = new Set<Block["type"]>([
   "job_flow",
 ]);
 
-const interactiveBlockTypes = new Set<Block["type"]>([
+const interactiveBlockTypes: ReadonlySet<string> = new Set<Block["type"]>([
   "runbook",
   "checklist",
   "permission_matrix",

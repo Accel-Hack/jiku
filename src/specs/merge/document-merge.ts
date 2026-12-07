@@ -1,5 +1,6 @@
 import {
   defaultSpecType,
+  isExtensionBlock,
   type SpecDocument,
   specDocumentIssues,
 } from "../document";
@@ -134,7 +135,14 @@ function collectMergeConflicts(
     const prop = proposed.get(id);
     const curr = live.get(id);
     if (!diverged(orig, prop, curr)) continue;
-    if (orig && prop && curr) {
+    if (
+      orig &&
+      prop &&
+      curr &&
+      !isExtensionBlock(orig) &&
+      !isExtensionBlock(prop) &&
+      !isExtensionBlock(curr)
+    ) {
       const structured = tryMergeStructuredBlock(orig, prop, curr);
       if (structured) {
         mergedBlocks.set(id, structured.merged);

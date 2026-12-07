@@ -1,14 +1,76 @@
 import { toJsonSchema } from "@valibot/to-json-schema";
-import { type Block, documentSchema } from "./document";
+import {
+  type Block,
+  extensionBlockTypePattern,
+  standardBlocksDocumentSchema,
+} from "./document";
 import { blockSearchTypeLabels } from "./block-labels";
 
-export const documentJsonSchema = toJsonSchema(documentSchema, {
-  target: "draft-2020-12",
-  // Custom predicates and string normalization run in parseSpecJiku.
-  ignoreActions: ["check", "raw_check", "trim"],
-});
-
 type JsonSchemaObject = Record<string, unknown>;
+
+const extensionPropertiesJsonSchema = {
+  type: "object",
+  additionalProperties: {},
+  description: "拡張ブロックの属性（検証しない任意の JSON 値）。",
+};
+
+/** JSON Schema of `x-` extension blocks (see spec/governance.md 2.3). */
+export const extensionBlockJsonSchema: JsonSchemaObject = {
+  type: "object",
+  properties: {
+    type: {
+      type: "string",
+      pattern: extensionBlockTypePattern.source,
+      description:
+        "拡張ブロックの種別（x- 接頭辞、ドット区切りで名前空間を付けられる）。",
+    },
+    id: {
+      type: "string",
+      pattern: "^[A-Za-z][A-Za-z0-9_-]*$",
+      description: "ページ内で一意の不変ブロック ID（リンク先アンカーに使用）。",
+    },
+    title: {
+      type: "string",
+      minLength: 1,
+      description: "ブロックの見出し（読者に表示される名称）。",
+    },
+    properties: extensionPropertiesJsonSchema,
+    sections: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          kind: { type: "string", pattern: "^[A-Za-z_][A-Za-z0-9_-]*$" },
+          id: { type: "string" },
+          key: { type: "string" },
+          title: { type: "string", minLength: 1 },
+          properties: extensionPropertiesJsonSchema,
+        },
+        required: ["kind"],
+        additionalProperties: false,
+      },
+      description: "拡張ブロックの子セクション（記載順）。",
+    },
+  },
+  required: ["type", "id", "title"],
+  additionalProperties: false,
+  description:
+    "標準 38 種以外の拡張ブロック。内容は検証せず保持し、レンダラーは汎用表示する。",
+};
+
+function buildDocumentJsonSchema(): JsonSchemaObject {
+  const schema = toJsonSchema(standardBlocksDocumentSchema, {
+    target: "draft-2020-12",
+    // Custom predicates and string normalization run in parseSpecJiku.
+    ignoreActions: ["check", "raw_check", "trim"],
+  }) as JsonSchemaObject;
+  const blocks = (schema.properties as JsonSchemaObject).blocks as JsonSchemaObject;
+  const items = blocks.items as JsonSchemaObject;
+  (items.oneOf as unknown[]).push(extensionBlockJsonSchema);
+  return schema;
+}
+
+export const documentJsonSchema = buildDocumentJsonSchema();
 
 function extractVariantBlockType(variant: unknown): Block["type"] | null {
   if (!variant || typeof variant !== "object") return null;

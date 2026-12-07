@@ -1,4 +1,4 @@
-import type { SpecDocument } from "./document";
+import { isExtensionBlock, type SpecDocument } from "./document";
 import { rasterImageContentType } from "./image-types";
 import { extractMarkdownImageAssets, specAssetFilenamePattern, specAssetMaxFilenameLength } from "./markdown-images";
 
@@ -22,6 +22,8 @@ export function specAssetContentTypeForFilename(
 function collectBlockImageAssets(
   block: SpecDocument["blocks"][number],
 ): string[] {
+  // Extension blocks are not validated, so their values are never treated as assets.
+  if (isExtensionBlock(block)) return [];
   switch (block.type) {
     case "image":
       return [block.asset];

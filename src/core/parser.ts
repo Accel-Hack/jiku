@@ -578,11 +578,21 @@ class JikuParser {
   private parseBlockHeader(): JikuBlockNode | null {
     const open = this.advance(); // first [
     this.advance(); // second [
-    const typeTok = this.expect(
+    const typeStart = this.expect(
       "ident",
       "JIKU_PARSE_BLOCK_TYPE",
       "[[block_type #id]] のブロック種別を指定してください。",
     );
+    // Dotted types such as x-acme.gantt namespace extension blocks.
+    let typeTok: { value: string; span: JikuSpan } | null = typeStart;
+    while (typeTok && this.at("dot") && this.at("ident", 1)) {
+      this.advance(); // .
+      const part = this.advance();
+      typeTok = {
+        value: `${typeTok.value}.${part.value}`,
+        span: spanOf(typeTok.span, part.span),
+      };
+    }
     let idStr = "";
     let end = typeTok?.span ?? open.span;
     if (this.at("hash")) {

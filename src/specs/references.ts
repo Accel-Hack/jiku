@@ -1,4 +1,4 @@
-import type { SpecDocument } from "./document";
+import { isExtensionBlock, type SpecDocument } from "./document";
 import { inlineMarkdownLinks, mayContainMarkdownLink } from "./inline-markdown";
 import { parseSpecMarkdown } from "./markdown-parser";
 import { parseSpecReference, type SpecReference } from "./spec-link";
@@ -35,6 +35,8 @@ function markdownLinks(body: string) {
 function blockLinks(
   block: SpecDocument["blocks"][number],
 ): (string | undefined)[] {
+  // Extension blocks are not validated, so their values are never resolved as references.
+  if (isExtensionBlock(block)) return [];
   switch (block.type) {
     case "requirements":
       return block.items.flatMap((r) => [

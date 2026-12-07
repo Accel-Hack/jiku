@@ -377,6 +377,38 @@
           }
         ]
       }
+    },
+    {
+      "id": "l2-extension-block",
+      "description": "An x- block with a namespace keeps its properties and sections as plain JSON without schema checks.",
+      "input": "[spec EXT-1] \"拡張\"\nversion = 1\n\n[[x-acme.gantt #plan]] \"計画\" { scale = week }\nstart = \"2026-01-05\"\n\n[task #design] \"設計\"\ndays = 5\n",
+      "allowTbd": false,
+      "expectedDocument": {
+        "version": 1,
+        "spec_key": "EXT-1",
+        "title": "拡張",
+        "blocks": [
+          {
+            "type": "x-acme.gantt",
+            "id": "plan",
+            "title": "計画",
+            "properties": {
+              "scale": "week",
+              "start": "2026-01-05"
+            },
+            "sections": [
+              {
+                "kind": "task",
+                "id": "design",
+                "title": "設計",
+                "properties": {
+                  "days": 5
+                }
+              }
+            ]
+          }
+        ]
+      }
     }
   ]
 }

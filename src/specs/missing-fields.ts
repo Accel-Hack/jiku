@@ -1,4 +1,4 @@
-import type { Block, SpecDocument } from "./document";
+import { type Block, isExtensionBlock, type SpecDocument } from "./document";
 import { errorDefinitionFieldLabels } from "./presentation";
 import type { DocStatus } from "./spec-metadata";
 
@@ -37,6 +37,7 @@ export function collectSpecMissingFields(
 ): MissingSpecField[] {
   const out: MissingSpecField[] = [];
   for (const block of doc.blocks) {
+    if (isExtensionBlock(block)) continue;
     switch (block.type) {
       case "api_operation":
         if (block.authentication === undefined) {

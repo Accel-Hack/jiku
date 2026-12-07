@@ -446,6 +446,27 @@
           }
         ]
       }
+    },
+    {
+      "id": "dotted-block-type",
+      "description": "A block type may be a dotted name, which namespaces x- extension blocks.",
+      "input": "[[x-acme.gantt #plan]] \"計画\"\nscale = week\n",
+      "canonical": "[[x-acme.gantt #plan]] \"計画\"\nscale = week\n",
+      "expected": {
+        "header": null,
+        "propertyKeys": [],
+        "blocks": [
+          {
+            "type": "x-acme.gantt",
+            "id": "plan",
+            "title": "計画",
+            "statementKinds": [
+              "property"
+            ],
+            "sections": []
+          }
+        ]
+      }
     }
   ]
 }

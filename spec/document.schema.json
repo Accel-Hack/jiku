@@ -6357,11 +6357,75 @@
             ],
             "additionalProperties": false,
             "description": "帳票レイアウト仕様（セクション構成・出力元・書式・集計）。"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "pattern": "^x-[a-z][a-z0-9-]*(?:\\.[a-z][a-z0-9-]*)*$",
+                "description": "拡張ブロックの種別（x- 接頭辞、ドット区切りで名前空間を付けられる）。"
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+                "description": "ページ内で一意の不変ブロック ID（リンク先アンカーに使用）。"
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "description": "ブロックの見出し（読者に表示される名称）。"
+              },
+              "properties": {
+                "type": "object",
+                "additionalProperties": {},
+                "description": "拡張ブロックの属性（検証しない任意の JSON 値）。"
+              },
+              "sections": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "key": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "properties": {
+                      "type": "object",
+                      "additionalProperties": {},
+                      "description": "拡張ブロックの属性（検証しない任意の JSON 値）。"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "拡張ブロックの子セクション（記載順）。"
+              }
+            },
+            "required": [
+              "type",
+              "id",
+              "title"
+            ],
+            "additionalProperties": false,
+            "description": "標準 38 種以外の拡張ブロック。内容は検証せず保持し、レンダラーは汎用表示する。"
           }
         ]
       },
       "minItems": 1,
-      "description": "ページを構成する 38 種の本文ブロック一覧（記載順に表示）。"
+      "description": "ページを構成する本文ブロック一覧（標準 38 種と x- 拡張ブロック、記載順に表示）。"
     }
   },
   "required": [
@@ -6372,6 +6436,6 @@
   ],
   "additionalProperties": false,
   "title": "Jiku 仕様スキーマ (v1)",
-  "description": "Jiku の仕様書1ページを定義するスキーマ（version: 1、38 種のコアブロック。Jiku .jiku および JSON 表現で共通）。",
+  "description": "Jiku の仕様書1ページを定義するスキーマ（version: 1、38 種のコアブロックと x- 拡張ブロック。Jiku .jiku および JSON 表現で共通）。",
   "$schema": "https://json-schema.org/draft/2020-12/schema"
 }

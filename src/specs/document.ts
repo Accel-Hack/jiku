@@ -1245,7 +1245,69 @@ export const blockSchema = v.variant("type", [
 export type Block = v.InferOutput<typeof blockSchema>;
 export type BlockOf<T extends Block["type"]> = Extract<Block, { type: T }>;
 
-function hasValidSplitViews(blocks: readonly Block[]): boolean {
+/** `x-` followed by lowercase dotted segments, e.g. `x-gantt` or `x-acme.gantt`. */
+export const extensionBlockTypePattern =
+  /^x-[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)*$/;
+export type ExtensionBlockType = `x-${string}`;
+
+export function isExtensionBlockType(value: unknown): value is ExtensionBlockType {
+  return typeof value === "string" && extensionBlockTypePattern.test(value);
+}
+
+const extensionProperties = v.pipe(
+  v.record(v.string(), jsonValue),
+  v.description("拡張ブロックの属性（検証しない任意の JSON 値）。"),
+);
+
+const extensionSection = v.strictObject({
+  kind: v.pipe(
+    v.string(),
+    v.regex(/^[A-Za-z_][A-Za-z0-9_-]*$/),
+    v.description("セクションの種類（[kind ...] の kind）。"),
+  ),
+  id: v.optional(v.pipe(v.string(), v.regex(/^[A-Za-z][A-Za-z0-9_-]*(?:\.[A-Za-z][A-Za-z0-9_-]*)*$/))),
+  key: v.optional(v.string()),
+  title: v.optional(text),
+  properties: v.optional(extensionProperties),
+});
+
+export const extensionBlockSchema = v.pipe(
+  v.strictObject({
+    type: v.pipe(
+      v.custom<ExtensionBlockType>(isExtensionBlockType, "拡張ブロックの type は x- で始まる小文字の名前（例: x-acme.gantt）にしてください。"),
+      v.description("拡張ブロックの種別（x- 接頭辞、ドット区切りで名前空間を付けられる）。"),
+    ),
+    id: base.id,
+    title: base.title,
+    properties: v.optional(extensionProperties),
+    sections: v.optional(
+      v.pipe(
+        v.array(extensionSection),
+        v.description("拡張ブロックの子セクション（記載順）。"),
+      ),
+    ),
+  }),
+  v.description(
+    "標準 38 種以外の拡張ブロック。内容は検証せず保持し、レンダラーは汎用表示する。",
+  ),
+);
+export type ExtensionBlock = v.InferOutput<typeof extensionBlockSchema>;
+export type SpecBlock = Block | ExtensionBlock;
+
+export function isExtensionBlock(block: SpecBlock): block is ExtensionBlock {
+  return isExtensionBlockType(block.type);
+}
+
+/** Standard blocks are checked by their variant; `x-` types by the extension schema. */
+export const specBlockSchema = v.lazy((input: unknown) =>
+  input !== null &&
+  typeof input === "object" &&
+  isExtensionBlockType((input as { type?: unknown }).type)
+    ? extensionBlockSchema
+    : blockSchema,
+);
+
+function hasValidSplitViews(blocks: readonly SpecBlock[]): boolean {
   const byId = new Map(blocks.map((block) => [block.id, block]));
   for (const block of blocks) {
     if (block.type !== "split_view") continue;
@@ -1321,9 +1383,9 @@ const documentEntries = {
     v.pipe(text, v.description("ページ冒頭に表示する概要説明。")),
   ),
   blocks: v.pipe(
-    v.array(blockSchema),
+    v.array(specBlockSchema),
     v.minLength(1),
-    v.description("ページを構成する 38 種の本文ブロック一覧（記載順に表示）。"),
+    v.description("ページを構成する本文ブロック一覧（標準 38 種と x- 拡張ブロック、記載順に表示）。"),
     v.check((blocks) => distinctIds(blocks), "ブロック ID が重複しています。"),
     v.check(
       (blocks) => hasValidSplitViews(blocks),
@@ -1332,17 +1394,39 @@ const documentEntries = {
   ),
 };
 
+/**
+ * Only for generating the static JSON Schema: the standard block variant is
+ * converted here and the `x-` extension definition is appended afterwards.
+ */
+export const standardBlocksDocumentSchema = v.pipe(
+  v.strictObject({
+    ...documentEntries,
+    blocks: v.pipe(
+      v.array(blockSchema),
+      v.minLength(1),
+      v.description(
+        "ページを構成する本文ブロック一覧（標準 38 種と x- 拡張ブロック、記載順に表示）。",
+      ),
+    ),
+  }),
+  v.title("Jiku 仕様スキーマ (v1)"),
+  v.description(
+    "Jiku の仕様書1ページを定義するスキーマ（version: 1、38 種のコアブロックと x- 拡張ブロック。Jiku .jiku および JSON 表現で共通）。",
+  ),
+);
+
 export const documentSchema = v.pipe(
   v.strictObject(documentEntries),
   v.title("Jiku 仕様スキーマ (v1)"),
   v.description(
-    "Jiku の仕様書1ページを定義するスキーマ（version: 1、38 種のコアブロック。Jiku .jiku および JSON 表現で共通）。",
+    "Jiku の仕様書1ページを定義するスキーマ（version: 1、38 種のコアブロックと x- 拡張ブロック。Jiku .jiku および JSON 表現で共通）。",
   ),
 );
 export type SpecDocument = v.InferOutput<typeof documentSchema>;
 
 type RuntimeSchemaNode = {
   type?: string;
+  getter?: (input: unknown) => RuntimeSchemaNode;
   pipe?: readonly RuntimeSchemaNode[];
   wrapped?: RuntimeSchemaNode;
   item?: RuntimeSchemaNode;
@@ -1426,6 +1510,9 @@ function resolveObjectEntriesAtParent(
   let value: unknown = rawInput;
   for (const seg of segments) {
     if (!schema) return {};
+    while (schema?.type === "lazy" && schema.getter) {
+      schema = unwrapSchemaNode(schema.getter(value));
+    }
     while (schema?.type === "variant") {
       const next = selectVariantOption(schema, value);
       if (!next) {
@@ -1455,6 +1542,9 @@ function resolveObjectEntriesAtParent(
           ? (value as Record<string, unknown>)[seg]
           : undefined;
     }
+  }
+  while (schema?.type === "lazy" && schema.getter) {
+    schema = unwrapSchemaNode(schema.getter(value));
   }
   while (schema?.type === "variant") {
     const next = selectVariantOption(schema, value);
@@ -1578,7 +1668,7 @@ export function specDocumentIssues(input: unknown) {
 }
 
 export function specBlockIssues(input: unknown) {
-  const result = v.safeParse(blockSchema, input);
+  const result = v.safeParse(specBlockSchema, input);
   return (
     result.issues?.map((issue) => ({
       path: v.getDotPath(issue) ?? "block",
@@ -1605,7 +1695,7 @@ const structuralBlockIssueTypes = new Set([
 ]);
 
 export function specBlockStructuralIssues(input: unknown) {
-  const result = v.safeParse(blockSchema, input);
+  const result = v.safeParse(specBlockSchema, input);
   return (
     result.issues
       ?.filter((issue) => structuralBlockIssueTypes.has(issue.type))

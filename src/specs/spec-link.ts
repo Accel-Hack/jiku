@@ -1,4 +1,4 @@
-import type { Block, SpecDocument } from "./document";
+import { type Block, isExtensionBlock, type SpecBlock, type SpecDocument } from "./document";
 import {
   type CodeReference,
   formatCodeReference,
@@ -33,7 +33,10 @@ function storedItems<T>(items: readonly T[] | undefined) {
 }
 
 // Dots separate stable block, item, and (for data models) column identifiers.
-export function itemTargets(block: Block): { id: string; label: string }[] {
+export function itemTargets(
+  block: SpecBlock,
+): { id: string; label: string }[] {
+  if (isExtensionBlock(block)) return [];
   switch (block.type) {
     case "data_model":
       if (block.mode === "logical") {
@@ -98,7 +101,7 @@ export function itemTargets(block: Block): { id: string; label: string }[] {
   }
 }
 
-export function blockAnchors(block: Block) {
+export function blockAnchors(block: SpecBlock) {
   return [
     block.id,
     ...itemTargets(block).flatMap((item) =>

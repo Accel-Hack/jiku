@@ -81,6 +81,7 @@ Line     = 1 以上の安全整数（先頭 0 なし）
 - 汎用の参照欄（`links.items[].href`、各ブロックの `ref`・`*_ref`・`*_refs`）には、`spec://`・`code://`・`http(s)://` のいずれも書けます。
 - 仕様どうしの関係を表す次の項目は、`spec://` だけを受け付けます（**MUST**）。`impact_analysis` の `origin`・`target`・`via`、`decision_record.superseded_by`。
 - Markdown 本文のリンクにも `spec://` を書けます。同じ解決規則に従います。
+- 拡張ブロック（`x-`）の値は参照として扱いません（[lowering.md 第 4.5 節](./lowering.jp.md#45-拡張ブロックx-)）。
 
 ## 7. プロジェクトと解決規則
 
