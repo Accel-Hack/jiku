@@ -4,7 +4,7 @@
 
 [値変換と衝突](#1-値変換とキー衝突規則) · [未決 `?` と `&` 参照](#2-未決リテラルと型付き参照の評価規則) · [メタデータと共通制約](#3-ページメタデータと共通制約) · [全38ブロック写像](#4-全-38-種ブロックの-jiku--specdocument-写像) · [組み込み service ID](#5-組み込み-service-id-一覧全-60-種) · [設計品質 lint](#6-設計品質-lint-ルール全-10-種) · [マルチファイルと埋め込み言語](#7-マルチファイル解決モデルと埋め込み言語サブセット) · [適合性・運用仕様](./governance.jp.md)
 
-本書は、Core Layer 1 の AST（[spec/grammar.md](./grammar.jp.md)）と `SpecDocument` JSON（静的 JSON Schema: [spec/document.schema.json](./document.schema.json)、参照実装: `src/specs/jiku/`, `src/specs/document.ts`）の間の変換規則・境界制約・lint ルール・マルチファイル解決を定めます。執筆ガイドは [spec/blocks.md](./blocks.jp.md) を参照してください。
+本書は、Core Layer 1 の AST（[spec/grammar.md](./grammar.jp.md)）と `SpecDocument` JSON（静的 JSON Schema: [spec/document.schema.json](./document.schema.json)）の間の変換規則・境界制約・lint ルール・マルチファイル解決を定めます。執筆ガイドは [spec/blocks.md](./blocks.jp.md) を参照してください。
 
 ---
 
@@ -12,23 +12,23 @@
 
 Layer 2 変換（`validateSpecJiku` / `parseSpecJiku`）は、次の手順で実行します。
 
-1. **入力長チェック**: BOM 除去・改行正規化**前**の `source.length`（UTF-16 コード単位）が `1,000,000`（`maxSpecJikuLength`）を超えると即座に `JIKU_MAX_LENGTH` を返し、字句解析を行いません。
+1. **入力長チェック**: BOM 除去・改行正規化**前**の `source.length`（UTF-16 コード単位）が `1,000,000` を超えると即座に `JIKU_MAX_LENGTH` を返し、字句解析を行いません。
 2. **Core Layer 1 パース**: `parseJikuCore(source)` の診断をそのまま引き継ぎます。
 3. **ヘッダ必須**: `ast.header` が存在しない場合は `JIKU_MISSING_HEADER` を報告します。`version` プロパティが未指定のときは `1` を補完します。
-4. **事前エラー時の停止**: 字句・構文・構造変換（`JIKU_UNRESOLVED_TBD` を含む）で `severity === "error"` の診断が 1 件以上ある場合、Valibot スキーマ検証には進まず返却します。
-5. **スキーマ検証**: すべてのオブジェクトは `strictObject` で検証し、未定義キーは `JIKU_SCHEMA_INVALID` で拒否します。
+4. **事前エラー時の停止**: 字句・構文・構造変換（`JIKU_UNRESOLVED_TBD` を含む）で `severity === "error"` の診断が 1 件以上ある場合、スキーマ検証には進まず返却します。
+5. **スキーマ検証**: すべてのオブジェクトを閉じたオブジェクト（スキーマに定義のないキーを許さない）として [document.schema.json](./document.schema.json) と本書の不変条件で検証し、未定義キーは `JIKU_SCHEMA_INVALID` で拒否します。
 
 ### 1.1 `JikuValue` → JSON 値（`jikuValueToJs`）
 
-- 変換再帰深度が `64`（`MAX_VALUE_DEPTH`、`depth > 64`）を超えると `JIKU_MAX_DEPTH` を報告し `null` を返します。
+- 変換再帰深度が `64`（`depth > 64`）を超えると `JIKU_MAX_DEPTH` を報告し `null` を返します。
 - `string` / `number` / `boolean` / `null` は対応するプリミティブ値、`symbol` はそのまま文字列値へ変換します。
 - `list` と `tuple` はともに JSON 配列へ変換します（`screen_flow` の `hotspot` のみ後述のタプル正規化を行います）。
-- `object` の各エントリおよびステートメントの `property` は、ドットパス `segments` に従って `setNestedPath` でネスト展開します。
-  - **プロトタイプ汚染防止**: プロパティ設定は常に `Object.defineProperty`（`defineProp`）と `Object.hasOwn` を使い、`__proto__`・`constructor`・`prototype` 等も通常の独自プロパティとして扱ったうえで `strictObject` 検証（`JIKU_SCHEMA_INVALID`）で拒否します。
+- `object` の各エントリおよびステートメントの `property` は、ドットパス `segments` に従ってネストしたオブジェクトへ展開します。
+  - **プロトタイプ汚染防止**: `__proto__`・`constructor`・`prototype` 等のキーも、継承元のオブジェクトやプロトタイプを変更しない通常の独自プロパティとして扱わなければなりません（**MUST**）。そのうえで閉じたオブジェクトの検証（`JIKU_SCHEMA_INVALID`）で拒否します。
   - **重複キー（`JIKU_DUPLICATE_KEY`）**: 同一オブジェクト／ヘッダ属性＋本文プロパティ間で同じ末端キーに値を二度代入した場合に報告します（ヘッダ `attrs` が先に適用され、続けて `statements` の `property` が適用されます）。
   - 文書の `blocks` はブロック宣言用に予約する。ヘッダ属性やトップレベルの `blocks = ...` は `JIKU_DUPLICATE_KEY`、その配下へのドット代入は `JIKU_PATH_CONFLICT` とする。
   - **パス衝突（`JIKU_PATH_CONFLICT`）**: 途中セグメントに既にスカラー値・`null`・配列が入っているパスへ代入した場合に報告します（例: `a = 1` の後に `a.b = 2`）。
-  - **構造属性衝突（`JIKU_CONFLICTING_ATTR`）**: ディレクティブやエッジの構文位置で既に決まるキー（`protectedKeys`）を末尾 `{ ... }` 内で重複指定した場合に報告します。
+  - **構造属性衝突（`JIKU_CONFLICTING_ATTR`）**: ディレクティブやエッジの構文位置で既に決まるキーを末尾 `{ ... }` 内で重複指定した場合に報告します。
 
 ---
 
@@ -38,9 +38,9 @@ Layer 2 変換（`validateSpecJiku` / `parseSpecJiku`）は、次の手順で実
 
 - `?` または `? "メモ"` が出現すると、必ず `tbdItems[]` に `{ path, note?, span? }` として記録します。
 - **`allowTbd: false`（既定・`parseSpecJiku`）**: `JIKU_UNRESOLVED_TBD` エラーを追加します。
-- **`allowTbd: true`（下書き検証）**: `JIKU_UNRESOLVED_TBD` は追加しませんが、変換関数は内部センチネル `TBD_SENTINEL` を返し、**該当プロパティの代入を省略し、リスト／タプル／表行の該当要素を取り除きます**（`src/specs/jiku/blocks/shared.ts`）。
+- **`allowTbd: true`（下書き検証）**: `JIKU_UNRESOLVED_TBD` は追加しませんが、**該当プロパティの代入を省略し、リスト／タプル／表行の該当要素を取り除きます**。
   - したがって、省略可能な任意項目（例: `interim = ? "確認中"`）に `?` を置いた場合は `valid: true` になり得ます。
-  - 一方、**必須項目**や **`table` / `decision_table` のセル**（列数不一致になる）に `?` を置いた場合は、`allowTbd: true` でも Valibot 検証が `JIKU_SCHEMA_INVALID` を返します（`tbdItems[]` 自体は取得可能です）。
+  - 一方、**必須項目**や **`table` / `decision_table` のセル**（列数不一致になる）に `?` を置いた場合は、`allowTbd: true` でもスキーマ検証が `JIKU_SCHEMA_INVALID` を返します（`tbdItems[]` 自体は取得可能です）。
 
 ### 2.2 型付き参照リテラル `&...` の解決（`resolveJikuRef`）
 
@@ -74,7 +74,7 @@ Layer 2 変換（`validateSpecJiku` / `parseSpecJiku`）は、次の手順で実
 | `type` | `string` | 任意 | `trim` 後 1〜100 文字（予約的意味: `spec`［既定］, `constitution`, `glossary`。その他任意文字列も可） | 未設定（マージ既定 `"spec"`） |
 | `group_key` | `string \| null` | 任意 | `trim` 後 1〜64 文字、`/^[A-Za-z][A-Za-z0-9_-]*$/`、または `null` | 未設定（マージ既定 `null`） |
 | `parent_key` | `string \| null` | 任意 | `spec_key` と同形式、または `null` | 未設定（マージ既定 `null`） |
-| `sort_order` | `number` | 任意 | IEEE 754 安全整数（`safeInteger`） | 未設定（マージ既定 `0`） |
+| `sort_order` | `number` | 任意 | 安全整数（−(2^53−1) 以上 2^53−1 以下の整数） | 未設定（マージ既定 `0`） |
 | `doc_status` | `string \| null` | 任意 | `draft` / `proposed` / `active` / `on_hold` / `deprecated` / `rejected`、または `null` | 未設定（マージ既定 `null`） |
 | `source_commit` | `string \| null` | 任意 | `trim` 後 1〜100 文字・制御文字なし、または `null` | 未設定（マージ既定 `null`） |
 | `description` | `string` | 任意 | 空文字・空白のみ不可（`text`） | 未設定 |
@@ -82,19 +82,19 @@ Layer 2 変換（`validateSpecJiku` / `parseSpecJiku`）は、次の手順で実
 
 ### 3.2 共通フィールド・URI・ブロック横断制約
 
-- **`text` 制約**（`src/specs/block-fields.ts`）: 特に明記がない文字列項目は空文字 `""` および空白文字のみ（`s.trim().length === 0`）を禁止します。
+- **`text` 制約**: 特に明記がない文字列項目は、空文字 `""` と、空白文字だけの文字列を禁止します。空白文字の集合は ECMAScript の `WhiteSpace` と `LineTerminator`（`String.prototype.trim` が除去する文字）です。
 - **`id` 制約**: `/^[A-Za-z][A-Za-z0-9_-]*$/`（`spec_key`・ブロック `id`・各要素 `id` で共通。なお SQL テーブル名／列名／索引名はハイフンを含まない英字始まりの英数字と下線）。
-- **配列件数上限**: 個別表記のない必須配列は `1〜200` 件（`maxBlockEntries = 200`）。
+- **配列件数上限**: 個別表記のない必須配列は `1〜200` 件。
 - **`spec://` URI**: `^spec://[A-Za-z][A-Za-z0-9_-]*(?:#[A-Za-z][A-Za-z0-9_-]*(?:\.[A-Za-z][A-Za-z0-9_-]*){0,2})?$`（最大 3 段アンカー: `#ブロック` / `#ブロック.項目` / `#ブロック.テーブル.列`）。
-- **`code://` URI**（`src/specs/spec-uri.ts`）:
+- **`code://` URI**:
   - 形式: `^code://([^\s#\\]+)(?:#L([1-9]\d*)(?:-L([1-9]\d*))?)?$`
-  - 最大 `500` 文字（`maxCodeReferenceLength`）、制御文字禁止。
+  - 最大 `500` 文字、制御文字禁止。
   - パストラバーサル防止: パスセグメントに空（`//`）・`.`・`..` を禁止、先頭セグメントの Windows ドライブレター（`^[A-Za-z]:$`）を禁止、パーセントエンコード済みの `%2e`・`%2f`・`%5c`・`%00`（大小文字無視）を禁止。
-  - 行番号は 1 以上の `safeInteger`、`endLine >= startLine`。
-- **`http(s)://` URI**: 制御文字なし、`^https?://`（大小文字無視）、かつ `URL.canParse(href)` が真。
-- **画像アセットファイル名**（`src/specs/markdown-images.ts`）: 最大 `128` 文字、`^[a-zA-Z0-9][\w.-]*\.(?:png|jpe?g|webp|svg)$`（拡張子は大小文字無視）。
-- **`html` ブロックのタグ禁止**（`src/specs/document.ts`）: `<meta` および `<base` タグ（大小文字無視）を含む `source` はスキーマ検証で拒否します。
-- **`split_view` の参照整合**（`src/specs/document.ts`）: `left`・`right` はいずれも同一ページ内に存在するブロック ID であり、かつ参照先が `split_view` であってはなりません（ネスト禁止）。
+  - 行番号は 1 以上の安全整数、`endLine >= startLine`。
+- **`http(s)://` URI**: 制御文字なし、`^https?://`（大小文字無視）、かつ [WHATWG URL Standard](https://url.spec.whatwg.org/) の URL パーサーで失敗せずに解析できること。
+- **画像アセットファイル名**: 最大 `128` 文字、`^[a-zA-Z0-9][\w.-]*\.(?:png|jpe?g|webp|svg)$`（拡張子は大小文字無視）。
+- **`html` ブロックのタグ禁止**: `<meta` および `<base` タグ（大小文字無視）を含む `source` はスキーマ検証で拒否します。
+- **`split_view` の参照整合**: `left`・`right` はいずれも同一ページ内に存在するブロック ID であり、かつ参照先が `split_view` であってはなりません（ネスト禁止）。
 
 ---
 
@@ -166,13 +166,13 @@ Layer 2 変換（`validateSpecJiku` / `parseSpecJiku`）は、次の手順で実
 | `swimlane` | — | `[step #id] "<title>"`（`edge` 可）、`[handoffs]`、直下 `edge`（ラベル → `deliverable`） | `handoff`: `from`, `to` |
 | `data_flow` | `mappings` が 1 件以上かつ `stages`/`flows` が 0 件なら `mapping`、それ以外は `pipeline` | `pipeline`: `[stage #id] "<title>"`（`edge` 可）、`[flows]`、直下 `edge`（ラベル → `title`）。`mapping`: `[mapping]` → `mappings[]`。モード不整合は `JIKU_MODE_MISMATCH` | `flow`: `from`, `to` |
 
-> 計 `6 + 12 + 10 + 10 = 38` 種（`src/specs/document.ts` の `blockSchema` と完全一致）。
+> 計 `6 + 12 + 10 + 10 = 38` 種（[document.schema.json](./document.schema.json) の `blocks` 要素の定義と一致）。
 
 ---
 
 ## 5. 組み込み `service` ID 一覧（全 60 種）
 
-`architecture` のノードおよび `job_flow` のジョブの `service` 属性で使用できる組み込みアイコン ID です（正本: `src/specs/cloud-services.ts`）。
+`architecture` のノードおよび `job_flow` のジョブの `service` 属性で使用できる組み込みアイコン ID です。本節の表が正本であり、実装はこの一覧と一致しなければなりません（**MUST**）。
 
 | プロバイダ | 件数 | ID 一覧 |
 | --- | --- | --- |
@@ -184,7 +184,7 @@ Layer 2 変換（`validateSpecJiku` / `parseSpecJiku`）は、次の手順で実
 
 ## 6. 設計品質 lint ルール（全 10 種）
 
-`collectSpecLintWarnings`（`src/specs/lint.ts`）は、スキーマ検証を通過した `SpecDocument` に対して非ブロッキングのソフト警告を報告します。各警告は `{ rule, blockId, blockTitle, blockType, targetId?, message }`（`invisible_character` のみ追加で `codePoint`, `path`, `index`, `count`）を持ちます。
+設計品質 lint は、スキーマ検証を通過した `SpecDocument` に対して非ブロッキングのソフト警告を報告します。各警告は `{ rule, blockId, blockTitle, blockType, targetId?, message }`（`invisible_character` のみ追加で `codePoint`, `path`, `index`, `count`）を持ちます。
 
 | `rule` | 対象ブロック | 発火条件 |
 | --- | --- | --- |
@@ -197,31 +197,31 @@ Layer 2 変換（`validateSpecJiku` / `parseSpecJiku`）は、次の手順で実
 | `state_deadlock` | `state_transitions`（`single` / 各軸） | 到達対象（`initial`・`creation_transitions[].to`・`transitions[].to`）のうち、出口遷移がなく `terminal` にも含まれない状態がある |
 | `state_cycle_without_terminal` | `state_transitions`（`single` / 各軸） | `terminal` が 1 件以上あるとき、自己ループを含む強連結成分で、どの `terminal` 状態にも到達できない循環がある |
 | `invisible_character` | 全ブロック | ブロック内の任意の文字列値に文中 BOM（`U+FEFF`）・ゼロ幅スペース（`U+200B`）・ワードジョイナー（`U+2060`）・ソフトハイフン（`U+00AD`）・双方向制御文字（`U+202A`–`U+202E`, `U+2066`–`U+2069`）が含まれる（`U+200C`/`U+200D` は除外）。同一項目・同一コードポイントは 1 件に集約 |
-| `oversized_markdown` | `markdown` | `body.length > 8000`（`oversizedMarkdownThreshold`、UTF-16 コード単位） |
+| `oversized_markdown` | `markdown` | `body` が 8,000 UTF-16 コード単位を超える |
 
 ---
 
 ## 7. マルチファイル解決モデルと埋め込み言語サブセット
 
-### 7.1 プロジェクト／マルチファイル解決（`src/tools/inputs.ts`, `src/tools/lint.ts`）
+### 7.1 プロジェクト／マルチファイル解決
 
-- **入力収集（`listJikuInputs`）**: ファイルまたはディレクトリを受け取ります。ディレクトリ指定は**直下の `.jiku` ファイルのみ**（非再帰・ファイル名昇順）を収集し、`.jiku` が 0 件のディレクトリはエラーです。複数引数で同一ファイルに到達した場合は `realpath` で重複排除します（`fmt` のみ明示シンボリックリンクを別エントリとして扱います）。
-- **文字コード検証（`readUtf8File`）**: `TextDecoder("utf-8", { fatal: true, ignoreBOM: true })` で厳格にデコードし、不正 UTF-8 バイト列はエラーとします。
+- **入力収集**: ファイルまたはディレクトリを受け取ります。ディレクトリ指定は**直下の `.jiku` ファイルのみ**（非再帰・ファイル名昇順）を収集し、`.jiku` が 0 件のディレクトリはエラーです。複数引数で同一ファイルに到達した場合は `realpath` で重複排除します（`fmt` のみ明示シンボリックリンクを別エントリとして扱います）。
+- **文字コード検証**: 入力は厳格な UTF-8 としてデコードし、不正なバイト列は置換文字にせずエラーとします（**MUST**）。先頭の BOM はデコード時には残し、字句解析の前処理で 1 回だけ除去します。
 - **`spec_key` の一意性**: 入力集合内で同じ `spec_key` を持つファイルが重複した場合、2 件目以降をエラーとし、重複コピー側の警告・参照検査は抑制します。
 - **`spec://` 参照解決**:
   - 同一ページ内（`ref.key === page.key`）の未定義アンカーは**エラー**。
   - 別ページ（`ref.key !== page.key`）の未存在ページまたは未定義アンカーは**警告**（`options.partial: true` のときは入力集合に存在しないページへの参照を無視）。
-- **`assets/` の配置**: CLI レンダラー（`src/render.tsx`）は、入力 `.jiku` ファイルと**同じディレクトリ直下の `assets/<ファイル名>`** から画像を読み込みます。
+- **`assets/` の配置**: CLI レンダラーは、入力 `.jiku` ファイルと**同じディレクトリ直下の `assets/<ファイル名>`** から画像を読み込みます。
 - **`code://` の基準**: リポジトリルート基準の相対パス文字列として検証・保持します（レンダラーはリンクではなく不活性なバッジとして表示し、ファイル存在確認は行いません）。
 
 ### 7.2 埋め込み言語サブセット
 
-- **Markdown 本文**（`markdown`, `callout`, `disclosure`, `compare`, `diagram` の `details`、`src/specs/markdown-parser.ts`）:
-  - CommonMark に **GFM の 3 拡張**（テーブル `gfmTable`・タスクリスト `gfmTaskListItem`・オートリンク `gfmAutolinkLiteral`）を有効化します。
+- **Markdown 本文**（`markdown`, `callout`, `disclosure`, `compare`, `diagram` の `details`）:
+  - CommonMark に **GFM の 3 拡張**（テーブル・タスクリスト・オートリンクリテラル）を有効化します。
   - テーブル行でヘッダ列幅を超える余剰セルは GFM 仕様どおり切り捨てます（リンク・画像検査対象からも除外）。
   - 画像は `![空でない代替文](asset:<ファイル名>)` のみ許可（参照リンク形式 `![alt][id]` も定義 URL を解決して同一検査）。外部 URL・`data:` URI・空代替文はスキーマエラーです。
-- **インライン Markdown**（`table` セル、`src/specs/inline-markdown.ts`）:
-  - 改行（`\r\n` / `\r` / `\n`）単位で分割し、CommonMark の全ブロック構文（引用・フェンス／インデントコード・定義・ATX/Setext 見出し・HTML フロー・リスト・水平線）を無効化してインライン構文（`strong`, `emphasis`, `inlineCode`, `link`）のみ解釈します。
+- **インライン Markdown**（`table` セル）:
+  - 改行（`\r\n` / `\r` / `\n`）単位で分割し、CommonMark の全ブロック構文（引用・フェンス／インデントコード・定義・ATX/Setext 見出し・HTML フロー・リスト・水平線）を無効化してインライン構文（強調・斜体・インラインコード・リンク）のみ解釈します。
   - 生 HTML トークンはプレーンテキストとして保持し、画像は代替テキストのみ抽出します。
 - **Mermaid（`diagram.source`）**:
   - 最大 `20,000` 文字。ディレクティブ `%%{` を禁止。対応種別はフローチャート（`flowchart` / `graph`）・シーケンス図・ER 図・ガントチャート。

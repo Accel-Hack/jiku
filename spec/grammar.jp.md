@@ -209,7 +209,7 @@ FatArrow      := "=>" ;
 
 ### 3.3 文の曖昧さ解消と先読み優先順位
 
-複数言語でパーサーの解釈を一致させるため、トップレベルおよびステートメントの先頭では以下の順序で決定論的に分岐します（参照実装: `src/core/parser.ts`）。
+複数言語でパーサーの解釈を一致させるため、トップレベルおよびステートメントの先頭では以下の順序で決定論的に分岐します。
 
 #### トップレベル（`parse`）の判定順
 
@@ -266,9 +266,9 @@ FatArrow      := "=>" ;
 
 | 項目 | 上限 | 超過時の診断コード | 計測基準 |
 | --- | --- | --- | --- |
-| Layer 1 コンテナネスト深度（`[]` / `{}` / `()`） | `64`（`MAX_NESTING_DEPTH`） | `JIKU_PARSE_MAX_DEPTH` | 64 階層に達した状態でさらに開き括弧を読むと拒否 |
-| Layer 2 値変換ネスト深度 | `64`（`MAX_VALUE_DEPTH`） | `JIKU_MAX_DEPTH` | 変換再帰 `depth > 64` で拒否 |
-| Layer 2 文書入力サイズ | `1,000,000` 文字（`maxSpecJikuLength`） | `JIKU_MAX_LENGTH` | BOM 除去・改行正規化**前**の `source.length`（UTF-16 コード単位） |
+| Layer 1 コンテナネスト深度（`[]` / `{}` / `()`） | `64` | `JIKU_PARSE_MAX_DEPTH` | 64 階層に達した状態でさらに開き括弧を読むと拒否 |
+| Layer 2 値変換ネスト深度 | `64` | `JIKU_MAX_DEPTH` | 変換再帰 `depth > 64` で拒否 |
+| Layer 2 文書入力サイズ | `1,000,000` 文字 | `JIKU_MAX_LENGTH` | BOM 除去・改行正規化**前**の `source.length`（UTF-16 コード単位） |
 
 <a name="33-正規形規約canonical-formatting-rules"></a>
 
@@ -300,7 +300,7 @@ FatArrow      := "=>" ;
    - `tbd` はメモなしなら `?`、メモありなら `? "..."`。
    - `edge` の `join` で `exit` が未指定または `"success"` の場合は `:success` を省略する（`a:success -> b` → `a -> b`）。`edge` / `relation` のラベルは常に JSON クォートする。
    - `rule` の左辺の先頭要素がリストの場合、外側の開き括弧の直後に半角空白を入れる（`[ [1], 2] => [3]`）。右辺は単一値も `[...]` で出力する。Core の `crud` 操作値が裸の識別子として出力できない場合は JSON クォートする。
-   - `col` は `col <name> : <type><!|?> [attrs] [description]` の順で出力する（`attrs` が `description` より先）。`dataType` は `canFormatBareColType`（空でなく前後空白なし・`/^[A-Za-z0-9_.,()[\] -]+$/` に一致・`()` と `[]` が均衡・`lexJiku(dataType)` の診断エラーが 0 件）を満たすときのみ裸出力し、それ以外は JSON クォートする。
+   - `col` は `col <name> : <type><!|?> [attrs] [description]` の順で出力する（`attrs` が `description` より先）。`dataType` は `canFormatBareColType`（空でなく前後空白なし・`/^[A-Za-z0-9_.,()[\] -]+$/` に一致・`()` と `[]` が均衡・第 3.2 節の字句規則でエラーなく字句解析できる）を満たすときのみ裸出力し、それ以外は JSON クォートする。
 7. **パイプ表の正規形（`table` / `decision_table`）**:
    - `table` と `decision_table` は常にパイプ表構文でシリアライズする。
    - セル区切りは常に単一スペース挟みの ` | `（行頭 `| `・行末 ` |`）、条件と結果の区切りは ` => ` とし、**列幅合わせのスペース縦揃えを禁止**する。
@@ -312,7 +312,7 @@ FatArrow      := "=>" ;
 
 ## 4. AST データモデルとコンフォーマンススイート
 
-### 4.1 Layer 1 AST 構造（`src/core/types.ts`）
+### 4.1 Layer 1 AST 構造
 
 Core Layer 1 パーサー（`parseJikuCore`）は `{ ast: JikuDocumentAst, diagnostics: JikuDiagnostic[] }` を返します。
 
@@ -367,7 +367,7 @@ type JikuSectionNode = {
 
 ### 4.2 コンフォーマンススイート形式（`spec/conformance/`）
 
-他言語実装の検証用に、言語非依存の JSON フィクスチャを `spec/conformance/` に配置しています（参照ランナー: `test/jiku-conformance.test.ts`）。すべてのファイルはトップレベルに `specVersion`（`"1.0"`）と `cases` 配列を持ちます。
+他言語実装の検証用に、言語非依存の JSON フィクスチャを `spec/conformance/` に配置しています。すべてのファイルはトップレベルに `specVersion`（`"1.0"`）と `cases` 配列を持ちます。
 
 | ファイル | 各ケースの主フィールド | 検証要件 |
 | --- | --- | --- |

@@ -131,7 +131,7 @@ hit_policy = first
 
 ### ブロックごとの入力項目
 
-各ページは `version = 1`、一意なキー、タイトル、1 個以上の順序付きブロックを持ちます。キーとブロック ID は英字で始まる英数字・ハイフン・下線です。ブロックごとに `type`、ページ内で一意な `id`、見出しの `title` が必要です。省略できるページのメタデータには `description`、`type`（最大 100 文字）、`group_key`（最大 64 文字または `null`）、`parent_key`（または `null`）、`sort_order`（安全整数）、`doc_status`（`draft` / `proposed` / `active` / `on_hold` / `deprecated` / `rejected` または `null`）、`source_commit`（最大 100 文字または `null`）があります。詳細な型・文字数・`.jiku` ⇔ JSON 写像は [Layer 2 変換仕様](./lowering.jp.md) および [文書スキーマ](../src/specs/document.ts) を参照してください。
+各ページは `version = 1`、一意なキー、タイトル、1 個以上の順序付きブロックを持ちます。キーとブロック ID は英字で始まる英数字・ハイフン・下線です。ブロックごとに `type`、ページ内で一意な `id`、見出しの `title` が必要です。省略できるページのメタデータには `description`、`type`（最大 100 文字）、`group_key`（最大 64 文字または `null`）、`parent_key`（または `null`）、`sort_order`（安全整数）、`doc_status`（`draft` / `proposed` / `active` / `on_hold` / `deprecated` / `rejected` または `null`）、`source_commit`（最大 100 文字または `null`）があります。詳細な型・文字数・`.jiku` ⇔ JSON 写像は [Layer 2 変換仕様](./lowering.jp.md) および [文書スキーマ](./document.schema.json) を参照してください。
 
 #### 設計規約（全 38 種ブロック共通）
 
@@ -442,7 +442,7 @@ crud orders : RU
 
 | API | 用途 |
 | --- | --- |
-| `parseSpecJiku(source)` | 厳格パース＆全 38 種 Valibot 検証（未決 `?` 残存・構文エラー・ドメイン不変条件違反は行・列・パス付きエラーと修正ヒントで拒否） |
+| `parseSpecJiku(source)` | 厳格パース＆全 38 種のスキーマ検証（未決 `?` 残存・構文エラー・ドメイン不変条件違反は行・列・パス付きエラーと修正ヒントで拒否） |
 | `validateSpecJiku(source, { allowTbd? })` | 構造化診断（`valid`, `document?`, `ast`, `diagnostics[]`, `tbdItems[]`, `references[]`）を返す。`allowTbd: true` では `?` を `JIKU_UNRESOLVED_TBD` にせず省略して収集する（必須項目・表セルは `JIKU_SCHEMA_INVALID`。詳細は [Layer 2 変換仕様](./lowering.jp.md#21-未決リテラル-tbd)） |
 | `formatSpecJiku(doc)` / `formatBlockJiku(block)` | `SpecDocument` / `Block` を正規形 `.jiku` 文字列へ決定論的シリアライズ |
 | `diffSpecJiku(before, after)` | 2 つの `.jiku` 文書間の AST セマンティック差分（改題・移動・未決解決・影響参照）を算出 |
@@ -473,7 +473,7 @@ Layer 1 の字句解析エラー（`JIKU_LEX_*`）および構文解析エラー
 
 | カテゴリ | コード群 | 概要 |
 | --- | --- | --- |
-| 文書境界・TBD・Valibot 検証 | `JIKU_MAX_LENGTH`, `JIKU_MISSING_HEADER`, `JIKU_MAX_DEPTH`, `JIKU_UNRESOLVED_TBD`, `JIKU_SCHEMA_INVALID`, `JIKU_SCHEMA_HINT`（info） | 100 万文字超過、`[spec KEY]` 欠落、変換ネスト超過（64 階層）、厳格モード（`allowTbd: false`）での未決 `?` 拒否（`allowTbd: true` 時は `tbdItems[]` へ収集して該当項目を省略）、全 38 種ブロックの Valibot ＆不変条件検証（未定義キー・`__proto__` 等も独自プロパティ安全化の上で `JIKU_SCHEMA_INVALID` で拒否） |
+| 文書境界・TBD・スキーマ検証 | `JIKU_MAX_LENGTH`, `JIKU_MISSING_HEADER`, `JIKU_MAX_DEPTH`, `JIKU_UNRESOLVED_TBD`, `JIKU_SCHEMA_INVALID`, `JIKU_SCHEMA_HINT`（info） | 100 万文字超過、`[spec KEY]` 欠落、変換ネスト超過（64 階層）、厳格モード（`allowTbd: false`）での未決 `?` 拒否（`allowTbd: true` 時は `tbdItems[]` へ収集して該当項目を省略）、全 38 種ブロックのスキーマ＆不変条件検証（未定義キー・`__proto__` 等も独自プロパティ安全化の上で `JIKU_SCHEMA_INVALID` で拒否） |
 | 構造・型・モード整合性 | `JIKU_DUPLICATE_KEY`, `JIKU_PATH_CONFLICT`, `JIKU_CONFLICTING_ATTR`, `JIKU_INVALID_TYPE`, `JIKU_MODE_MISMATCH`, `JIKU_UNEXPECTED_STATEMENT`, `JIKU_UNEXPECTED_SECTION`, `JIKU_UNKNOWN_SECTION`, `JIKU_RESPONSE_STATUS`, `JIKU_HOTSPOT_TUPLE` | キー重複・パス衝突・構造属性衝突・型不一致・`mode` とセクションの不整合・未対応セクション／ステートメント・HTTP ステータス／hotspot 形式不備 |
 | 親セクション欠落（孤立子セクション） | `JIKU_ORPHAN_CASE`, `JIKU_ORPHAN_HEADER`, `JIKU_ORPHAN_ALERT`, `JIKU_ORPHAN_REPORT_FIELD`, `JIKU_ORPHAN_MOCK_ACTION`, `JIKU_ORPHAN_JOB_STEP`, `JIKU_ORPHAN_ENV_NODE`, `JIKU_ORPHAN_ENV_CONN` | 親セクション（`[scenario]` / `[response]` / `[target]` / `[section]` / `[screen]` / `[job]` / `[env]` 等）なしで子セクションを宣言した |
 | グラフ・エッジ意味検証 | `JIKU_STATE_EDGE_FROM`, `JIKU_STATE_EDGE_TO`, `JIKU_STATE_EDGE_EVENT`, `JIKU_SCREEN_EDGE_FROM`, `JIKU_SCREEN_EDGE_TO`, `JIKU_JOB_TRIGGER_FROM`, `JIKU_JOB_TRIGGER_TO`, `JIKU_ARCH_EDGE`, `JIKU_SWIMLANE_EDGE`, `JIKU_DATAFLOW_EDGE` | 各図表ブロックで許容されないエッジ始点・終点・イベント形式 |
@@ -485,13 +485,13 @@ Layer 1 の字句解析エラー（`JIKU_LEX_*`）および構文解析エラー
 
 字句解析の前処理で除去するのは、ファイル先頭の BOM（U+FEFF）だけとする。文字列や本文の途中にある BOM、ゼロ幅スペース、双方向制御文字などの不可視文字は、パーサーが取り除かず、入力のまま値として保持する。構文エラーにもしない。
 
-これらの文字は見た目で分からず、意図せず混入したことに気づきにくい。そのため、パース後の設計品質 lint が `invisible_character` として警告する。対象の文字と対象外の文字は[不可視文字の検出規則](../src/text.ts)に定める。
+これらの文字は見た目で分からず、意図せず混入したことに気づきにくい。そのため、パース後の設計品質 lint が `invisible_character` として警告する。対象の文字と対象外の文字は[不可視文字の lint](#不可視文字の-lintinvisible_character) の表に定める。
 
 不可視文字そのものを仕様書で説明するときは、実体の文字を書かず、`U+FEFF` のようなコードポイント表記か、文字として書いたエスケープ表記を使う。
 
 ### 不可視文字の lint（invisible_character）
 
-設計品質 lint（[lint.ts](../src/specs/lint.ts)）は全 10 ルールの非ブロッキング警告を検査します（一覧は [Layer 2 変換仕様の第 6 節](./lowering.jp.md#6-設計品質-lint-ルール全-10-種)）。そのうち `invisible_character` の対象文字は以下のとおりです。
+設計品質 lint は全 10 ルールの非ブロッキング警告を検査します（一覧は [Layer 2 変換仕様の第 6 節](./lowering.jp.md#6-設計品質-lint-ルール全-10-種)）。そのうち `invisible_character` の対象文字は以下のとおりです。
 
 | 対象の文字 | コードポイント |
 | --- | --- |

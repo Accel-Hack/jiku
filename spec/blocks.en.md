@@ -352,4 +352,4 @@ The parser removes only one BOM at the start of a file. Invisible characters wit
 | Soft hyphen | U+00AD |
 | Bidirectional controls | U+202A–U+202E and U+2066–U+2069 |
 
-Group findings by field and code point. Each warning includes `blockId`, `codePoint`, `path` (e.g. `rows[0][1]`), zero-based first `index`, and occurrence `count`. Exclude ZWJ (U+200D) and ZWNJ (U+200C), which appear in writing systems and emoji. [Character rules](../src/text.ts) · [All ten lint rules](lowering.en.md#6-design-lint-rules)
+Group findings by field and code point. Each warning includes `blockId`, `codePoint`, `path` (e.g. `rows[0][1]`), zero-based first `index`, and occurrence `count`. Exclude ZWJ (U+200D) and ZWNJ (U+200C), which appear in writing systems and emoji. [All ten lint rules](lowering.en.md#6-design-lint-rules)

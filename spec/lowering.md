@@ -19,5 +19,5 @@
 - <a name="5-組み込み-service-id-一覧全-60-種"></a>[5. 組み込み service ID 一覧（全 60 種）](lowering.jp.md#5-組み込み-service-id-一覧全-60-種)
 - <a name="6-設計品質-lint-ルール全-10-種"></a>[6. 設計品質 lint ルール（全 10 種）](lowering.jp.md#6-設計品質-lint-ルール全-10-種)
 - <a name="7-マルチファイル解決モデルと埋め込み言語サブセット"></a>[7. マルチファイル解決モデルと埋め込み言語サブセット](lowering.jp.md#7-マルチファイル解決モデルと埋め込み言語サブセット)
-- <a name="71-プロジェクトマルチファイル解決srctoolsinputsts-srctoolslintts"></a>[7.1 プロジェクト／マルチファイル解決（src/tools/inputs.ts, src/tools/lint.ts）](lowering.jp.md#71-プロジェクトマルチファイル解決srctoolsinputsts-srctoolslintts)
+- <a name="71-プロジェクトマルチファイル解決"></a>[7.1 プロジェクト／マルチファイル解決](lowering.jp.md#71-プロジェクトマルチファイル解決)
 - <a name="72-埋め込み言語サブセット"></a>[7.2 埋め込み言語サブセット](lowering.jp.md#72-埋め込み言語サブセット)

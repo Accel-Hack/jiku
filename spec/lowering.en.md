@@ -6,11 +6,11 @@ Layer 2 converts the [core AST](grammar.en.md) to and from `SpecDocument` JSON. 
 
 ## 1. Value conversion and key collisions
 
-`validateSpecJiku` and `parseSpecJiku` first check `source.length` in UTF-16 code units before stripping a BOM or normalizing newlines. Above 1,000,000 units, return `JIKU_MAX_LENGTH` without lexing. Carry forward the diagnostics from `parseJikuCore(source)`. A missing `ast.header` produces `JIKU_MISSING_HEADER`. A missing `version` defaults to 1. Stop before Valibot schema validation if lexing, parsing, or structural conversion produced any error, including `JIKU_UNRESOLVED_TBD`. Validate objects using `strictObject` and report unknown keys as `JIKU_SCHEMA_INVALID`.
+Layer 2 validation first checks the input length in UTF-16 code units before stripping a BOM or normalizing newlines. Above 1,000,000 units, return `JIKU_MAX_LENGTH` without lexing. Carry forward the diagnostics of the Layer 1 parser. A missing `ast.header` produces `JIKU_MISSING_HEADER`. A missing `version` defaults to 1. Stop before schema validation if lexing, parsing, or structural conversion produced any error, including `JIKU_UNRESOLVED_TBD`. Validate every object as closed and report undeclared keys as `JIKU_SCHEMA_INVALID`.
 
 `jikuValueToJs` converts strings, numbers, booleans, and null to their JSON equivalents, symbols to strings, and lists and tuples to arrays. Screen hotspots have an additional tuple mapping below. At `depth > 64` report `JIKU_MAX_DEPTH` and return null.
 
-For object entries and property statements, `setNestedPath` expands dotted segments. Use `Object.defineProperty` and `Object.hasOwn` so even `__proto__`, `constructor`, and `prototype` are treated as own properties before strict validation rejects unknown keys.
+For object entries and property statements, dotted segments expand into nested objects. Every segment, including `__proto__`, `constructor`, and `prototype`, is treated as an own property and MUST NOT change a prototype; closed-object validation then rejects undeclared keys.
 
 | Diagnostic | Condition |
 | --- | --- |
@@ -131,7 +131,7 @@ Append items built from sections to any existing array property. Unknown section
 
 ## 5. Built-in service IDs
 
-Use these IDs on architecture nodes and jobs. [Service catalog](../src/specs/cloud-services.ts)
+Use these IDs on architecture nodes and jobs.
 
 | Provider | Count | IDs |
 | --- | --- | --- |
@@ -141,7 +141,7 @@ Use these IDs on architecture nodes and jobs. [Service catalog](../src/specs/clo
 
 ## 6. Design lint rules
 
-After schema validation, `collectSpecLintWarnings` returns nonblocking warnings containing `rule`, `blockId`, `blockTitle`, `blockType`, optional `targetId`, and `message`. Invisible-character reports also contain `codePoint`, `path`, `index`, and `count`. [Lint implementation](../src/specs/lint.ts)
+After schema validation, the design lint returns nonblocking warnings containing `rule`, `blockId`, `blockTitle`, `blockType`, optional `targetId`, and `message`. Invisible-character reports also contain `codePoint`, `path`, `index`, and `count`.
 
 | Rule | Condition |
 | --- | --- |
@@ -160,7 +160,7 @@ After schema validation, `collectSpecLintWarnings` returns nonblocking warnings 
 
 ### Project resolution
 
-`listJikuInputs` accepts files and directories. Collect only immediate `.jiku` files in filename order. An empty input directory is an error. Deduplicate via `realpath` across arguments, except that `fmt` treats explicit symlinks as separate entries. `readUtf8File` decodes using `TextDecoder("utf-8", { fatal: true, ignoreBOM: true })` and rejects invalid bytes.
+Tools accept files and directories. Collect only immediate `.jiku` files in filename order. An empty input directory is an error. Deduplicate via `realpath` across arguments, except that `fmt` treats explicit symlinks as separate entries. Input is decoded as strict UTF-8; invalid bytes are an error, never replaced. The BOM is kept at decoding and removed once before lexing.
 
 A repeated spec key is an error on the second and subsequent files. Suppress warnings and reference checks on those copies. Missing anchors on the same page are errors. Missing pages or anchors on another page are warnings. With `partial: true` ignore references to pages outside the input set.
 

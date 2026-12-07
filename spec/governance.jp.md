@@ -21,6 +21,15 @@ Jiku 仕様書群におけるキーワード **MUST**（必須）・**MUST NOT**
 | [blocks.md](./blocks.jp.md) | ブロック別スキーマ制約・診断コード（Layer 2）・不可視文字 lint 対象表 | 最初の 1 ページ・記述例・使い分け表・HTML 表示説明 |
 | [governance.md](./governance.jp.md)（本書） | 第 1〜6 節 | 第 7 節（用語集） |
 
+#### 参照実装への言及の扱い
+
+規範は、本文に書かれた入力・出力・診断の振る舞いだけで定まります。参照実装（TypeScript）のソースやライブラリを読まなければ決まらない要件を、規範節に置いてはなりません（**MUST NOT**）。
+
+- `参照実装:` で始まる注記と、規範節の括弧内に添えた関数名（例: `（diffLineSets）`）は参考情報です。実装を探す手がかりであり、他言語実装が同じ名前や分割を持つ必要はありません。
+- 仕様の中で定義した名前は規範です。先読み述語（`isRuleLineStart()` など）、AST や `SpecDocument` のフィールド名、診断コード、差分・マージ結果のフィールド名がこれにあたります。
+- 外部標準は名前を挙げて参照します（RFC 8259、ECMAScript `Number::toString`、WHATWG URL Standard、CommonMark / GFM など）。特定のライブラリ名（スキーマ検証ライブラリなど）を規範の根拠にしてはなりません（**MUST NOT**）。
+- `test/spec-docs.test.ts` は、規範節にソースファイルのパスやライブラリ固有の語が混入していないことを検査します。
+
 ### 1.2 準拠プロファイル
 
 実装は次の 4 プロファイル単位で準拠を宣言できます。
@@ -66,7 +75,7 @@ Jiku 仕様書群におけるキーワード **MUST**（必須）・**MUST NOT**
 ### 2.3 拡張性（カスタムブロック・未知属性）
 
 - **Core Layer 1** はスキーマ非依存であり、任意の `[[custom_type #id]]`、任意の `[section]`、任意のプロパティキーを受理します（**MUST**）。独自 DSL やプロジェクト固有ブロックは Layer 1 の上に構築できます。
-- **Layer 2（標準 38 ブロック）** はタイプミスと仕様漏れを早期検出するため、すべてのオブジェクトを `strictObject` で検証し、未知のブロック種別・未知のセクション・未定義プロパティをエラー（`JIKU_SCHEMA_INVALID` / `JIKU_UNKNOWN_SECTION` / `JIKU_UNEXPECTED_SECTION`）として拒否します（**MUST**）。
+- **Layer 2（標準 38 ブロック）** はタイプミスと仕様漏れを早期検出するため、すべてのオブジェクトを閉じたオブジェクト（未定義キーを許さない）として検証し、未知のブロック種別・未知のセクション・未定義プロパティをエラー（`JIKU_SCHEMA_INVALID` / `JIKU_UNKNOWN_SECTION` / `JIKU_UNEXPECTED_SECTION`）として拒否します（**MUST**）。
 
 ---
 
@@ -100,7 +109,7 @@ type JikuSemanticDiff = {
 - **未決項目差分（`tbdChanges`）**:
   - パス形式: トップレベル属性は `document.<key>`、ブロック内属性は `#<blockId>.<key>`、セクション内属性は `#<blockId>.<sectionKey>.<key>`。非属性文は `<prefix>.<stmt.kind>[<stmtIdx>]`（`row` は `[<ci>]`、`pipe_row` は `=>` なしなら `[<ci>]`・`=>` ありなら `.conditions[<ci>]` / `.outcomes[<oi>]`、`rule` は `.conditions[<ci>]` / `.outcomes[<oi>]`、末尾 `attrs` は `.<attrKey>`）。リスト／タプル要素は `[<idx>]`、オブジェクトは `.<key>`。
   - 判定: `after` のみに存在 → `added`（`toNote`）、`before` のみに存在 → `resolved`（`fromNote`, 同じパスに確定値があればインライン正規形の `resolvedValue`）、両方に存在し `note` が変化 → `updated`（`fromNote`, `toNote`）。
-- **影響参照（`impactedRefs`）**: 追加・削除・変更されたブロック（`before` / `after` 双方）に含まれるすべての `ref` 値（先頭 `&` なし）を重複除去し、UTF-16 コード単位の辞書順（`Array.prototype.sort()`）で返します。
+- **影響参照（`impactedRefs`）**: 追加・削除・変更されたブロック（`before` / `after` 双方）に含まれるすべての `ref` 値（先頭 `&` なし）を重複除去し、UTF-16 コード単位の昇順で返します。
 
 ---
 
@@ -141,7 +150,7 @@ type JikuSemanticDiff = {
 
 | 脅威カテゴリ | 対策（規範・参照実装） |
 | --- | --- |
-| **プロトタイプ汚染** | `setNestedPath` / `defineProp` は `Object.defineProperty` と `Object.hasOwn` を使用し（**MUST**）、`__proto__`・`constructor`・`prototype` 等は `strictObject` 検証で `JIKU_SCHEMA_INVALID` として拒否します。 |
+| **プロトタイプ汚染** | ドットパス展開は `__proto__`・`constructor`・`prototype` 等のキーでも継承元やプロトタイプを変更してはならず（**MUST NOT**）、これらのキーは閉じたオブジェクトの検証で `JIKU_SCHEMA_INVALID` として拒否します。 |
 | **DoS（深層ネスト・巨大入力）** | Layer 1 の括弧ネストは `64` 階層（`JIKU_PARSE_MAX_DEPTH`）、Layer 2 の値変換は `64` 階層（`JIKU_MAX_DEPTH`）、文書入力は `1,000,000` 文字（`JIKU_MAX_LENGTH`）で打ち切ります（**MUST**）。`diagram.source` は `20,000` 文字上限。 |
 | **XSS / スクリプト実行（HTML モック）** | `html` ブロックは `<meta>` / `<base>` タグを検証で拒否し（**MUST**）、レンダラーはスクリプト実行権限のない `sandbox` 付き `iframe` に隔離しなければなりません（**MUST**）。 |
 | **XSS / 任意設定注入（Mermaid）** | `diagram` ブロックはディレクティブ `%%{` を拒否します（**MUST**）。 |
@@ -149,7 +158,7 @@ type JikuSemanticDiff = {
 | **パストラバーサル（`code://`）** | `parseCodeReference` は最大 500 文字・制御文字禁止・`.`/`..`/空セグメント禁止・Windows ドライブレター禁止・`%2e`/`%2f`/`%5c`/`%00` 禁止を強制します（**MUST**）。 |
 | **不可視文字・Trojan Source（双方向制御文字）** | 文中 BOM・ゼロ幅スペース・ワードジョイナー・ソフトハイフン・双方向制御文字（`U+202A`–`U+202E`, `U+2066`–`U+2069`）は `invisible_character` lint で警告します。パーサー自体は入力を無断改変しません。 |
 | **不正 UTF-8 シーケンス** | ファイル読み込み境界は `fatal: true` の UTF-8 デコードを行い、不正バイト列を `U+FFFD` へ暗黙置換してはなりません（**MUST NOT**）。 |
-| **YAML エイリアス爆弾（OpenAPI インポータ）** | `src/specs/importers/openapi.ts` は `maxAliasCount: 0`、`$ref` 展開深度 `16`、展開ノード上限 `5,000` で制限します。 |
+| **YAML エイリアス爆弾（OpenAPI インポータ）** | OpenAPI インポータは YAML エイリアスを受理せず、`$ref` の展開深度 `16`、展開ノード `5,000` 件で打ち切ります（**SHOULD**）。 |
 | **外部リンクのタブナビング** | `http(s)://` 外部リンクは `target="_blank" rel="noopener noreferrer"` で描画します（**SHOULD**）。 |
 
 ---
