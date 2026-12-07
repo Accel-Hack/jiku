@@ -48,7 +48,7 @@ The number of anchor levels decides what a reference can target. A target ID is 
 | Form | Target |
 | --- | --- |
 | `#<block>` | A block on the page (any type) |
-| `#<block>.<item>` | A requirement in `requirements`, a node in `architecture` (`logical`), an entity in `data_model` (`logical`), a table in `data_model` (`physical`), an item with an ID in `field_definitions`, a stage in `data_flow` (`pipeline`), an item in `report_layout`, an axis (`multi`) or flag in `state_transitions`, a screen in `screen_flow` |
+| `#<block>.<item>` | A case in `acceptance_criteria` (ID unique across all scenarios in its block), a requirement in `requirements`, a node in `architecture` (`logical`), an entity in `data_model` (`logical`), a table in `data_model` (`physical`), an item with an ID in `field_definitions`, a stage in `data_flow` (`pipeline`), an item in `report_layout`, an axis (`multi`) or flag in `state_transitions`, a screen in `screen_flow` |
 | `#<block>.<table>.<column>` | A column in `data_model` (`physical`) |
 
 Elements not in this table are not anchor targets. Adding or changing a block type MUST update this table at the same time.

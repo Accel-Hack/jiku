@@ -89,7 +89,7 @@ hit_policy = first
 | "有効期限" | "宛先一致" => |
 | --- | --- => --- |
 | "期限内" | "一致" => "参加を許可" |
-| "期限切れ" | "任意" => "再発行を案内" |
+| "期限切れ" | "*" => "再発行を案内" |
 ```
 
 <a name="6-全-39-種ブロック対応リファレンス"></a>
@@ -164,7 +164,7 @@ hit_policy = first
 
 `field_definitions` は1件以上の `fields` を取る。各項目に `name`、`type`、真偽値の `required` を指定し、任意でブロック内一意な `id`、`region`、`example`、`visible_when`、`editable_when`、`source`、`action`、`constraint`、`error`、および参照（`spec://`・`http(s)://`・`code://`）の `ref` を加える。広い画面では比較表、狭い画面では項目ごとに必須・制約・エラー文言を読む。
 
-`acceptance_criteria` は1件以上の `scenarios` を取る。各シナリオに `title`、`given`（前提）、`when`（操作）、`then`（期待結果）を指定し、任意で参照（`spec://`・`http(s)://`・`code://`）の `ref` と 1〜200 件の `cases`（各要素にシナリオ内一意な `id`、1〜200 件で `name` が一意な `inputs`［`name` と任意の JSON 値 `value`］、`expected`、任意の `requirement_ref`）を加える。
+`acceptance_criteria` は1件以上の `scenarios` を取る。各シナリオに `title`、`given`（前提）、`when`（操作）、`then`（期待結果）を指定し、任意で参照（`spec://`・`http(s)://`・`code://`）の `ref` と 1〜200 件の `cases`（各要素にブロック内で一意な `id`（`#<block>.<case>` で参照可能）、1〜200 件で `name` が一意な `inputs`［`name` と任意の JSON 値 `value`］、`expected`、任意の `requirement_ref`）を加える。
 
 [メンバー招待の Jiku](../examples/invitations.jiku) には、この2種類に加えてガントチャート、HTML モック、フロー図、シーケンス図、ER 図を収録している。次のコマンドでブロックごとの入力例と表示を見比べられる。入力例は検証済みの値を Jiku 正規形として整形するため、元のコメントや引用符の書き方は引き継がない。
 

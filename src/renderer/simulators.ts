@@ -370,24 +370,8 @@ export function applyStateTransition(
 
 type DecisionTableBlock = BlockOf<"decision_table">;
 
-const DECISION_WILDCARDS = new Set([
-  "*",
-  "-",
-  "—",
-  "–",
-  "任意",
-  "不問",
-  "any",
-  "n/a",
-  "すべて",
-  "全て",
-  "該当なし",
-]);
-
 export function isDecisionWildcard(value: string): boolean {
-  const trimmed = value.trim();
-  if (!trimmed) return true;
-  return DECISION_WILDCARDS.has(trimmed.toLowerCase());
+  return value.trim() === "*";
 }
 
 export type DecisionConditionChoice = {
@@ -428,7 +412,7 @@ function ruleMatchesSelection(
 ): boolean {
   for (let i = 0; i < ruleValues.length; i += 1) {
     const selected = selectedValues[i]?.trim();
-    if (!selected || isDecisionWildcard(selected)) continue;
+    if (!selected) continue;
     const cell = (ruleValues[i] ?? "").trim();
     if (isDecisionWildcard(cell)) continue;
     if (cell !== selected) return false;

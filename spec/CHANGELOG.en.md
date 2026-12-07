@@ -18,6 +18,10 @@ Before the public release of v1.0, gaps in the specification were filled and alt
 
 ### Breaking changes
 
+- Acceptance cases can be referenced as `&SPEC#block.case`. Give each case a distinct ID in documents that previously reused case IDs across scenarios in the same block.
+
+- Decision table conditions use `"*"` for a wildcard. If an existing table relied on words such as `"any"`, `"任意"`, `"該当なし"` or dashes matching every input in the simulator, change those cells to `"*"`.
+
 - Removed alternative notations. `[spec #KEY]`, the array forms of `table` and `decision_table` with `row` and `rule` statements, and section aliases such as `[item]` are no longer accepted ([conformance, one notation](governance.en.md#one-notation)).
 - `//` comments are now kept in the AST and canonical form, which changes the canonical form of documents with comments ([grammar section 3.5](grammar.en.md#35-canonical-formatting-rules) rule 8).
 
@@ -31,6 +35,8 @@ Before the public release of v1.0, gaps in the specification were filled and alt
 
 - `embedded_diagram` / `bits` ([sensor firmware example](../examples/embedded-sensor.jiku)).
 
+- Section diffs record changes of position, including reordered runbook steps.
+
 - `embedded_diagram` / `timing` ([sensor firmware example](../examples/embedded-sensor.jiku)).
 
 - Extension blocks `x-<name>` (namespaced as `x-<org>.<name>`) and the warning `JIKU_EXTENSION_BLOCK` ([conformance, extension blocks](governance.en.md#extension-blocks-x-)).
@@ -42,6 +48,8 @@ Before the public release of v1.0, gaps in the specification were filled and alt
 - The revision process and criteria for adding standard blocks ([conformance, revision process](governance.en.md#revision-process)).
 
 ### Documentation
+
+- Corrected the list-block and API conversion tables to match the removal of section aliases.
 
 - Removed internal terms of the reference implementation from normative sections ([conformance section 1](governance.en.md#1-conformance)).
 - Added the internationalization policy ([i18n](i18n.en.md)) and design decisions and non-goals ([rationale](rationale.en.md)).

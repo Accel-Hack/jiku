@@ -61,6 +61,33 @@ test("R-3: decision table rows keep source order", () => {
   expect(html.indexOf("後")).toBeLessThan(html.indexOf("先"));
 });
 
+test("R-4: acceptance case references target the case row, including with a split view", async () => {
+  const input = join(dir, "CASES.jiku");
+  writeFileSync(input, `[spec CASES] "Cases"
+[[acceptance_criteria #accept]] "Boundary"
+[scenario] "Expiry"
+given = "An invitation"
+when = "48 hours pass"
+then = "It expires"
+[case #at-limit]
+input.elapsed = 48
+expected = "Expired"
+
+[[markdown #links]] "Links"
+body = "[At the limit](spec://CASES#accept.at-limit)"
+
+[[split_view #review]] "Review"
+left = accept
+right = links
+`);
+  const output = join(dir, "cases.html");
+  await renderFile(input, output);
+  const markup = readFileSync(output, "utf8");
+  expect(markup).toContain('href="#accept.at-limit"');
+  expect(markup.match(/<tr id="accept\.at-limit"/g)).toHaveLength(1);
+  expect(markup).toContain('<tr id="item:review:L:accept.at-limit"');
+});
+
 test("R-6: unresolved spec references keep a readable label and the original URI", () => {
   expect(html).toMatch(/<a data-spec-ref="spec:\/\/NOPE-1#gone"[^>]*>未解決の参照</);
   expect(html).toMatch(/<a data-spec-ref="spec:\/\/OTHER-1#missing"[^>]*>別ページ</);
