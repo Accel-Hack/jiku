@@ -1,0 +1,29 @@
+# Reference implementation architecture
+
+[English](ARCHITECTURE.en.md) · [日本語](ARCHITECTURE.jp.md)
+
+The reference implementation (`src/`) is split into the layers below. Each layer imports only the layers listed under "May depend on". `test/code-health.test.ts` checks this rule and the absence of import cycles.
+
+| Layer | Location | Role | May depend on |
+| --- | --- | --- | --- |
+| core | `src/core/` | Layer 1: lexing, parsing, canonical form, semantic diff, comments | none |
+| leaf | `src/text.ts`, `src/diagram-style.ts` | Small helpers used by any layer | none |
+| domain | `src/specs/` (except adapters) | The page model (`SpecDocument`), schema, lint, references, merge, patch | leaf |
+| adapter | `src/specs/jiku/`, `src/specs/importers/`, `src/specs/importers.ts`, `src/specs/markdown.ts` | Conversion between the model and external formats (`.jiku`, Markdown, OpenAPI, SQL DDL) | domain, core, leaf |
+| tools | `src/tools/` | Formatting, checking, conversion, and other tools ([spec/tooling.en.md](spec/tooling.en.md)) | adapter, domain, core, leaf |
+| ui | `src/ui/` | Generic UI components | none |
+| renderer | `src/renderer/` | HTML display | domain, adapter, ui, leaf |
+| app | `src/render.tsx` | Display CLI | all |
+
+## One definition per fact
+
+The same knowledge is not written in several places; it is derived from one definition. The main ones:
+
+- The list and handling of page metadata: `pageMetadataFields` (`src/specs/document.ts`)
+- The document version: `specDocumentVersion` (same file)
+- The static JSON Schema: generated from the valibot schema (`spec/document.schema.json` is generated)
+- Agreement with the specification: `test/spec-docs.test.ts` cross-checks diagnostic codes, metadata order, and the conformance suite version
+
+## No unused code
+
+`noUnusedLocals` and `noUnusedParameters` in `tsconfig.json`, together with the checks in `test/code-health.test.ts` (internal modules export only names used elsewhere), keep unused code out.
