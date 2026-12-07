@@ -79,7 +79,7 @@ hit_policy = first
 | "Expiry" | "Recipient" => |
 | --- | --- => --- |
 | "Valid" | "Matches" => "Allow" |
-| "Expired" | "Any" => "Offer reissue" |
+| "Expired" | "*" => "Offer reissue" |
 ```
 
 ## Block reference

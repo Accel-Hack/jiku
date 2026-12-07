@@ -16,6 +16,7 @@ import {
   buildStateMachineModel,
   collectConditionChoices,
   detectDecisionTableGaps,
+  isDecisionWildcard,
 } from "../../simulators";
 import { ReferenceLink, type ResolveLink } from "../reader-links";
 import { scopedBlockPrefix } from "./block-primitives";
@@ -374,7 +375,7 @@ export function DecisionTable({ block }: { block: BlockOf<"decision_table"> }) {
     outcomeColumns: outcomeHeaders,
     hitPolicy: block.hit_policy ?? "first",
     rules: block.rules.map((rule) => ({
-      values: rule.values,
+      values: rule.values.map((cell) => isDecisionWildcard(cell) ? null : cell.trim()),
       outcomes: rule.outcomes,
       reason: rule.reason ?? "",
     })),
@@ -436,7 +437,7 @@ export function DecisionTable({ block }: { block: BlockOf<"decision_table"> }) {
                   data-dt-val=""
                   aria-pressed="true"
                 >
-                  任意
+                  指定なし
                 </Button>
                 {cond.choices.map((val) => (
                   <Button
