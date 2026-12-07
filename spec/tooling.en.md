@@ -7,7 +7,7 @@ This specification defines the external behavior of command-line tools and edito
 ## 1. Scope
 
 - These requirements apply to tools that take `.jiku` files as input (formatting, checking, conversion, display). Functions called as a library are subject only to the diagnostic structure of section 3.1.
-- Tool names, command structure, and option names are not specified. A tool that provides a behavior this document names (such as `--check`) MUST follow that name and meaning.
+- **T-1** Tool names, command structure, and option names are not specified. A tool that provides a behavior this document names (such as `--check`) MUST follow that name and meaning.
 - Conformance is declared with profile 8 "Tooling" in [conformance section 1](governance.en.md#conformance-profiles).
 
 ## 2. Exit status and output streams
@@ -18,9 +18,9 @@ This specification defines the external behavior of command-line tools and edito
 | `1` | Failure. At least one error diagnostic, a file that needs formatting under `--check`, or an input set that cannot be built (section 4). |
 | `2` | Command-line error. A required argument is missing, an option is unknown, or an option value is invalid. |
 
-- A tool MUST NOT return any exit status other than these three, except when the tool itself terminates abnormally (for example, killed by a signal).
+- **T-2** A tool MUST NOT return any exit status other than these three, except when the tool itself terminates abnormally (for example, killed by a signal).
 - `--help` and `--version` succeed with `0` and write to standard output.
-- Diagnostics and error explanations MUST go to standard error. Standard output carries only the tool's products (conversion output, the JSON report of section 3.3, and the summary line). With exit status `2`, a tool MUST NOT write anything to standard output.
+- **T-3** Diagnostics and error explanations MUST go to standard error. Standard output carries only the tool's products (conversion output, the JSON report of section 3.3, and the summary line). With exit status `2`, a tool MUST NOT write anything to standard output.
 
 ## 3. Diagnostic output
 
@@ -37,7 +37,7 @@ A single finding reported by a tool (a tool diagnostic) has these fields.
 | `span` | `JikuSpan` | No | Range in the file, in the units of [grammar section 3.4](grammar.en.md#34-encoding-numbers-positions-and-limits) |
 | `path` | string | No | Location in the `SpecDocument` (for example `blocks.0.body`) |
 
-- Programs identify diagnostics by `code`, `severity`, `span`, and `path`. They MUST NOT depend on the wording of `message`.
+- **T-4** Programs identify diagnostics by `code`, `severity`, `span`, and `path`. They MUST NOT depend on the wording of `message`.
 - The order of diagnostics is not specified.
 
 ### 3.2 Text form
@@ -54,7 +54,7 @@ The default output for people writes each diagnostic on one or more lines.
 
 ### 3.3 JSON report
 
-A tool that offers output for programs MUST write the following JSON to standard output on one line with `--format json`. It MUST NOT then write text-form diagnostics to standard error.
+**T-5** A tool that offers output for programs MUST write the following JSON to standard output on one line with `--format json`. It MUST NOT then write text-form diagnostics to standard error.
 
 ```json
 {
@@ -73,7 +73,7 @@ A tool that offers output for programs MUST write the following JSON to standard
 
 - `version` is the version of the report format, `1` in this document. Adding fields does not change it. Changing the meaning of an existing field increments it.
 - `files` is the number of files in the input set.
-- Each element of `diagnostics` has the structure of section 3.1. Readers MUST ignore unknown fields.
+- **T-6** Each element of `diagnostics` has the structure of section 3.1. Readers MUST ignore unknown fields.
 - The exit status follows section 2. After writing the JSON, a tool still returns `1` if there are errors.
 
 ### 3.4 Diagnostic codes
@@ -109,7 +109,7 @@ When a page cannot be validated as Layer 2, report every validation diagnostic w
 
 ### 4.2 Reading files
 
-- Input MUST be decoded as strict UTF-8. Invalid byte sequences MUST NOT be replaced; report `JIKU_INPUT_READ`.
+- **T-7** Input MUST be decoded as strict UTF-8. Invalid byte sequences MUST NOT be replaced; report `JIKU_INPUT_READ`.
 - A leading BOM and line breaks (CRLF, CR) follow [grammar section 3.4](grammar.en.md#34-encoding-numbers-positions-and-limits). The BOM is removed once, before lexing.
 - Image assets are read from `assets/<filename>` directly inside the input file's directory ([references section 5](references.en.md#5-https-uris-and-assets)).
 
@@ -117,7 +117,7 @@ When a page cannot be validated as Layer 2, report every validation diagnostic w
 
 - A formatting tool rewrites each file into Layer 2 canonical form ([grammar section 3.5](grammar.en.md#35-canonical-formatting-rules)). It keeps `//` comments according to rule 8 of that section.
 - Output is UTF-8 without BOM, with LF line breaks. A file whose content already equals the canonical form is not rewritten.
-- Writes MUST be atomic: write a temporary file in the same directory and then replace the original, so a failure keeps the original content. The file keeps its original permissions.
+- **T-8** Writes MUST be atomic: write a temporary file in the same directory and then replace the original, so a failure keeps the original content. The file keeps its original permissions.
 - When a file named directly by an argument is not a regular file (for example a symbolic link), do not rewrite its target; report `JIKU_FMT_NOT_REGULAR_FILE`. For this reason formatting does not resolve the link in the file-name part during the deduplication of section 4.1 item 4, and treats a link and its target as separate inputs.
 - A page that cannot be validated (a Layer 2 error) is not rewritten; report the validation diagnostics. When the canonical form exceeds the document size limit, report `JIKU_MAX_LENGTH` and keep the original content. When writing fails, report `JIKU_FMT_WRITE`.
 - With `--check`, do not rewrite files. Report `JIKU_FMT_UNFORMATTED` for each file that does not match the canonical form, and return exit status `1` if there is at least one.
@@ -128,7 +128,7 @@ When a page cannot be validated as Layer 2, report every validation diagnostic w
 - For the second and subsequent pages with a duplicate `spec_key`, warnings and reference checks are not reported.
 - A tool that offers an option stating that the input is part of a project (`partial` in the reference implementation) does not report references to pages outside the input set, following rule 4.
 - With warnings only, the exit status is `0`.
-- A tool MAY cache diagnostic results. It MUST report the same diagnostics for the same input whether or not the cache is used. A corrupt cache is treated as absent.
+- **T-9** A tool MAY cache diagnostic results. It MUST report the same diagnostics for the same input whether or not the cache is used. A corrupt cache is treated as absent.
 
 ## 7. Editors and LSP
 
@@ -143,7 +143,7 @@ Editor integrations (Language Server Protocol and similar) map tool diagnostics 
 | — | `source` is `"jiku"` |
 | `message` | `message` |
 
-- Position units: `col` counts UTF-16 code units, matching the LSP default position encoding (`utf-16`). When a language server negotiates another position encoding, it MUST convert to that unit.
+- **T-10** Position units: `col` counts UTF-16 code units, matching the LSP default position encoding (`utf-16`). When a language server negotiates another position encoding, it MUST convert to that unit.
 - Line-break normalization does not change line numbers (the CR of a CRLF sits at the end of the line, so columns do not change either). A leading BOM does not count toward columns on line 1. If an editor treats the BOM as a character of the document, add 1 to `character` on line 1.
 - A formatting request (`textDocument/formatting`) returns a single edit that replaces the whole document with the canonical form of section 5. Return no edit for a document that cannot be validated.
 - A document being edited is validated with its unsaved content. Checks that use the input set (the reference checks of section 6) read other workspace files with their saved content.

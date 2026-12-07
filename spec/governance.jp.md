@@ -19,6 +19,7 @@ Jiku 仕様書群におけるキーワード **MUST**（必須）・**MUST NOT**
 | [grammar.md](./grammar.jp.md) | 第 2 節（字句と型）・第 3 節（EBNF / 先読み / 境界条件 / 正規形）・第 4 節（AST / 適合スイート形式）・第 5 節（Layer 1 診断コード） | 第 1 節（設計原則・他フォーマット比較）・第 6 節（`git diff` 連携） |
 | [lowering.md](./lowering.jp.md) | 第 1〜5 節（値変換・TBD・参照解決・メタデータ・全 38 種ブロック写像・`service` ID）・第 6 節（lint ルール）・第 7 節（埋め込み言語。入力ファイルは tooling.md へ移した） | — |
 | [references.md](./references.jp.md) | 第 1〜7 節（参照の文法・解決・プロジェクト） | — |
+| [migration.md](./migration.jp.md) | — | 全節（旧記法からの移行） |
 | [CHANGELOG.md](./CHANGELOG.jp.md) | — | 全節（改訂の記録） |
 | [rationale.md](./rationale.jp.md) | — | 全節（非目標・採用しない機能・設計判断） |
 | [i18n.md](./i18n.jp.md) | 第 1〜5 節（仕様書の言語・診断コード・原稿の言語・UI・ロケール非依存） | — |
@@ -34,6 +35,20 @@ Jiku 仕様書群におけるキーワード **MUST**（必須）・**MUST NOT**
 - 仕様の中で定義した名前は規範です。先読み述語（`isPropertyLineStart()` など）、AST や `SpecDocument` のフィールド名、診断コード、差分・マージ結果のフィールド名がこれにあたります。
 - 外部標準は名前を挙げて参照します（RFC 8259、ECMAScript `Number::toString`、WHATWG URL Standard、CommonMark / GFM など）。特定のライブラリ名（スキーマ検証ライブラリなど）を規範の根拠にしてはなりません（**MUST NOT**）。
 - `test/spec-docs.test.ts` は、規範節にソースファイルのパスやライブラリ固有の語が混入していないことを検査します。
+
+#### 要件 ID
+
+MUST・MUST NOT・SHOULD の要件には、文書ごとの接頭辞と連番で ID を付けます。適合の報告や Issue では、この ID で要件を指します。
+
+| 接頭辞 | 文書 |
+| --- | --- |
+| `R-` | 本書第 6 節（表示要件） |
+| `T-` | [tooling.md](./tooling.jp.md) |
+| `I-` | [i18n.md](./i18n.jp.md) |
+
+- ID は一度付けたら変えません。要件を削除しても、その ID を別の要件に再利用してはなりません（**MUST NOT**）。新しい要件には、その文書の最大の番号の次を付けます。
+- 文法・変換・参照の規則は、節番号と規則番号（例: references.md 第 7 節 規則 2）で指します。
+- `test/spec-docs.test.ts` は、`T-`・`I-` の文書で ID のない MUST・SHOULD の文がないこと、ID が重複しないことを検査します。
 
 ### 1.2 準拠プロファイル
 
@@ -80,7 +95,7 @@ Jiku 仕様書群におけるキーワード **MUST**（必須）・**MUST NOT**
 | `[item]` 別名（`links`, `open_questions`, `glossary_items`, `config_definitions`, `requirements`） | `[link]`, `[question]`, `[term]`, `[config]`, `[req]` | `JIKU_UNKNOWN_SECTION` |
 | `[parameter]` / `[environment]` | `[param]` / `[env]` | `JIKU_UNKNOWN_SECTION` |
 
-今後、記法を置き換える場合は、新旧を併存させずにメジャー版を上げて（`v2.0`）切り替えます。
+書き換えの手順は [migration.md](./migration.jp.md) にあります。今後、記法を置き換える場合は、新旧を併存させずにメジャー版を上げて（`v2.0`）切り替えます。
 
 ### 2.3 拡張性（カスタムブロック・未知属性）
 

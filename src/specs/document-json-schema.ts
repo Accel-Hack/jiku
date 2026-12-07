@@ -8,6 +8,13 @@ import { blockSearchTypeLabels } from "./block-labels";
 
 type JsonSchemaObject = Record<string, unknown>;
 
+/**
+ * Stable identifier of the `version = 1` document schema. A breaking change
+ * (`version = 2`) gets a new file and identifier (governance.md 2.1).
+ */
+export const documentJsonSchemaId =
+  "https://raw.githubusercontent.com/Accel-Hack/jiku/main/spec/document.schema.json";
+
 const extensionPropertiesJsonSchema = {
   type: "object",
   additionalProperties: {},
@@ -67,7 +74,10 @@ function buildDocumentJsonSchema(): JsonSchemaObject {
   const blocks = (schema.properties as JsonSchemaObject).blocks as JsonSchemaObject;
   const items = blocks.items as JsonSchemaObject;
   (items.oneOf as unknown[]).push(extensionBlockJsonSchema);
-  return schema;
+  return {
+    $id: documentJsonSchemaId,
+    ...schema,
+  };
 }
 
 export const documentJsonSchema = buildDocumentJsonSchema();

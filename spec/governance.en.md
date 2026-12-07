@@ -17,6 +17,7 @@ The terms **MUST**, **MUST NOT**, **SHOULD**, **SHOULD NOT**, and **MAY** have t
 | [I18n](i18n.en.md) | Sections 1–5: specification language, diagnostic codes, source language, UI, and locale independence | — |
 | [Rationale](rationale.en.md) | — | All sections (non-goals, features not adopted, design decisions) |
 | [CHANGELOG](CHANGELOG.en.md) | — | All sections (record of revisions) |
+| [Migration](migration.en.md) | — | All sections (migrating from old notations) |
 | [Blocks](blocks.en.md) | Schema constraints, Layer 2 diagnostics, and invisible-character checks | Tutorials, examples, block selection, and HTML presentation |
 | This document | Sections 1–7 | Section 8 |
 
@@ -28,6 +29,20 @@ The normative text alone defines the required inputs, outputs, and diagnostics. 
 - Names defined by the specification are normative: lookahead predicates such as `isPropertyLineStart()`, field names of the AST and `SpecDocument`, diagnostic codes, and field names of diff and merge results.
 - External standards are cited by name (RFC 8259, ECMAScript `Number::toString`, the WHATWG URL Standard, CommonMark / GFM). A specific library, such as a schema validation library, MUST NOT be the basis of a requirement.
 - `test/spec-docs.test.ts` checks that normative sections contain no source paths and no library-specific terms.
+
+#### Requirement IDs
+
+MUST, MUST NOT, and SHOULD requirements carry an ID made of a per-document prefix and a sequence number. Conformance reports and issues refer to requirements by these IDs.
+
+| Prefix | Document |
+| --- | --- |
+| `R-` | Section 6 of this document (renderer requirements) |
+| `T-` | [Tooling](tooling.en.md) |
+| `I-` | [I18n](i18n.en.md) |
+
+- An ID never changes once assigned. When a requirement is removed, its ID MUST NOT be reused for another requirement. A new requirement takes the next number after the largest in its document.
+- Rules of the grammar, conversion, and references are cited by section and rule number (for example references section 7 rule 2).
+- `test/spec-docs.test.ts` checks that the Japanese editions of the `T-` and `I-` documents have no MUST or SHOULD sentence without an ID and no duplicate IDs.
 
 ### Conformance profiles
 
@@ -62,7 +77,7 @@ The following notations, accepted before the public release, have been removed.
 | `[item]` aliases in links, questions, glossary, settings, and requirements | `[link]`, `[question]`, `[term]`, `[config]`, or `[req]` | `JIKU_UNKNOWN_SECTION` |
 | `[parameter]` or `[environment]` | `[param]` or `[env]` | `JIKU_UNKNOWN_SECTION` |
 
-A future change of notation will switch with a major release (`v2.0`) instead of keeping old and new side by side.
+The [migration guide](migration.en.md) shows how to rewrite old sources. A future change of notation will switch with a major release (`v2.0`) instead of keeping old and new side by side.
 
 Layer 1 MUST accept arbitrary block types, sections, and property keys, allowing domain-specific languages on top of the core. Layer 2 MUST validate every object as closed (no undeclared keys) and reject unknown block types, sections, and properties with `JIKU_SCHEMA_INVALID`, `JIKU_UNKNOWN_SECTION`, or `JIKU_UNEXPECTED_SECTION`.
 
