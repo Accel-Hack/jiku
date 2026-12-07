@@ -213,7 +213,11 @@ Compare the surviving common keys in order. Report `{ kind: "order" }` when both
 
 If all three blocks have the same type, mode, and format, attempt a keyed array or record merge for the following types: `data_model`, `screen_flow`, `api_operation`, `job_flow`, `field_definitions`, `architecture`, `requirements`, `runbook`, `use_case`, `crud_matrix`, `permission_matrix`, `config_definitions`, `glossary_items`, `checklist`, `state_transitions`, `swimlane`, `data_flow`, `record_layout`, `code_tabs`, and `diagram`.
 
-Validate the merged block with `specBlockIssues(merged)`. If it fails schema or cross-element validation, the implementation MUST return the proposed block and report `{ kind: "block", blockId, detail? }`. Divergent edits to the other 18 types or conflicting type, mode, or format changes produce a whole-block conflict and use the proposal. `hasOutsideConflictEdits` detects edits outside reported conflicts, allowed block IDs, and schema repair targets. `availableMergeActions` returns the safe subset of `use_result`, `keep_proposal`, and `keep_current`.
+Validate the merged block with `specBlockIssues(merged)`. If it fails schema or cross-element validation, the implementation MUST return the proposed block and report `{ kind: "block", blockId, detail? }`. Divergent edits to the other 18 types or conflicting type, mode, or format changes produce a whole-block conflict and use the proposal.
+
+Validate the entire candidate on every return path, including early exits. If the result is invalid (for example, no blocks survive or a split view loses its target), retain the candidate for repair and append one page-level `{ kind: "invalid-result" }` after existing conflicts. An invalid candidate cannot be selected with `use_result`.
+
+`hasOutsideConflictEdits` detects edits outside reported conflicts, allowed block IDs, and schema repair targets. `availableMergeActions` returns the safe subset of `use_result`, `keep_proposal`, and `keep_current`.
 
 ## 5. Security considerations
 

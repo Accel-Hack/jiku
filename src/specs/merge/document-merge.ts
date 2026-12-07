@@ -43,6 +43,7 @@ export type SpecMergeConflict =
   | {
       kind:
         | "invalid-source"
+        | "invalid-result"
         | "page-created"
         | "page-removed"
         | SpecMergePageField
@@ -191,6 +192,18 @@ export function mergeSpecDocuments(
   proposal: SpecDocument,
   current: SpecDocument | null,
 ): SpecMergeResult {
+  const merged = mergePageCandidate(base, proposal, current);
+  if (specDocumentIssues(merged.result).length > 0) {
+    merged.conflicts.push({ kind: "invalid-result" });
+  }
+  return merged;
+}
+
+function mergePageCandidate(
+  base: SpecDocument | null,
+  proposal: SpecDocument,
+  current: SpecDocument | null,
+): SpecMergeResult {
   if (current && equalSpecDocument(proposal, current))
     return { result: current, conflicts: [] };
   if (equalSpecDocument(base, current))
@@ -244,6 +257,7 @@ export function hasPageLevelConflict(
   return conflicts.some(
     (c) =>
       c.kind === "invalid-source" ||
+      c.kind === "invalid-result" ||
       c.kind === "page-created" ||
       c.kind === "page-removed",
   );
@@ -263,7 +277,8 @@ export function hasOutsideConflictEdits(
   doc: SpecDocument,
   options?: { allowedBlockIds?: readonly string[] },
 ): boolean {
-  const issues = page.validation_error ? specDocumentIssues(page.result) : [];
+  const needsRepair = page.validation_error || page.conflicts.some((c) => c.kind === "invalid-result");
+  const issues = needsRepair ? specDocumentIssues(page.result) : [];
   const invalid = (field: string) =>
     issues.some((i) => i.path === field || i.path.startsWith(`${field}.`));
   const fields = new Set(page.conflicts.map((c) => c.kind));
