@@ -41,23 +41,111 @@ impl<'js> FromJs<'js> for Reference {
     }
 }
 
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Position {
+    pub line: u32,
+    pub col: u32,
+    pub offset: u32,
+}
+
+impl<'js> FromJs<'js> for Position {
+    fn from_js(ctx: &Ctx<'js>, value: Value<'js>) -> rquickjs::Result<Self> {
+        let object = Object::from_js(ctx, value)?;
+        Ok(Self {
+            line: object.get("line")?,
+            col: object.get("col")?,
+            offset: object.get("offset")?,
+        })
+    }
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Span {
+    pub start: Position,
+    pub end: Position,
+}
+
+impl<'js> FromJs<'js> for Span {
+    fn from_js(ctx: &Ctx<'js>, value: Value<'js>) -> rquickjs::Result<Self> {
+        let object = Object::from_js(ctx, value)?;
+        Ok(Self {
+            start: object.get("start")?,
+            end: object.get("end")?,
+        })
+    }
+}
+
+/// A page-level finding with its stable code (tooling.md 3.1), before the file is attached.
+#[derive(Serialize, Deserialize)]
+pub struct Diagnostic {
+    pub code: String,
+    pub message: String,
+    pub span: Option<Span>,
+    pub path: Option<String>,
+}
+
+impl<'js> FromJs<'js> for Diagnostic {
+    fn from_js(ctx: &Ctx<'js>, value: Value<'js>) -> rquickjs::Result<Self> {
+        let object = Object::from_js(ctx, value)?;
+        Ok(Self {
+            code: object.get("code")?,
+            message: utf8_text(object.get("message")?)?,
+            span: object.get("span")?,
+            path: object.get("path")?,
+        })
+    }
+}
+
 #[derive(Serialize, Deserialize)]
 pub struct Page {
     pub key: String,
     pub anchors: HashSet<String>,
     pub references: Vec<Reference>,
-    pub warnings: Vec<String>,
+    pub warnings: Vec<Diagnostic>,
 }
 
-impl<'js> FromJs<'js> for Page {
+/// Why a file produced no page: the errors to report and their text form.
+pub struct Failure {
+    pub message: String,
+    pub errors: Vec<Diagnostic>,
+}
+
+impl Failure {
+    fn input_read(message: String) -> Self {
+        Self {
+            errors: vec![Diagnostic {
+                code: "JIKU_INPUT_READ".to_owned(),
+                message: message.clone(),
+                span: None,
+                path: None,
+            }],
+            message,
+        }
+    }
+}
+
+/// The result of `inspectLintPageDiagnostics` for one source.
+enum Inspected {
+    Page(Page),
+    Invalid(Failure),
+}
+
+impl<'js> FromJs<'js> for Inspected {
     fn from_js(ctx: &Ctx<'js>, value: Value<'js>) -> rquickjs::Result<Self> {
         let object = Object::from_js(ctx, value)?;
-        Ok(Self {
-            key: object.get("key")?,
-            anchors: text_items(&object, "anchors")?,
-            references: object.get("references")?,
-            warnings: text_items(&object, "warnings")?,
-        })
+        if object.get("ok")? {
+            Ok(Self::Page(Page {
+                key: object.get("key")?,
+                anchors: text_items(&object, "anchors")?,
+                references: object.get("references")?,
+                warnings: object.get("warnings")?,
+            }))
+        } else {
+            Ok(Self::Invalid(Failure {
+                message: utf8_text(object.get("message")?)?,
+                errors: object.get("errors")?,
+            }))
+        }
     }
 }
 
@@ -90,7 +178,7 @@ fn inspector<'js>(ctx: &Ctx<'js>) -> rquickjs::Result<Function<'js>> {
     };
     let (module, ready) = module.eval()?;
     ready.finish::<()>()?;
-    module.get("inspectLintPage")
+    module.get("inspectLintPageDiagnostics")
 }
 
 fn open_context() -> Result<Context, String> {
@@ -102,55 +190,74 @@ fn open_context() -> Result<Context, String> {
     context.with(|ctx| {
         let inspect = inspector(&ctx).catch(&ctx).map_err(message)?;
         ctx.globals()
-            .set("inspectLintPage", inspect)
+            .set("inspectLintPageDiagnostics", inspect)
             .catch(&ctx)
             .map_err(message)
     })?;
     Ok(context)
 }
 
-fn inspect_batch(files: &[PathBuf], cache: Option<&Cache>) -> Vec<Result<Page, String>> {
+/// A file's outcome. An `Err` from a batch is an internal failure that stops the run.
+pub type FileResult = Result<Page, Failure>;
+
+fn inspect_batch(files: &[PathBuf], cache: Option<&Cache>) -> Result<Vec<FileResult>, String> {
     let context = std::cell::OnceCell::new();
-    files
-        .iter()
-        .map(|file| {
-            let bytes = fs::read(file).map_err(|error| error.to_string())?;
-            let entry = cache.and_then(|cache| cache.entry(file, &bytes));
-            if let Some(page) = entry.as_ref().and_then(|entry| entry.read()) {
-                return Ok(page);
+    let mut results = Vec::with_capacity(files.len());
+    for file in files {
+        let bytes = match fs::read(file) {
+            Ok(bytes) => bytes,
+            Err(error) => {
+                results.push(Err(Failure::input_read(error.to_string())));
+                continue;
             }
-            let source = std::str::from_utf8(&bytes).map_err(|_| "UTF-8 として読み取れません。")?;
-            let context = context
-                .get_or_init(open_context)
-                .as_ref()
-                .map_err(Clone::clone)?;
-            let page = context.with(|ctx| {
-                let inspect: Function = ctx
-                    .globals()
-                    .get("inspectLintPage")
-                    .catch(&ctx)
-                    .map_err(message)?;
-                inspect.call((source,)).catch(&ctx).map_err(message)
-            })?;
-            if let Some(entry) = entry {
-                let _ = entry.store(&page);
+        };
+        let entry = cache.and_then(|cache| cache.entry(file, &bytes));
+        if let Some(page) = entry.as_ref().and_then(|entry| entry.read()) {
+            results.push(Ok(page));
+            continue;
+        }
+        let Ok(source) = std::str::from_utf8(&bytes) else {
+            results.push(Err(Failure::input_read(
+                "UTF-8 として読み取れません。".to_owned(),
+            )));
+            continue;
+        };
+        let context = context
+            .get_or_init(open_context)
+            .as_ref()
+            .map_err(Clone::clone)?;
+        let inspected = context.with(|ctx| {
+            let inspect: Function = ctx
+                .globals()
+                .get("inspectLintPageDiagnostics")
+                .catch(&ctx)
+                .map_err(message)?;
+            inspect
+                .call::<_, Inspected>((source,))
+                .catch(&ctx)
+                .map_err(message)
+        })?;
+        results.push(match inspected {
+            Inspected::Page(page) => {
+                if let Some(entry) = entry {
+                    let _ = entry.store(&page);
+                }
+                Ok(page)
             }
-            Ok(page)
-        })
-        .collect()
+            Inspected::Invalid(failure) => Err(failure),
+        });
+    }
+    Ok(results)
 }
 
-pub fn inspect_files(
-    files: &[PathBuf],
-    cache: Option<&Cache>,
-) -> Result<Vec<Result<Page, String>>, String> {
+pub fn inspect_files(files: &[PathBuf], cache: Option<&Cache>) -> Result<Vec<FileResult>, String> {
     // Each worker owns a schema runtime. Bound their memory use on large hosts
     // and reuse each runtime across files. Collect in input order for diagnostics.
     let workers = thread::available_parallelism()
         .map_or(1, |n| n.get())
         .min(8);
     if files.len() == 1 || workers == 1 {
-        return Ok(inspect_batch(files, cache));
+        return inspect_batch(files, cache);
     }
     thread::scope(|scope| {
         let mut handles = Vec::new();
@@ -166,7 +273,7 @@ pub fn inspect_files(
             pages.extend(
                 handle
                     .join()
-                    .map_err(|_| "検証スレッドが異常終了しました。")?,
+                    .map_err(|_| "検証スレッドが異常終了しました。")??,
             );
         }
         Ok(pages)

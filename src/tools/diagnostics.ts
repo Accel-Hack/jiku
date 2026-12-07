@@ -16,9 +16,17 @@ export type JikuToolReport = {
   diagnostics: JikuToolDiagnostic[];
 };
 
-/** Report as one JSON line, as written by `--format json`. */
+const loneSurrogate = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+
+/**
+ * Report as one JSON line, as written by `--format json`. Strings are written
+ * as well-formed Unicode: an unpaired surrogate becomes U+FFFD (tooling.md T-11).
+ */
 export function formatToolReportJson(report: JikuToolReport): string {
-  return `${JSON.stringify(report)}\n`;
+  const json = JSON.stringify(report, (_key, value: unknown) =>
+    typeof value === "string" ? value.replace(loneSurrogate, "\uFFFD") : value,
+  );
+  return `${json}\n`;
 }
 
 /** Text form: `エラー: <file>: <message>` or `警告: <file>: <message>`. */

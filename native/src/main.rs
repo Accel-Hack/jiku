@@ -8,7 +8,7 @@ use std::{
     process::ExitCode,
 };
 
-const USAGE: &str = "使い方: jiku-lint [--no-cache] [--] <.jiku ファイルまたはディレクトリ>...";
+const USAGE: &str = "使い方: jiku-lint [--no-cache] [--format text|json] [--] <.jiku ファイルまたはディレクトリ>...";
 
 fn at_path(path: &Path, error: io::Error) -> String {
     format!("{}: {error}", path.display())
@@ -76,25 +76,115 @@ fn list_inputs(paths: &[PathBuf]) -> Result<Vec<PathBuf>, String> {
     Ok(files)
 }
 
-fn lint(files: &[PathBuf], cache: Option<&cache::Cache>) -> Result<ExitCode, String> {
-    let mut documents: Vec<(&PathBuf, schema::Page)> = Vec::new();
-    let mut by_key = HashMap::<String, usize>::new();
-    let mut errors = Vec::new();
-    let mut warning_count = 0;
-    for (file, inspected) in files.iter().zip(schema::inspect_files(files, cache)?) {
-        match inspected {
-            Err(error) => errors.push(format!("{}: {error}", file.display())),
+/// One tool diagnostic (tooling.md 3.1).
+#[derive(serde::Serialize)]
+struct ToolDiagnostic {
+    file: String,
+    code: String,
+    severity: &'static str,
+    message: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    span: Option<schema::Span>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    path: Option<String>,
+}
+
+impl ToolDiagnostic {
+    fn new(file: &Path, severity: &'static str, diagnostic: &schema::Diagnostic) -> Self {
+        Self {
+            file: file.display().to_string(),
+            code: diagnostic.code.clone(),
+            severity,
+            message: diagnostic.message.clone(),
+            span: diagnostic.span.clone(),
+            path: diagnostic.path.clone(),
+        }
+    }
+
+    fn plain(file: &Path, severity: &'static str, code: &str, message: String) -> Self {
+        Self {
+            file: file.display().to_string(),
+            code: code.to_owned(),
+            severity,
+            message,
+            span: None,
+            path: None,
+        }
+    }
+}
+
+/// The `--format json` report (tooling.md 3.3).
+#[derive(serde::Serialize)]
+struct Report {
+    version: u32,
+    files: usize,
+    diagnostics: Vec<ToolDiagnostic>,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Format {
+    Text,
+    Json,
+}
+
+/// Findings in the order the Node `lintSpecs` reports them. The text form has
+/// one line per failed file; the JSON form lists every coded error.
+#[derive(Default)]
+struct Findings {
+    error_lines: Vec<String>,
+    warning_lines: Vec<String>,
+    errors: Vec<ToolDiagnostic>,
+    warnings: Vec<ToolDiagnostic>,
+}
+
+impl Findings {
+    fn error(&mut self, file: &Path, code: &str, message: String) {
+        self.error_lines
+            .push(format!("{}: {message}", file.display()));
+        self.errors
+            .push(ToolDiagnostic::plain(file, "error", code, message));
+    }
+
+    fn warning(&mut self, file: &Path, code: &str, message: String) {
+        self.warning_lines
+            .push(format!("{}: {message}", file.display()));
+        self.warnings
+            .push(ToolDiagnostic::plain(file, "warning", code, message));
+    }
+}
+
+fn lint(
+    files: &[PathBuf],
+    cache: Option<&cache::Cache>,
+    format: Format,
+) -> Result<ExitCode, String> {
+    let inspected = schema::inspect_files(files, cache)?;
+    let mut documents: Vec<(&PathBuf, &schema::Page)> = Vec::new();
+    let mut by_key = HashMap::<&str, usize>::new();
+    let mut found = Findings::default();
+    for (file, result) in files.iter().zip(&inspected) {
+        match result {
+            Err(failure) => {
+                found
+                    .error_lines
+                    .push(format!("{}: {}", file.display(), failure.message));
+                found.errors.extend(
+                    failure
+                        .errors
+                        .iter()
+                        .map(|diagnostic| ToolDiagnostic::new(file, "error", diagnostic)),
+                );
+            }
             Ok(page) => {
-                if let Some(&index) = by_key.get(&page.key) {
-                    let (existing, _) = &documents[index];
-                    errors.push(format!(
-                        "{}: 仕様キー {} が {} と重複しています。",
-                        file.display(),
+                if let Some(&index) = by_key.get(page.key.as_str()) {
+                    let message = format!(
+                        "仕様キー {} が {} と重複しています。",
                         page.key,
-                        existing.display()
-                    ));
+                        documents[index].0.display()
+                    );
+                    found.error(file, "JIKU_DUPLICATE_SPEC_KEY", message);
                 } else {
-                    by_key.insert(page.key.clone(), documents.len());
+                    by_key.insert(&page.key, documents.len());
                     documents.push((file, page));
                 }
             }
@@ -102,43 +192,60 @@ fn lint(files: &[PathBuf], cache: Option<&cache::Cache>) -> Result<ExitCode, Str
     }
     for (file, page) in &documents {
         for warning in &page.warnings {
-            eprintln!("警告: {}: {warning}", file.display());
-            warning_count += 1;
+            found
+                .warning_lines
+                .push(format!("{}: {}", file.display(), warning.message));
+            found
+                .warnings
+                .push(ToolDiagnostic::new(file, "warning", warning));
         }
         for reference in &page.references {
-            let found = by_key.get(&reference.key).is_some_and(|&index| {
+            let exists = by_key.get(reference.key.as_str()).is_some_and(|&index| {
                 reference
                     .anchor
                     .as_ref()
                     .is_none_or(|anchor| documents[index].1.anchors.contains(anchor))
             });
-            if !found {
-                let message = format!(
-                    "{}: 入力内に参照先が見つかりません（{}）。",
-                    file.display(),
-                    reference.href
-                );
+            if !exists {
+                let message = format!("入力内に参照先が見つかりません（{}）。", reference.href);
                 if reference.key == page.key {
-                    errors.push(message);
+                    found.error(file, "JIKU_REF_NOT_FOUND", message);
                 } else {
-                    eprintln!("警告: {message}");
-                    warning_count += 1;
+                    found.warning(file, "JIKU_REF_NOT_FOUND", message);
                 }
             }
         }
     }
-    for error in &errors {
-        eprintln!("エラー: {error}");
+    let failed = !found.error_lines.is_empty();
+    match format {
+        Format::Json => {
+            let report = Report {
+                version: 1,
+                files: files.len(),
+                diagnostics: found.warnings.into_iter().chain(found.errors).collect(),
+            };
+            let json = serde_json::to_string(&report).map_err(|error| error.to_string())?;
+            println!("{json}");
+        }
+        Format::Text => {
+            for line in &found.warning_lines {
+                eprintln!("警告: {line}");
+            }
+            for line in &found.error_lines {
+                eprintln!("エラー: {line}");
+            }
+            println!(
+                "{} ファイル、エラー {} 件、警告 {} 件",
+                files.len(),
+                found.error_lines.len(),
+                found.warning_lines.len()
+            );
+        }
     }
-    println!(
-        "{} ファイル、エラー {} 件、警告 {warning_count} 件",
-        files.len(),
-        errors.len()
-    );
-    Ok(if errors.is_empty() {
-        ExitCode::SUCCESS
-    } else {
+    Ok(if failed {
         ExitCode::FAILURE
+    } else {
+        ExitCode::SUCCESS
     })
 }
 
@@ -152,7 +259,9 @@ fn run() -> Result<ExitCode, String> {
     let mut paths = Vec::new();
     let mut options = true;
     let mut use_cache = true;
-    for arg in env::args_os().skip(1) {
+    let mut format = Format::Text;
+    let mut args = env::args_os().skip(1);
+    while let Some(arg) = args.next() {
         if options && arg == "--" {
             options = false;
         } else if options && (arg == "--help" || arg == "-h") {
@@ -163,6 +272,12 @@ fn run() -> Result<ExitCode, String> {
         } else if options && arg == "--version" {
             println!("jiku-lint {}", env!("CARGO_PKG_VERSION"));
             return Ok(ExitCode::SUCCESS);
+        } else if options && arg == "--format" {
+            format = match args.next().as_ref().and_then(|value| value.to_str()) {
+                Some("text") => Format::Text,
+                Some("json") => Format::Json,
+                _ => return Ok(usage_error()),
+            };
         } else if options && arg.as_encoded_bytes().starts_with(b"-") && arg != "-" {
             return Ok(usage_error());
         } else {
@@ -178,7 +293,7 @@ fn run() -> Result<ExitCode, String> {
     } else {
         None
     };
-    lint(&files, cache.as_ref())
+    lint(&files, cache.as_ref(), format)
 }
 
 fn main() -> ExitCode {

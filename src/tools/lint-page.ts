@@ -34,7 +34,10 @@ function lintRuleCode(rule: string): string {
   return `JIKU_LINT_${rule.toUpperCase()}`;
 }
 
-/** Page-local checks with stable diagnostic codes. */
+/**
+ * Page-local checks with stable diagnostic codes. `lintSpecs` and the
+ * standalone binary (`native/`) both call this, so their results agree.
+ */
 export function inspectLintPageDiagnostics(source: string): LintPageResult {
   let page: SpecDocument;
   try {
@@ -71,17 +74,5 @@ export function inspectLintPageDiagnostics(source: string): LintPageResult {
     anchors: page.blocks.flatMap(blockAnchors),
     references: collectSpecReferences(page),
     warnings,
-  };
-}
-
-/** The page-local rules are shared by the Node CLI and the standalone binary. */
-export function inspectLintPage(source: string) {
-  const result = inspectLintPageDiagnostics(source);
-  if (!result.ok) throw new Error(result.message);
-  return {
-    key: result.key,
-    anchors: result.anchors,
-    references: result.references,
-    warnings: result.warnings.map((w) => w.message),
   };
 }

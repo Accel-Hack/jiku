@@ -10,6 +10,7 @@ import {
 import { join, resolve } from "node:path";
 import invalidSyntax from "../../spec/conformance/invalid.json";
 import invalidPages from "../../spec/conformance/layer2-invalid.json";
+import { formatToolReportJson } from "../../src/tools/diagnostics";
 import { lintSpecs } from "../../src/tools/lint";
 
 const binary = resolve(process.argv[2] ?? "");
@@ -24,7 +25,7 @@ const options = {
 } as const;
 
 async function compare(paths: string[], flags: string[] = []) {
-  const { files, errors, warnings } = await lintSpecs(paths);
+  const { files, errors, warnings, diagnostics } = await lintSpecs(paths);
   const result = spawnSync(binary, [...flags, ...paths], options);
   assert.ifError(result.error);
   const expectedStderr = [
@@ -39,6 +40,16 @@ async function compare(paths: string[], flags: string[] = []) {
   assert.equal(
     result.stdout,
     `${files} ファイル、エラー ${errors.length} 件、警告 ${warnings.length} 件\n`,
+  );
+  // tooling.md 3.3: one JSON line on stdout, nothing on stderr, same exit status.
+  const json = spawnSync(binary, [...flags, "--format", "json", ...paths], options);
+  assert.ifError(json.error);
+  assert.equal(json.stderr, "");
+  assert.equal(json.status, errors.length ? 1 : 0);
+  assert.equal(json.stdout.split("\n").length, 2);
+  assert.deepEqual(
+    JSON.parse(json.stdout),
+    JSON.parse(formatToolReportJson({ version: 1, files, diagnostics })),
   );
 }
 
@@ -110,6 +121,11 @@ try {
   assert.equal(usage.stdout, "");
   const unknownOption = spawnSync(binary, ["--unknown", a], options);
   assert.equal(unknownOption.status, 2);
+  for (const format of [["--format"], ["--format", "xml"]]) {
+    const badFormat = spawnSync(binary, [...format, a], options);
+    assert.equal(badFormat.status, 2);
+    assert.equal(badFormat.stdout, "");
+  }
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }
