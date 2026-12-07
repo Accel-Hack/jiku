@@ -67,6 +67,7 @@
   "scripts": {
     "test": "bun test ./test",
     "typecheck": "tsc --noEmit",
+    "test:mutation": "bun scripts/mutation.ts",
     "render:spec": "bun src/render.tsx"
   },
   "devDependencies": {

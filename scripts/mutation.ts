@@ -1,0 +1,190 @@
+/**
+ * Mutation check for the decisions the specification depends on.
+ *
+ * Each mutant breaks one rule in a scratch copy of the repository and runs the
+ * test suite there. A mutant that the suite does not catch ("survived") means
+ * the rule is untested, and the script fails.
+ *
+ *   bun scripts/mutation.ts            # every mutant
+ *   bun scripts/mutation.ts lint-      # mutants whose id starts with "lint-"
+ */
+import { spawnSync } from "node:child_process";
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { dirname, join, resolve } from "node:path";
+
+export type Mutant = {
+  id: string;
+  /** The rule the mutant breaks, with the specification section that states it. */
+  rule: string;
+  file: string;
+  from: string;
+  to: string;
+};
+
+export const mutants: readonly Mutant[] = [
+  {
+    id: "lint-same-page-ref-severity",
+    rule: "A missing anchor on the same page is an error (references.md 7 rule 2)",
+    file: "src/tools/lint.ts",
+    from: 'const severity = ref.key === page.key ? "error" : "warning";',
+    to: 'const severity = ref.key !== page.key ? "error" : "warning";',
+  },
+  {
+    id: "lint-partial-keeps-present-pages",
+    rule: "With partial input, missing anchors on present pages are still reported (references.md 7 rule 4)",
+    file: "src/tools/lint.ts",
+    from: "if (!target && options.partial) continue;",
+    to: "if (options.partial) continue;",
+  },
+  {
+    id: "lint-duplicate-spec-key",
+    rule: "spec_key is unique in the input set (references.md 7 rule 1)",
+    file: "src/tools/lint.ts",
+    from: "const existing = documents.get(page.key);",
+    to: "const existing = undefined as LintedPage | undefined;",
+  },
+  {
+    id: "merge-divergence",
+    rule: "Values diverge only when all three pairwise comparisons differ (governance.md 4)",
+    file: "src/specs/merge/block-merge.ts",
+    from: "    !equalValue(current, proposal)\n",
+    to: "    true\n",
+  },
+  {
+    id: "lex-leading-zero",
+    rule: "Numbers have no leading zero (grammar.md 3.2)",
+    file: "src/core/lexer.ts",
+    from: 'if (intPart.length > 1 && intPart.startsWith("0")) {',
+    to: "if (false) {",
+  },
+  {
+    id: "code-uri-parent-segment",
+    rule: "code:// paths have no .. segment (references.md 4)",
+    file: "src/specs/spec-uri.ts",
+    from: 'seg === "." || seg === ".."',
+    to: 'seg === "."',
+  },
+  {
+    id: "code-uri-length",
+    rule: "code:// URIs are at most 500 characters (references.md 4)",
+    file: "src/specs/spec-uri.ts",
+    from: "const maxCodeReferenceLength = 500;",
+    to: "const maxCodeReferenceLength = 5000;",
+  },
+  {
+    id: "input-strict-utf8",
+    rule: "Input is strict UTF-8 (tooling.md T-7)",
+    file: "src/tools/inputs.ts",
+    from: "fatal: true",
+    to: "fatal: false",
+  },
+  {
+    id: "tbd-strict-by-default",
+    rule: "Unresolved ? is rejected unless allowTbd is set (lowering.md 2.1)",
+    file: "src/specs/jiku/document.ts",
+    from: "options?.allowTbd ?? false",
+    to: "options?.allowTbd ?? true",
+  },
+  {
+    id: "diff-table-rows-in-order",
+    rule: "Table rows are compared in order (governance.md 3)",
+    file: "src/core/diff.ts",
+    from: 'const isRow = stmt.kind === "pipe_row" || stmt.kind === "pipe_sep";',
+    to: "const isRow = false;",
+  },
+  {
+    id: "extension-block-warning",
+    rule: "Each extension block reports JIKU_EXTENSION_BLOCK (governance.md 2.3)",
+    file: "src/specs/jiku/blocks/extension.ts",
+    from: 'code: "JIKU_EXTENSION_BLOCK",',
+    to: 'code: "JIKU_EXTENSION",',
+  },
+  {
+    id: "canonical-trailing-comment",
+    rule: "Canonical form keeps trailing comments (grammar.md 3.5 rule 8)",
+    file: "src/core/formatter.ts",
+    from: "if (trailing === undefined) return [...lines, text];",
+    to: "return [...lines, text];",
+  },
+  {
+    id: "report-well-formed-unicode",
+    rule: "The JSON report writes unpaired surrogates as U+FFFD (tooling.md T-11)",
+    file: "src/tools/diagnostics.ts",
+    from: 'value.replace(loneSurrogate, "\\uFFFD")',
+    to: "value",
+  },
+  {
+    id: "renderer-external-link-rel",
+    rule: "External links open without access to the page (governance.md 6 R-7)",
+    file: "src/renderer/components/reader-links.tsx",
+    from: '{ target: "_blank", rel: "noopener noreferrer" }',
+    to: '{ target: "_blank", rel: "" }',
+  },
+  {
+    id: "renderer-content-lang",
+    rule: "The element holding the page content carries the page lang (governance.md 6 R-15)",
+    file: "src/renderer/components/document-view.tsx",
+    from: "lang={spec.lang}",
+    to: "lang={undefined}",
+  },
+];
+
+const root = resolve(import.meta.dir, "..");
+
+function trackedFiles(): string[] {
+  const listed = spawnSync("git", ["ls-files", "-z"], { cwd: root, encoding: "utf8" });
+  if (listed.status !== 0) throw new Error(listed.stderr);
+  return listed.stdout.split("\0").filter(Boolean);
+}
+
+/** A copy of the tracked files that shares node_modules with the repository. */
+function scratchCopy(): string {
+  const work = join(root, ".work");
+  mkdirSync(work, { recursive: true });
+  const dir = mkdtempSync(join(work, "mutation-"));
+  for (const file of trackedFiles()) {
+    mkdirSync(dirname(join(dir, file)), { recursive: true });
+    copyFileSync(join(root, file), join(dir, file));
+  }
+  symlinkSync(join(root, "node_modules"), join(dir, "node_modules"));
+  return dir;
+}
+
+function main() {
+  const prefix = process.argv[2] ?? "";
+  const selected = mutants.filter((m) => m.id.startsWith(prefix));
+  if (selected.length === 0) throw new Error(`no mutant matches ${prefix}`);
+  const dir = scratchCopy();
+  const survived: Mutant[] = [];
+  try {
+    for (const mutant of selected) {
+      const path = join(dir, mutant.file);
+      const original = readFileSync(path, "utf8");
+      const count = original.split(mutant.from).length - 1;
+      if (count !== 1) throw new Error(`${mutant.id}: expected one match in ${mutant.file}, found ${count}`);
+      writeFileSync(path, original.replace(mutant.from, mutant.to));
+      try {
+        const run = spawnSync("bun", ["test", "./test"], { cwd: dir, encoding: "utf8" });
+        const caught = run.status !== 0;
+        console.log(`${caught ? "caught  " : "SURVIVED"} ${mutant.id}: ${mutant.rule}`);
+        if (!caught) survived.push(mutant);
+      } finally {
+        writeFileSync(path, original);
+      }
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  console.log(`${selected.length - survived.length}/${selected.length} mutants caught`);
+  if (survived.length > 0) process.exit(1);
+}
+
+if (import.meta.main) main();

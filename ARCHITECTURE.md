@@ -27,3 +27,7 @@ The same knowledge is not written in several places; it is derived from one defi
 ## No unused code
 
 `noUnusedLocals` and `noUnusedParameters` in `tsconfig.json`, together with the checks in `test/code-health.test.ts` (internal modules export only names used elsewhere), keep unused code out. Functions of the public entry points (`exports` in `package.json`) stay because downstream packages use them, but tests such as `test/public-api.test.tsx` must exercise each of them (also checked by `test/code-health.test.ts`).
+
+## Test strength
+
+`bun run test:mutation` (`scripts/mutation.ts`) breaks one important rule of the specification at a time (reference existence, merge divergence, unresolved values, comments in canonical form, display safety, and so on) in a scratch copy and runs the tests there, failing if any change goes unnoticed. CI runs it too. If refactoring moves a mutated snippet, `test/mutation.test.ts` reports it in the ordinary test run.
