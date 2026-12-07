@@ -436,6 +436,34 @@
           }
         ]
       }
+    },
+    {
+      "id": "l2-embedded-bits",
+      "description": "bits drawing round trip",
+      "allowTbd": false,
+      "input": "[spec EMB] \"Example\"\n[[embedded_diagram #drawing]] \"Drawing\"\nmode = bits\nkind = register\nwidth = 8\n[field] \"EN\"\nlsb = 0\nmsb = 0\n",
+      "expectedDocument": {
+        "version": 1,
+        "spec_key": "EMB",
+        "title": "Example",
+        "blocks": [
+          {
+            "id": "drawing",
+            "title": "Drawing",
+            "type": "embedded_diagram",
+            "mode": "bits",
+            "kind": "register",
+            "width": 8,
+            "fields": [
+              {
+                "name": "EN",
+                "lsb": 0,
+                "msb": 0
+              }
+            ]
+          }
+        ]
+      }
     }
   ]
 }

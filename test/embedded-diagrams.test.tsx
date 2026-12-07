@@ -16,3 +16,11 @@ test("reset to first transfer meets the minimum exactly and flags an early trans
   expect(render(source.replace("min = 30", "min = 31"))).toContain("範囲外");
   expect(() => render(source.replace('signal = "RESET_N"', 'signal = "missing"'))).toThrow();
 });
+
+test("a register has disjoint inclusive fields and stores the reset value in those bits", () => {
+  expect(render()).toContain("[2:1]");
+  expect(render()).toContain("byte 0–2");
+  expect(() => render(source.replace("lsb = 3", "lsb = 2"))).toThrow();
+  expect(() => render(source.replace('reset = "0x00"', 'reset = "0x20"'))).toThrow();
+  expect(() => render(source.replace("last_byte = 2", "last_byte = 4"))).toThrow();
+});
