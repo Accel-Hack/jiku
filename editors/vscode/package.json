@@ -1,0 +1,56 @@
+{
+  "name": "jiku-vscode",
+  "displayName": "Jiku",
+  "description": "Diagnostics and formatting for .jiku specification pages",
+  "version": "0.1.0",
+  "publisher": "jiku-lang",
+  "license": "MIT",
+  "private": true,
+  "engines": {
+    "vscode": "^1.75.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Formatters",
+    "Linters"
+  ],
+  "main": "./extension.js",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "The extension runs the language server installed in the workspace (node_modules/@jiku-lang/jiku)."
+    }
+  },
+  "contributes": {
+    "languages": [
+      {
+        "id": "jiku",
+        "aliases": [
+          "Jiku",
+          "jiku"
+        ],
+        "extensions": [
+          ".jiku"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "configuration": {
+      "title": "Jiku",
+      "properties": {
+        "jiku.server.path": {
+          "type": "string",
+          "default": "",
+          "description": "Path to the language server script (src/tools/lsp.ts). Empty: use node_modules/@jiku-lang/jiku in the workspace, or the workspace itself when it is the jiku repository.",
+          "scope": "machine"
+        },
+        "jiku.server.runtime": {
+          "type": "string",
+          "default": "bun",
+          "description": "Command that runs the server script.",
+          "scope": "machine"
+        }
+      }
+    }
+  }
+}
