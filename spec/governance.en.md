@@ -11,8 +11,9 @@ The terms **MUST**, **MUST NOT**, **SHOULD**, **SHOULD NOT**, and **MAY** have t
 | Document | Normative material | Informative material |
 | --- | --- | --- |
 | [Grammar](grammar.en.md) | Sections 2–5, including lexical rules, lookahead, limits, canonical formatting, AST, fixtures, and diagnostics | Design principles and Git integration |
-| [Lowering](lowering.en.md) | Sections 1–7, including all block mappings, lint rules, input files, and embedded languages | — |
+| [Lowering](lowering.en.md) | Sections 1–7, including all block mappings, lint rules, and embedded languages (input files moved to tooling) | — |
 | [References](references.en.md) | Sections 1–7: reference syntax, resolution, and projects | — |
+| [Tooling](tooling.en.md) | Sections 1–7: exit status, diagnostic output, input sets, formatting, checking, and editor integration | — |
 | [Blocks](blocks.en.md) | Schema constraints, Layer 2 diagnostics, and invisible-character checks | Tutorials, examples, block selection, and HTML presentation |
 | This document | Sections 1–7 | Section 8 |
 
@@ -36,6 +37,7 @@ Implementations declare conformance per profile. The fixtures for each profile l
 5. **Layer 2 3-way Merge.** In addition to the Layer 2 validator, the canonical `.jiku` of the merge result and the conflict list (including order) MUST equal the expected values of every case in [merge.json](conformance/merge.json), following section 4.
 6. **Layer 2 Design Lint.** In addition to the Layer 2 validator, the set of warnings MUST equal the expected set of every case in [lint.json](conformance/lint.json), following [lowering section 6](lowering.en.md#6-design-lint-rules). Warning order and `message` text are not compared.
 7. **Renderer.** In addition to the Layer 2 validator, a renderer MUST satisfy every MUST requirement of [section 6](#6-renderer-requirements). The reference implementation checks them in `test/renderer-profile.test.tsx`.
+8. **Tooling.** In addition to the Layer 2 validator, a tool MUST satisfy every MUST requirement of the [tooling specification](tooling.en.md). A formatting tool also conforms to the Layer 1 Canonical Formatter profile and a checking tool to the Layer 2 Design Lint profile. The reference implementation checks them in `test/tools-fmt.test.ts`, `test/tools-lint.test.ts`, and the native lint compatibility test `native/test/compatibility.ts`.
 
 ## 2. Versions, compatibility, and extensions
 

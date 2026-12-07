@@ -2,7 +2,7 @@
 
 [English](references.en.md) · [日本語](references.jp.md)
 
-This specification defines how a specification page refers to other places: the syntax, normalization, and resolution of references, and the *project*, which is the scope in which references resolve. Sections 1–7 are normative. See also the [grammar](grammar.en.md), [Layer 2 conversion](lowering.en.md), and [conformance](governance.en.md) specifications.
+This specification defines how a specification page refers to other places: the syntax, normalization, and resolution of references, and the *project*, which is the scope in which references resolve. Sections 1–7 are normative. See also the [grammar](grammar.en.md), [Layer 2 conversion](lowering.en.md), [tooling](tooling.en.md), and [conformance](governance.en.md) specifications.
 
 ## 1. Kinds of reference
 
@@ -81,7 +81,7 @@ Line     = a safe integer of at least 1, without leading zeros
 
 ## 7. Projects and resolution rules
 
-A **project** is the set of specification pages validated together (the input set). Tools decide which files belong to the input set; [lowering section 7](lowering.en.md#7-input-files-and-embedded-languages) describes how the reference implementation collects them. The language specification defines only the rules that apply once the input set is given.
+A **project** is the set of specification pages validated together (the input set). [Tooling section 4.1](tooling.en.md#41-input-set) defines how a tool builds the input set from its arguments. The language specification defines only the rules that apply once the input set is given.
 
 1. **Unique `spec_key`.** Within the input set each page MUST have a distinct `spec_key`. On a duplicate, the second and subsequent pages are errors, and their warnings and reference checks are not reported.
 2. **References within a page.** A reference to the page's own `spec_key` whose anchor is not a [section 3](#3-spec-uris) target is an error (MUST).

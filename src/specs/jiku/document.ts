@@ -180,17 +180,30 @@ export function validateSpecJiku(
   };
 }
 
+/**
+ * Thrown when a page cannot be read as a Layer 2 document. `diagnostics`
+ * holds the error diagnostics with their codes; the message is the text form.
+ */
+export class JikuSpecError extends Error {
+  readonly diagnostics: JikuDiagnostic[];
+  constructor(diagnostics: JikuDiagnostic[], shown = diagnostics) {
+    super(shown.map(formatJikuDiagnostic).join("\n"));
+    this.name = "JikuSpecError";
+    this.diagnostics = diagnostics;
+  }
+}
+
 function validateForFormat(source: string) {
   const result = validateSpecJiku(source, { allowTbd: false });
   if (!result.valid || !result.document || !result.ast) {
-    const lines = result.diagnostics
-      .filter(
+    throw new JikuSpecError(
+      result.diagnostics.filter((d) => d.severity === "error"),
+      result.diagnostics.filter(
         (d) =>
           d.severity === "error" ||
           (d.severity === "info" && d.code === "JIKU_SCHEMA_HINT"),
-      )
-      .map(formatJikuDiagnostic);
-    throw new Error(lines.join("\n"));
+      ),
+    );
   }
   return { document: result.document, ast: result.ast };
 }
@@ -269,7 +282,13 @@ export function specDocumentToJikuAst(doc: SpecDocument): JikuDocumentAst {
 function formatCanonicalAst(ast: JikuDocumentAst): string {
   const source = formatJikuCore(ast);
   if (source.length > maxSpecJikuLength) {
-    throw new Error("正規形の Jiku が 100 万文字を超えています。");
+    throw new JikuSpecError([
+      {
+        code: "JIKU_MAX_LENGTH",
+        severity: "error",
+        message: "正規形の Jiku が 100 万文字を超えています。",
+      },
+    ]);
   }
   return source;
 }

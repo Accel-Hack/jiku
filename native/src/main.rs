@@ -142,6 +142,12 @@ fn lint(files: &[PathBuf], cache: Option<&cache::Cache>) -> Result<ExitCode, Str
     })
 }
 
+/// Exit status 2 marks a command-line usage error (tooling.md 2).
+fn usage_error() -> ExitCode {
+    eprintln!("{USAGE}");
+    ExitCode::from(2)
+}
+
 fn run() -> Result<ExitCode, String> {
     let mut paths = Vec::new();
     let mut options = true;
@@ -158,13 +164,13 @@ fn run() -> Result<ExitCode, String> {
             println!("jiku-lint {}", env!("CARGO_PKG_VERSION"));
             return Ok(ExitCode::SUCCESS);
         } else if options && arg.as_encoded_bytes().starts_with(b"-") && arg != "-" {
-            return Err(USAGE.to_owned());
+            return Ok(usage_error());
         } else {
             paths.push(PathBuf::from(arg));
         }
     }
     if paths.is_empty() {
-        return Err(USAGE.to_owned());
+        return Ok(usage_error());
     }
     let files = list_inputs(&paths)?;
     let cache = if use_cache {

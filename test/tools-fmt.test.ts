@@ -33,6 +33,14 @@ test("formatSpecs formats unaligned pipe tables and BOM/CRLF inputs to canonical
     unformatted: [file],
     unchanged: 0,
     errors: [],
+    diagnostics: [
+      {
+        file,
+        code: "JIKU_FMT_UNFORMATTED",
+        severity: "error",
+        message: "正規形ではありません。",
+      },
+    ],
   });
   expect(await readFile(file, "utf8")).toBe(unformattedSource);
 
@@ -44,6 +52,7 @@ test("formatSpecs formats unaligned pipe tables and BOM/CRLF inputs to canonical
     unformatted: [],
     unchanged: 0,
     errors: [],
+    diagnostics: [],
   });
   const rewritten = await readFile(file, "utf8");
   expect(rewritten.startsWith("\ufeff")).toBe(false);
@@ -59,6 +68,7 @@ test("formatSpecs formats unaligned pipe tables and BOM/CRLF inputs to canonical
     unformatted: [],
     unchanged: 1,
     errors: [],
+    diagnostics: [],
   });
 });
 
@@ -74,6 +84,9 @@ test("formatSpecs reports syntax errors without overwriting invalid files and pr
   expect(result.changed).toEqual([good]);
   expect(result.errors).toHaveLength(1);
   expect(result.errors[0]).toContain("BAD.jiku");
+  expect(result.diagnostics.map((d) => [d.file, d.code])).toEqual([
+    [bad, "JIKU_LEX_LEADING_ZERO"],
+  ]);
   expect(await readFile(bad, "utf8")).toBe(badSource);
   expect(await readFile(good, "utf8")).toContain("version = 1\n");
 });

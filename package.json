@@ -53,6 +53,7 @@
     "./renderer/document-lenses.js": "./src/renderer/document-lenses.js",
     "./renderer/print.js": "./src/renderer/print.js",
     "./tools/block": "./src/tools/block.ts",
+    "./tools/diagnostics": "./src/tools/diagnostics.ts",
     "./tools/inputs": "./src/tools/inputs.ts",
     "./tools/convert": "./src/tools/convert.ts",
     "./tools/fmt": "./src/tools/fmt.ts",

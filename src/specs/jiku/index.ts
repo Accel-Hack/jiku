@@ -64,6 +64,7 @@ export {
   formatBlockJiku,
   formatSpecJiku,
   formatSpecJikuSource,
+  JikuSpecError,
   parseSpecJiku,
   specDocumentToJikuAst,
   validateSpecJiku,

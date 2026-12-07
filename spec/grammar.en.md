@@ -1,6 +1,6 @@
 # Jiku v1.0 syntax
 
-[English](grammar.en.md) · [日本語](grammar.jp.md) · [Block guide](blocks.en.md) · [Layer 2](lowering.en.md) · [References](references.en.md) · [Conformance](governance.en.md)
+[English](grammar.en.md) · [日本語](grammar.jp.md) · [Block guide](blocks.en.md) · [Layer 2](lowering.en.md) · [References](references.en.md) · [Tooling](tooling.en.md) · [Conformance](governance.en.md)
 
 One UTF-8 `.jiku` file represents one page. Its media type is `text/vnd.jiku` and its document version is `version = 1`. Canonical files use LF. A specification page accepts up to 1,000,000 UTF-16 code units of input.
 
