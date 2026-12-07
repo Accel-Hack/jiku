@@ -4,6 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import * as v from "valibot";
+import * as baseBlocks from "@jiku-lang/jiku/base-blocks";
+import * as patterns from "@jiku-lang/jiku/patterns";
 import {
   diagramStyleMeta,
   diagramStyleSchema,
@@ -35,6 +37,15 @@ import { TextArea } from "@jiku-lang/jiku/ui";
 
 // Public entry points that this repository itself does not call. Each test
 // pins the behavior that downstream packages rely on.
+
+test("the patterns entry point still exports schemas moved to the base pack", () => {
+  const kind: patterns.ChecklistKind = "verify";
+  expect(patterns.checklistKinds).toContain(kind);
+  expect(patterns.checklistKinds).toBe(baseBlocks.checklistKinds);
+  expect(patterns.checklist).toBe(baseBlocks.checklist);
+  expect(patterns.codeTabs).toBe(baseBlocks.codeTabs);
+  expect(patterns.compare).toBe(baseBlocks.compare);
+});
 
 const page = parseSpecJiku(`[spec API-1] "公開 API"
 version = 1

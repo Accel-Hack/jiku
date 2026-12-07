@@ -139,6 +139,7 @@ const specFileLayers: Record<string, Layer> = {
   "src/specs/missing-fields.ts": "catalog-index",
   "src/specs/patch.ts": "catalog-index",
   "src/specs/presentation.ts": "catalog-index",
+  "src/specs/public-patterns.ts": "catalog-index",
   "src/specs/references.ts": "catalog-index",
   "src/specs/soft-warnings.ts": "catalog-index",
   "src/specs/spec-link.ts": "catalog-index",
