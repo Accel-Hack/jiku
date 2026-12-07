@@ -422,6 +422,131 @@
         "tbdChanges": [],
         "impactedRefs": []
       }
+    },
+    {
+      "id": "swap-columns",
+      "description": "Swapping physical columns changes the generated DDL.",
+      "before": "[spec DB] \"DB\"\n[[data_model #model]] \"Model\"\nmode = physical\n[table #expense]\npk = [id]\ncol id : UUID!\ncol status : text?\n",
+      "after": "[spec DB] \"DB\"\n[[data_model #model]] \"Model\"\nmode = physical\n[table #expense]\npk = [id]\ncol status : text?\ncol id : UUID!\n",
+      "expected": {
+        "headerChanged": false,
+        "headerChanges": [],
+        "blockOrderChanged": false,
+        "blockChanges": [
+          {
+            "id": "model",
+            "type": "data_model",
+            "action": "modified",
+            "statementChanges": [],
+            "sectionChanges": [
+              {
+                "key": "table#expense",
+                "action": "modified",
+                "statementChanges": [
+                  "- col id : UUID!",
+                  "- col status : text?",
+                  "+ col status : text?",
+                  "+ col id : UUID!"
+                ]
+              }
+            ]
+          }
+        ],
+        "tbdChanges": [],
+        "impactedRefs": []
+      }
+    },
+    {
+      "id": "insert-column",
+      "description": "Inserting one column only reports the new declaration.",
+      "before": "[spec DB] \"DB\"\n[[data_model #model]] \"Model\"\nmode = physical\n[table #expense]\ncol id : UUID!\npk = [id]\ncol status : text?\n",
+      "after": "[spec DB] \"DB\"\n[[data_model #model]] \"Model\"\nmode = physical\n[table #expense]\ncol id : UUID!\ncol version : int!\ncol status : text?\npk = [id]\n",
+      "expected": {
+        "headerChanged": false,
+        "headerChanges": [],
+        "blockOrderChanged": false,
+        "blockChanges": [
+          {
+            "id": "model",
+            "type": "data_model",
+            "action": "modified",
+            "statementChanges": [],
+            "sectionChanges": [
+              {
+                "key": "table#expense",
+                "action": "modified",
+                "statementChanges": [
+                  "+ col version : int!"
+                ]
+              }
+            ]
+          }
+        ],
+        "tbdChanges": [],
+        "impactedRefs": []
+      }
+    },
+    {
+      "id": "move-column-past-property",
+      "description": "Moving a property across a column preserves the column sequence.",
+      "before": "[spec DB] \"DB\"\n[[data_model #model]] \"Model\"\nmode = physical\n[table #expense]\npk = [id]\ncol id : UUID!\ncol status : text?\n",
+      "after": "[spec DB] \"DB\"\n[[data_model #model]] \"Model\"\nmode = physical\n[table #expense]\ncol id : UUID!\npk = [id]\ncol status : text?\n",
+      "expected": {
+        "headerChanged": false,
+        "headerChanges": [],
+        "blockOrderChanged": false,
+        "blockChanges": [],
+        "tbdChanges": [],
+        "impactedRefs": []
+      }
+    },
+    {
+      "id": "tbd-key-segments",
+      "description": "Dotted and indexed paths keep their own notes and resolved values beside literal keys.",
+      "before": "[spec A] \"TBD\"\n[[x-form #form]] \"Form\"\n\"a.b\" = ? \"flat\"\na.b = ? \"nested\"\n\"x[0]\" = ? \"key\"\nx = [? \"index\"]\n",
+      "after": "[spec A] \"TBD\"\n[[x-form #form]] \"Form\"\n\"a.b\" = ? \"flat2\"\na.b = 42\n\"x[0]\" = \"literal\"\nx = [? \"index\"]\n",
+      "expected": {
+        "headerChanged": false,
+        "headerChanges": [],
+        "blockOrderChanged": false,
+        "blockChanges": [
+          {
+            "id": "form",
+            "type": "x-form",
+            "action": "modified",
+            "statementChanges": [
+              "- \"a.b\" = ? \"flat\"",
+              "- a.b = ? \"nested\"",
+              "- \"x[0]\" = ? \"key\"",
+              "+ \"a.b\" = ? \"flat2\"",
+              "+ a.b = 42",
+              "+ \"x[0]\" = \"literal\""
+            ],
+            "sectionChanges": []
+          }
+        ],
+        "tbdChanges": [
+          {
+            "path": "#form.\"a.b\"",
+            "action": "updated",
+            "fromNote": "flat",
+            "toNote": "flat2"
+          },
+          {
+            "path": "#form.a.b",
+            "action": "resolved",
+            "fromNote": "nested",
+            "resolvedValue": "42"
+          },
+          {
+            "path": "#form.\"x[0]\"",
+            "action": "resolved",
+            "fromNote": "key",
+            "resolvedValue": "\"literal\""
+          }
+        ],
+        "impactedRefs": []
+      }
     }
   ]
 }

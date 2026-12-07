@@ -1,4 +1,4 @@
-import { formatJikuStatement, formatJikuValue } from "./formatter";
+import { formatJikuStatement, formatJikuValue, formatKeySegment } from "./formatter";
 import type {
   JikuBlockNode,
   JikuDocumentAst,
@@ -81,59 +81,33 @@ export function assignSectionKeys(
   });
 }
 
-function collectTbdsInValue(
-  val: JikuValue,
-  path: string,
-  out: Map<string, { note?: string }>,
-): void {
-  if (val.kind === "tbd") {
-    out.set(path, { note: val.note });
-    return;
-  }
-  if (val.kind === "list" || val.kind === "tuple") {
-    for (const [idx, item] of val.items.entries()) {
-      collectTbdsInValue(item, `${path}[${idx}]`, out);
-    }
-    return;
-  }
-  if (val.kind === "object") {
-    for (const entry of val.entries) {
-      collectTbdsInValue(entry.value, `${path}.${entry.key.join(".")}`, out);
-    }
-  }
-}
-
-function collectValuesInValue(
-  val: JikuValue,
-  path: string,
-  out: Map<string, string>,
-): void {
-  out.set(path, formatJikuValue(val, { inline: true }));
-  if (val.kind === "list" || val.kind === "tuple") {
-    for (const [idx, item] of val.items.entries()) {
-      collectValuesInValue(item, `${path}[${idx}]`, out);
-    }
-    return;
-  }
-  if (val.kind === "object") {
-    for (const entry of val.entries) {
-      collectValuesInValue(entry.value, `${path}.${entry.key.join(".")}`, out);
-    }
-  }
-}
-
-function collectAstTbdsAndValues(ast: JikuDocumentAst): {
-  tbds: Map<string, { note?: string }>;
-  values: Map<string, string>;
-} {
-  const tbds = new Map<string, { note?: string }>();
+function collectAstTbdsAndValues(ast: JikuDocumentAst) {
+  const tbds = new Map<string, { path: string; note?: string }>();
   const values = new Map<string, string>();
+
+  function visitValue(value: JikuValue, scope: string, segments: readonly (string | number)[] = []) {
+    // Keep object keys, sequence indices and the containing syntax node distinct.
+    const identity = JSON.stringify([scope, ...segments]);
+    values.set(identity, formatJikuValue(value, { inline: true }));
+    if (value.kind === "tbd") {
+      const path = scope + segments.map((s) =>
+        typeof s === "number" ? `[${s}]` : `.${formatKeySegment(s)}`,
+      ).join("");
+      tbds.set(identity, { path, note: value.note });
+    } else if (value.kind === "list" || value.kind === "tuple") {
+      for (const [i, item] of value.items.entries()) {
+        visitValue(item, scope, [...segments, i]);
+      }
+    } else if (value.kind === "object") {
+      for (const entry of value.entries) {
+        visitValue(entry.value, scope, [...segments, ...entry.key]);
+      }
+    }
+  }
 
   const visitStmt = (stmt: JikuStatement, prefix: string, stmtIdx: number) => {
     if (stmt.kind === "property") {
-      const p = `${prefix}.${stmt.key.join(".")}`;
-      collectTbdsInValue(stmt.value, p, tbds);
-      collectValuesInValue(stmt.value, p, values);
+      visitValue(stmt.value, prefix, stmt.key);
       return;
     }
     const stmtPrefix = `${prefix}.${stmt.kind}[${stmtIdx}]`;
@@ -143,20 +117,17 @@ function collectAstTbdsAndValues(ast: JikuDocumentAst): {
           stmt.outcomes !== undefined
             ? `${stmtPrefix}.conditions[${ci}]`
             : `${stmtPrefix}[${ci}]`;
-        collectTbdsInValue(cell, p, tbds);
-        collectValuesInValue(cell, p, values);
+        visitValue(cell, p);
       }
       if (stmt.outcomes) {
         for (const [oi, out] of stmt.outcomes.entries()) {
           const p = `${stmtPrefix}.outcomes[${oi}]`;
-          collectTbdsInValue(out, p, tbds);
-          collectValuesInValue(out, p, values);
+          visitValue(out, p);
         }
       }
     }
     if ("attrs" in stmt && stmt.attrs) {
-      collectTbdsInValue(stmt.attrs, stmtPrefix, tbds);
-      collectValuesInValue(stmt.attrs, stmtPrefix, values);
+      visitValue(stmt.attrs, stmtPrefix);
     }
   };
 
@@ -166,8 +137,7 @@ function collectAstTbdsAndValues(ast: JikuDocumentAst): {
   for (const block of ast.blocks) {
     const bPrefix = `#${block.id}`;
     if (block.attrs) {
-      collectTbdsInValue(block.attrs, bPrefix, tbds);
-      collectValuesInValue(block.attrs, bPrefix, values);
+      visitValue(block.attrs, bPrefix);
     }
     for (const [idx, stmt] of block.statements.entries()) {
       visitStmt(stmt, bPrefix, idx);
@@ -175,8 +145,7 @@ function collectAstTbdsAndValues(ast: JikuDocumentAst): {
     for (const { key, section: sec } of assignSectionKeys(block.sections)) {
       const sPrefix = `${bPrefix}.${key}`;
       if (sec.attrs) {
-        collectTbdsInValue(sec.attrs, sPrefix, tbds);
-        collectValuesInValue(sec.attrs, sPrefix, values);
+        visitValue(sec.attrs, sPrefix);
       }
       for (const [idx, stmt] of sec.statements.entries()) {
         visitStmt(stmt, sPrefix, idx);
@@ -262,11 +231,41 @@ function statementLines(node: JikuSectionNode | JikuBlockNode) {
     ? [`@attrs = ${formatJikuValue(node.attrs, { inline: true })}`]
     : [];
   const rows: string[] = [];
+  const columns: string[] = [];
   for (const stmt of node.statements) {
+    const line = formatJikuStatement(stmt);
     const isRow = stmt.kind === "pipe_row" || stmt.kind === "pipe_sep";
-    (isRow ? rows : other).push(formatJikuStatement(stmt));
+    if (isRow) rows.push(line);
+    else if (stmt.kind === "column") columns.push(line);
+    else other.push(line);
   }
-  return { other, rows };
+  return { other, rows, columns };
+}
+
+function diffOrderedLines(before: readonly string[], after: readonly string[]): string[] {
+  const changes: string[] = [];
+  // Trim equal ends so an insertion does not report each following line.
+  let start = 0;
+  let oldEnd = before.length;
+  let newEnd = after.length;
+  while (start < oldEnd && start < newEnd && before[start] === after[start]) {
+    start++;
+  }
+  while (oldEnd > start && newEnd > start && before[oldEnd - 1] === after[newEnd - 1]) {
+    oldEnd--;
+    newEnd--;
+  }
+  for (let i = start; i < oldEnd; i++) {
+    if (oldEnd !== newEnd || before[i] !== after[i]) {
+      changes.push(`- ${before[i]}`);
+    }
+  }
+  for (let i = start; i < newEnd; i++) {
+    if (oldEnd !== newEnd || before[i] !== after[i]) {
+      changes.push(`+ ${after[i]}`);
+    }
+  }
+  return changes;
 }
 
 function diffStatements(
@@ -275,30 +274,11 @@ function diffStatements(
 ): string[] {
   const prev = statementLines(before);
   const next = statementLines(after);
-  const changes = diffLineSets(prev.other, next.other);
-  // Rows are positional. Exclude the common prefix and suffix so a single
-  // insertion or deletion does not report every row below it as modified.
-  let start = 0;
-  let oldEnd = prev.rows.length;
-  let newEnd = next.rows.length;
-  while (start < oldEnd && start < newEnd && prev.rows[start] === next.rows[start]) {
-    start++;
-  }
-  while (oldEnd > start && newEnd > start && prev.rows[oldEnd - 1] === next.rows[newEnd - 1]) {
-    oldEnd--;
-    newEnd--;
-  }
-  for (let i = start; i < oldEnd; i++) {
-    if (oldEnd !== newEnd || prev.rows[i] !== next.rows[i]) {
-      changes.push(`- ${prev.rows[i]}`);
-    }
-  }
-  for (let i = start; i < newEnd; i++) {
-    if (oldEnd !== newEnd || prev.rows[i] !== next.rows[i]) {
-      changes.push(`+ ${next.rows[i]}`);
-    }
-  }
-  return changes;
+  return [
+    ...diffLineSets(prev.other, next.other),
+    ...diffOrderedLines(prev.rows, next.rows),
+    ...diffOrderedLines(prev.columns, next.columns),
+  ];
 }
 
 function diffBlockSections(
@@ -481,24 +461,24 @@ export function diffJikuAst(
   const nextMeta = collectAstTbdsAndValues(after);
   const tbdChanges: JikuTbdChange[] = [];
 
-  for (const path of new Set([
+  for (const identity of new Set([
     ...prevMeta.tbds.keys(),
     ...nextMeta.tbds.keys(),
   ])) {
-    const prevTbd = prevMeta.tbds.get(path);
-    const nextTbd = nextMeta.tbds.get(path);
+    const prevTbd = prevMeta.tbds.get(identity);
+    const nextTbd = nextMeta.tbds.get(identity);
     if (!prevTbd && nextTbd) {
-      tbdChanges.push({ path, action: "added", toNote: nextTbd.note });
+      tbdChanges.push({ path: nextTbd.path, action: "added", toNote: nextTbd.note });
     } else if (prevTbd && !nextTbd) {
       tbdChanges.push({
-        path,
+        path: prevTbd.path,
         action: "resolved",
         fromNote: prevTbd.note,
-        resolvedValue: nextMeta.values.get(path),
+        resolvedValue: nextMeta.values.get(identity),
       });
     } else if (prevTbd && nextTbd && prevTbd.note !== nextTbd.note) {
       tbdChanges.push({
-        path,
+        path: nextTbd.path,
         action: "updated",
         fromNote: prevTbd.note,
         toNote: nextTbd.note,

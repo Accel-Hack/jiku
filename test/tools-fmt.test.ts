@@ -14,6 +14,24 @@ afterEach(async () => {
   await rm(dir, { recursive: true, force: true });
 });
 
+test.each([
+  { name: "isolated high surrogate", body: "\ud800" },
+  { name: "isolated low surrogate in multiline text", body: "first\n\udfff" },
+  { name: "valid pair and isolated surrogate", body: "😀\n\ud800" },
+])("formatSpecs preserves $name across UTF-8 writes", async ({ body }) => {
+  const file = join(dir, "UTF8.jiku");
+  const source = `[spec A] "A"\n[[markdown #m]] "Body"\nbody = ${JSON.stringify(body)}\n`;
+  await writeFile(file, source, "utf8");
+
+  const result = await formatSpecs(file);
+  expect(result.errors).toEqual([]);
+  expect(result.changed).toEqual([file]);
+  const saved = await readFile(file, "utf8");
+  expect(saved).toContain(`body = ${JSON.stringify(body)}\n`);
+  expect(parseSpecJiku(saved)).toEqual(parseSpecJiku(source));
+  expect((await formatSpecs(file, { check: true })).unchanged).toBe(1);
+});
+
 test("formatSpecs rejects an empty directory and excludes non-.jiku files", async () => {
   await writeFile(join(dir, "README.md"), "notes");
   await expect(formatSpecs(dir)).rejects.toThrow(".jiku ファイルがありません");
@@ -70,6 +88,25 @@ test("formatSpecs formats unaligned pipe tables and BOM/CRLF inputs to canonical
     errors: [],
     diagnostics: [],
   });
+});
+
+test.each([
+  {
+    block: '[[diagram #d]] "Diagram"\nsource = "flowchart LR"\n[node #A] "First"\n[node #A] "Second"\n',
+    code: "JIKU_DUPLICATE_KEY", line: 5,
+  },
+  {
+    block: '[[links #l]] "Links"\nitems = "typo"\n[link] "Reference"\nhref = "https://example.com"\n',
+    code: "JIKU_INVALID_TYPE", line: 3,
+  },
+])("formatSpecs keeps the original on $code", async ({ block, code, line }) => {
+  const file = join(dir, "invalid.jiku");
+  const source = '[spec A] "A"\n' + block;
+  await writeFile(file, source);
+  const result = await formatSpecs(file);
+  expect(result.changed).toEqual([]);
+  expect(result.diagnostics.map((d) => [d.code, d.span?.start.line])).toEqual([[code, line]]);
+  expect(await readFile(file, "utf8")).toBe(source);
 });
 
 test("formatSpecs reports syntax errors without overwriting invalid files and processes valid siblings", async () => {

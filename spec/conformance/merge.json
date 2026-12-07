@@ -188,6 +188,36 @@
           }
         ]
       }
+    },
+    {
+      "id": "dangling-split-view",
+      "description": "Both branches validate, but the combined split view points to a deleted block.",
+      "base": "[spec A] \"A\"\n[[markdown #a]] \"A\"\nbody = \"a\"\n[[markdown #b]] \"B\"\nbody = \"b\"\n",
+      "proposal": "[spec A] \"A\"\n[[markdown #a]] \"A\"\nbody = \"a\"\n",
+      "current": "[spec A] \"A\"\n[[markdown #a]] \"A\"\nbody = \"a\"\n[[markdown #b]] \"B\"\nbody = \"b\"\n[[split_view #s]] \"Split\"\nleft = a\nright = b\n",
+      "expected": {
+        "result": "[spec A] \"A\"\nversion = 1\n\n[[markdown #a]] \"A\"\nbody = \"\"\"markdown\na\n\"\"\"\n\n[[split_view #s]] \"Split\"\nleft = a\nright = b\n",
+        "conflicts": [
+          {
+            "kind": "invalid-result"
+          }
+        ]
+      }
+    },
+    {
+      "id": "empty-after-independent-deletions",
+      "description": "Deleting disjoint blocks can leave an empty page.",
+      "base": "[spec A] \"A\"\n[[markdown #a]] \"A\"\nbody = \"a\"\n[[markdown #b]] \"B\"\nbody = \"b\"\n",
+      "proposal": "[spec A] \"A\"\n[[markdown #a]] \"A\"\nbody = \"a\"\n",
+      "current": "[spec A] \"A\"\n[[markdown #b]] \"B\"\nbody = \"b\"\n",
+      "expected": {
+        "result": "[spec A] \"A\"\nversion = 1\n",
+        "conflicts": [
+          {
+            "kind": "invalid-result"
+          }
+        ]
+      }
     }
   ]
 }
