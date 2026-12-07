@@ -498,6 +498,34 @@
           }
         ]
       }
+    },
+    {
+      "id": "l2-embedded-memory",
+      "description": "memory drawing round trip",
+      "allowTbd": false,
+      "input": "[spec EMB] \"Example\"\n[[embedded_diagram #drawing]] \"Drawing\"\nmode = memory\nbase_address = \"0xFFFFFFFE\"\nsize = 2\n[region] \"Last\"\nstart = \"0xFFFFFFFF\"\nsize = 1\n",
+      "expectedDocument": {
+        "version": 1,
+        "spec_key": "EMB",
+        "title": "Example",
+        "blocks": [
+          {
+            "id": "drawing",
+            "title": "Drawing",
+            "type": "embedded_diagram",
+            "mode": "memory",
+            "base_address": "0xFFFFFFFE",
+            "size": 2,
+            "regions": [
+              {
+                "name": "Last",
+                "start": "0xFFFFFFFF",
+                "size": 1
+              }
+            ]
+          }
+        ]
+      }
     }
   ]
 }

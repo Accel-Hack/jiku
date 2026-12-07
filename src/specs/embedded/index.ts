@@ -5,4 +5,6 @@ import { bitLayout } from "./bits";
 
 import { execution } from "./execution";
 
-export const embeddedDiagram = v.variant("mode", [timing, bitLayout, execution]);
+import { memoryMap } from "./memory";
+
+export const embeddedDiagram = v.variant("mode", [timing, bitLayout, execution, memoryMap]);
