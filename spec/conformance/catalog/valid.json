@@ -1,7 +1,8 @@
 {
   "specVersion": "1.0",
-  "suite": "jiku-layer2-valid",
-  "description": "Language-agnostic Jiku v1.0 Layer 2 lowering, reference resolution, draft allowTbd, and canonical round-trip conformance fixtures.",
+  "layer": "L3-catalog",
+  "suite": "jiku-catalog-valid",
+  "description": "Language-agnostic Jiku v1.0 Layer 3 catalog lowering, reference resolution, draft allowTbd, and canonical round-trip conformance fixtures.",
   "cases": [
     {
       "id": "l2-implicit-version-and-metadata",

@@ -10,7 +10,8 @@ import {
 import type { SpecDocument } from "@jiku-lang/jiku/document";
 import { collectSpecLintWarnings, type SpecLintWarning } from "@jiku-lang/jiku/lint";
 import { availableMergeActions, mergeSpecDocuments, type SpecMergeConflict } from "@jiku-lang/jiku/merge";
-import { documentJsonSchema } from "@jiku-lang/jiku/document-json-schema";
+import { blockManifest, blockTypesByPack } from "@jiku-lang/jiku/block-manifest";
+import { documentJsonSchema, specBlockTypes } from "@jiku-lang/jiku/document-json-schema";
 import { formatSpecJiku, parseSpecJiku, validateSpecJiku } from "@jiku-lang/jiku/spec-blocks";
 
 const SPEC_DIR = resolve(import.meta.dir, "../spec");
@@ -90,14 +91,16 @@ function loadJson<T>(filename: string): T {
   return JSON.parse(readFileSync(join(FIXTURES_DIR, filename), "utf8")) as T;
 }
 
-describe("Jiku v1.0 language-agnostic conformance suite: valid", () => {
+describe("Jiku v1.0 language-agnostic conformance suite: core/valid", () => {
   const suite = loadJson<{
     specVersion: string;
+    layer: string;
     cases: ValidFixtureCase[];
-  }>("valid.json");
+  }>("core/valid.json");
 
   test("declares specVersion 1.0 and non-empty valid cases", () => {
     expect(suite.specVersion).toBe("1.0");
+    expect(suite.layer).toBe("L1-core");
     expect(suite.cases.length).toBeGreaterThanOrEqual(10);
   });
 
@@ -145,14 +148,16 @@ describe("Jiku v1.0 language-agnostic conformance suite: valid", () => {
   }
 });
 
-describe("Jiku v1.0 language-agnostic conformance suite: invalid", () => {
+describe("Jiku v1.0 language-agnostic conformance suite: core/invalid", () => {
   const suite = loadJson<{
     specVersion: string;
+    layer: string;
     cases: InvalidFixtureCase[];
-  }>("invalid.json");
+  }>("core/invalid.json");
 
   test("declares specVersion 1.0 and covers lexical + parser diagnostics", () => {
     expect(suite.specVersion).toBe("1.0");
+    expect(suite.layer).toBe("L1-core");
     expect(suite.cases.length).toBeGreaterThanOrEqual(18);
   });
 
@@ -184,11 +189,12 @@ describe("Jiku v1.0 language-agnostic conformance suite: invalid", () => {
   }
 });
 
-describe("Jiku v1.0 language-agnostic conformance suite: diff", () => {
+describe("Jiku v1.0 language-agnostic conformance suite: core/diff", () => {
   const suite = loadJson<{
     specVersion: string;
+    layer: string;
     cases: DiffFixtureCase[];
-  }>("diff.json");
+  }>("core/diff.json");
 
   for (const c of suite.cases) {
     test(`${c.id}: ${c.description}`, () => {
@@ -201,11 +207,12 @@ describe("Jiku v1.0 language-agnostic conformance suite: diff", () => {
   }
 });
 
-describe("Jiku v1.0 language-agnostic conformance suite: merge", () => {
+describe("Jiku v1.0 language-agnostic conformance suite: protocol/merge", () => {
   const suite = loadJson<{
     specVersion: string;
+    layer: string;
     cases: MergeFixtureCase[];
-  }>("merge.json");
+  }>("protocol/merge.json");
   const toDocument = (source: MergeSource) =>
     source === null
       ? null
@@ -245,11 +252,12 @@ describe("Jiku v1.0 language-agnostic conformance suite: merge", () => {
   }
 });
 
-describe("Jiku v1.0 language-agnostic conformance suite: lint", () => {
+describe("Jiku v1.0 language-agnostic conformance suite: catalog/lint", () => {
   const suite = loadJson<{
     specVersion: string;
+    layer: string;
     cases: LintFixtureCase[];
-  }>("lint.json");
+  }>("catalog/lint.json");
   const sortKey = (w: object) => JSON.stringify(w);
   const normalize = (warnings: object[]) =>
     warnings.map((w) => JSON.parse(sortKey(w))).sort((a, b) => (sortKey(a) < sortKey(b) ? -1 : 1));
@@ -274,7 +282,7 @@ describe("Jiku v1.0 Layer 1 diagnostic coverage and cross-language positions", (
   const suite = loadJson<{
     specVersion: string;
     cases: InvalidFixtureCase[];
-  }>("invalid.json");
+  }>("core/invalid.json");
 
   test("covers every reachable JIKU_LEX_* and JIKU_PARSE_* code", () => {
     const coreSource =
@@ -330,11 +338,12 @@ type Layer2InvalidFixtureCase = {
   expectedCodes: string[];
 };
 
-describe("Jiku v1.0 language-agnostic conformance suite: layer2-valid", () => {
+describe("Jiku v1.0 language-agnostic conformance suite: catalog/valid", () => {
   const suite = loadJson<{
     specVersion: string;
+    layer: string;
     cases: Layer2ValidFixtureCase[];
-  }>("layer2-valid.json");
+  }>("catalog/valid.json");
 
   test("declares specVersion 1.0", () => {
     expect(suite.specVersion).toBe("1.0");
@@ -359,11 +368,12 @@ describe("Jiku v1.0 language-agnostic conformance suite: layer2-valid", () => {
   }
 });
 
-describe("Jiku v1.0 language-agnostic conformance suite: layer2-invalid", () => {
+describe("Jiku v1.0 language-agnostic conformance suite: catalog/invalid", () => {
   const suite = loadJson<{
     specVersion: string;
+    layer: string;
     cases: Layer2InvalidFixtureCase[];
-  }>("layer2-invalid.json");
+  }>("catalog/invalid.json");
 
   test("declares specVersion 1.0", () => {
     expect(suite.specVersion).toBe("1.0");
@@ -387,4 +397,12 @@ describe("Jiku v1.0 language-agnostic conformance suite: layer2-invalid", () => 
 test("spec/document.schema.json matches generated documentJsonSchema", () => {
   const onDisk = readFileSync(join(SPEC_DIR, "document.schema.json"), "utf8");
   expect(onDisk).toBe(`${JSON.stringify(documentJsonSchema, null, 2)}\n`);
+});
+
+test("blockManifest partitions every standard block into base, software, and embedded packs", () => {
+  const manifestTypes = blockManifest.map((entry) => entry.type).sort();
+  expect(manifestTypes).toEqual([...specBlockTypes].sort());
+  expect(blockTypesByPack("base").length).toBe(15);
+  expect(blockTypesByPack("software").length).toBe(23);
+  expect(blockTypesByPack("embedded").length).toBe(1);
 });

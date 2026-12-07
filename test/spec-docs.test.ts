@@ -120,13 +120,21 @@ test("every diagnostic code reported by the reference implementation is document
   for (const code of codes) expect(code).toMatch(/^JIKU_[A-Z0-9_]+$/);
 });
 
-test("conformance suites declare the latest version in spec/CHANGELOG.jp.md", () => {
+test("conformance suites declare the latest version and layer matching their directory", () => {
   const changelog = readFileSync(resolve(specDir, "CHANGELOG.jp.md"), "utf8");
   const latest = /^## \[(\d+\.\d+)\]/m.exec(changelog)?.[1];
   expect(latest).toBeDefined();
-  for (const file of new Bun.Glob("*.json").scanSync(resolve(specDir, "conformance"))) {
+  const expectedLayer: Record<string, string> = {
+    core: "L1-core",
+    protocol: "L2-protocol",
+    catalog: "L3-catalog",
+  };
+  const files = [...new Bun.Glob("**/*.json").scanSync(resolve(specDir, "conformance"))].sort();
+  expect(files.length).toBeGreaterThanOrEqual(8);
+  for (const file of files) {
     const suite = JSON.parse(readFileSync(resolve(specDir, "conformance", file), "utf8"));
-    expect([file, suite.specVersion]).toEqual([file, latest]);
+    const dir = file.split("/")[0] ?? "";
+    expect([file, suite.specVersion, suite.layer]).toEqual([file, latest, expectedLayer[dir]]);
   }
 });
 

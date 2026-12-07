@@ -1,5 +1,6 @@
 {
   "specVersion": "1.0",
+  "layer": "L2-protocol",
   "cases": [
     {
       "id": "identical-proposal-and-current",

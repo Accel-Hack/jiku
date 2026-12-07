@@ -154,3 +154,61 @@ export function entries<T extends v.GenericSchema>(
 ) {
   return v.pipe(v.array(schema), v.minLength(1), v.maxLength(maxLength));
 }
+
+export const percent = v.pipe(v.number(), v.minValue(0), v.maxValue(100));
+
+export const reservedObjectKeys = new Set([
+  "__proto__",
+  "prototype",
+  "constructor",
+]);
+
+function hasNoReservedOwnKeys(raw: unknown): boolean {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw))
+    return true;
+  const proto = Object.getPrototypeOf(raw);
+  if (proto !== Object.prototype && proto !== null) return false;
+  return !Object.getOwnPropertyNames(raw).some((key) =>
+    reservedObjectKeys.has(key),
+  );
+}
+
+export const noReservedRecordKeys = v.pipe(
+  v.unknown(),
+  v.check(
+    hasNoReservedOwnKeys,
+    "予約キー（__proto__・prototype・constructor）は使用できません。",
+  ),
+);
+
+export function isPlainObject(
+  value: unknown,
+): value is Record<string, unknown> {
+  if (value === null || typeof value !== "object" || Array.isArray(value))
+    return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
+function isJsonValue(input: unknown, parents = new Set<object>()): boolean {
+  if (input === null || typeof input === "boolean" || typeof input === "string")
+    return true;
+  if (typeof input === "number") return Number.isFinite(input);
+  if (typeof input !== "object" || parents.has(input)) return false;
+  if (!Array.isArray(input) && !isPlainObject(input)) return false;
+  parents.add(input);
+  const valid = Object.values(input).every((value) =>
+    isJsonValue(value, parents),
+  );
+  parents.delete(input);
+  return valid;
+}
+
+export const jsonValue = v.pipe(
+  v.unknown(),
+  v.check(
+    (value) => isJsonValue(value),
+    "JSON で表現できる値を指定してください。",
+  ),
+);
+

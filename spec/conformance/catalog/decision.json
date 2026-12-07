@@ -1,5 +1,6 @@
 {
   "specVersion": "1.0",
+  "layer": "L3-catalog",
   "cases": [
     {
       "id": "business-values",

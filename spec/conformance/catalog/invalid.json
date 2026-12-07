@@ -1,7 +1,8 @@
 {
   "specVersion": "1.0",
-  "suite": "jiku-layer2-invalid",
-  "description": "Language-agnostic Jiku v1.0 Layer 2 validation, orphan section, edge, pipe table, allowTbd, and security constraint diagnostic fixtures.",
+  "layer": "L3-catalog",
+  "suite": "jiku-catalog-invalid",
+  "description": "Language-agnostic Jiku v1.0 Layer 3 catalog validation, orphan section, edge, pipe table, allowTbd, and security constraint diagnostic fixtures.",
   "cases": [
     {
       "id": "l2-missing-header",

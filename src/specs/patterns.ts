@@ -5,7 +5,6 @@ import {
   entries,
   extendedRef,
   id,
-  markdownBody,
   nonemptyStrings,
   specRef,
   text,
@@ -16,8 +15,6 @@ const maxPermissionRoles = 20;
 const maxPermissionActions = 100;
 const maxDecisionAlternatives = 20;
 const maxConfigItems = 100;
-const maxChecklistItems = 100;
-const maxCodeTabs = 10;
 
 const permissionLevel = v.picklist(["allow", "conditional", "deny"]);
 
@@ -231,99 +228,5 @@ export const configDefinitions = v.pipe(
   v.check(
     ({ items }) => unique(items.map((item) => item.key)),
     "設定キーが重複しています。",
-  ),
-);
-
-export const checklistKinds = ["verify", "todo"] as const;
-export type ChecklistKind = (typeof checklistKinds)[number];
-
-export const checklist = v.pipe(
-  v.strictObject({
-    ...base,
-    type: v.literal("checklist"),
-    kind: v.optional(
-      v.pipe(
-        v.picklist(checklistKinds),
-        v.description(
-          "用途（verify: QA/確認チェックリスト［既定］ / todo: 作業 TODO 一覧）。",
-        ),
-      ),
-    ),
-    items: v.pipe(
-      entries(
-        v.strictObject({
-          id: v.optional(id),
-          title: text,
-          done: v.optional(v.boolean()),
-          category: v.optional(text),
-          required: v.optional(v.boolean()),
-          evidence: v.optional(text),
-          ref: v.optional(extendedRef),
-        }),
-        maxChecklistItems,
-      ),
-      v.description("確認項目またはタスクの一覧。"),
-    ),
-  }),
-  v.description(
-    "チェックリスト／TODO 一覧（確認チェックと作業タスクを kind で切り替え）。",
-  ),
-  v.check(
-    ({ items }) => unique(items.flatMap((item) => (item.id ? [item.id] : []))),
-    "チェック項目の ID が重複しています。",
-  ),
-);
-
-const compareSide = v.strictObject({
-  title: text,
-  body: markdownBody,
-});
-
-export const compare = v.pipe(
-  v.strictObject({
-    ...base,
-    type: v.literal("compare"),
-    mode: v.pipe(
-      v.picklist(["before_after", "do_dont", "side_by_side"]),
-      v.description("比較形式（before_after / do_dont / side_by_side）。"),
-    ),
-    left: v.pipe(compareSide, v.description("左ペイン（変更前・推奨・案A）。")),
-    right: v.pipe(
-      compareSide,
-      v.description("右ペイン（変更後・非推奨・案B）。"),
-    ),
-  }),
-  v.description("2案比較ブロック（Before/After・Do/Don't・並列比較）。"),
-);
-
-const codeLanguage = v.pipe(
-  text,
-  v.regex(
-    /^[A-Za-z0-9_+#.-]+$/,
-    "言語名は英数字と _ + # . - で指定してください。",
-  ),
-);
-
-export const codeTabs = v.pipe(
-  v.strictObject({
-    ...base,
-    type: v.literal("code_tabs"),
-    tabs: v.pipe(
-      entries(
-        v.strictObject({
-          title: text,
-          language: v.optional(codeLanguage),
-          code: text,
-          caption: v.optional(text),
-        }),
-        maxCodeTabs,
-      ),
-      v.description("言語・形式別に切り替えるコードタブ一覧。"),
-    ),
-  }),
-  v.description("複数言語・CLI 例をタブ切り替えで並べるコードブロック。"),
-  v.check(
-    ({ tabs }) => unique(tabs.map((tab) => tab.title)),
-    "コードタブのタイトルが重複しています。",
   ),
 );

@@ -1,5 +1,6 @@
 {
   "specVersion": "1.0",
+  "layer": "L1-core",
   "cases": [
     {
       "id": "01-rename-and-reorder",
