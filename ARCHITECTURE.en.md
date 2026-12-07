@@ -31,3 +31,5 @@ The same knowledge is not written in several places; it is derived from one defi
 ## Test strength
 
 `bun run test:mutation` (`scripts/mutation.ts`) breaks one important rule of the specification at a time (reference existence, merge divergence, unresolved values, comments in canonical form, display safety, and so on) in a scratch copy and runs the tests there, failing if any change goes unnoticed. CI runs it too. If refactoring moves a mutated snippet, `test/mutation.test.ts` reports it in the ordinary test run.
+
+`bun run test:e2e` (`scripts/browser-e2e.ts`) renders every example to HTML and opens it in headless Chrome at a desktop width (1280px) and a phone width (390px), checking for script errors, CSP violations, horizontal overflow, blocks that are not rendered, and images that fail to load. Screenshots go to `.work/e2e/`. Set `CHROME_PATH` to choose the browser. CI runs it too.
