@@ -58,6 +58,8 @@ Record every `?` or `? "note"` in `tbdItems[]` as `{ path, note?, span? }`. Stri
 
 `[[<type> #<id>]] "<title>" [attrs]` builds `{ id, type, title, ...attrs, ...properties }`. Serialize `display.*` properties first. Always quote `display.menu_group`. Other display properties may use bare symbols when possible.
 
+The JSON quoting fallback in [grammar section 3.5](./grammar.en.md#35-canonical-formatting-rules) also applies to every fenced field below.
+
 ### Blocks without child sections
 
 A child section produces `JIKU_UNEXPECTED_SECTION`.

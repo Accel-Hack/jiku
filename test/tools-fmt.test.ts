@@ -14,6 +14,24 @@ afterEach(async () => {
   await rm(dir, { recursive: true, force: true });
 });
 
+test.each([
+  { name: "isolated high surrogate", body: "\ud800" },
+  { name: "isolated low surrogate in multiline text", body: "first\n\udfff" },
+  { name: "valid pair and isolated surrogate", body: "😀\n\ud800" },
+])("formatSpecs preserves $name across UTF-8 writes", async ({ body }) => {
+  const file = join(dir, "UTF8.jiku");
+  const source = `[spec A] "A"\n[[markdown #m]] "Body"\nbody = ${JSON.stringify(body)}\n`;
+  await writeFile(file, source, "utf8");
+
+  const result = await formatSpecs(file);
+  expect(result.errors).toEqual([]);
+  expect(result.changed).toEqual([file]);
+  const saved = await readFile(file, "utf8");
+  expect(saved).toContain(`body = ${JSON.stringify(body)}\n`);
+  expect(parseSpecJiku(saved)).toEqual(parseSpecJiku(source));
+  expect((await formatSpecs(file, { check: true })).unchanged).toBe(1);
+});
+
 test("formatSpecs rejects an empty directory and excludes non-.jiku files", async () => {
   await writeFile(join(dir, "README.md"), "notes");
   await expect(formatSpecs(dir)).rejects.toThrow(".jiku ファイルがありません");
