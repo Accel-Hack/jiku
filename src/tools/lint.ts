@@ -32,6 +32,9 @@ export type LintOptions = {
 /** One member of the input set: its text, or why it could not be read. */
 export type LintSource = { file: string; source: string } | { file: string; readError: unknown };
 
+/** Checks one page on its own; the language server passes a memoized one. */
+export type LintPageInspector = typeof inspectLintPageDiagnostics;
+
 export async function lintSpecs(
   paths: string | readonly string[],
   options: LintOptions = {},
@@ -51,7 +54,11 @@ export async function lintSpecs(
  * Lints an input set already in memory (tooling.md 6), in input order. The
  * language server uses this with unsaved editor contents.
  */
-export function lintSources(sources: readonly LintSource[], options: LintOptions = {}): LintSpecsResult {
+export function lintSources(
+  sources: readonly LintSource[],
+  options: LintOptions = {},
+  inspect: LintPageInspector = inspectLintPageDiagnostics,
+): LintSpecsResult {
   const documents = new Map<string, LintedPage>();
   const errors: string[] = [];
   const warnings: string[] = [];
@@ -66,7 +73,7 @@ export function lintSources(sources: readonly LintSource[], options: LintOptions
       continue;
     }
     const { source } = entry;
-    const page = inspectLintPageDiagnostics(source);
+    const page = inspect(source);
     if (!page.ok) {
       errors.push(`${file}: ${page.message}`);
       for (const d of page.errors) errorDiagnostics.push({ file, ...d, severity: "error" });
