@@ -1324,3 +1324,21 @@ ${table}[index #ix_a] { columns = [id] }
 `);
   expect(consecutive.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
 });
+
+test.each([false, true])("edge section attributes report nested TBDs (allowTbd=%s)", (allowTbd) => {
+  const source = `[spec S] "S"
+[[state_transitions #states]] "States"
+[transitions] { guard = { conditions = [? "承認者を確認"] } }
+draft -> approved : "承認"
+`;
+  const result = validateSpecJiku(source, { allowTbd });
+  expect(result.valid).toBe(false);
+  expect(result.diagnostics.map(d => d.code)).toEqual(
+    allowTbd ? ["JIKU_UNEXPECTED_SECTION"] : ["JIKU_UNEXPECTED_SECTION", "JIKU_UNRESOLVED_TBD"],
+  );
+  expect(result.tbdItems).toMatchObject([{
+    path: "blocks.0.transitions.guard.conditions.0",
+    note: "承認者を確認",
+    span: { start: { line: 3 } },
+  }]);
+});

@@ -257,3 +257,19 @@ test("formatSpecs keeps // comments", async () => {
   );
   expect((await formatSpecs(dir, { check: true })).unformatted).toEqual([]);
 });
+
+test.each([
+  '[transitions] { guard = "管理者のみ" }',
+  '[transitions] { guard = ? "承認者を確認" }',
+  '[transitions #group]',
+  '[transitions "group"]',
+  '[transitions] "審査"',
+])("formatSpecs preserves the original source for an invalid edge section header %s", async (header) => {
+  const file = join(dir, "states.jiku");
+  const source = `[spec S] "S"\n[[state_transitions #states]] "States"\n${header}\ndraft -> approved : "承認"\n`;
+  await writeFile(file, source);
+  const result = await formatSpecs(file);
+  expect(result.diagnostics.map(d => d.code)).toContain("JIKU_UNEXPECTED_SECTION");
+  expect(result.changed).toEqual([]);
+  expect(await readFile(file, "utf8")).toBe(source);
+});

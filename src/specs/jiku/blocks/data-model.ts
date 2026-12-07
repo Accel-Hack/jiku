@@ -13,6 +13,7 @@ import type { BlockOf } from "../../document";
 import {
   type JikuConvertContext,
   addConvertError,
+  validateEdgeSectionHeader,
   applyEntriesAndProperties,
   buildBaseBlockObject,
   encodeRefValue,
@@ -360,6 +361,7 @@ export function jikuToDataModel(
       }
       entities.push(ent);
     } else if (kind === "relations") {
+      validateEdgeSectionHeader(sec, ctx, basePath);
       logicalItems.push({ label: "[relations]", span: sec.span });
       for (const stmt of sec.statements) {
         if (stmt.kind === "edge") {

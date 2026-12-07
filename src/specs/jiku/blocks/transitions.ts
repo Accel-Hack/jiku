@@ -13,6 +13,7 @@ import type { BlockOf } from "../../document";
 import {
   type JikuConvertContext,
   addConvertError,
+  validateEdgeSectionHeader,
   applyEntriesAndProperties,
   buildBaseBlockObject,
   encodeAssetValue,
@@ -375,6 +376,7 @@ export function jikuToStateTransitions(
         topLevelStateSpans.push(sec.span);
       }
     } else if (kind === "transitions") {
+      validateEdgeSectionHeader(sec, ctx, basePath);
       singleModeItems.push({ label: "[transitions]", span: sec.span });
       for (const stmt of sec.statements) {
         if (stmt.kind === "edge") {
@@ -706,6 +708,7 @@ export function jikuToScreenFlow(
       applyEntriesAndProperties(journey, sec.attrs, sec.statements, ctx, jPath);
       journeys.push(journey);
     } else if (kind === "transitions") {
+      validateEdgeSectionHeader(sec, ctx, basePath);
       for (const stmt of sec.statements) {
         if (stmt.kind === "edge") {
           const parsed = parseScreenEdge(
