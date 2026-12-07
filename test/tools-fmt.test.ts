@@ -37,6 +37,42 @@ test("formatSpecs rejects an empty directory and excludes non-.jiku files", asyn
   await expect(formatSpecs(dir)).rejects.toThrow(".jiku ファイルがありません");
 });
 
+const indexedTable = `[spec DB] "DB"
+[[data_model #db]] "Tables"
+[table #audit]
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | int | false | null |
+`;
+
+test("formatSpecs saves an index title as its description", async () => {
+  const file = join(dir, "index.jiku");
+  await writeFile(file, indexedTable + '[index #idx] "監査用" { columns = [id] }\n');
+  const formatted = await formatSpecs(file);
+  expect(formatted.errors).toEqual([]);
+  expect(formatted.changed).toEqual([file]);
+  const saved = await readFile(file, "utf8");
+  expect(saved).toContain('description = "監査用"');
+  expect(parseSpecJiku(saved).blocks[0]).toMatchObject({
+    tables: [{ indexes: [{ name: "idx", columns: ["id"], description: "監査用" }] }],
+  });
+  expect((await formatSpecs(file, { check: true })).unchanged).toBe(1);
+});
+
+test.each([
+  '[index "idx"] "監査用" { columns = [id], description = "別の説明" }',
+  '[index #idx] "監査用" { columns = [id] }\ndescription = "別の説明"',
+])("formatSpecs retains the source when the index description is defined twice: %s", async (index) => {
+  const file = join(dir, "duplicate.jiku");
+  const source = indexedTable + index + "\n";
+  await writeFile(file, source);
+  const result = await formatSpecs(file);
+  expect(result.diagnostics.map((d) => d.code)).toEqual(["JIKU_DUPLICATE_KEY"]);
+  expect(result.changed).toEqual([]);
+  expect(await readFile(file, "utf8")).toBe(source);
+});
+
 test("formatSpecs formats unaligned pipe tables and BOM/CRLF inputs to canonical LF pipe syntax and is idempotent under --check", async () => {
   const file = join(dir, "REQ.jiku");
   const unformattedSource =
