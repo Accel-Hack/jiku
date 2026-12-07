@@ -4,7 +4,7 @@
 
 [適合性と RFC 2119](#1-適合性conformanceと規範的用語) · [バージョニングと拡張性](#2-バージョニング互換性拡張性ポリシー) · [AST Semantic Diff](#3-ast-semantic-diff-仕様) · [3-way Merge](#4-3-way-merge-仕様) · [セキュリティ](#5-セキュリティ考慮事項security-considerations) · [表示要件](#6-表示renderer要件) · [メディアタイプ](#7-メディアタイプ情報) · [用語集](#8-用語集glossary)
 
-本書は、Jiku v1.0 の言語仕様セット（[grammar.md](./grammar.jp.md)・[lowering.md](./lowering.jp.md)・[blocks.md](./blocks.jp.md)）に対する適合性要件、互換性ポリシー、差分／マージの意味論、セキュリティ考慮事項、メディアタイプ情報、および共通語彙を定めます。
+本書は、Jiku v1.0 の言語仕様セット（[grammar.md](./grammar.jp.md)・[lowering.md](./lowering.jp.md)・[references.md](./references.jp.md)・[blocks.md](./blocks.jp.md)）に対する適合性要件、互換性ポリシー、差分／マージの意味論、セキュリティ考慮事項、メディアタイプ情報、および共通語彙を定めます。
 
 ---
 
@@ -17,7 +17,8 @@ Jiku 仕様書群におけるキーワード **MUST**（必須）・**MUST NOT**
 | 文書 | 規範的（Normative） | 参考（Informative） |
 | --- | --- | --- |
 | [grammar.md](./grammar.jp.md) | 第 2 節（字句と型）・第 3 節（EBNF / 先読み / 境界条件 / 正規形）・第 4 節（AST / 適合スイート形式）・第 5 節（Layer 1 診断コード） | 第 1 節（設計原則・他フォーマット比較）・第 6 節（`git diff` 連携） |
-| [lowering.md](./lowering.jp.md) | 第 1〜5 節（値変換・TBD・参照解決・メタデータ・全 38 種ブロック写像・`service` ID）・第 6 節（lint ルール）・第 7 節（マルチファイル・埋め込み言語） | — |
+| [lowering.md](./lowering.jp.md) | 第 1〜5 節（値変換・TBD・参照解決・メタデータ・全 38 種ブロック写像・`service` ID）・第 6 節（lint ルール）・第 7 節（入力ファイル・埋め込み言語） | — |
+| [references.md](./references.jp.md) | 第 1〜7 節（参照の文法・解決・プロジェクト） | — |
 | [blocks.md](./blocks.jp.md) | ブロック別スキーマ制約・診断コード（Layer 2）・不可視文字 lint 対象表 | 最初の 1 ページ・記述例・使い分け表・HTML 表示説明 |
 | [governance.md](./governance.jp.md)（本書） | 第 1〜7 節 | 第 8 節（用語集） |
 
@@ -217,7 +218,7 @@ type JikuTbdChange = {
 
 - **R-9 HTML モック**: `html` ブロックは、`allow-scripts` と `allow-same-origin` を含まない `sandbox` 付きの `iframe` などに隔離し、モック内のスクリプトを実行させてはなりません（**MUST NOT**）。外部への通信を禁じる Content Security Policy を付けるべきです（**SHOULD**）。
 - **R-10 図**: Mermaid などの図の描画で、原稿由来のスクリプトや HTML ラベルを実行・解釈してはなりません（**MUST NOT**）。参照実装は Mermaid を `securityLevel: "strict"`・`htmlLabels: false` で動かします。
-- **R-11 外部リソース**: 表示時に、原稿の内容に基づいて外部の URL から画像やスクリプトを読み込んではなりません（**MUST NOT**）。画像は `assets/` 配下のファイルだけを使います（[lowering.md 第 7.1 節](./lowering.jp.md#71-プロジェクトマルチファイル解決)）。
+- **R-11 外部リソース**: 表示時に、原稿の内容に基づいて外部の URL から画像やスクリプトを読み込んではなりません（**MUST NOT**）。画像は `assets/` 配下のファイルだけを使います（[references.md 第 5 節](./references.jp.md#5-https-uri-とアセット)）。
 
 ### 6.4 アクセシビリティ
 
@@ -236,10 +237,10 @@ type JikuTbdChange = {
 - **Optional parameters**: `charset`（定義する場合は `UTF-8` のみ）
 - **Encoding considerations**: 8bit（UTF-8 のみ。正規形は BOM なし・改行 LF）
 - **Security considerations**: 本書 [第 5 節](#5-セキュリティ考慮事項security-considerations) を参照
-- **Published specification**: [spec/grammar.md](./grammar.jp.md), [spec/lowering.md](./lowering.jp.md), [spec/governance.md](./governance.jp.md)
+- **Published specification**: [spec/grammar.md](./grammar.jp.md), [spec/lowering.md](./lowering.jp.md), [spec/references.md](./references.jp.md), [spec/governance.md](./governance.jp.md)
 - **File extension**: `.jiku`
 - **Magic number(s)**: なし（通常は先頭コメント・空行の後に `[spec <KEY>] "<title>"` で始まる）
-- **Fragment identifier considerations**: `#<block_id>`、`#<block_id>.<item_id>`、`#<block_id>.<table_name>.<column_name>`（`spec://` URI と同一形式。各セグメントは `[A-Za-z][A-Za-z0-9_-]*`）
+- **Fragment identifier considerations**: `#<block_id>`、`#<block_id>.<item_id>`、`#<block_id>.<table_name>.<column_name>`（`spec://` URI のアンカーと同じ形式。[references.md 第 3 節](./references.jp.md#3-spec-uri)）
 
 ---
 

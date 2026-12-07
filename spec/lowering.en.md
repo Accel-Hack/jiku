@@ -26,17 +26,7 @@ Record every `?` or `? "note"` in `tbdItems[]` as `{ path, note?, span? }`. Stri
 
 ### Reference literals
 
-`resolveJikuRef` examines `raw` after removing the initial `&`. Record `{ path, raw: "&" + value, resolved, span? }` in `references[]`.
-
-| Prefix in order | Resolved string |
-| --- | --- |
-| `asset:` | Strip the prefix only when the final property name is `asset`, as in `image.asset`, `screen.asset`, or `node.asset`. Else retain it. |
-| `code:` | Replace it with `code://`. |
-| `http://` or `https://` (case-insensitive) | Preserve the URL. |
-| `spec://` | Preserve the URI. |
-| Other | Prepend `spec://`, as in `&REV-001#permissions` → `spec://REV-001#permissions`. |
-
-On output, encode `spec://body` as `&body` only if `body` satisfies `isValidRefLiteralBody` (starts with `[A-Za-z_]` and continues with `RefBodyChar`) and has no reserved `asset:`, `code:`, HTTP(S), or `spec://` prefix. Apply the same body-character test to `code:<path>` and `asset:<filename>` before writing `&code:…` or `&asset:…`. Otherwise write a JSON-quoted string, including for a body containing a space or pipe. Always quote HTTP(S) URLs.
+[References section 2](references.en.md#2-writing-references-and-resolving-them-to-uris) defines how a literal resolves to a URI, how it is recorded in `references[]`, and when canonical output writes a literal or a JSON string.
 
 ## 3. Page metadata and shared constraints
 
@@ -160,13 +150,13 @@ After schema validation, the design lint returns nonblocking warnings containing
 | `invisible_character` | A block string contains U+FEFF, U+200B, U+2060, U+00AD, U+202A–U+202E, or U+2066–U+2069. Exclude U+200C/U+200D. Group occurrences by field and code point. |
 | `oversized_markdown` | Markdown `body.length > 8000` UTF-16 code units. |
 
-## 7. Multiple files and embedded languages
+## 7. Input files and embedded languages
 
-### Project resolution
+### Input files and encoding
+
+[References section 7](references.en.md#7-projects-and-resolution-rules) defines projects, `spec_key` uniqueness, and `spec://` resolution. This section describes how the reference implementation's tools build the input set and read files.
 
 Tools accept files and directories. Collect only immediate `.jiku` files in filename order. An empty input directory is an error. Deduplicate via `realpath` across arguments, except that `fmt` treats explicit symlinks as separate entries. Input is decoded as strict UTF-8; invalid bytes are an error, never replaced. The BOM is kept at decoding and removed once before lexing.
-
-A repeated spec key is an error on the second and subsequent files. Suppress warnings and reference checks on those copies. Missing anchors on the same page are errors. Missing pages or anchors on another page are warnings. With `partial: true` ignore references to pages outside the input set.
 
 The renderer reads images from `assets/<filename>` beside the source file. Code URIs hold repository-relative paths and render as inert badges. The renderer does not check their existence.
 
