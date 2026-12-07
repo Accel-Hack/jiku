@@ -32,4 +32,5 @@ export const bitLayout = v.pipe(
     }
     return true;
   }, "ビット範囲・初期値・CRC対象を確認してください。フレームはバイト境界とバイト順が必要です。"),
+  v.description("レジスタまたは通信フレームのビット番号、フィールド境界、アクセス条件。"),
 );

@@ -796,7 +796,8 @@
                   "step",
                   "signals"
                 ],
-                "additionalProperties": false
+                "additionalProperties": false,
+                "description": "共通の目盛で描くデジタル信号と信号間の時間制約。"
               },
               {
                 "type": "object",
@@ -929,7 +930,8 @@
                   "width",
                   "fields"
                 ],
-                "additionalProperties": false
+                "additionalProperties": false,
+                "description": "レジスタまたは通信フレームのビット番号、フィールド境界、アクセス条件。"
               },
               {
                 "type": "object",
@@ -1047,7 +1049,8 @@
                   "unit",
                   "lanes"
                 ],
-                "additionalProperties": false
+                "additionalProperties": false,
+                "description": "単一コアでのタスク・割り込みごとの実行区間と締切。"
               },
               {
                 "type": "object",
@@ -1143,7 +1146,8 @@
                   "size",
                   "regions"
                 ],
-                "additionalProperties": false
+                "additionalProperties": false,
+                "description": "32ビットのバンクに配置する領域とファームウェア更新時の扱い。"
               },
               {
                 "type": "object",
@@ -1368,7 +1372,8 @@
                   "actors",
                   "channels"
                 ],
-                "additionalProperties": false
+                "additionalProperties": false,
+                "description": "タスク・割り込み間の通知、キューと共有バッファの接続。"
               }
             ]
           },

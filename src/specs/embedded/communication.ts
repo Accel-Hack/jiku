@@ -23,4 +23,5 @@ export const communication = v.pipe(
       [...c.writers, ...c.readers].every(name => kinds.has(name)) &&
       !(c.kind === "queue" && c.on_full === "block" && c.writers.some(name => kinds.get(name) === "isr")));
   }, "送受信者は定義済みの名前で指定してください。割り込みから送るキューは満杯時にブロックできません。"),
+  v.description("タスク・割り込み間の通知、キューと共有バッファの接続。"),
 );
