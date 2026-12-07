@@ -29,6 +29,8 @@ Before the public release of v1.0, gaps in the specification were filled and alt
 
 ### Added
 
+- Semantic diffs report changes to the declaration order of physical table columns.
+
 - Page merges retain invalid candidates for repair and report an `invalid-result` conflict.
 
 - Section diffs record changes of position, including reordered runbook steps.

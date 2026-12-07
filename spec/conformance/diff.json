@@ -422,6 +422,83 @@
         "tbdChanges": [],
         "impactedRefs": []
       }
+    },
+    {
+      "id": "swap-columns",
+      "description": "Swapping physical columns changes the generated DDL.",
+      "before": "[spec DB] \"DB\"\n[[data_model #model]] \"Model\"\nmode = physical\n[table #expense]\npk = [id]\ncol id : UUID!\ncol status : text?\n",
+      "after": "[spec DB] \"DB\"\n[[data_model #model]] \"Model\"\nmode = physical\n[table #expense]\npk = [id]\ncol status : text?\ncol id : UUID!\n",
+      "expected": {
+        "headerChanged": false,
+        "headerChanges": [],
+        "blockOrderChanged": false,
+        "blockChanges": [
+          {
+            "id": "model",
+            "type": "data_model",
+            "action": "modified",
+            "statementChanges": [],
+            "sectionChanges": [
+              {
+                "key": "table#expense",
+                "action": "modified",
+                "statementChanges": [
+                  "- col id : UUID!",
+                  "- col status : text?",
+                  "+ col status : text?",
+                  "+ col id : UUID!"
+                ]
+              }
+            ]
+          }
+        ],
+        "tbdChanges": [],
+        "impactedRefs": []
+      }
+    },
+    {
+      "id": "insert-column",
+      "description": "Inserting one column only reports the new declaration.",
+      "before": "[spec DB] \"DB\"\n[[data_model #model]] \"Model\"\nmode = physical\n[table #expense]\ncol id : UUID!\npk = [id]\ncol status : text?\n",
+      "after": "[spec DB] \"DB\"\n[[data_model #model]] \"Model\"\nmode = physical\n[table #expense]\ncol id : UUID!\ncol version : int!\ncol status : text?\npk = [id]\n",
+      "expected": {
+        "headerChanged": false,
+        "headerChanges": [],
+        "blockOrderChanged": false,
+        "blockChanges": [
+          {
+            "id": "model",
+            "type": "data_model",
+            "action": "modified",
+            "statementChanges": [],
+            "sectionChanges": [
+              {
+                "key": "table#expense",
+                "action": "modified",
+                "statementChanges": [
+                  "+ col version : int!"
+                ]
+              }
+            ]
+          }
+        ],
+        "tbdChanges": [],
+        "impactedRefs": []
+      }
+    },
+    {
+      "id": "move-column-past-property",
+      "description": "Moving a property across a column preserves the column sequence.",
+      "before": "[spec DB] \"DB\"\n[[data_model #model]] \"Model\"\nmode = physical\n[table #expense]\npk = [id]\ncol id : UUID!\ncol status : text?\n",
+      "after": "[spec DB] \"DB\"\n[[data_model #model]] \"Model\"\nmode = physical\n[table #expense]\ncol id : UUID!\npk = [id]\ncol status : text?\n",
+      "expected": {
+        "headerChanged": false,
+        "headerChanges": [],
+        "blockOrderChanged": false,
+        "blockChanges": [],
+        "tbdChanges": [],
+        "impactedRefs": []
+      }
     }
   ]
 }

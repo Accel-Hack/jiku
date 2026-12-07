@@ -262,11 +262,41 @@ function statementLines(node: JikuSectionNode | JikuBlockNode) {
     ? [`@attrs = ${formatJikuValue(node.attrs, { inline: true })}`]
     : [];
   const rows: string[] = [];
+  const columns: string[] = [];
   for (const stmt of node.statements) {
+    const line = formatJikuStatement(stmt);
     const isRow = stmt.kind === "pipe_row" || stmt.kind === "pipe_sep";
-    (isRow ? rows : other).push(formatJikuStatement(stmt));
+    if (isRow) rows.push(line);
+    else if (stmt.kind === "column") columns.push(line);
+    else other.push(line);
   }
-  return { other, rows };
+  return { other, rows, columns };
+}
+
+function diffOrderedLines(before: readonly string[], after: readonly string[]): string[] {
+  const changes: string[] = [];
+  // Trim equal ends so an insertion does not report each following line.
+  let start = 0;
+  let oldEnd = before.length;
+  let newEnd = after.length;
+  while (start < oldEnd && start < newEnd && before[start] === after[start]) {
+    start++;
+  }
+  while (oldEnd > start && newEnd > start && before[oldEnd - 1] === after[newEnd - 1]) {
+    oldEnd--;
+    newEnd--;
+  }
+  for (let i = start; i < oldEnd; i++) {
+    if (oldEnd !== newEnd || before[i] !== after[i]) {
+      changes.push(`- ${before[i]}`);
+    }
+  }
+  for (let i = start; i < newEnd; i++) {
+    if (oldEnd !== newEnd || before[i] !== after[i]) {
+      changes.push(`+ ${after[i]}`);
+    }
+  }
+  return changes;
 }
 
 function diffStatements(
@@ -275,30 +305,11 @@ function diffStatements(
 ): string[] {
   const prev = statementLines(before);
   const next = statementLines(after);
-  const changes = diffLineSets(prev.other, next.other);
-  // Rows are positional. Exclude the common prefix and suffix so a single
-  // insertion or deletion does not report every row below it as modified.
-  let start = 0;
-  let oldEnd = prev.rows.length;
-  let newEnd = next.rows.length;
-  while (start < oldEnd && start < newEnd && prev.rows[start] === next.rows[start]) {
-    start++;
-  }
-  while (oldEnd > start && newEnd > start && prev.rows[oldEnd - 1] === next.rows[newEnd - 1]) {
-    oldEnd--;
-    newEnd--;
-  }
-  for (let i = start; i < oldEnd; i++) {
-    if (oldEnd !== newEnd || prev.rows[i] !== next.rows[i]) {
-      changes.push(`- ${prev.rows[i]}`);
-    }
-  }
-  for (let i = start; i < newEnd; i++) {
-    if (oldEnd !== newEnd || prev.rows[i] !== next.rows[i]) {
-      changes.push(`+ ${next.rows[i]}`);
-    }
-  }
-  return changes;
+  return [
+    ...diffLineSets(prev.other, next.other),
+    ...diffOrderedLines(prev.rows, next.rows),
+    ...diffOrderedLines(prev.columns, next.columns),
+  ];
 }
 
 function diffBlockSections(
