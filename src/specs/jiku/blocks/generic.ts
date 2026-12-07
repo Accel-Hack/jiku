@@ -16,7 +16,10 @@ import { jikuToDataModel, dataModelToJiku } from "./data-model";
 import { extensionBlockToJiku, jikuToExtensionBlock } from "./extension";
 import {
   type JikuConvertContext,
+  type SectionHeaderFields,
   addConvertError,
+  idAndTitleFields,
+  lowerSectionHeader,
   jikuValueToJs,
   applyEntriesAndProperties,
   buildBaseBlockObject,
@@ -224,9 +227,7 @@ function jikuToItemListBlock(
   config: {
     listField: string;
     sectionKinds: readonly string[];
-    idField?: string;
-    keyField?: string;
-    titleField?: string;
+    headerFields: SectionHeaderFields;
   },
 ): Record<string, unknown> {
   const obj = buildBaseBlockObject(node, ctx, basePath);
@@ -245,18 +246,7 @@ function jikuToItemListBlock(
       continue;
     }
     const itemPath = `${basePath}.${config.listField}.${items.length}`;
-    const item: Record<string, unknown> = {};
-    if (config.idField && sec.id !== undefined) {
-      item[config.idField] = sec.id;
-    }
-    if (config.keyField) {
-      const keyVal = sec.key ?? sec.id;
-      if (keyVal !== undefined) item[config.keyField] = keyVal;
-    }
-    if (config.titleField && sec.title !== undefined) {
-      item[config.titleField] = sec.title;
-    }
-    recordSpan(ctx, itemPath, sec.span);
+    const item = lowerSectionHeader(sec, config.headerFields, ctx, itemPath);
     applyEntriesAndProperties(item, sec.attrs, sec.statements, ctx, itemPath);
     items.push(item);
   }
@@ -284,9 +274,7 @@ function jikuToImage(
       continue;
     }
     const aPath = `${basePath}.annotations.${annotations.length}`;
-    const ann: Record<string, unknown> = {};
-    if (sec.title !== undefined) ann.title = sec.title;
-    recordSpan(ctx, aPath, sec.span);
+    const ann = lowerSectionHeader(sec, { title: "title" }, ctx, aPath);
     applyEntriesAndProperties(ann, sec.attrs, sec.statements, ctx, aPath);
     annotations.push(ann);
   }
@@ -336,9 +324,7 @@ function jikuToAcceptanceCriteria(
     const kind = sec.kind ?? "";
     if (kind === "scenario") {
       const sPath = `${basePath}.scenarios.${scenarios.length}`;
-      const sc: Record<string, unknown> = {};
-      if (sec.title !== undefined) sc.title = sec.title;
-      recordSpan(ctx, sPath, sec.span);
+      const sc = lowerSectionHeader(sec, { title: "title" }, ctx, sPath);
       applyEntriesAndProperties(sc, sec.attrs, sec.statements, ctx, sPath);
       scenarios.push(sc);
     } else if (kind === "case") {
@@ -355,9 +341,7 @@ function jikuToAcceptanceCriteria(
       }
       const cases = readArrayProperty(lastSc, "cases", ctx, `${basePath}.scenarios.${scenarios.length - 1}`);
       const cPath = `${basePath}.scenarios.${scenarios.length - 1}.cases.${cases.length}`;
-      const cObj: Record<string, unknown> = {};
-      if (sec.id !== undefined) cObj.id = sec.id;
-      recordSpan(ctx, cPath, sec.span);
+      const cObj = lowerSectionHeader(sec, { id: "id" }, ctx, cPath);
 
       const extractedInputs: Array<{ name: string; value: unknown }> = [];
       const nonInputStmts: JikuStatement[] = [];
@@ -413,18 +397,12 @@ function jikuToApiOperation(
     const kind = sec.kind ?? "";
     if (kind === "param") {
       const pPath = `${basePath}.parameters.${parameters.length}`;
-      const param: Record<string, unknown> = {};
-      if (sec.key !== undefined) param.name = sec.key;
-      else if (sec.id !== undefined) param.name = sec.id;
-      else if (sec.title !== undefined) param.name = sec.title;
-      recordSpan(ctx, pPath, sec.span);
+      const param = lowerSectionHeader(sec, { id: "name", key: "name", title: "name" }, ctx, pPath);
       applyEntriesAndProperties(param, sec.attrs, sec.statements, ctx, pPath);
       parameters.push(param);
     } else if (kind === "request_body") {
       const rbPath = `${basePath}.request_body`;
-      const rb: Record<string, unknown> = {};
-      if (sec.title !== undefined) rb.description = sec.title;
-      recordSpan(ctx, rbPath, sec.span);
+      const rb = lowerSectionHeader(sec, { title: "description" }, ctx, rbPath);
       applyEntriesAndProperties(rb, sec.attrs, sec.statements, ctx, rbPath);
       setNestedPath(obj, ["request_body"], rb, ctx, basePath, sec.span);
     } else if (kind === "response") {
@@ -462,11 +440,7 @@ function jikuToApiOperation(
       const res = lastResponse.value;
       const headers = readArrayProperty(res, "headers", ctx, lastResponse.path);
       const hPath = `${lastResponse.path}.headers.${headers.length}`;
-      const hdr: Record<string, unknown> = {};
-      if (sec.key !== undefined) hdr.name = sec.key;
-      else if (sec.id !== undefined) hdr.name = sec.id;
-      else if (sec.title !== undefined) hdr.name = sec.title;
-      recordSpan(ctx, hPath, sec.span);
+      const hdr = lowerSectionHeader(sec, { id: "name", key: "name", title: "name" }, ctx, hPath);
       applyEntriesAndProperties(hdr, sec.attrs, sec.statements, ctx, hPath);
       headers.push(hdr);
       res.headers = headers;
@@ -499,16 +473,12 @@ function jikuToUseCase(
     const kind = sec.kind ?? "";
     if (kind === "step") {
       const sPath = `${basePath}.main_flow.${mainFlow.length}`;
-      const step: Record<string, unknown> = {};
-      if (sec.id !== undefined) step.id = sec.id;
-      recordSpan(ctx, sPath, sec.span);
+      const step = lowerSectionHeader(sec, { id: "id" }, ctx, sPath);
       applyEntriesAndProperties(step, sec.attrs, sec.statements, ctx, sPath);
       mainFlow.push(step);
     } else if (kind === "extension") {
       const ePath = `${basePath}.extensions.${extensions.length}`;
-      const ext: Record<string, unknown> = {};
-      if (sec.id !== undefined) ext.id = sec.id;
-      recordSpan(ctx, ePath, sec.span);
+      const ext = lowerSectionHeader(sec, { id: "id" }, ctx, ePath);
       applyEntriesAndProperties(ext, sec.attrs, sec.statements, ctx, ePath);
       extensions.push(ext);
     } else {
@@ -538,9 +508,7 @@ function jikuToSloTargets(
     const kind = sec.kind ?? "";
     if (kind === "target") {
       const tPath = `${basePath}.targets.${targets.length}`;
-      const tgt: Record<string, unknown> = {};
-      if (sec.title !== undefined) tgt.title = sec.title;
-      recordSpan(ctx, tPath, sec.span);
+      const tgt = lowerSectionHeader(sec, { title: "title" }, ctx, tPath);
       applyEntriesAndProperties(tgt, sec.attrs, sec.statements, ctx, tPath);
       targets.push(tgt);
     } else if (kind === "alert") {
@@ -557,8 +525,7 @@ function jikuToSloTargets(
       }
       const alerts = readArrayProperty(lastTarget, "alerts", ctx, `${basePath}.targets.${targets.length - 1}`);
       const aPath = `${basePath}.targets.${targets.length - 1}.alerts.${alerts.length}`;
-      const alert: Record<string, unknown> = {};
-      recordSpan(ctx, aPath, sec.span);
+      const alert = lowerSectionHeader(sec, {}, ctx, aPath);
       applyEntriesAndProperties(alert, sec.attrs, sec.statements, ctx, aPath);
       alerts.push(alert);
       lastTarget.alerts = alerts;
@@ -596,9 +563,7 @@ function jikuToDecisionRecord(
       continue;
     }
     const aPath = `${basePath}.alternatives.${alternatives.length}`;
-    const alt: Record<string, unknown> = {};
-    if (sec.title !== undefined) alt.option = sec.title;
-    recordSpan(ctx, aPath, sec.span);
+    const alt = lowerSectionHeader(sec, { title: "option" }, ctx, aPath);
     applyEntriesAndProperties(alt, sec.attrs, sec.statements, ctx, aPath);
     alternatives.push(alt);
   }
@@ -615,9 +580,7 @@ function jikuToCompare(
   for (const sec of node.sections) {
     if (sec.kind === "left" || sec.kind === "right") {
       const sidePath = `${basePath}.${sec.kind}`;
-      const side: Record<string, unknown> = {};
-      if (sec.title !== undefined) side.title = sec.title;
-      recordSpan(ctx, sidePath, sec.span);
+      const side = lowerSectionHeader(sec, { title: "title" }, ctx, sidePath);
       applyEntriesAndProperties(side, sec.attrs, sec.statements, ctx, sidePath);
       obj[sec.kind] = side;
     } else {
@@ -645,9 +608,7 @@ function jikuToReportLayout(
     const kind = sec.kind ?? "";
     if (kind === "section") {
       const sPath = `${basePath}.sections.${sections.length}`;
-      const rSec: Record<string, unknown> = {};
-      if (sec.title !== undefined) rSec.title = sec.title;
-      recordSpan(ctx, sPath, sec.span);
+      const rSec = lowerSectionHeader(sec, { title: "title" }, ctx, sPath);
       applyEntriesAndProperties(rSec, sec.attrs, sec.statements, ctx, sPath);
       if (rSec.fields === undefined) {
         rSec.fields = [];
@@ -676,10 +637,7 @@ function jikuToReportLayout(
       }
       const fields = readArrayProperty(lastSec, "fields", ctx, `${basePath}.sections.${sections.length - 1}`);
       const fPath = `${basePath}.sections.${sections.length - 1}.fields.${fields.length}`;
-      const fld: Record<string, unknown> = {};
-      if (sec.id !== undefined) fld.id = sec.id;
-      if (sec.title !== undefined) fld.title = sec.title;
-      recordSpan(ctx, fPath, sec.span);
+      const fld = lowerSectionHeader(sec, idAndTitleFields, ctx, fPath);
       applyEntriesAndProperties(fld, sec.attrs, sec.statements, ctx, fPath);
       fields.push(fld);
       lastSec.fields = fields;
@@ -733,7 +691,7 @@ export function jikuBlockToJs(
       return jikuToItemListBlock(node, ctx, basePath, {
         listField: "items",
         sectionKinds: ["link"],
-        titleField: "title",
+        headerFields: { title: "title" },
       });
     case "image":
       return jikuToImage(node, ctx, basePath);
@@ -743,27 +701,25 @@ export function jikuBlockToJs(
       return jikuToItemListBlock(node, ctx, basePath, {
         listField: "items",
         sectionKinds: ["item"],
-        titleField: "title",
+        headerFields: { title: "title" },
       });
     case "checklist":
       return jikuToItemListBlock(node, ctx, basePath, {
         listField: "items",
         sectionKinds: ["item"],
-        idField: "id",
-        titleField: "title",
+        headerFields: idAndTitleFields,
       });
     case "open_questions":
       return jikuToItemListBlock(node, ctx, basePath, {
         listField: "items",
         sectionKinds: ["question"],
-        titleField: "question",
+        headerFields: { title: "question" },
       });
     case "glossary_items":
       return jikuToItemListBlock(node, ctx, basePath, {
         listField: "items",
         sectionKinds: ["term"],
-        idField: "id",
-        titleField: "term",
+        headerFields: { id: "id", title: "term" },
       });
     case "acceptance_criteria":
       return jikuToAcceptanceCriteria(node, ctx, basePath);
@@ -771,8 +727,7 @@ export function jikuBlockToJs(
       return jikuToItemListBlock(node, ctx, basePath, {
         listField: "fields",
         sectionKinds: ["field"],
-        idField: "id",
-        titleField: "name",
+        headerFields: { id: "id", title: "name" },
       });
     case "api_operation":
       return jikuToApiOperation(node, ctx, basePath);
@@ -780,8 +735,7 @@ export function jikuBlockToJs(
       return jikuToItemListBlock(node, ctx, basePath, {
         listField: "steps",
         sectionKinds: ["step"],
-        idField: "id",
-        titleField: "title",
+        headerFields: idAndTitleFields,
       });
     case "use_case":
       return jikuToUseCase(node, ctx, basePath);
@@ -793,7 +747,7 @@ export function jikuBlockToJs(
       return jikuToItemListBlock(node, ctx, basePath, {
         listField: "items",
         sectionKinds: ["config"],
-        keyField: "key",
+        headerFields: { id: "key", key: "key" },
       });
     case "compare":
       return jikuToCompare(node, ctx, basePath);
@@ -801,18 +755,19 @@ export function jikuBlockToJs(
       return jikuToItemListBlock(node, ctx, basePath, {
         listField: "tabs",
         sectionKinds: ["tab"],
-        titleField: "title",
+        headerFields: { title: "title" },
       });
     case "requirements":
       return jikuToItemListBlock(node, ctx, basePath, {
         listField: "items",
         sectionKinds: ["req"],
-        idField: "id",
+        headerFields: { id: "id" },
       });
     case "impact_analysis":
       return jikuToItemListBlock(node, ctx, basePath, {
         listField: "findings",
         sectionKinds: ["finding"],
+        headerFields: {},
       });
     case "embedded_diagram":
       return lowerEmbedded(node, ctx, basePath);
@@ -820,7 +775,7 @@ export function jikuBlockToJs(
       return jikuToItemListBlock(node, ctx, basePath, {
         listField: "fields",
         sectionKinds: ["field"],
-        titleField: "name",
+        headerFields: { title: "name" },
       });
     case "report_layout":
       return jikuToReportLayout(node, ctx, basePath);

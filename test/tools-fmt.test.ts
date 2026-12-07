@@ -273,3 +273,25 @@ test.each([
   expect(result.changed).toEqual([]);
   expect(await readFile(file, "utf8")).toBe(source);
 });
+
+test("formatSpecs preserves an acceptance case with an unsupported title", async () => {
+  const file = join(dir, "case.jiku");
+  const source = `[spec A] "A"
+[[acceptance_criteria #rules]] "受け入れ条件"
+[scenario] "送金"
+given = "申請がある"
+when = "承認される"
+then = "記録される"
+[case #limit] "上限額ちょうど"
+input.amount = 1000
+expected = "成功"
+`;
+  await writeFile(file, source);
+  const result = await formatSpecs(file);
+  expect(result.diagnostics).toMatchObject([{
+    code: "JIKU_UNEXPECTED_SECTION",
+    path: "blocks.0.scenarios.0.cases.0",
+  }]);
+  expect(result.changed).toEqual([]);
+  expect(await readFile(file, "utf8")).toBe(source);
+});

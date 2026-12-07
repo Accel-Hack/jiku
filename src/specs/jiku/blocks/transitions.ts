@@ -13,6 +13,8 @@ import type { BlockOf } from "../../document";
 import {
   type JikuConvertContext,
   addConvertError,
+  idAndTitleFields,
+  lowerSectionHeader,
   validateEdgeSectionHeader,
   applyEntriesAndProperties,
   buildBaseBlockObject,
@@ -301,19 +303,13 @@ export function jikuToStateTransitions(
     const kind = sec.kind ?? "";
     if (kind === "flag") {
       const flagPath = `${basePath}.flags.${flags.length}`;
-      const flag: Record<string, unknown> = {};
-      if (sec.id) flag.id = sec.id;
-      if (sec.title !== undefined) flag.title = sec.title;
-      recordSpan(ctx, flagPath, sec.span);
+      const flag = lowerSectionHeader(sec, idAndTitleFields, ctx, flagPath);
       applyEntriesAndProperties(flag, sec.attrs, sec.statements, ctx, flagPath);
       flags.push(flag);
     } else if (kind === "axis") {
       multiModeItems.push({ label: "[axis]", span: sec.span });
       const axisPath = `${basePath}.axes.${axes.length}`;
-      const axis: Record<string, unknown> = {};
-      if (sec.id) axis.id = sec.id;
-      if (sec.title !== undefined) axis.title = sec.title;
-      recordSpan(ctx, axisPath, sec.span);
+      const axis = lowerSectionHeader(sec, idAndTitleFields, ctx, axisPath);
       applyEntriesAndProperties(
         axis,
         sec.attrs,
@@ -652,18 +648,12 @@ export function jikuToScreenFlow(
     const kind = sec.kind ?? "";
     if (kind === "group") {
       const gPath = `${basePath}.groups.${groups.length}`;
-      const grp: Record<string, unknown> = {};
-      if (sec.id) grp.id = sec.id;
-      if (sec.title !== undefined) grp.title = sec.title;
-      recordSpan(ctx, gPath, sec.span);
+      const grp = lowerSectionHeader(sec, idAndTitleFields, ctx, gPath);
       applyEntriesAndProperties(grp, sec.attrs, sec.statements, ctx, gPath);
       groups.push(grp);
     } else if (kind === "screen") {
       const sPath = `${basePath}.screens.${screens.length}`;
-      const scr: Record<string, unknown> = {};
-      if (sec.id) scr.id = sec.id;
-      if (sec.title !== undefined) scr.title = sec.title;
-      recordSpan(ctx, sPath, sec.span);
+      const scr = lowerSectionHeader(sec, idAndTitleFields, ctx, sPath);
       // Allow trailing edges directly after the last [screen] as shorthand
       applyEntriesAndProperties(scr, sec.attrs, sec.statements, ctx, sPath, {
         allowedKinds: allowed,
@@ -693,18 +683,13 @@ export function jikuToScreenFlow(
       }
       const list = readArrayProperty(lastScreen, "mock_actions", ctx, `${basePath}.screens.${screens.length - 1}`);
       const maPath = `${basePath}.screens.${screens.length - 1}.mock_actions.${list.length}`;
-      const ma: Record<string, unknown> = {};
-      if (sec.title !== undefined) ma.title = sec.title;
-      recordSpan(ctx, maPath, sec.span);
+      const ma = lowerSectionHeader(sec, { title: "title" }, ctx, maPath);
       applyEntriesAndProperties(ma, sec.attrs, sec.statements, ctx, maPath);
       list.push(ma);
       lastScreen.mock_actions = list;
     } else if (kind === "journey") {
       const jPath = `${basePath}.journeys.${journeys.length}`;
-      const journey: Record<string, unknown> = {};
-      if (sec.id) journey.id = sec.id;
-      if (sec.title !== undefined) journey.title = sec.title;
-      recordSpan(ctx, jPath, sec.span);
+      const journey = lowerSectionHeader(sec, idAndTitleFields, ctx, jPath);
       applyEntriesAndProperties(journey, sec.attrs, sec.statements, ctx, jPath);
       journeys.push(journey);
     } else if (kind === "transitions") {

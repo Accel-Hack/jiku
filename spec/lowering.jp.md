@@ -86,6 +86,8 @@ Layer 2 変換（`validateSpecJiku` / `parseSpecJiku`）は、次の手順で実
 
 エッジ文をまとめる `[transitions]`、`[triggers]`、`[connections]`、`[relations]`、`[handoffs]`、`[flows]` の見出しに ID・キー・タイトル・属性を指定すると `JIKU_UNEXPECTED_SECTION` を報告します。属性は対象のエッジ文に記述します。
 
+標準ブロックのセクション見出しで、変換先のない ID・キー・タイトルを指定すると `JIKU_UNEXPECTED_SECTION` を報告します。`embedded_diagram` の要素見出しが不正な場合は `JIKU_UNKNOWN_SECTION` を報告します。同じフィールドを指す二つの表記を併記すると `JIKU_DUPLICATE_KEY` を報告します。
+
 ### 4.1 子セクションなしブロック（6 種）
 
 子セクションを書くと `JIKU_UNEXPECTED_SECTION` を報告します。
@@ -128,7 +130,7 @@ Layer 2 変換（`validateSpecJiku` / `parseSpecJiku`）は、次の手順で実
 | `embedded_diagram` | モード固有の名前付き子セクションを配列に変換します。見出しは各要素の `name`、属性と本文プロパティは残りのフィールドです。コレクションは子セクションで記述します。 |
 | `diagram` | `[node "<ID>" \| #ID] "<summary>"` → `nodes[ID]`、`[edge "<ID>" \| #ID] "<summary>"` → `edges[ID]` | 同じ種類・同じ ID の注釈を二重定義すると、プロパティ形式との併用も含め、二度目の宣言で `JIKU_DUPLICATE_KEY`。ノードとエッジは別の名前空間。注釈マップに配列やスカラーを指定してセクションを追加すると `JIKU_PATH_CONFLICT`。`ID` 欠落時は `JIKU_UNKNOWN_SECTION`。正規出力の `source` は `"""mermaid ... """`。任意の `display.tone_prefix`（`/^[A-Za-z][A-Za-z0-9_-]*$/`・最大 32 文字、既定 `jiku`）で Mermaid テーマ適応クラス接頭辞（`<prefix>-info` 等）をカスタマイズ可能 |
 | `acceptance_criteria` | `[scenario] "<title>"` → `scenarios[]`、`[case #id]` → 直前シナリオの `cases[]` | `[scenario]` なしの `[case]` は `JIKU_ORPHAN_CASE`。`[case]` 内の `input.<name> = <val>`（`key.length >= 2`）は `inputs[]` の `{ name, value }` へ展開（既存 `inputs` 配列の後ろに結合） |
-| `api_operation` | `[param "<name>" \| #name \| "<name>"]` → `parameters[]`、`[request_body] "<description>"` → `request_body`、`[response "<status>" \| #status] "<description>"` → `responses[status]`、`[header "<name>" \| #name \| "<name>"]` → 直前応答の `headers[]` | `[response]` のキー欠落は `JIKU_RESPONSE_STATUS`、`[response]` なしの `[header]` は `JIKU_ORPHAN_HEADER`。`[param]`/`[header]` の名前は `key ?? id ?? title` の優先順。同じステータスの応答または単一のリクエスト本文を二度宣言したときは、プロパティ形式との併用も含めて二度目に `JIKU_DUPLICATE_KEY` を返す。正規出力のメディア本文は `content."type/subtype".schema` / `.example` |
+| `api_operation` | `[param "<name>" \| #name \| "<name>"]` → `parameters[]`、`[request_body] "<description>"` → `request_body`、`[response "<status>" \| #status] "<description>"` → `responses[status]`、`[header "<name>" \| #name \| "<name>"]` → 直前応答の `headers[]` | `[response]` のキー欠落は `JIKU_RESPONSE_STATUS`、`[response]` なしの `[header]` は `JIKU_ORPHAN_HEADER`。`[param]` / `[header]` の名前はキー・ID・タイトルのいずれか一つで指定する。同じステータスの応答または単一のリクエスト本文を二度宣言したときは、プロパティ形式との併用も含めて二度目に `JIKU_DUPLICATE_KEY` を返す。正規出力のメディア本文は `content."type/subtype".schema` / `.example` |
 | `use_case` | `[step #id]` → `main_flow[]`、`[extension #id]` → `extensions[]` | `extensions` が 0 件なら省略 |
 | `slo_targets` | `[target] "<title>"` → `targets[]`、`[alert]` → 直前ターゲットの `alerts[]` | `[target]` なしの `[alert]` は `JIKU_ORPHAN_ALERT` |
 | `decision_record` | `[alternative] "<option>"` → `alternatives[]` | セクション 0 件なら省略 |
@@ -147,7 +149,7 @@ Layer 2 変換（`validateSpecJiku` / `parseSpecJiku`）は、次の手順で実
 | `job_flow` | — | `[group #id] "<title>"`、`[job #id] "<title>"`（`edge` 可）、`[step #job_id.step_id \| #step_id] "<title>"`（ドット付きは宣言済みの親から `job_id` を検索、ドットなしは直前 `[job]` へ付与。親なしは `JIKU_ORPHAN_JOB_STEP`）、`[triggers]`、直下 `edge`。`a & b -> c` は `match: "all"`、`a \| b -> c` は `match: "any"`、複数の先行条件に明示した `match` が演算子と矛盾すると `JIKU_CONFLICTING_ATTR`。同じ値は受理する。単一の先行条件は `match` 省略時に `"all"`、明示時は `"all"` または `"any"`、`:exit` 省略時は `"success"` | `trigger`: `target`, `match`, `after` |
 | `crud_matrix` | — | `[resource #id] "<title>"`、`[function #id] "<title>"`。`[function]` 内の `access.<resource> = CRU` を `{ resource, operations: ["C", "R", "U"] }` へ変換（同一リソース重複は `JIKU_DUPLICATE_KEY`、`access = ...` の直接代入は `JIKU_CRUD_ACCESS_PROPERTY`、3 階層以上のパスは `JIKU_PATH_CONFLICT`、非文字列値は `JIKU_INVALID_TYPE`） | — |
 | `permission_matrix` | — | `[role #id] "<title>"`、`[action] "<action>"`。`permissions.<role> = <level>` で `permissions[role]` を設定（`permissions = { ... }` やヘッダ属性との併用を含め同一ロール重複は `JIKU_DUPLICATE_KEY`） | — |
-| `architecture` | `[env]` があれば `environments`、それ以外は `logical` | `logical`: `[node #id] "<title>"`（`edge` 可）、`[connections]`、直下 `edge`（ラベル → **`title`**）。`environments`: `[env] "<title>"`、`[node #id] "<title>"`（親なしは `JIKU_ORPHAN_ENV_NODE`）、`[connections]`（親なしは `JIKU_ORPHAN_ENV_CONN`）、`edge` のラベル → **`protocol`**。モード不整合は `JIKU_MODE_MISMATCH` | `connection`: `from`, `to` |
+| `architecture` | `[env]` があれば `environments`、それ以外は `logical` | `logical`: `[node #id] "<title>"`（`edge` 可）、`[connections]`、直下 `edge`（ラベル → **`title`**）。`environments`: 環境名は `[env] "<title>"` または `[env "<title>"]` で指定し、`[node #id] "<title>"`（親なしは `JIKU_ORPHAN_ENV_NODE`）、`[connections]`（親なしは `JIKU_ORPHAN_ENV_CONN`）、`edge` のラベル → **`protocol`**。モード不整合は `JIKU_MODE_MISMATCH` | `connection`: `from`, `to` |
 | `swimlane` | — | `[step #id] "<title>"`（`edge` 可）、`[handoffs]`、直下 `edge`（ラベル → `deliverable`） | `handoff`: `from`, `to` |
 | `data_flow` | `mappings` が 1 件以上かつ `stages`/`flows` が 0 件なら `mapping`、それ以外は `pipeline` | `pipeline`: `[stage #id] "<title>"`（`edge` 可）、`[flows]`、直下 `edge`（ラベル → `title`）。`mapping`: `[mapping]` → `mappings[]`。モード不整合は `JIKU_MODE_MISMATCH` | `flow`: `from`, `to` |
 
