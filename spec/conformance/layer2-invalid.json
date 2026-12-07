@@ -362,6 +362,60 @@
       "expectedCodes": [
         "JIKU_UNEXPECTED_STATEMENT"
       ]
+    },
+    {
+      "id": "l2-removed-open_questions-item",
+      "description": "open_questions rejects the removed [item] section.",
+      "allowTbd": false,
+      "input": "[spec A] \"A\"\n[[open_questions #b]] \"Block\"\n[item] \"Entry\"\n",
+      "expectedCodes": [
+        "JIKU_UNKNOWN_SECTION"
+      ]
+    },
+    {
+      "id": "l2-removed-glossary_items-item",
+      "description": "glossary_items rejects the removed [item] section.",
+      "allowTbd": false,
+      "input": "[spec A] \"A\"\n[[glossary_items #b]] \"Block\"\n[item] \"Entry\"\n",
+      "expectedCodes": [
+        "JIKU_UNKNOWN_SECTION"
+      ]
+    },
+    {
+      "id": "l2-removed-config_definitions-item",
+      "description": "config_definitions rejects the removed [item] section.",
+      "allowTbd": false,
+      "input": "[spec A] \"A\"\n[[config_definitions #b]] \"Block\"\n[item] \"Entry\"\n",
+      "expectedCodes": [
+        "JIKU_UNKNOWN_SECTION"
+      ]
+    },
+    {
+      "id": "l2-removed-requirements-item",
+      "description": "requirements rejects the removed [item] section.",
+      "allowTbd": false,
+      "input": "[spec A] \"A\"\n[[requirements #b]] \"Block\"\n[item] \"Entry\"\n",
+      "expectedCodes": [
+        "JIKU_UNKNOWN_SECTION"
+      ]
+    },
+    {
+      "id": "l2-removed-api_operation-parameter",
+      "description": "api_operation rejects the removed [parameter] section.",
+      "allowTbd": false,
+      "input": "[spec A] \"A\"\n[[api_operation #b]] \"Block\"\n[parameter] \"Entry\"\n",
+      "expectedCodes": [
+        "JIKU_UNKNOWN_SECTION"
+      ]
+    },
+    {
+      "id": "l2-removed-architecture-environment",
+      "description": "architecture rejects the removed [environment] section.",
+      "allowTbd": false,
+      "input": "[spec A] \"A\"\n[[architecture #b]] \"Block\"\n[environment] \"Entry\"\n",
+      "expectedCodes": [
+        "JIKU_UNKNOWN_SECTION"
+      ]
     }
   ]
 }
