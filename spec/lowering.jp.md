@@ -101,18 +101,18 @@ Layer 2 変換（`validateSpecJiku` / `parseSpecJiku`）は、次の手順で実
 
 既存プロパティ配列（例: `items = [...]`）が直下にある場合、子セクションから生成した要素がその末尾に追加されます。未対応セクションは `JIKU_UNKNOWN_SECTION`。
 
-| `type` | 対象配列フィールド | 許可セクション `kind`（先頭が正規形） | `#id` 写像先 | `"key"`（無ければ `#id`）写像先 | `"title"` 写像先 |
+| `type` | 対象配列フィールド | 許可セクション `kind` | `#id` 写像先 | `"key"`（無ければ `#id`）写像先 | `"title"` 写像先 |
 | --- | --- | --- | --- | --- | --- |
-| `links` | `items` | `link`, `item` | — | — | `title` |
+| `links` | `items` | `link` | — | — | `title` |
 | `disclosure` | `items` | `item` | — | — | `title` |
 | `checklist` | `items` | `item` | `id` | — | `title` |
-| `open_questions` | `items` | `question`, `item` | — | — | `question` |
-| `glossary_items` | `items` | `term`, `item` | `id` | — | `term` |
+| `open_questions` | `items` | `question` | — | — | `question` |
+| `glossary_items` | `items` | `term` | `id` | — | `term` |
 | `field_definitions` | `fields` | `field` | `id` | — | `name` |
 | `runbook` | `steps` | `step` | `id` | — | `title` |
-| `config_definitions` | `items` | `config`, `item` | — | `key` | — |
+| `config_definitions` | `items` | `config` | — | `key` | — |
 | `code_tabs` | `tabs` | `tab` | — | — | `title` |
-| `requirements` | `items` | `req`, `item` | `id` | — | — |
+| `requirements` | `items` | `req` | `id` | — | — |
 | `impact_analysis` | `findings` | `finding` | — | — | — |
 | `record_layout` | `fields` | `field` | — | — | `name` |
 
@@ -125,7 +125,7 @@ Layer 2 変換（`validateSpecJiku` / `parseSpecJiku`）は、次の手順で実
 | `image` | `[annotation] "<title>"` → `annotations[]` | セクション 0 件なら `annotations` 未設定 |
 | `diagram` | `[node "<ID>" \| #ID] "<summary>"` → `nodes[ID]`、`[edge "<ID>" \| #ID] "<summary>"` → `edges[ID]` | `ID` 欠落時は `JIKU_UNKNOWN_SECTION`。正規出力の `source` は `"""mermaid ... """`。任意の `display.tone_prefix`（`/^[A-Za-z][A-Za-z0-9_-]*$/`・最大 32 文字、既定 `jiku`）で Mermaid テーマ適応クラス接頭辞（`<prefix>-info` 等）をカスタマイズ可能 |
 | `acceptance_criteria` | `[scenario] "<title>"` → `scenarios[]`、`[case #id]` → 直前シナリオの `cases[]` | `[scenario]` なしの `[case]` は `JIKU_ORPHAN_CASE`。`[case]` 内の `input.<name> = <val>`（`key.length >= 2`）は `inputs[]` の `{ name, value }` へ展開（既存 `inputs` 配列の後ろに結合） |
-| `api_operation` | `[param \| parameter "<name>" \| #name \| "<name>"]` → `parameters[]`、`[request_body] "<description>"` → `request_body`、`[response "<status>" \| #status] "<description>"` → `responses[status]`、`[header "<name>" \| #name \| "<name>"]` → 直前応答の `headers[]` | `[response]` のキー欠落は `JIKU_RESPONSE_STATUS`、`[response]` なしの `[header]` は `JIKU_ORPHAN_HEADER`。`[param]`/`[header]` の名前は `key ?? id ?? title` の優先順。同じステータスの応答または単一のリクエスト本文を二度宣言したときは、プロパティ形式との併用も含めて二度目に `JIKU_DUPLICATE_KEY` を返す。正規出力のメディア本文は `content."type/subtype".schema` / `.example` |
+| `api_operation` | `[param "<name>" \| #name \| "<name>"]` → `parameters[]`、`[request_body] "<description>"` → `request_body`、`[response "<status>" \| #status] "<description>"` → `responses[status]`、`[header "<name>" \| #name \| "<name>"]` → 直前応答の `headers[]` | `[response]` のキー欠落は `JIKU_RESPONSE_STATUS`、`[response]` なしの `[header]` は `JIKU_ORPHAN_HEADER`。`[param]`/`[header]` の名前は `key ?? id ?? title` の優先順。同じステータスの応答または単一のリクエスト本文を二度宣言したときは、プロパティ形式との併用も含めて二度目に `JIKU_DUPLICATE_KEY` を返す。正規出力のメディア本文は `content."type/subtype".schema` / `.example` |
 | `use_case` | `[step #id]` → `main_flow[]`、`[extension #id]` → `extensions[]` | `extensions` が 0 件なら省略 |
 | `slo_targets` | `[target] "<title>"` → `targets[]`、`[alert]` → 直前ターゲットの `alerts[]` | `[target]` なしの `[alert]` は `JIKU_ORPHAN_ALERT` |
 | `decision_record` | `[alternative] "<option>"` → `alternatives[]` | セクション 0 件なら省略 |

@@ -33,6 +33,8 @@ v1.0 の正式公開前に、仕様書の欠落を埋め、別記法を削除し
 
 ### 文書
 
+- 単一リスト型ブロックと API 操作の変換表を、削除済みセクション別名の規則に合わせました。
+
 - 規範節から参照実装の内部の語を除きました（[governance.md 第 1.1 節](./governance.jp.md#11-規範的normative節と参考informative節)）。
 - 国際化の方針（[i18n.md](./i18n.jp.md)）と、設計判断と非目標（[rationale.md](./rationale.jp.md)）を追加しました。
 - 旧記法からの移行ガイド（[migration.md](./migration.jp.md)）と、要件 ID（`R-`・`T-`・`I-`。[governance.md 第 1.1 節](./governance.jp.md#要件-id)）を追加しました。

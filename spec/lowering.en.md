@@ -73,20 +73,20 @@ A child section produces `JIKU_UNEXPECTED_SECTION`.
 
 ### Single-list blocks
 
-Append items built from sections to any existing array property. Unknown sections yield `JIKU_UNKNOWN_SECTION`. The first kind in each row is canonical. A key falls back to the section ID. For `record_layout`, explicitly set `format` to `fixed` or `delimited`.
+Append items built from sections to any existing array property. Unknown sections yield `JIKU_UNKNOWN_SECTION`. A key falls back to the section ID. For `record_layout`, explicitly set `format` to `fixed` or `delimited`.
 
 | Type | Array | Section kinds | ID field | Key field | Title field |
 | --- | --- | --- | --- | --- | --- |
-| `links` | `items` | `link`, `item` | — | — | `title` |
+| `links` | `items` | `link` | — | — | `title` |
 | `disclosure` | `items` | `item` | — | — | `title` |
 | `checklist` | `items` | `item` | `id` | — | `title` |
-| `open_questions` | `items` | `question`, `item` | — | — | `question` |
-| `glossary_items` | `items` | `term`, `item` | `id` | — | `term` |
+| `open_questions` | `items` | `question` | — | — | `question` |
+| `glossary_items` | `items` | `term` | `id` | — | `term` |
 | `field_definitions` | `fields` | `field` | `id` | — | `name` |
 | `runbook` | `steps` | `step` | `id` | — | `title` |
-| `config_definitions` | `items` | `config`, `item` | — | `key` | — |
+| `config_definitions` | `items` | `config` | — | `key` | — |
 | `code_tabs` | `tabs` | `tab` | — | — | `title` |
-| `requirements` | `items` | `req`, `item` | `id` | — | — |
+| `requirements` | `items` | `req` | `id` | — | — |
 | `impact_analysis` | `findings` | `finding` | — | — | — |
 | `record_layout` | `fields` | `field` | — | — | `name` |
 
