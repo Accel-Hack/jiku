@@ -58,6 +58,8 @@ Record every `?` or `? "note"` in `tbdItems[]` as `{ path, note?, span? }`. Stri
 
 `[[<type> #<id>]] "<title>" [attrs]` builds `{ id, type, title, ...attrs, ...properties }`. Serialize `display.*` properties first. Always quote `display.menu_group`. Other display properties may use bare symbols when possible.
 
+The JSON quoting fallback in [grammar section 3.5](./grammar.en.md#35-canonical-formatting-rules) also applies to every fenced field below.
+
 ### Blocks without child sections
 
 A child section produces `JIKU_UNEXPECTED_SECTION`.
@@ -73,7 +75,7 @@ A child section produces `JIKU_UNEXPECTED_SECTION`.
 
 ### Single-list blocks
 
-Append items built from sections to any existing array property. Unknown sections yield `JIKU_UNKNOWN_SECTION`. A key falls back to the section ID. For `record_layout`, explicitly set `format` to `fixed` or `delimited`.
+Append items built from sections to any existing array property. An explicit non-array value for the list field gives `JIKU_INVALID_TYPE` at that property. Unknown sections yield `JIKU_UNKNOWN_SECTION`. A key falls back to the section ID. For `record_layout`, explicitly set `format` to `fixed` or `delimited`.
 
 | Type | Array | Section kinds | ID field | Key field | Title field |
 | --- | --- | --- | --- | --- | --- |
@@ -96,7 +98,7 @@ Append items built from sections to any existing array property. Unknown section
 | --- | --- |
 | `image` | `[annotation] "title"` adds to `annotations[]`. Leave the field unset when no sections exist. |
 | `embedded_diagram` | Named sections map to the corresponding ordered collection in the mode schema. The title supplies the row name, attributes and properties supply the remaining fields. Write collections as sections. |
-| `diagram` | `[node "ID"] "summary"` and `[edge "ID"] "summary"` populate `nodes[ID]` and `edges[ID]`. An ID may also use `#ID`. A missing ID gives `JIKU_UNKNOWN_SECTION`. Write `source` in a Mermaid fence. `display.tone_prefix` controls theme classes such as `<prefix>-info`. It follows the ID pattern, is at most 32 characters, and defaults to `jiku`. |
+| `diagram` | `[node "ID"] "summary"` and `[edge "ID"] "summary"` populate `nodes[ID]` and `edges[ID]`. An ID may also use `#ID`. Within each of the two maps, repeating an ID (including after a property declaration) gives `JIKU_DUPLICATE_KEY` at the second declaration. Adding a section to an explicit non-object map gives `JIKU_PATH_CONFLICT`. A missing ID gives `JIKU_UNKNOWN_SECTION`. Write `source` in a Mermaid fence. `display.tone_prefix` controls theme classes such as `<prefix>-info`. It follows the ID pattern, is at most 32 characters, and defaults to `jiku`. |
 | `acceptance_criteria` | `[scenario] "title"` adds to `scenarios`. `[case #id]` appends to the preceding scenario's `cases` or reports `JIKU_ORPHAN_CASE`. In a case, `input.<name> = <val>` with at least two key segments appends `{ name, value }` after existing `inputs`. |
 | `api_operation` | `[param]` appends to `parameters`. `[request_body] "description"` creates `request_body`. `[response "status"] "description"` creates `responses[status]`, allowing an ID in place of the key. A missing status gives `JIKU_RESPONSE_STATUS`. `[header]` appends to the preceding response or yields `JIKU_ORPHAN_HEADER`. Parameter and header names use `key ?? id ?? title`. A duplicate response status or second request body, even when mixed with property syntax, yields `JIKU_DUPLICATE_KEY`. Write media bodies as `content."type/subtype".schema` or `.example`. |
 | `use_case` | `[step #id]` appends to `main_flow`. `[extension #id]` appends to `extensions`. Omit an empty extensions field. |

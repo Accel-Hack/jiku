@@ -1624,6 +1624,7 @@ describe("@jiku-lang/jiku/merge: edge cases, fallbacks, and security", () => {
     expect(hasPageLevelConflict([{ kind: "page-created" }])).toBe(true);
     expect(hasPageLevelConflict([{ kind: "page-removed" }])).toBe(true);
     expect(hasPageLevelConflict([{ kind: "invalid-source" }])).toBe(true);
+    expect(hasPageLevelConflict([{ kind: "invalid-result" }])).toBe(true);
     expect(hasPageLevelConflict([{ kind: "block", blockId: "a" }])).toBe(false);
 
     const next = docOf(md("a"));
@@ -1816,11 +1817,9 @@ describe("@jiku-lang/jiku/merge: deterministic property-based & fuzz invariants"
       expect(idSame.conflicts).toEqual([]);
       expect(equalSpecDocument(idSame.result, proposal)).toBe(true);
 
-      // 2. Schema soundness invariant: merging two valid docs NEVER leaks an invalid structured block
+      // The generated documents always retain the ER block and have no split-view references.
       const merged = mergeSpecDocuments(baseDoc, proposal, current);
       const resultIssues = specDocumentIssues(merged.result);
-      // The only valid case where merged.result can fail schema validation is empty blocks (both deleted all blocks),
-      // which cannot happen here because `er` is never deleted in mutateDocument.
       expect(resultIssues).toEqual([]);
 
       // 3. Action consistency invariant: availableMergeActions matches actual schema + hasOutsideConflictEdits rules

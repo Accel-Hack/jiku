@@ -49,7 +49,7 @@ export function isBareIdent(value: string): boolean {
   return BARE_IDENT_PATTERN.test(value) && !RESERVED_IDENT_VALUES.has(value);
 }
 
-function formatKeySegment(segment: string): string {
+export function formatKeySegment(segment: string): string {
   return isBareIdent(segment) ? segment : JSON.stringify(segment);
 }
 
@@ -61,9 +61,11 @@ function formatNodeToken(value: string): string {
   return isBareIdent(value) ? value : JSON.stringify(value);
 }
 
+// Unicode mode matches individual surrogate code points and skips valid pairs.
+const unpairedSurrogate = /[\uD800-\uDFFF]/u;
+
 function formatRawString(value: string, lang?: string): string {
-  // CR characters cannot be preserved verbatim inside LF-normalized fences; fall back to quoted string.
-  if (value.includes("\r")) {
+  if (value.includes("\r") || unpairedSurrogate.test(value)) {
     return JSON.stringify(value);
   }
   let maxQuotes = 2;
