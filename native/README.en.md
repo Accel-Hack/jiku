@@ -14,3 +14,5 @@ bun native/test/compatibility.ts native/target/release/jiku-lint
 ```
 
 On Windows, append `.exe` to the binary name.
+
+Add `--format json` to print the report of [tooling section 3.3](../spec/tooling.en.md#33-json-report) on one line of standard output, with a stable code for each diagnostic. The exit status is the same as in text form.

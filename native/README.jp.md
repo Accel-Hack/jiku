@@ -14,3 +14,5 @@ bun native/test/compatibility.ts native/target/release/jiku-lint
 ```
 
 Windows ではバイナリ名に `.exe` を付けます。ビルドしたバイナリは JavaScript ランタイムのインストールなしで動作します。
+
+`--format json` を付けると、[ツール連携仕様 第 3.3 節](../spec/tooling.jp.md#33-json-レポート) の JSON レポートを標準出力へ 1 行で書きます。各診断に安定したコードが付きます。終了ステータスはテキスト形式と同じです。

@@ -74,6 +74,7 @@ The default output for people writes each diagnostic on one or more lines.
 - `version` is the version of the report format, `1` in this document. Adding fields does not change it. Changing the meaning of an existing field increments it.
 - `files` is the number of files in the input set.
 - **T-6** Each element of `diagnostics` has the structure of section 3.1. Readers MUST ignore unknown fields.
+- **T-11** Strings are well-formed Unicode. An unpaired surrogate, for example from the source, MUST be replaced with U+FFFD, matching what the text form gives when written as UTF-8.
 - The exit status follows section 2. After writing the JSON, a tool still returns `1` if there are errors.
 
 ### 3.4 Diagnostic codes

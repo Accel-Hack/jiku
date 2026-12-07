@@ -56,6 +56,18 @@ test("lintSpecs reports each finding with a stable code", async () => {
   expect(report.diagnostics).toHaveLength(5);
 });
 
+test("the JSON report writes unpaired surrogates as U+FFFD", () => {
+  const line = formatToolReportJson({
+    version: 1,
+    files: 1,
+    diagnostics: [
+      { file: "A.jiku", code: "JIKU_X", severity: "warning", message: "a\ud800b \ud83d\ude00 \udc00" },
+    ],
+  });
+  expect(line).not.toContain("\\ud");
+  expect(JSON.parse(line).diagnostics[0].message).toBe("a\uFFFDb \u{1F600} \uFFFD");
+});
+
 test("lint warnings carry the rule as JIKU_LINT_<RULE>", async () => {
   const file = join(dir, "W.jiku");
   await writeFile(file, page("W", "a​b"));
