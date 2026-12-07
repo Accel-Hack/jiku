@@ -84,6 +84,8 @@ Layer 2 変換（`validateSpecJiku` / `parseSpecJiku`）は、次の手順で実
 
 以下の生フェンス出力には[文法第 3.5 節](./grammar.jp.md#35-正規形規約canonical-formatting-rules)の JSON クォート規則も適用します。
 
+エッジ文をまとめる `[transitions]`、`[triggers]`、`[connections]`、`[relations]`、`[handoffs]`、`[flows]` の見出しに ID・キー・タイトル・属性を指定すると `JIKU_UNEXPECTED_SECTION` を報告します。属性は対象のエッジ文に記述します。
+
 ### 4.1 子セクションなしブロック（6 種）
 
 子セクションを書くと `JIKU_UNEXPECTED_SECTION` を報告します。

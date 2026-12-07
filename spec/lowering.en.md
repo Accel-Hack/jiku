@@ -60,6 +60,8 @@ Record every `?` or `? "note"` in `tbdItems[]` as `{ path, note?, span? }`. Stri
 
 The JSON quoting fallback in [grammar section 3.5](./grammar.en.md#35-canonical-formatting-rules) also applies to every fenced field below.
 
+The headings `[transitions]`, `[triggers]`, `[connections]`, `[relations]`, `[handoffs]`, and `[flows]` group edge statements. An ID, key, title, or attribute on one of these headings produces `JIKU_UNEXPECTED_SECTION`. Put edge attributes on the individual edge statement.
+
 ### Blocks without child sections
 
 A child section produces `JIKU_UNEXPECTED_SECTION`.

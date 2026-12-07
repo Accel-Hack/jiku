@@ -5,6 +5,7 @@ import type {
   JikuObjectValue,
   JikuPropertyEntry,
   JikuPropertyStatement,
+  JikuSectionNode,
   JikuSpan,
   JikuStatement,
   JikuTbdValue,
@@ -614,6 +615,33 @@ export function formatInlineObjectFromEntries(
   entries: JikuPropertyEntry[],
 ): JikuObjectValue | undefined {
   return entries.length > 0 ? { kind: "object", entries } : undefined;
+}
+
+export function validateEdgeSectionHeader(
+  sec: JikuSectionNode,
+  ctx: JikuConvertContext,
+  basePath: string,
+): void {
+  const path = `${basePath}.${sec.kind}`;
+  if (sec.id !== undefined || sec.key !== undefined || sec.title !== undefined) {
+    addConvertError(
+      ctx,
+      "JIKU_UNEXPECTED_SECTION",
+      `[${sec.kind}] に ID・キー・タイトルは指定できません。`,
+      path,
+      sec.span,
+    );
+  }
+  if (sec.attrs?.entries.length) {
+    addConvertError(
+      ctx,
+      "JIKU_UNEXPECTED_SECTION",
+      `[${sec.kind}] の見出しには属性を指定できません。属性は個々のエッジに指定してください。`,
+      path,
+      sec.attrs.span ?? sec.span,
+    );
+    parseInlineAttrsRecord(sec.attrs, ctx, path);
+  }
 }
 
 export function requireDirectedEdge(

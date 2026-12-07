@@ -14,6 +14,7 @@ import type {
 import {
   type JikuConvertContext,
   addConvertError,
+  validateEdgeSectionHeader,
   jikuValueToJs,
   applyEntriesAndProperties,
   buildBaseBlockObject,
@@ -209,6 +210,7 @@ export function jikuToJobFlow(
       steps.push(step);
       targetJob.steps = steps;
     } else if (kind === "triggers") {
+      validateEdgeSectionHeader(sec, ctx, basePath);
       for (const stmt of sec.statements) {
         if (stmt.kind === "edge") {
           const parsed = parseJobTriggerEdge(
@@ -1096,6 +1098,7 @@ export function jikuToArchitecture(
         }
         nodes.push(archNode);
       } else if (kind === "connections") {
+        validateEdgeSectionHeader(sec, ctx, basePath);
         if (!currentEnv) {
           addConvertError(
             ctx,
@@ -1197,6 +1200,7 @@ export function jikuToArchitecture(
       }
       nodes.push(archNode);
     } else if (kind === "connections") {
+      validateEdgeSectionHeader(sec, ctx, basePath);
       for (const stmt of sec.statements) {
         if (stmt.kind === "edge") {
           const parsed = parseArchConnection(
@@ -1450,6 +1454,7 @@ export function jikuToSwimlane(
       }
       steps.push(step);
     } else if (kind === "handoffs") {
+      validateEdgeSectionHeader(sec, ctx, basePath);
       for (const stmt of sec.statements) {
         if (stmt.kind === "edge") {
           const parsed = parseHandoffEdge(
@@ -1605,6 +1610,7 @@ export function jikuToDataFlow(
       }
       stages.push(stg);
     } else if (kind === "flows") {
+      validateEdgeSectionHeader(sec, ctx, basePath);
       pipelineItems.push({ label: "[flows]", span: sec.span });
       for (const stmt of sec.statements) {
         if (stmt.kind === "edge") {
