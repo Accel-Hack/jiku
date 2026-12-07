@@ -702,3 +702,16 @@ test("anonymous sections with attributes keep their identity when earlier sectio
     "fk{ columns = [x], table = t, references = [id] }",
   );
 });
+
+test("an unspaced a--b line suggests writing the undirected edge with spaces", () => {
+  const { diagnostics } = parseJikuCore(
+    `[spec A] "A"\n[[data_model #m]] "M"\n[relations]\ntenant--order : "owns"\n`,
+  );
+  const parseError = diagnostics.find((d) => d.code === "JIKU_PARSE_STATEMENT");
+  expect(parseError?.message).toContain("tenant--order");
+  expect(parseError?.message).toContain("a -- b");
+
+  // Identifiers containing `--` remain valid on their own.
+  const valid = parseJikuCore(`[spec A] "A"\n[[x-demo #d]] "D"\nhome--screen -> next : "go"\n`);
+  expect(valid.diagnostics).toEqual([]);
+});

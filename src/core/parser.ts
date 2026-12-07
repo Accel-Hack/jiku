@@ -1109,9 +1109,15 @@ class JikuParser {
       return this.parseEdge();
     }
 
+    // `a--b` lexes as one identifier because identifiers may contain `--`
+    // (for example `home--screen`). Point users at the spaced edge form.
+    const edgeHint =
+      tok.kind === "ident" && tok.value.includes("--")
+        ? "（無向エッジは a -- b のように -- の前後に空白を入れてください）"
+        : "";
     this.addError(
       "JIKU_PARSE_STATEMENT",
-      `解釈できない文です: ${tok.value || tok.kind}`,
+      `解釈できない文です: ${tok.value || tok.kind}${edgeHint}`,
       tok.span,
     );
     this.skipToNextLine();
