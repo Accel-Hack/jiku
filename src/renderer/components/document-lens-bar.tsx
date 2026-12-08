@@ -23,9 +23,7 @@ export function DocumentLensBar({
   if (spec.blocks.length === 0) return null;
   const meta = buildDocumentLensMetadata(spec, overlayMetrics);
   const hasProgressOverlay =
-    meta.totals.screensWithProgress > 0 ||
-    meta.totals.todoTotal > 0 ||
-    Boolean(meta.pageImplStatus);
+    meta.totals.screensWithProgress > 0 || meta.totals.todoTotal > 0;
   const hasAnyOverlay =
     hasProgressOverlay ||
     meta.totals.missingFields > 0 ||

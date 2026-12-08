@@ -17,7 +17,13 @@ import {
   type GlossaryEntry,
   openQuestionStatusLabels,
 } from "@jiku-lang/jiku/presentation";
-import { Children, Fragment, type ReactNode, useContext } from "react";
+import {
+  Children,
+  createContext,
+  Fragment,
+  type ReactNode,
+  useContext,
+} from "react";
 import Markdown, { defaultUrlTransform, type Options } from "react-markdown";
 import {
   GlossaryContext,
@@ -78,12 +84,16 @@ function safeInlineUrl(href: string): string {
     : defaultUrlTransform(href);
 }
 
-function InlineRichText({
+const defaultResolveLink: ResolveLink = (href) => href;
+
+export function InlineRichText({
   body,
-  resolveLink,
+  resolveLink = defaultResolveLink,
+  allowLinks = true,
 }: {
   body: string;
-  resolveLink: ResolveLink;
+  resolveLink?: ResolveLink;
+  allowLinks?: boolean;
 }) {
   const glossary = useContext(GlossaryContext);
   const lines = parseInlineMarkdownLines(body);
@@ -98,7 +108,7 @@ function InlineRichText({
         case "text":
           return (
             <Fragment key={index}>
-              {insideLink
+              {insideLink || !allowLinks
                 ? node.value
                 : annotateText(node.value, glossary, resolveLink)}
             </Fragment>
@@ -114,12 +124,10 @@ function InlineRichText({
         case "emphasis":
           return <em key={index}>{renderNodes(node.children, insideLink)}</em>;
         case "link": {
-          const href = safeInlineUrl(node.href);
+          const href = allowLinks ? safeInlineUrl(node.href) : "";
           if (!href || insideLink) {
             return (
-              <Fragment key={index}>
-                {renderNodes(node.children, insideLink)}
-              </Fragment>
+              <Fragment key={index}>{renderNodes(node.children, true)}</Fragment>
             );
           }
           const linkChildren =
@@ -155,6 +163,30 @@ function InlineRichText({
   ));
 }
 
+const InsideLinkContext = createContext(false);
+
+function RichTextLink({
+  href,
+  title,
+  resolveLink,
+  children,
+}: {
+  href: string;
+  title?: string;
+  resolveLink: ResolveLink;
+  children?: ReactNode;
+}) {
+  const insideLink = useContext(InsideLinkContext);
+  if (insideLink) return <>{children}</>;
+  return (
+    <InsideLinkContext.Provider value={true}>
+      <ReaderLink href={href} title={title} resolveLink={resolveLink}>
+        {children}
+      </ReaderLink>
+    </InsideLinkContext.Provider>
+  );
+}
+
 export function RichText({
   body,
   resolveLink,
@@ -178,9 +210,13 @@ export function RichText({
       }
       components={{
         a: ({ href, title, children }) => (
-          <ReaderLink href={href ?? ""} title={title} resolveLink={resolveLink}>
+          <RichTextLink
+            href={href ?? ""}
+            title={title}
+            resolveLink={resolveLink}
+          >
             {children}
-          </ReaderLink>
+          </RichTextLink>
         ),
         img: ({ src, alt }) => {
           const asset = src ? parseMarkdownAssetUrl(src) : null;
