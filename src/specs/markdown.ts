@@ -64,7 +64,9 @@ function inlineCodeSpan(value: string) {
 }
 
 function escapeCell(value: string) {
-  return value.replaceAll("|", "\\|").replaceAll(/\r\n|\r|\n/g, "<br>");
+  return value
+    .replaceAll(/(?<!\\)((?:\\\\)*)\|/g, "$1\\|")
+    .replaceAll(/\r\n|\r|\n/g, "<br>");
 }
 
 function markdownTable(headers: readonly string[], rows: readonly string[][]) {
@@ -136,9 +138,9 @@ function resolveInlineLinks(
             const [, label = "", href = "", titlePart] = match;
             const resolved = linkLabels[href];
             if (resolved) {
-              const safeResolved = insideCell
-                ? resolved.replaceAll("|", "&#124;")
-                : resolved;
+              const safeResolved = escapeLinkLabel(
+                insideCell ? resolved.replaceAll("|", "&#124;") : resolved,
+              );
               const nextLabel = formatSpecLinkLabel(label, href, safeResolved);
               edits.push({
                 start,
@@ -171,6 +173,20 @@ function resolveInlineLinks(
   return output;
 }
 
+function formatLinkDestination(href: string) {
+  const encoded = href
+    .replaceAll("\\", "%5C")
+    .replaceAll("\r", "%0D")
+    .replaceAll("\n", "%0A")
+    .replaceAll("<", "%3C")
+    .replaceAll(">", "%3E");
+  return /[\s()]/.test(encoded) ? `<${encoded}>` : encoded;
+}
+
+function escapeLinkLabel(label: string) {
+  return label.replaceAll(/([\\[\]])/g, "\\$1");
+}
+
 function renderLinkText(
   label: string,
   href: string,
@@ -184,8 +200,9 @@ function renderLinkText(
   }
   const ref = parseSpecReference(href);
   const resolved = ref ? linkLabels?.[ref.href] : undefined;
-  if (!resolved) return `[${label}](${href})`;
-  return `[${formatSpecLinkLabel(label, href, resolved, true)}](${href})`;
+  const dest = formatLinkDestination(href);
+  if (!resolved) return `[${escapeLinkLabel(label)}](${dest})`;
+  return `[${escapeLinkLabel(formatSpecLinkLabel(label, href, resolved, true))}](${dest})`;
 }
 
 function codeFence(lang: string, source: string) {
@@ -505,7 +522,7 @@ function renderBlock(
     }
     case "callout": {
       const body = resolveInlineLinks(block.body, linkLabels)
-        .split("\n")
+        .split(/\r\n|\r|\n/)
         .map((line) => `> ${line}`)
         .join("\n");
       return `> **${calloutToneLabels[block.tone]}**\n>\n${body}`;

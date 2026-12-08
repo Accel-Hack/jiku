@@ -114,6 +114,7 @@ export function inlineMarkdownLinks(source: string): string[] {
     for (const node of nodes) {
       if (node.type === "link") {
         links.push(node.href);
+        walk(node.children);
       } else if (node.type === "strong" || node.type === "emphasis") {
         walk(node.children);
       }
