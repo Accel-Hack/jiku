@@ -1910,6 +1910,33 @@ export function blockToJikuNode(block: SpecBlock): JikuBlockNode {
         }),
       );
       const sections: JikuSectionNode[] = block.regions.map((region) => {
+        if (region.kind === "custom") {
+          const statements: JikuSectionNode["statements"] = [];
+          if (region.display?.height !== undefined) {
+            statements.push(
+              prop(["display", "height"], {
+                kind: "number",
+                value: region.display.height,
+              }),
+            );
+          }
+          statements.push(
+            prop(
+              "source",
+              encodeString(region.source, { raw: true, lang: "html" }),
+            ),
+          );
+          return {
+            kind: "region",
+            id: region.id,
+            title: region.title,
+            attrs: {
+              kind: "object",
+              entries: [entry("kind", encodeSymbolOrString(region.kind))],
+            },
+            statements,
+          };
+        }
         const attrs: JikuPropertyEntry[] = [
           entry("kind", encodeSymbolOrString(region.kind)),
         ];

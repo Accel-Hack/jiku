@@ -5093,89 +5093,138 @@
               "regions": {
                 "type": "array",
                 "items": {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string",
-                      "minLength": 1,
-                      "description": "英字始まりの識別子（半角英数字・ハイフン・下線）。",
-                      "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
-                    },
-                    "title": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "kind": {
-                      "enum": [
-                        "header",
-                        "toolbar",
-                        "form",
-                        "table",
-                        "card",
-                        "summary",
-                        "actions",
-                        "sidebar",
-                        "footer"
-                      ],
-                      "type": "string",
-                      "description": "領域の役割（header / toolbar / form / table / card / summary / actions / sidebar / footer）。"
-                    },
-                    "cols": {
-                      "type": "integer",
-                      "minimum": 1,
-                      "maximum": 12,
-                      "description": "領域内のグリッド列数（1〜12）。"
-                    },
-                    "align": {
-                      "enum": [
-                        "start",
-                        "center",
-                        "end",
-                        "stretch"
-                      ],
-                      "type": "string",
-                      "description": "領域内の整列方向（start / center / end / stretch）。"
-                    },
-                    "items": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "field": {
-                            "type": "string",
-                            "minLength": 1,
-                            "description": "参照先 field_definitions の項目 ID。",
-                            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
-                          },
-                          "span": {
-                            "type": "integer",
-                            "minimum": 1,
-                            "maximum": 12,
-                            "description": "領域グリッド内で占有する横方向の列数（1〜12）。"
-                          },
-                          "note": {
-                            "type": "string",
-                            "minLength": 1,
-                            "description": "この配置箇所固有の短い補足。"
-                          }
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "英字始まりの識別子（半角英数字・ハイフン・下線）。",
+                          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
                         },
-                        "required": [
-                          "field"
-                        ],
-                        "additionalProperties": false
+                        "title": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "kind": {
+                          "enum": [
+                            "header",
+                            "toolbar",
+                            "form",
+                            "table",
+                            "card",
+                            "summary",
+                            "actions",
+                            "sidebar",
+                            "footer"
+                          ],
+                          "type": "string",
+                          "description": "標準領域の役割（header / toolbar / form / table / card / summary / actions / sidebar / footer）。"
+                        },
+                        "cols": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 12,
+                          "description": "領域内のグリッド列数（1〜12）。"
+                        },
+                        "align": {
+                          "enum": [
+                            "start",
+                            "center",
+                            "end",
+                            "stretch"
+                          ],
+                          "type": "string",
+                          "description": "領域内の整列方向（start / center / end / stretch）。"
+                        },
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "field": {
+                                "type": "string",
+                                "minLength": 1,
+                                "description": "参照先 field_definitions の項目 ID。",
+                                "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+                              },
+                              "span": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 12,
+                                "description": "領域グリッド内で占有する横方向の列数（1〜12）。"
+                              },
+                              "note": {
+                                "type": "string",
+                                "minLength": 1,
+                                "description": "この配置箇所固有の短い補足。"
+                              }
+                            },
+                            "required": [
+                              "field"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "minItems": 1,
+                          "maxItems": 200,
+                          "description": "この領域に配置する項目一覧（上から順・左から順に自動採番）。"
+                        }
                       },
-                      "minItems": 1,
-                      "maxItems": 200,
-                      "description": "この領域に配置する項目一覧（上から順・左から順に自動採番）。"
+                      "required": [
+                        "id",
+                        "title",
+                        "kind",
+                        "items"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "英字始まりの識別子（半角英数字・ハイフン・下線）。",
+                          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+                        },
+                        "title": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "kind": {
+                          "const": "custom",
+                          "description": "局所 HTML スロット領域（sandbox=\"\" iframe + data-field-id 自動バッジ注入）。"
+                        },
+                        "display": {
+                          "type": "object",
+                          "properties": {
+                            "height": {
+                              "type": "integer",
+                              "minimum": 40,
+                              "maximum": 2000,
+                              "description": "スロット iframe の表示高さ（px、40〜2000）。"
+                            }
+                          },
+                          "required": [],
+                          "additionalProperties": false,
+                          "description": "局所 HTML スロットの表示設定。"
+                        },
+                        "source": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "sandbox 付き iframe 内で描画する HTML / CSS モックソース（meta / base タグ不可）。"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "title",
+                        "kind",
+                        "source"
+                      ],
+                      "additionalProperties": false
                     }
-                  },
-                  "required": [
-                    "id",
-                    "title",
-                    "kind",
-                    "items"
-                  ],
-                  "additionalProperties": false
+                  ]
                 },
                 "minItems": 1,
                 "maxItems": 50,

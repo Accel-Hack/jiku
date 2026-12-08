@@ -78,6 +78,7 @@ export const screenLayoutRegionKindLabels = {
   actions: "操作",
   sidebar: "サイドバー",
   footer: "フッター",
+  custom: "カスタム HTML",
 } as const satisfies Record<ScreenLayoutRegionKind, string>;
 
 export {

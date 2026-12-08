@@ -5,6 +5,7 @@ import {
   type SpecBlock,
   type SpecDocument,
 } from "@jiku-lang/jiku/document";
+import { extractHtmlFieldIds } from "@jiku-lang/jiku/field-numbering";
 import { parseSpecReference } from "@jiku-lang/jiku/spec-link";
 import {
   cloudServiceCatalog,
@@ -1376,20 +1377,25 @@ export function buildDocumentPeekIndex(
       }
     } else if (block.type === "screen_layout") {
       for (const region of block.regions) {
+        const regionFieldIds =
+          region.kind === "custom"
+            ? extractHtmlFieldIds(region.source)
+            : region.items.map((item) => item.field);
         register(`${block.id}.${region.id}`, {
           key: `spec://${doc.spec_key}#${block.id}.${region.id}`,
           kind: "画面領域",
           title: region.title,
           badge: region.kind,
-          summary: `配置項目 ${region.items.length} 件`,
+          summary:
+            region.kind === "custom"
+              ? `カスタム HTML スロット（項目 ${regionFieldIds.length} 件）`
+              : `配置項目 ${regionFieldIds.length} 件`,
           fields: [
             { label: "領域 ID", value: region.id, code: true },
             { label: "役割", value: region.kind, code: true },
-            {
-              label: "項目",
-              value: region.items.map((item) => item.field).join(", "),
-              code: true,
-            },
+            ...(regionFieldIds.length > 0
+              ? [{ label: "項目", value: regionFieldIds.join(", "), code: true }]
+              : []),
           ],
         });
       }

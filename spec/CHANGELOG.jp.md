@@ -34,6 +34,7 @@ v1.0 の正式公開前に、仕様書の欠落を埋め、別記法を削除し
 
 ### 追加
 
+- `screen_layout` の `[region]` に局所 HTML スロット `kind = custom`（`source = """html ... """` と任意の `display.height`、40〜2000px）を追加しました。`<meta>` / `<base>` 拒否・`sandbox=""` iframe・CSP 保護を `html` ブロックと共有し、標準領域と通し（`flat` / `by_region`）で `data-field-id` 自動番号バッジ注入・iframe 外連動チップバー・lint・Markdown コードフェンス出力・3-way マージに対応します（[作例](../examples/screen-layout.jiku)・[blocks.md](./blocks.jp.md)・[lowering.md](./lowering.jp.md)）。
 - `screen_layout` ブロック（`software` パック、標準 40 種目）を追加しました。CSS Grid 風の `areas` と `[region #id]` / `items`（`span`・`note` 対応）からインライン DOM/SVG ワイヤーフレームを描画し、`field_definitions` との `flat` / `by_region` 自動採番、`split_view` 双方向ホバー、Markdown 出力、3-way マージ、`undefined_field_id` / `unplaced_field_id` lint に対応します（[作例](../examples/screen-layout.jiku)・[blocks.md](./blocks.jp.md)・[lowering.md](./lowering.jp.md)）。
 - `html` ブロックに任意の `fields` 参照（または `split_view` による自動バインド）、`sandbox=""` 維持の `data-field-id` 自動番号バッジ注入・iframe 外連動チップバー、および `undefined_field_id` / `unplaced_field_id` lint ルールを追加しました（[blocks.md](./blocks.jp.md)・[lowering.md](./lowering.jp.md)）。
 - Layer 1 の `edge` 文に無向エッジ演算子 `--`（`op: "->" | "--"`）を追加しました（[grammar.md](./grammar.jp.md)）。

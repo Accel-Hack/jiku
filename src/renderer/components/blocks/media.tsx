@@ -3,14 +3,16 @@ import {
   defaultDiagramTonePrefix,
   diagramTonePrefixMaxLength,
   diagramTonePrefixPattern,
-  sanitizeHtmlMockSource,
 } from "@jiku-lang/jiku/document";
 import type { FieldNumberingPlan } from "@jiku-lang/jiku/field-numbering";
 import { parseSpecReference } from "@jiku-lang/jiku/spec-link";
 import { Button, Link } from "@jiku-lang/jiku/ui";
 import { renderMermaidSourceToSvgTemplate } from "../../diagram-renderer";
 import { useDiagramStyle } from "../../diagram-style-context";
-import { injectHtmlFieldBadges } from "../../html-mock";
+import {
+  injectHtmlFieldBadges,
+  sanitizeHtmlMockSource,
+} from "../../html-mock";
 import {
   buildDiagramInspectorPayload,
   type DiagramInspectorPayload,

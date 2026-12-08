@@ -810,6 +810,68 @@
           }
         ]
       }
+    },
+    {
+      "id": "l2-screen-layout-custom-region",
+      "description": "screen_layout mixing a standard region and a kind = custom local HTML slot with optional display.height",
+      "allowTbd": false,
+      "input": "[spec SL-2] \"局所HTMLスロット\"\nversion = 1\n\n[[field_definitions #f]] \"項目\"\n[field #room] \"会議室\" { type = \"select\", required = true }\n[field #slot] \"時間帯\" { type = \"string\", required = true }\n\n[[screen_layout #layout]] \"予約\"\nfields = f\nareas = [\"side calendar\"]\n\n[region #side] \"条件\" { kind = sidebar }\nitems = [room]\n\n[region #calendar] \"カレンダー\" { kind = custom }\ndisplay.height = 160\nsource = \"\"\"html\n<div data-field-id=\"slot\">14:00</div>\n\"\"\"\n",
+      "expectedDocument": {
+        "version": 1,
+        "spec_key": "SL-2",
+        "title": "局所HTMLスロット",
+        "blocks": [
+          {
+            "id": "f",
+            "title": "項目",
+            "type": "field_definitions",
+            "fields": [
+              {
+                "id": "room",
+                "name": "会議室",
+                "type": "select",
+                "required": true
+              },
+              {
+                "id": "slot",
+                "name": "時間帯",
+                "type": "string",
+                "required": true
+              }
+            ]
+          },
+          {
+            "id": "layout",
+            "title": "予約",
+            "type": "screen_layout",
+            "fields": "f",
+            "areas": [
+              "side calendar"
+            ],
+            "regions": [
+              {
+                "id": "side",
+                "title": "条件",
+                "kind": "sidebar",
+                "items": [
+                  {
+                    "field": "room"
+                  }
+                ]
+              },
+              {
+                "id": "calendar",
+                "title": "カレンダー",
+                "kind": "custom",
+                "display": {
+                  "height": 160
+                },
+                "source": "<div data-field-id=\"slot\">14:00</div>"
+              }
+            ]
+          }
+        ]
+      }
     }
   ]
 }

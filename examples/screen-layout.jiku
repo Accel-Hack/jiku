@@ -169,3 +169,59 @@ source = """html
   </tbody>
 </table>
 """
+
+[[field_definitions #reserve-fields]] "会議室予約の項目定義"
+
+[field #room_name] "会議室名"
+type = "select"
+required = true
+example = "大会議室 A"
+
+[field #reserve_date] "予約日"
+type = "date"
+required = true
+example = "2026-12-10"
+
+[field #time_slot] "利用時間帯"
+type = "string"
+required = true
+example = "14:00 - 15:00"
+
+[field #reserve_submit] "予約を確定する"
+type = "button"
+required = true
+action = "空き枠を確定して通知を送る"
+
+[[screen_layout #reserve-layout]] "会議室予約（局所 custom HTML スロット併用）"
+fields = reserve-fields
+display.numbering = by_region
+description = "複雑なカレンダー枠だけ kind = custom の隔離 HTML スロットへ逃がし、同じ field_id 契約で連番採番する。"
+areas = [
+  "sidebar calendar",
+  "actions actions",
+]
+
+[region #sidebar] "条件" { kind = sidebar }
+items = [room_name]
+
+[region #calendar] "空き枠カレンダー" { kind = custom }
+display.height = 160
+source = """html
+<style>
+  body { font: 12px/1.4 system-ui, sans-serif; margin: 10px; color: #1b2420; }
+  .cal { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .day { border: 1px solid #cfd8d2; border-radius: 6px; padding: 6px; }
+  .day.active { border-color: #1f5d3a; background: #eef6f0; }
+  .slot { margin-top: 6px; padding: 4px 6px; border-radius: 4px; background: #1f5d3a; color: #fff; font-weight: 600; }
+</style>
+<div class="cal">
+  <div class="day">12/09 (水)</div>
+  <div class="day active" data-field-id="reserve_date">12/10 (木)
+    <div class="slot" data-field-id="time_slot">14:00 - 15:00</div>
+  </div>
+  <div class="day">12/11 (金)</div>
+</div>
+"""
+
+[region #actions] "操作" { kind = actions, align = end }
+items = [reserve_submit]

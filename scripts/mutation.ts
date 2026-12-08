@@ -52,6 +52,20 @@ export const mutants: readonly Mutant[] = [
     to: "String(flatNext++);",
   },
   {
+    id: "screen-layout-custom-field-ids",
+    rule: "screen_layout kind = custom regions extract data-field-id values from HTML source.",
+    file: "src/specs/field-numbering.ts",
+    from: 'region.kind === "custom"\n          ? extractHtmlFieldIds(region.source)',
+    to: 'region.kind === "custom"\n          ? []',
+  },
+  {
+    id: "html-mock-meta-reject",
+    rule: "HTML mock sources (html and screen_layout kind = custom) must reject <meta> and <base> tags.",
+    file: "src/specs/block-fields.ts",
+    from: "(s) => !disallowedHtmlMockTagCheckPattern.test(s),",
+    to: "() => true,",
+  },
+  {
     id: "html-field-binding-type",
     rule: "html.fields must reference a field_definitions block on the same page (lowering.md 3).",
     file: "src/specs/document.ts",

@@ -20,6 +20,23 @@ export const markdownBody = v.pipe(
     "Markdown 内の画像はアップロード済みアセット（![代替文](asset:ファイル名.png) 形式、空でない代替文、128 文字以内の PNG/JPEG/WebP/SVG）のみ指定できます。",
   ),
 );
+
+export const disallowedHtmlMockTagSource = "(?:meta|base)";
+const disallowedHtmlMockTagCheckPattern = new RegExp(
+  `<\\s*${disallowedHtmlMockTagSource}\\b`,
+  "i",
+);
+
+export const htmlMockSource = v.pipe(
+  text,
+  v.description(
+    "sandbox 付き iframe 内で描画する HTML / CSS モックソース（meta / base タグ不可）。",
+  ),
+  v.check(
+    (s) => !disallowedHtmlMockTagCheckPattern.test(s),
+    "HTML モックに meta / base タグは記述できません。",
+  ),
+);
 export const specAssetFilename = v.pipe(
   text,
   v.description(

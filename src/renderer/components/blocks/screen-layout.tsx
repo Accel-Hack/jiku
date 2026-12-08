@@ -5,16 +5,22 @@ import {
   parseScreenLayoutAreas,
   type ScreenLayoutRegionKind,
 } from "@jiku-lang/jiku/document";
-import type { FieldNumberingPlan } from "@jiku-lang/jiku/field-numbering";
+import {
+  extractHtmlFieldIds,
+  type FieldNumberingPlan,
+} from "@jiku-lang/jiku/field-numbering";
 import { screenLayoutRegionKindLabels } from "@jiku-lang/jiku/presentation";
 import { Button, Link } from "@jiku-lang/jiku/ui";
 import { type CSSProperties, createElement } from "react";
 import { useDiagramStyle } from "../../diagram-style-context";
 import type { ResolveLink } from "../reader-links";
+import { buildHtmlMockSrcDoc } from "./media";
 
 type FieldDef = BlockOf<"field_definitions">["fields"][number];
 type ScreenLayoutRegion = BlockOf<"screen_layout">["regions"][number];
-type ScreenLayoutItem = ScreenLayoutRegion["items"][number];
+type ScreenLayoutCustomRegion = Extract<ScreenLayoutRegion, { kind: "custom" }>;
+type ScreenLayoutStandardRegion = Exclude<ScreenLayoutRegion, { kind: "custom" }>;
+type ScreenLayoutItem = ScreenLayoutStandardRegion["items"][number];
 
 type WireframeControlKind =
   | "button"
@@ -397,6 +403,85 @@ function WireframeItem({
   );
 }
 
+function CustomRegionBody({
+  blockTitle,
+  region,
+  fieldsById,
+  fieldNumbering,
+  targetBlockId,
+  resolveLink,
+}: {
+  blockTitle: string;
+  region: ScreenLayoutCustomRegion;
+  fieldsById: ReadonlyMap<string, FieldDef>;
+  fieldNumbering?: FieldNumberingPlan;
+  targetBlockId: string | undefined;
+  resolveLink: ResolveLink;
+}) {
+  const slotFieldIds = extractHtmlFieldIds(region.source);
+  const labels = fieldNumbering?.labels;
+  return (
+    <div className="screen-layout-custom-slot">
+      <iframe
+        className="screen-layout-custom-iframe"
+        title={`${blockTitle} - ${region.title}`}
+        sandbox=""
+        referrerPolicy="no-referrer"
+        style={
+          region.display?.height !== undefined
+            ? { height: `${region.display.height}px` }
+            : undefined
+        }
+        srcDoc={buildHtmlMockSrcDoc(region.source, fieldNumbering)}
+      />
+      {slotFieldIds.length > 0 && (
+        <nav
+          className="html-mock-fields is-slot"
+          aria-label={`${region.title} の項目番号`}
+        >
+          {slotFieldIds.map((fieldId) => {
+            const field = fieldsById.get(fieldId);
+            const label = labels?.get(fieldId);
+            if (!field) {
+              return (
+                <span
+                  key={fieldId}
+                  className="html-mock-field-chip is-undefined-field"
+                  data-field-id={fieldId}
+                  title={`未定義の項目 ID: ${fieldId}`}
+                >
+                  <code className="screen-layout-missing-id">{fieldId}</code>
+                  <span className="screen-layout-missing-tag">未定義</span>
+                </span>
+              );
+            }
+            const href = targetBlockId
+              ? resolveLink(`#${targetBlockId}.${fieldId}`)
+              : `#${fieldId}`;
+            return (
+              <Link
+                key={fieldId}
+                className="html-mock-field-chip"
+                data-annot-num={label}
+                data-field-id={fieldId}
+                href={href}
+                title={label ? `${label} ${field.name}` : field.name}
+              >
+                {label && (
+                  <span className="field-annot-badge" aria-hidden="true">
+                    {label}
+                  </span>
+                )}
+                <span>{field.name}</span>
+              </Link>
+            );
+          })}
+        </nav>
+      )}
+    </div>
+  );
+}
+
 function TableRegionBody({
   region,
   fieldsById,
@@ -404,7 +489,7 @@ function TableRegionBody({
   targetBlockId,
   resolveLink,
 }: {
-  region: ScreenLayoutRegion;
+  region: ScreenLayoutStandardRegion;
   fieldsById: ReadonlyMap<string, FieldDef>;
   labels: ReadonlyMap<string, string>;
   targetBlockId: string | undefined;
@@ -586,6 +671,51 @@ export function ScreenLayoutBlock({
                   ? (fieldNumbering?.regionNumbers?.get(region.id) ??
                     regionIdx + 1)
                   : undefined;
+              const regionHeadingId = `${block.id}.${region.id}.title`;
+
+              if (region.kind === "custom") {
+                return (
+                  <div
+                    key={region.id}
+                    id={`${block.id}.${region.id}`}
+                    role="region"
+                    aria-labelledby={regionHeadingId}
+                    className="screen-layout-region is-kind-custom"
+                    style={parsed ? { gridArea: region.id } : undefined}
+                    data-region-id={region.id}
+                    data-region-kind={region.kind}
+                  >
+                    <header className="screen-layout-region-head">
+                      {regionNum !== undefined && (
+                        <span
+                          className="screen-layout-region-num"
+                          aria-hidden="true"
+                        >
+                          {regionNum}
+                        </span>
+                      )}
+                      <strong
+                        id={regionHeadingId}
+                        className="screen-layout-region-title"
+                      >
+                        {region.title}
+                      </strong>
+                      <span className="screen-layout-region-kind">
+                        {screenLayoutRegionKindLabels[region.kind]}
+                      </span>
+                    </header>
+                    <CustomRegionBody
+                      blockTitle={block.title}
+                      region={region}
+                      fieldsById={fieldsById}
+                      fieldNumbering={fieldNumbering}
+                      targetBlockId={targetBlockId}
+                      resolveLink={resolveLink}
+                    />
+                  </div>
+                );
+              }
+
               const isHorizontal = HORIZONTAL_REGION_KINDS.has(region.kind);
               const effectiveCols =
                 region.cols ??
@@ -601,7 +731,6 @@ export function ScreenLayoutBlock({
                   : undefined;
               const lastActionIdx =
                 region.kind === "actions" ? region.items.length - 1 : -1;
-              const regionHeadingId = `${block.id}.${region.id}.title`;
 
               return (
                 <div

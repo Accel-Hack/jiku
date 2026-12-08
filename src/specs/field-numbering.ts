@@ -414,8 +414,11 @@ export function computeScreenLayoutFieldNumbering(
       const regionNum = regionIndex + 1;
       regionNumbers.set(region.id, regionNum);
       let regionNext = 1;
-    for (const item of region.items) {
-      const fieldId = item.field;
+      const fieldIds =
+        region.kind === "custom"
+          ? extractHtmlFieldIds(region.source)
+          : region.items.map((item) => item.field);
+      for (const fieldId of fieldIds) {
       const name = names.get(fieldId);
       if (name === undefined) {
         if (!seenUndefined.has(fieldId)) {
