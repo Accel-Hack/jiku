@@ -1,5 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import type { SpecDocument } from "@jiku-lang/jiku/document";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { DocumentLensBar } from "../../src/renderer/components/document-lens-bar";
 import {
   buildDocumentLensMetadata,
   collectDocumentRoles,
@@ -107,5 +110,51 @@ describe("document-lenses", () => {
       inProgress: 1,
       done: 1,
     });
+  });
+
+  test("omits the progress overlay button when only pageImplStatus is present without screen progress or TODOs", () => {
+    const markdownOnly: SpecDocument = {
+      version: 1,
+      spec_key: "MD-001",
+      title: "言語仕様",
+      blocks: [
+        { id: "a", type: "markdown", title: "概要", body: "本文A" },
+        { id: "b", type: "markdown", title: "詳細", body: "本文B" },
+      ],
+    };
+    const html = renderToStaticMarkup(
+      createElement(DocumentLensBar, {
+        spec: markdownOnly,
+        overlayMetrics: { pageImplStatus: "implemented" },
+      }),
+    );
+    expect(html).not.toContain('data-doc-overlay-btn="progress"');
+    expect(html).not.toContain("オーバーレイ");
+  });
+
+  test("renders the progress overlay button when TODO checklist or screen progress exists", () => {
+    const todoDoc: SpecDocument = {
+      version: 1,
+      spec_key: "TODO-001",
+      title: "作業仕様",
+      blocks: [
+        {
+          id: "tasks",
+          type: "checklist",
+          kind: "todo",
+          title: "残件",
+          items: [{ title: "検証", done: false }],
+        },
+      ],
+    };
+    const html = renderToStaticMarkup(
+      createElement(DocumentLensBar, { spec: todoDoc }),
+    );
+    expect(html).toContain('data-doc-overlay-btn="progress"');
+
+    const flowHtml = renderToStaticMarkup(
+      createElement(DocumentLensBar, { spec: sampleDoc }),
+    );
+    expect(flowHtml).toContain('data-doc-overlay-btn="progress"');
   });
 });

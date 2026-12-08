@@ -261,6 +261,13 @@ export const mutants: readonly Mutant[] = [
     from: "p, li, th, td, pre, dt, dd, h3, h4, blockquote, img.attachment",
     to: "p, img.attachment",
   },
+  {
+    id: "lens-progress-overlay-guard",
+    rule: "Progress overlay button requires section screenProgress or todoTotal, not pageImplStatus alone",
+    file: "src/renderer/components/document-lens-bar.tsx",
+    from: "meta.totals.screensWithProgress > 0 || meta.totals.todoTotal > 0;",
+    to: "meta.totals.screensWithProgress > 0 || meta.totals.todoTotal > 0 || Boolean(meta.pageImplStatus);",
+  },
 ];
 
 const root = resolve(import.meta.dir, "..");
