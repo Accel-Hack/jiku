@@ -2,7 +2,7 @@
 
 [English](lowering.en.md) · [日本語](lowering.jp.md)
 
-[値変換と衝突](#1-値変換とキー衝突規則) · [未決 `?` と `&` 参照](#2-未決リテラルと型付き参照の評価規則) · [メタデータと共通制約](#3-ページメタデータと共通制約) · [全39ブロック写像](#4-全-39-種ブロックの-jiku--specdocument-写像) · [組み込み service ID](#5-組み込み-service-id-一覧全-60-種) · [設計品質 lint](#6-設計品質-lint-ルール全-10-種) · [入力ファイルと埋め込み言語](#7-入力ファイルと埋め込み言語サブセット) · [参照と名前解決](./references.jp.md) · [適合性・運用仕様](./governance.jp.md)
+[値変換と衝突](#1-値変換とキー衝突規則) · [未決 `?` と `&` 参照](#2-未決リテラルと型付き参照の評価規則) · [メタデータと共通制約](#3-ページメタデータと共通制約) · [全39ブロック写像](#4-全-39-種ブロックの-jiku--specdocument-写像) · [組み込み service ID](#5-組み込み-service-id-一覧全-60-種) · [設計品質 lint](#6-設計品質-lint-ルール全-12-種) · [入力ファイルと埋め込み言語](#7-入力ファイルと埋め込み言語サブセット) · [参照と名前解決](./references.jp.md) · [適合性・運用仕様](./governance.jp.md)
 
 本書は、Core Layer 1 の AST（[spec/grammar.md](./grammar.jp.md)）と `SpecDocument` JSON（静的 JSON Schema: [spec/document.schema.json](./document.schema.json)）の間の変換規則・境界制約・lint ルール・マルチファイル解決を定めます。執筆ガイドは [spec/blocks.md](./blocks.jp.md) を参照してください。
 
@@ -96,7 +96,7 @@ Layer 2 変換（`validateSpecJiku` / `parseSpecJiku`）は、次の手順で実
 | --- | --- |
 | `markdown` | `body`（正規出力は `"""markdown ... """`） |
 | `callout` | `tone`, `body`（改行を含むとき生フェンス） |
-| `html` | `source`（正規出力は `"""html ... """`、`meta`/`base` タグ禁止）, 任意 `description` |
+| `html` | `source`（正規出力は `"""html ... """`、`meta`/`base` タグ禁止）, 任意 `fields`（指定時は同一ページ内に存在する `field_definitions` ブロックの ID でなければならない。未存在・他種別はスキーマ検証で拒否）・`description` |
 | `split_view` | `left`, `right`, 任意 `description`, `display.ratio`, `display.link_by` |
 | `error_definition` | `cause`, `message`, `retry`, 任意 `audience`, `recovery` |
 | `event_contract` | `event_name`, `producer`, `consumer`, 任意 `delivery_guarantee`, `ordering`, `idempotency_key`, `deduplication`, `out_of_order`, `retry_policy`, `recovery_ref`, `payload.schema`, `payload.example` |
@@ -189,11 +189,11 @@ Layer 2 変換（`validateSpecJiku` / `parseSpecJiku`）は、次の手順で実
 
 ---
 
-## 6. 設計品質 lint ルール（全 10 種）
+## 6. 設計品質 lint ルール（全 12 種）
 
 設計品質 lint は、スキーマ検証を通過した `SpecDocument` に対して非ブロッキングのソフト警告を報告します。各警告は `{ rule, blockId, blockTitle, blockType, targetId?, message }` を持ち、`invisible_character` だけは `codePoint`, `path`, `index`, `count` も持ちます。
 
-- `targetId` は、発火の原因になった要素の ID です。グループ・画面・ノード・ジョブ・ステージ・手順はその `id`、`state_deadlock` は状態名です。`state_cycle_without_terminal` は循環する状態名を UTF-16 コード単位の昇順に並べた先頭の 1 つで、循環 1 つにつき警告は 1 件です。`invisible_character` と `oversized_markdown` には `targetId` がありません。
+- `targetId` は、発火の原因になった要素の ID です。グループ・画面・ノード・ジョブ・ステージ・手順はその `id`、`state_deadlock` は状態名、`undefined_field_id`・`unplaced_field_id` は対象の `field_id` です。`state_cycle_without_terminal` は循環する状態名を UTF-16 コード単位の昇順に並べた先頭の 1 つで、循環 1 つにつき警告は 1 件です。`invisible_character` と `oversized_markdown` には `targetId` がありません。
 - `message` は人が読むための文面であり、規範ではありません。実装は文面と言語を自由に選べます。
 - 警告の順序は規定しません。
 
@@ -207,6 +207,8 @@ Layer 2 変換（`validateSpecJiku` / `parseSpecJiku`）は、次の手順で実
 | `isolated_step` | `swimlane` | `handoffs` 1 件以上のとき、どの引き渡しにも接続されない手順がある |
 | `state_deadlock` | `state_transitions`（`single` / 各軸） | 到達対象（`initial`・`creation_transitions[].to`・`transitions[].to`）のうち、出口遷移がなく `terminal` にも含まれない状態がある |
 | `state_cycle_without_terminal` | `state_transitions`（`single` / 各軸） | `terminal` が 1 件以上あるとき、自己ループを含む強連結成分で、どの `terminal` 状態にも到達できない循環がある |
+| `undefined_field_id` | `html`（`fields` 指定時または `split_view` で `field_definitions` と対になり `data-field-id` を含むとき） | モック内の `data-field-id`（基本実体参照および 10 進・16 進数値文字参照をデコードして照合。コメントおよび `style` / `script` / `textarea` / `title` / `xmp` / `iframe` / `noembed` / `noframes` / `plaintext` 本文内は除外）が参照先 `field_definitions` の `id` に定義されていない |
+| `unplaced_field_id` | `html`（同上） | 参照先 `field_definitions` の `id` 付き項目がモック内のどの `data-field-id` にも配置されていない |
 | `invisible_character` | 全ブロック | ブロック内の任意の文字列値に文中 BOM（`U+FEFF`）・ゼロ幅スペース（`U+200B`）・ワードジョイナー（`U+2060`）・ソフトハイフン（`U+00AD`）・双方向制御文字（`U+202A`–`U+202E`, `U+2066`–`U+2069`）が含まれる（`U+200C`/`U+200D` は除外）。同一項目・同一コードポイントは 1 件に集約 |
 | `oversized_markdown` | `markdown` | `body` が 8,000 UTF-16 コード単位を超える |
 

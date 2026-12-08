@@ -28,6 +28,7 @@
     "./spec-link": "./src/specs/spec-link.ts",
     "./inline-markdown": "./src/specs/inline-markdown.ts",
     "./lint": "./src/specs/lint.ts",
+    "./field-numbering": "./src/specs/field-numbering.ts",
     "./missing-fields": "./src/specs/missing-fields.ts",
     "./soft-warnings": "./src/specs/soft-warnings.ts",
     "./presentation": "./src/specs/presentation.ts",

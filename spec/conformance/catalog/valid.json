@@ -714,6 +714,39 @@
           }
         ]
       }
+    },
+    {
+      "id": "l2-html-fields-binding",
+      "description": "html block bound to a same-page field_definitions block via fields",
+      "allowTbd": false,
+      "input": "[spec HTML-F-1] \"HTML 項目バインド\"\nversion = 1\n\n[[field_definitions #form_fields]] \"入力項目\"\n\n[field #email] \"メールアドレス\"\ntype = \"email\"\nrequired = true\n\n[[html #mock]] \"画面モック\"\nfields = form_fields\nsource = \"\"\"html\n<label data-field-id=\"email\">メールアドレス</label>\n\"\"\"\n",
+      "expectedDocument": {
+        "version": 1,
+        "spec_key": "HTML-F-1",
+        "title": "HTML 項目バインド",
+        "blocks": [
+          {
+            "id": "form_fields",
+            "title": "入力項目",
+            "type": "field_definitions",
+            "fields": [
+              {
+                "id": "email",
+                "name": "メールアドレス",
+                "type": "email",
+                "required": true
+              }
+            ]
+          },
+          {
+            "id": "mock",
+            "title": "画面モック",
+            "type": "html",
+            "fields": "form_fields",
+            "source": "<label data-field-id=\"email\">メールアドレス</label>"
+          }
+        ]
+      }
     }
   ]
 }

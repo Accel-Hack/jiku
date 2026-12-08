@@ -13,7 +13,7 @@
 | `catalog-base` | Layer 3 (`base`) | `src/specs/base-blocks.ts` | 領域非依存の汎用ブロック 15 種 | `protocol`, `leaf` |
 | `catalog-software` | Layer 3 (`software`) | `src/specs/{catalog-blocks,contracts,design-blocks,flow-blocks,patterns}.ts` | ソフトウェア設計ブロック 23 種 | `protocol`, `registry`, `leaf` |
 | `catalog-embedded` | Layer 3 (`embedded`) | `src/specs/embedded/` | 組み込み設計図ブロック 1 種（5 モード） | `protocol`, `leaf` |
-| `catalog-index` | Layer 3 (合成) | `src/specs/{document,block-manifest,block-labels,document-json-schema,asset,spec-link,references,lint,missing-fields,presentation,soft-warnings,patch}.ts`, `src/specs/merge/` | `SpecDocument` 合成、単一正本マニフェスト、参照・lint・マージ・パッチ | `catalog-base`, `catalog-software`, `catalog-embedded`, `protocol`, `registry`, `leaf` |
+| `catalog-index` | Layer 3 (合成) | `src/specs/{document,block-manifest,block-labels,document-json-schema,asset,spec-link,references,field-numbering,lint,missing-fields,presentation,soft-warnings,patch}.ts`, `src/specs/merge/` | `SpecDocument` 合成、単一正本マニフェスト、参照・項目採番・lint・マージ・パッチ | `catalog-base`, `catalog-software`, `catalog-embedded`, `protocol`, `registry`, `leaf` |
 | `adapter` | L3 ⇔ L1 / 外部 | `src/specs/jiku/`, `src/specs/importers/`, `src/specs/importers.ts`, `src/specs/markdown.ts` | モデルと外部形式（`.jiku`、Markdown、OpenAPI、SQL DDL）の変換 | `catalog-index`, `catalog-software`, `protocol`, `core`, `leaf` |
 | `tools` | Layer 4 | `src/tools/` | 整形・検査・変換・LSP（[spec/tooling.jp.md](spec/tooling.jp.md)） | `adapter`, `catalog-index`, `protocol`, `core`, `leaf` |
 | `ui` | Layer 4 | `src/ui/` | 汎用の UI 部品 | なし |

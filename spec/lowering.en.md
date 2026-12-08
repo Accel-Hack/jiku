@@ -72,7 +72,7 @@ A child section produces `JIKU_UNEXPECTED_SECTION`.
 | --- | --- |
 | `markdown` | `body` in a `"""markdown` fence |
 | `callout` | `tone` and `body`, fenced for multiline text |
-| `html` | `source` in an HTML fence, optional `description` |
+| `html` | `source` in an HTML fence (`<meta`/`<base` tags rejected), optional `fields` (when set, MUST identify an existing `field_definitions` block on the same page; missing or non-`field_definitions` targets fail validation), optional `description` |
 | `split_view` | `left` and `right`, optional `description`, `display.ratio`, and `display.link_by` |
 | `error_definition` | `cause`, `message`, `retry`, optional `audience` and `recovery` |
 | `event_contract` | `event_name`, `producer`, `consumer`, optional `delivery_guarantee`, `ordering`, `idempotency_key`, `deduplication`, `out_of_order`, `retry_policy`, `recovery_ref`, `payload.schema`, and `payload.example` |
@@ -161,7 +161,7 @@ Use these IDs on architecture nodes and jobs.
 
 After schema validation, the design lint returns nonblocking warnings containing `rule`, `blockId`, `blockTitle`, `blockType`, optional `targetId`, and `message`. Invisible-character reports also contain `codePoint`, `path`, `index`, and `count`.
 
-- `targetId` is the ID of the element that triggered the warning: the `id` of the group, screen, node, job, stage, or step, and the state name for `state_deadlock`. For `state_cycle_without_terminal` it is the first state name of the cycle in ascending UTF-16 order, with one warning per cycle. `invisible_character` and `oversized_markdown` have no `targetId`.
+- `targetId` is the ID of the element that triggered the warning: the `id` of the group, screen, node, job, stage, or step, the state name for `state_deadlock`, and the `field_id` for `undefined_field_id` and `unplaced_field_id`. For `state_cycle_without_terminal` it is the first state name of the cycle in ascending UTF-16 order, with one warning per cycle. `invisible_character` and `oversized_markdown` have no `targetId`.
 - `message` is for people and is not normative. Implementations choose its wording and language freely.
 - Warning order is not specified.
 
@@ -175,6 +175,8 @@ After schema validation, the design lint returns nonblocking warnings containing
 | `isolated_step` | When handoffs exist, a swimlane step participates in none. |
 | `state_deadlock` | An initial state or a destination of a creation or ordinary transition is nonterminal and has no exit. Check each axis separately. |
 | `state_cycle_without_terminal` | With at least one terminal, a strongly connected component containing a cycle (including a self-loop) cannot reach any terminal. |
+| `undefined_field_id` | A `data-field-id` attribute in a bound `html` block (via `fields`, or paired with `field_definitions` in `split_view` when `data-field-id` is present; decoded for basic named and decimal/hex numeric character references, ignoring comments and `style`/`script`/`textarea`/`title`/`xmp`/`iframe`/`noembed`/`noframes`/`plaintext` inner text) does not match any `id` in the referenced `field_definitions` block. |
+| `unplaced_field_id` | An `id`-bearing field in the referenced `field_definitions` block does not appear as a `data-field-id` in the bound `html` block. |
 | `invisible_character` | A block string contains U+FEFF, U+200B, U+2060, U+00AD, U+202A–U+202E, or U+2066–U+2069. Exclude U+200C/U+200D. Group occurrences by field and code point. |
 | `oversized_markdown` | Markdown `body.length > 8000` UTF-16 code units. |
 

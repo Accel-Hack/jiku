@@ -5,10 +5,12 @@ import {
   diagramTonePrefixPattern,
   sanitizeHtmlMockSource,
 } from "@jiku-lang/jiku/document";
+import type { FieldNumberingPlan } from "@jiku-lang/jiku/field-numbering";
 import { parseSpecReference } from "@jiku-lang/jiku/spec-link";
 import { Button, Link } from "@jiku-lang/jiku/ui";
 import { renderMermaidSourceToSvgTemplate } from "../../diagram-renderer";
 import { useDiagramStyle } from "../../diagram-style-context";
+import { injectHtmlFieldBadges } from "../../html-mock";
 import {
   buildDiagramInspectorPayload,
   type DiagramInspectorPayload,
@@ -195,23 +197,71 @@ export function DiagramBlock({
 const HTML_MOCK_CSP_POLICY =
   "default-src 'none'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'";
 
+export function buildHtmlMockSrcDoc(
+  source: string,
+  fieldNumbering?: Pick<FieldNumberingPlan, "labels" | "names">,
+): string {
+  const safeSource = sanitizeHtmlMockSource(source);
+  const badgedSource =
+    fieldNumbering && fieldNumbering.labels.size > 0
+      ? injectHtmlFieldBadges(
+          safeSource,
+          fieldNumbering.labels,
+          fieldNumbering.names,
+        )
+      : safeSource;
+  return `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${HTML_MOCK_CSP_POLICY}">${badgedSource}`;
+}
+
 export function HtmlBlock({
   block,
   resolveLink,
+  fieldNumbering,
+  fieldsTargetBlockId,
 }: {
   block: BlockOf<"html">;
   resolveLink?: ResolveLink;
+  fieldNumbering?: FieldNumberingPlan;
+  fieldsTargetBlockId?: string;
 }) {
   const safeSource = sanitizeHtmlMockSource(block.source);
   const actions = extractHtmlMockActions(safeSource);
+  const fieldEntries = fieldNumbering?.entries ?? [];
+  const targetBlockId = fieldsTargetBlockId ?? fieldNumbering?.fieldsBlockId;
   return (
     <figure className="html-mock-figure">
       <iframe
         title={block.title}
         sandbox=""
         referrerPolicy="no-referrer"
-        srcDoc={`<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${HTML_MOCK_CSP_POLICY}">${safeSource}`}
+        srcDoc={buildHtmlMockSrcDoc(safeSource, fieldNumbering)}
       />
+      {fieldEntries.length > 0 && targetBlockId && (
+        <nav
+          className="html-mock-fields"
+          aria-label="モック内の項目番号"
+        >
+          <span className="html-mock-actions-label">項目番号</span>
+          {fieldEntries.map((entry) => {
+            const href = `#${targetBlockId}.${entry.id}`;
+            return (
+              <Link
+                key={entry.id}
+                className="html-mock-field-chip"
+                data-annot-num={entry.label}
+                data-field-id={entry.id}
+                href={resolveLink ? resolveLink(href) : href}
+                title={`${entry.label} ${entry.name}`}
+              >
+                <span className="field-annot-badge" aria-hidden="true">
+                  {entry.label}
+                </span>
+                <span>{entry.name}</span>
+              </Link>
+            );
+          })}
+        </nav>
+      )}
       {actions.length > 0 && (
         <nav
           className="html-mock-actions"

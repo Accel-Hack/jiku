@@ -3291,6 +3291,7 @@
   tr.is-linked-hover > td {
     background: var(--theme-surface-selected, #e2eee4) !important;
   }
+  .html-mock-fields,
   .html-mock-actions {
     display: flex;
     flex-wrap: wrap;
@@ -3302,6 +3303,30 @@
     border-radius: 6px;
     background: var(--paper);
     font-size: var(--text-ui);
+  }
+  .html-mock-field-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 9px 3px 5px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface, var(--paper));
+    color: var(--ink);
+    text-decoration: none;
+    line-height: 1.3;
+    transition:
+      border-color 0.12s ease,
+      background-color 0.12s ease,
+      box-shadow 0.12s ease;
+  }
+  .html-mock-field-chip:hover,
+  .html-mock-field-chip:focus-visible,
+  .html-mock-field-chip.is-linked-hover {
+    border-color: var(--accent);
+    background: var(--theme-surface-selected, #e2eee4);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 26%, transparent);
+    outline: none;
   }
   .html-mock-actions-label {
     font-weight: 650;
@@ -3316,6 +3341,10 @@
     .flow-focus-view,
     .html-mock-actions {
       display: none !important;
+    }
+    .html-mock-fields {
+      break-inside: avoid;
+      page-break-inside: avoid;
     }
     jiku-screen-flow[data-has-areas="true"] .flow-viewport,
     jiku-screen-flow[data-has-areas="true"] .flow-legend {

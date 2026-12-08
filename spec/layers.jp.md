@@ -98,7 +98,7 @@ Layer 3 は、Layer 1 の 4 種の文と Layer 2 のページ封筒の上に構�
 | **`software`** | 23 | 業務システム・API・DB・画面遷移・運用・構成図 | `error_definition`, `event_contract`, `field_definitions`, `runbook`, `config_definitions`, `requirements`, `impact_analysis`, `record_layout`, `acceptance_criteria`, `api_operation`, `use_case`, `slo_targets`, `decision_record`, `report_layout`, `state_transitions`, `screen_flow`, `data_model`, `job_flow`, `crud_matrix`, `permission_matrix`, `architecture`, `swimlane`, `data_flow` |
 | **`embedded`** | 1（5 モード） | 組み込みファームウェア・ハードウェア設計図 | `embedded_diagram`（`timing` / `bits` / `execution` / `memory` / `communication`） |
 
-- **L-10** Layer 3 の各ブロックパック（`base`・`software`・`embedded`）は、互いに直接依存してはなりません（**MUST NOT**）。複数パックで共有する基本型・述語は Layer 2 に配置しなければなりません（**MUST**）。
+- **L-10** Layer 3 の各ブロックパック（`base`・`software`・`embedded`）は、互いに直接依存してはなりません（**MUST NOT**）。複数パックで共有する基本型・述語は Layer 2 に配置しなければなりません（**MUST**）。なお、`base` パックのブロック（例: `html.fields`）が他パックのブロック種別を指し得る任意の同一ページ内ブロック ID フィールドを持つ場合、パック自体は他パックのスキーマを参照せず、参照先の種別整合は全パックを統合するカタログ索引層で検証します。
 - **L-11** すべての標準ブロックは、以下のスキーマ衛生規約を満たさなければなりません（**MUST**）。
   1. 固定プロパティキーはすべて `snake_case`（`/^[a-z][a-z0-9_]*$/`）である。
   2. 固定プロパティを持つすべてのオブジェクトは閉じている（未定義キーを禁止する）。

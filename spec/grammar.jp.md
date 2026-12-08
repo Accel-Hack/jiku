@@ -327,7 +327,7 @@ type JikuSectionNode = {
 | `protocol/merge.json` | `L2-protocol` | `id`, `description`, `base`, `proposal`, `current`, `expected`（`result`, `conflicts[]`） | 各版は `.jiku` 文字列、`SpecDocument` JSON オブジェクト（スキーマ違反の入力を表すため）、または `null`（`proposal` は `null` 不可）。マージ結果の正規形 `.jiku` が `result` と、競合一覧が `conflicts` と要素順を含めて一致すること |
 | `catalog/valid.json` | `L3-catalog` | `id`, `description`, `input`, `allowTbd`, `expectedDocument`, `expectedTbdPaths?` | Layer 2/3 変換・参照解決・`allowTbd: true` 時の任意項目省略・`formatSpecJiku` 往復が `expectedDocument` と一致すること |
 | `catalog/invalid.json` | `L3-catalog` | `id`, `description`, `input`, `allowTbd`, `expectedCodes[]` | `valid === false` かつ `expectedCodes` の診断コードがすべて含まれること |
-| `catalog/lint.json` | `L3-catalog` | `id`, `description`, `input`, `expectedWarnings[]`（警告から `message` と `blockTitle` を除いたもの） | 警告の集合が順序を問わず一致すること。全 10 ルールを 1 回以上発火させる |
+| `catalog/lint.json` | `L3-catalog` | `id`, `description`, `input`, `expectedWarnings[]`（警告から `message` と `blockTitle` を除いたもの） | 警告の集合が順序を問わず一致すること。全 12 ルールを 1 回以上発火させる |
 | `catalog/decision.json` | `L3-catalog` | `input`, `selection`, `matched`, `active`, `outcomes`, `warning` | 判定表の原稿 `input` に `selection` を適用し、一致行・採用行のインデックス（0 始まり）、採用行の結果配列の順序、警告の有無（先頭行の採用通知を含む）を比較します。 |
 
 ---

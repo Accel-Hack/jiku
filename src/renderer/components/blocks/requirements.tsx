@@ -1,5 +1,6 @@
 // biome-ignore-all lint/suspicious/noArrayIndexKey: These read-only lists preserve Jiku order and allow repeated labels.
 import type { BlockOf } from "@jiku-lang/jiku/document";
+import { resolveStandaloneFieldNumbering } from "@jiku-lang/jiku/field-numbering";
 import { Button } from "@jiku-lang/jiku/ui";
 import { createElement } from "react";
 import {
@@ -226,10 +227,13 @@ const extraFieldColumns = [
 export function FieldDefinitionsBlock({
   block,
   resolveLink,
+  fieldNumbers,
 }: {
   block: BlockOf<"field_definitions">;
   resolveLink: ResolveLink;
+  fieldNumbers?: ReadonlyMap<string, string>;
 }) {
+  const numbers = fieldNumbers ?? resolveStandaloneFieldNumbering(block);
   const hasRef = block.fields.some((field) => field.ref);
   const visibleColumns = extraFieldColumns.filter(([key]) =>
     block.fields.some((f) => f[key]),
@@ -309,30 +313,35 @@ export function FieldDefinitionsBlock({
         rowIds={block.fields.map((f) =>
           f.id ? `${block.id}.${f.id}` : undefined,
         )}
-        rowDataAttrs={block.fields.map((f, i) => ({
-          "data-annot-num": f.id ? String(i + 1) : undefined,
-          "data-field-id": f.id,
-          "data-field-idx": String(i),
-          "data-visible-when": f.visible_when,
-          "data-editable-when": f.editable_when,
-        }))}
-        rows={block.fields.map((f, i) => [
-          <span className="field-name-cell" key={f.id ?? i}>
-            {f.id && (
-              <span className="field-annot-badge" aria-hidden="true">
-                {i + 1}
+        rowDataAttrs={block.fields.map((f, i) => {
+          const num = f.id ? numbers.get(f.id) : undefined;
+          return {
+            "data-annot-num": num,
+            "data-field-id": f.id,
+            "data-field-idx": String(i),
+            "data-visible-when": f.visible_when,
+            "data-editable-when": f.editable_when,
+          };
+        })}
+        rows={block.fields.map((f, i) => {
+          const num = f.id ? numbers.get(f.id) : undefined;
+          return [
+            <span className="field-name-cell" key={f.id ?? i}>
+              {num && (
+                <span className="field-annot-badge" aria-hidden="true">
+                  {num}
+                </span>
+              )}
+              <span className="field-name-text">{f.name}</span>
+              <span className="field-inline-meta">
+                <code className="field-type-chip">{f.type}</code>
+                <span
+                  className={`field-req-chip ${f.required ? "is-required" : "is-optional"}`}
+                >
+                  {f.required ? "必須" : "任意"}
+                </span>
               </span>
-            )}
-            <span className="field-name-text">{f.name}</span>
-            <span className="field-inline-meta">
-              <code className="field-type-chip">{f.type}</code>
-              <span
-                className={`field-req-chip ${f.required ? "is-required" : "is-optional"}`}
-              >
-                {f.required ? "必須" : "任意"}
-              </span>
-            </span>
-          </span>,
+            </span>,
           <code className="field-type-chip" key="type">
             {f.type}
           </code>,
@@ -357,7 +366,8 @@ export function FieldDefinitionsBlock({
                 ),
               ]
             : []),
-        ])}
+          ];
+        })}
       />
     </>,
   );

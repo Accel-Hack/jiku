@@ -262,10 +262,10 @@ describe("Jiku v1.0 language-agnostic conformance suite: catalog/lint", () => {
   const normalize = (warnings: object[]) =>
     warnings.map((w) => JSON.parse(sortKey(w))).sort((a, b) => (sortKey(a) < sortKey(b) ? -1 : 1));
 
-  test("declares specVersion 1.0 and covers all 10 rules", () => {
+  test("declares specVersion 1.0 and covers all 12 rules", () => {
     expect(suite.specVersion).toBe("1.0");
     const rules = new Set(suite.cases.flatMap((c) => c.expectedWarnings.map((w) => w.rule)));
-    expect(rules.size).toBe(10);
+    expect(rules.size).toBe(12);
   });
 
   for (const c of suite.cases) {

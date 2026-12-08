@@ -135,6 +135,7 @@ const specFileLayers: Record<string, Layer> = {
   "src/specs/block-manifest.ts": "catalog-index",
   "src/specs/document-json-schema.ts": "catalog-index",
   "src/specs/document.ts": "catalog-index",
+  "src/specs/field-numbering.ts": "catalog-index",
   "src/specs/lint.ts": "catalog-index",
   "src/specs/missing-fields.ts": "catalog-index",
   "src/specs/patch.ts": "catalog-index",
