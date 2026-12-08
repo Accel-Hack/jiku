@@ -135,7 +135,7 @@ A change that adds a standard block MUST include all of:
 
 - Pack assignment (`base`, `software`, `embedded`, etc.) per [layers section 4](layers.en.md#4-layer-3-block-catalog-and-pack-isolation) with zero Layer 1 syntax changes (reference implementation: register in `src/specs/block-manifest.ts`)
 - How to write it, its schema constraints, and its diagnostic codes in [blocks](blocks.en.md)
-- Its mapping in [lowering section 4](lowering.en.md#4-mappings-for-the-39-block-types), including the updated block count
+- Its mapping in [lowering section 4](lowering.en.md#4-mappings-for-the-40-block-types), including the updated block count
 - The anchor target table in [references section 3](references.en.md#3-spec-uris), if its elements have IDs
 - Whether it takes part in element-level merge (section 4)
 - A regenerated static JSON Schema and conformance cases in `catalog/valid.json` and `catalog/invalid.json`
@@ -295,7 +295,7 @@ Fragments follow the `spec://` convention: `#<block_id>`, `#<block_id>.<item_id>
 | Canonical form | The deterministic, idempotent output of `formatJikuCore` or `formatSpecJiku`. |
 | Layer 1 (Core Syntax) | Dependency-free, schema-agnostic lexer, parser, AST, canonical formatter, and semantic diff ([layers](layers.en.md)). |
 | Layer 2 (Document Protocol) | Page envelope metadata, shared field primitives, URI references, unresolved `?`, `x-` extension blocks, and page-level three-way merge. |
-| Layer 3 (Block Catalog) | The 39 standard block types partitioned into isolated packs (`base`, `software`, `embedded`) with strict `SpecDocument` JSON validation. |
+| Layer 3 (Block Catalog) | The 40 standard block types partitioned into isolated packs (`base`, `software`, `embedded`) with strict `SpecDocument` JSON validation. |
 | Layer 3+ Registry | Independently evolving external vocabulary data such as the 60 built-in cloud `service` IDs. |
 | Layer 4 (Tooling & Renderer) | Consumers of Layers 1–3 such as CLI, LSP, editors, HTML/SVG renderer, and native linter. |
 | Lowering | Conversion of AST blocks, sections, and generic statements to `SpecDocument` JSON. |

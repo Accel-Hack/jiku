@@ -17,7 +17,7 @@ flowchart TB
   L4["Layer 4: Tooling & Renderer (CLI / LSP / HTML & SVG / native lint)"]
   L3I["Layer 3: Catalog Index (SpecDocument assembly, manifest, lint, element merge)"]
   L3B["L3 Pack: base (15 blocks)"]
-  L3S["L3 Pack: software (23 blocks)"]
+  L3S["L3 Pack: software (24 blocks)"]
   L3E["L3 Pack: embedded (1 block / 5 modes)"]
   REG["Layer 3+ Registry (60 cloud service IDs)"]
   L2["Layer 2: Document Protocol (page envelope, URIs, ? TBD, x- extensions)"]
@@ -90,12 +90,12 @@ Reference implementation: `src/specs/protocol.ts`, `src/specs/block-fields.ts`, 
 
 ## 4. Layer 3: Block Catalog and pack isolation
 
-Layer 3 provides the 39 standard block vocabularies built on top of Layer 1's 4 statement primitives and Layer 2's page envelope. To prevent domain bloat and coupling, blocks are partitioned into three packs:
+Layer 3 provides the 40 standard block vocabularies built on top of Layer 1's 4 statement primitives and Layer 2's page envelope. To prevent domain bloat and coupling, blocks are partitioned into three packs:
 
 | Pack | Blocks | Domain | Included block `type` values |
 | --- | --- | --- | --- |
 | **`base`** | 15 | Domain-neutral prose, tables, decision tables, media | `markdown`, `callout`, `html`, `split_view`, `links`, `disclosure`, `checklist`, `open_questions`, `glossary_items`, `code_tabs`, `image`, `diagram`, `compare`, `table`, `decision_table` |
-| **`software`** | 23 | Software systems, APIs, databases, flows, operations | `error_definition`, `event_contract`, `field_definitions`, `runbook`, `config_definitions`, `requirements`, `impact_analysis`, `record_layout`, `acceptance_criteria`, `api_operation`, `use_case`, `slo_targets`, `decision_record`, `report_layout`, `state_transitions`, `screen_flow`, `data_model`, `job_flow`, `crud_matrix`, `permission_matrix`, `architecture`, `swimlane`, `data_flow` |
+| **`software`** | 24 | Software systems, APIs, databases, flows, operations | `error_definition`, `event_contract`, `field_definitions`, `runbook`, `config_definitions`, `requirements`, `impact_analysis`, `record_layout`, `acceptance_criteria`, `api_operation`, `use_case`, `slo_targets`, `decision_record`, `report_layout`, `screen_layout`, `state_transitions`, `screen_flow`, `data_model`, `job_flow`, `crud_matrix`, `permission_matrix`, `architecture`, `swimlane`, `data_flow` |
 | **`embedded`** | 1 (5 modes) | Embedded firmware and hardware diagrams | `embedded_diagram` (`timing` / `bits` / `execution` / `memory` / `communication`) |
 
 - **L-10** Layer 3 block packs (`base`, `software`, `embedded`) MUST NOT directly depend on one another (**MUST NOT**). Any shared field type or predicate MUST be placed in Layer 2 (**MUST**). Where a `base` block carries an optional same-page block ID field that targets another pack's block type (such as `html.fields`), the pack itself stays free of cross-pack schema dependencies and target-type validation lives in the catalog assembly layer.
@@ -106,7 +106,7 @@ Layer 3 provides the 39 standard block vocabularies built on top of Layer 1's 4 
   4. Presentation controls are separated from data under `display.*`.
   5. No alias keys, alias section kinds, or shorthand notations for the same meaning ([conformance, one notation](governance.en.md#one-notation)).
 - **L-12** Adding a new standard block MUST NOT alter Layer 1 syntax; it MUST be expressed using the existing 4 statement primitives, `[section]` headers, and dotted property paths (**MUST**).
-- **L-13** Metadata for all standard blocks (pack, lowering category `6 + 12 + 11 + 10 = 39`, discriminator and variant literals, Layer 1 statement kinds used, and the 20 element-merge blocks) MUST live in a single block manifest kept in sync with the JSON Schema, merge strategies, labels, examples, [blocks.en.md](blocks.en.md), and [lowering.en.md](lowering.en.md) (**MUST**).
+- **L-13** Metadata for all standard blocks (pack, lowering category `6 + 12 + 12 + 10 = 40`, discriminator and variant literals, Layer 1 statement kinds used, and the 21 element-merge blocks) MUST live in a single block manifest kept in sync with the JSON Schema, merge strategies, labels, examples, [blocks.en.md](blocks.en.md), and [lowering.en.md](lowering.en.md) (**MUST**).
 
 Reference implementation: the manifest is `src/specs/block-manifest.ts`; packs live in `src/specs/base-blocks.ts` (`base`), `src/specs/{catalog-blocks,contracts,design-blocks,flow-blocks,patterns}.ts` (`software`), and `src/specs/embedded/` (`embedded`).
 

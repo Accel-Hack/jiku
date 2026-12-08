@@ -910,3 +910,12 @@ step = 5
 
 [signal] "RESET_N"
 wave = "0.1."
+
+[[screen_layout #invite-layout]] "画面レイアウト｜メンバー招待フォーム"
+display.menu_group = "画面・操作・図"
+fields = invite-fields
+description = "field_definitions（#invite-fields）と自動採番・双方向連動する構造化ワイヤーフレーム。"
+areas = ["main"]
+
+[region #main] "招待フォーム" { kind = form, cols = 2 }
+items = [email, role]

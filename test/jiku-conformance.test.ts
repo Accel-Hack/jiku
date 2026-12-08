@@ -403,6 +403,6 @@ test("blockManifest partitions every standard block into base, software, and emb
   const manifestTypes = blockManifest.map((entry) => entry.type).sort();
   expect(manifestTypes).toEqual([...specBlockTypes].sort());
   expect(blockTypesByPack("base").length).toBe(15);
-  expect(blockTypesByPack("software").length).toBe(23);
+  expect(blockTypesByPack("software").length).toBe(24);
   expect(blockTypesByPack("embedded").length).toBe(1);
 });

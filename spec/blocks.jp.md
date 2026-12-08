@@ -2,7 +2,7 @@
 
 [English](blocks.en.md) · [日本語](blocks.jp.md)
 
-[最初の1ページ](#最初の1ページ) · [よく使うブロック](#よく使うブロック) · [全39種のリファレンス](#全39種のブロックリファレンス) · [検証と診断](#検証と診断) · [構文仕様](./grammar.jp.md) · [Layer 2 変換仕様](./lowering.jp.md) · [適合性・運用仕様](./governance.jp.md)
+[最初の1ページ](#最初の1ページ) · [よく使うブロック](#よく使うブロック) · [全40種のリファレンス](#全40種のブロックリファレンス) · [検証と診断](#検証と診断) · [構文仕様](./grammar.jp.md) · [Layer 2 変換仕様](./lowering.jp.md) · [適合性・運用仕様](./governance.jp.md)
 
 ## 最初の1ページ
 
@@ -92,25 +92,25 @@ hit_policy = first
 | "期限切れ" | "*" => "再発行を案内" |
 ```
 
-<a name="6-全-39-種ブロック対応リファレンス"></a>
+<a name="6-全-40-種ブロック対応リファレンス"></a>
 
-## 全39種のブロックリファレンス
+## 全40種のブロックリファレンス
 
-種類が決まったら、[入力項目](#ブロックごとの入力項目)と[全39種の作例](../examples/authoring-catalog.jiku)を照らし合わせてください。
+種類が決まったら、[入力項目](#ブロックごとの入力項目)と[全40種の作例](../examples/authoring-catalog.jiku)を照らし合わせてください。
 
 | カテゴリ | ブロック `type` | Jiku での主構文 |
 | --- | --- | --- |
 | 基本文書 | `markdown`, `callout`, `html`, `split_view` | ブロック直下プロパティ（`body = """markdown ..."""` / `source = """html ..."""` / `left`・`right`） |
 | 表・リンク・画像・図 | `table`, `links`, `image`, `diagram`, `disclosure` | `\| "列" \|` ＋ `\| --- \|`, `[link]`, `[annotation]`, `[node "ID"]` / `[edge "ID"]`, `[item]` |
 | 要件・ルール | `checklist`, `open_questions`, `glossary_items`, `acceptance_criteria`, `field_definitions`, `decision_table`, `requirements` | `[item #id]`, `[question]`, `[term #id]`, `[scenario]` + `[case #id]`（`input."項目" = 値`）, `[field #id]`, `\| "条件" => "結果" \|`, `[req #id]` |
-| 遷移図 | `state_transitions`, `screen_flow` | `[flag #id]`, `[axis #id]`, `[state #name]`, `* ->`, `from -> to : "label"`, `[group #id]`, `[screen #id]`, `[transitions]`, `[journey #id]` |
+| 遷移図・画面レイアウト | `state_transitions`, `screen_flow`, `screen_layout` | `[flag #id]`, `[axis #id]`, `[state #name]`, `* ->`, `from -> to : "label"`, `[group #id]`, `[screen #id]`, `[transitions]`, `[journey #id]`, `areas` + `[region #id]` + `items` |
 | API・DB・エラー | `api_operation`, `data_model`, `error_definition`, `event_contract` | `[param "name"]`, `[request_body]`, `[response "200"]` + `[header "name"]`, `[table #name]`（`primary_key` + パイプ表）+ `[index #name]` + `[fk]`, `[entity #id]` + `a -- b : "label"`, 直下プロパティ |
 | 横断・運用・設計 | `permission_matrix`, `decision_record`, `config_definitions`, `compare`, `code_tabs`, `runbook`, `use_case`, `slo_targets`, `architecture`, `swimlane`, `job_flow`, `impact_analysis`, `crud_matrix`, `record_layout`, `data_flow`, `report_layout` | `[role #id]` + `[action]` + `permissions.<role>`, `[alternative]`, `[config "KEY"]`, `[left]` / `[right]`, `[tab]`, `[step #id]`, `[extension #id]`, `[target]` + `[alert]`, `[env]` / `[node #id]` + `[connections]`, `[handoffs]`, `[job #id]` + `[triggers]`, `[finding]`, `[resource #id]` + `[function #id]` + `access.<resource>`, `[field]`, `[stage #id]` + `[flows]` / `[mapping]`, `[section]` + `[field #id]` |
 | 組み込み設計 | `embedded_diagram` | `mode` ごとの名前付き子セクション（`timing` / `bits` / `execution` / `memory` / `communication`） |
 
 ### よくある用途と既存ブロックの使い分け
 
-全 39 種のブロックとページ種別の組み合わせで、以下の代表的な用途を表現する。
+全 40 種のブロックとページ種別の組み合わせで、以下の代表的な用途を表現する。
 
 | 用途 | 推奨する組み合わせ | 使い分けのポイント |
 | --- | --- | --- |
@@ -134,7 +134,7 @@ hit_policy = first
 
 各ページは `version = 1`、一意なキー、タイトル、1 個以上の順序付きブロックを持ちます。キーとブロック ID は英字で始まる英数字・ハイフン・下線です。ブロックごとに `type`、ページ内で一意な `id`、見出しの `title` が必要です。省略できるページのメタデータには `description`、`type`（最大 100 文字）、`group_key`（最大 64 文字または `null`）、`parent_key`（または `null`）、`sort_order`（安全整数）、`doc_status`（`draft` / `proposed` / `active` / `on_hold` / `deprecated` / `rejected` または `null`）、`source_commit`（最大 100 文字または `null`）、`lang`（本文の言語。BCP 47 の言語タグ）があります。詳細な型・文字数・`.jiku` ⇔ JSON 写像は [Layer 2 変換仕様](./lowering.jp.md) および [文書スキーマ](./document.schema.json) を参照してください。
 
-#### 設計規約（全 39 種ブロック共通）
+#### 設計規約（全 40 種ブロック共通）
 
 - **全キー完全 `snake_case`**: `request_body`・`delivery_guarantee`・`menu_group` 等を含めすべて `snake_case` で統一する。
 - **人向け見出し・ラベルは `title`、物理／技術識別子は `name`**: 画面・ノード・シナリオ・項目・ロール・タブ・セクション等の表示名はすべて `title` に統一し、SQL テーブル名／列名・HTTP パラメータ名・レコードフィールド名・状態名等の技術識別子のみ `name` を使う。
@@ -159,11 +159,12 @@ hit_policy = first
 | `open_questions` | 1 件以上の `items`。各項目に `question`・`status`、任意の `context`（背景）・`interim`（暫定扱い）・`owner` | `open`・`in_progress`・`resolved` を日本語の状態ラベルと背景・暫定扱いと一緒に表示する。 |
 | `glossary_items` | 1 件以上の `items`。各項目に `term`・`definition`、任意の `id`（ブロック内一意）、文字列配列 `code_names`（コード上の名前）・`aliases`・`avoid`、禁止理由マップ `avoid_notes`（キーは `avoid` 内の表記） | 定義リストにコード上の名前・別名・使用を避ける表記と理由を添える。 |
 | `acceptance_criteria` | 1 件以上の `scenarios` に `title`・`given`（前提）・`when`（操作）・`then`（期待結果）、任意の `cases`・`ref` | シナリオごとに受け入れ条件とケース別の入力・期待結果を読む。 |
-| `field_definitions` | 1 件以上の `fields` に項目名 `name`・型 `type`・必須フラグ `required`、任意の識別子・領域・例・表示/編集条件・取得元・操作・制約・エラー文言・参照 | 項目の定義を表で比較し、狭い画面では項目ごとに読む。単独表示では `id` を持つ行のみを 1 から連番採番し、`html` と紐づく場合は画面上の初出順に揃える。 |
+| `field_definitions` | 1 件以上の `fields` に項目名 `name`・型 `type`・必須フラグ `required`、任意の識別子・領域・例・表示/編集条件・取得元・操作・制約・エラー文言・参照 | 項目の定義を表で比較し、狭い画面では項目ごとに読む。単独表示では `id` を持つ行のみを 1 から連番採番し、`screen_layout`・`html` と紐づく場合は画面上の初出順に揃える。 |
+| `screen_layout` | CSS Grid 風の `areas`（1〜24 行・1〜12 列、各行同列数・矩形の領域 ID または `.`）と 1 対 1 対応する `regions`（`id`・`title`・`kind`［`header`・`toolbar`・`form`・`table`・`card`・`summary`・`actions`・`sidebar`・`footer`］、任意の `cols`［1〜12］・`align`［`start`・`center`・`end`・`stretch`］、`items`［`field`、任意の `span <= cols`・`note`］）、任意の `fields`（同一ページの `field_definitions` ID、省略時は `split_view` で対向必須）・`description`・`display.numbering`（`flat`［既定: 1, 2, 3…］ / `by_region`［1-1, 1-2, 2-1…］） | `field_definitions` からラベル・型・必須・入力例等を自動引用し、インライン DOM/SVG ワイヤーフレームとして描画する。`split_view`（`link_by = field_id`）の双方向ホバー・項目遷移、入力例⇔型・制約切替、重複配置の同番号付与、印刷・ダークモード・モバイル縦積みに対応（[作例](../examples/screen-layout.jiku)）。 |
 
 ### 画面項目・受け入れ条件と図の見本
 
-`field_definitions` は1件以上の `fields` を取る。各項目に `name`、`type`、真偽値の `required` を指定し、任意でブロック内一意な `id`、`region`、`example`、`visible_when`、`editable_when`、`source`、`action`、`constraint`、`error`、および参照（`spec://`・`http(s)://`・`code://`）の `ref` を加える。広い画面では比較表、狭い画面では項目ごとに必須・制約・エラー文言を読む。`id` を持つ行の番号バッジは `id` なし行を挟んでも飛ばず、`html` ブロックと紐づいた場合は `data-field-id` の初出順（重複配置は同番号）で自動採番される。
+`field_definitions` は1件以上の `fields` を取る。各項目に `name`、`type`、真偽値の `required` を指定し、任意でブロック内一意な `id`、`region`、`example`、`visible_when`、`editable_when`、`source`、`action`、`constraint`、`error`、および参照（`spec://`・`http(s)://`・`code://`）の `ref` を加える。広い画面では比較表、狭い画面では項目ごとに必須・制約・エラー文言を読む。`id` を持つ行の番号バッジは `id` なし行を挟んでも飛ばず、`screen_layout` や `html` ブロックと紐づいた場合は画面上の初出順（重複配置は同番号）で自動採番される。
 
 `acceptance_criteria` は1件以上の `scenarios` を取る。各シナリオに `title`、`given`（前提）、`when`（操作）、`then`（期待結果）を指定し、任意で参照（`spec://`・`http(s)://`・`code://`）の `ref` と 1〜200 件の `cases`（各要素にブロック内で一意な `id`（`#<block>.<case>` で参照可能）、1〜200 件で `name` が一意な `inputs`［`name` と任意の JSON 値 `value`］、`expected`、任意の `requirement_ref`）を加える。
 

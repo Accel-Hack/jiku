@@ -38,6 +38,20 @@ export const mutants: readonly Mutant[] = [
     to: "    const current = next++;\n    if (!field.id) continue;\n    labels.set(field.id, String(current));",
   },
   {
+    id: "screen-layout-area-rect",
+    rule: "Each screen_layout region token in areas must form a contiguous rectangle (lowering.md 4.3).",
+    file: "src/specs/flow-blocks.ts",
+    from: "if (box.count !== expectedCount) return null;",
+    to: "if (false) return null;",
+  },
+  {
+    id: "screen-layout-by-region",
+    rule: "screen_layout display.numbering = by_region emits <region>-<item> labels.",
+    file: "src/specs/field-numbering.ts",
+    from: 'mode === "by_region"\n          ? `${regionNum}-${regionNext++}`\n          : String(flatNext++);',
+    to: "String(flatNext++);",
+  },
+  {
     id: "html-field-binding-type",
     rule: "html.fields must reference a field_definitions block on the same page (lowering.md 3).",
     file: "src/specs/document.ts",

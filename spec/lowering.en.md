@@ -54,7 +54,7 @@ Record every `?` or `? "note"` in `tbdItems[]` as `{ path, note?, span? }`. Stri
 - Asset filenames have at most 128 characters and match `^[a-zA-Z0-9][\w.-]*\.(?:png|jpe?g|webp|svg)$` with a case-insensitive extension.
 - HTML mockups reject `<meta` and `<base` tags irrespective of case. Both `left` and `right` of a `split_view` must identify existing blocks on the same page and neither target may itself be a `split_view`.
 
-## 4. Mappings for the 39 block types
+## 4. Mappings for the 40 block types
 
 `[[<type> #<id>]] "<title>" [attrs]` builds `{ id, type, title, ...attrs, ...properties }`. Serialize `display.*` properties first. Always quote `display.menu_group`. Other display properties may use bare symbols when possible.
 
@@ -110,6 +110,7 @@ When a section or statement extends an array property, retain its existing entri
 | `decision_record` | `[alternative] "option"` appends to `alternatives`. Omit the field if no sections are present. |
 | `compare` | `[left] "title"` and `[right] "title"` set the corresponding sides. The last declaration for a side wins. |
 | `report_layout` | `[section] "title"` appends to `sections`. `[field #id] "title"` adds to the preceding section's `fields` or gives `JIKU_ORPHAN_REPORT_FIELD`. A non-array `fields` gives `JIKU_INVALID_TYPE`. |
+| `screen_layout` | `[region #id] "title"` appends to `regions`. `areas` defines 1–24 equal-width rows of 1–12 contiguous rectangular region IDs (or `.`), matching `regions[].id` 1:1. Inside `[region]`, `items` expands string/symbol elements to `{ field }` and rejects non-array values or invalid element types with `JIKU_INVALID_TYPE`; canonical output writes items without `span`/`note` as bare symbols. When `fields` is omitted, the block must be paired with `field_definitions` in a `split_view` (`link_by != "none"`). |
 | `table` | Accept only block-level pipe rows and separators (no sections). A separator takes the preceding row as `columns` and the following rows as `rows`. Writing `columns` or `rows` as properties gives `JIKU_TABLE_PROPERTY`. Arrows and trailing attributes in pipe rows yield `JIKU_TABLE_PIPE_ARROW` and `JIKU_TABLE_PIPE_ATTRS`. Always serialize as a pipe table. |
 
 ### Diagrams, matrices, and decision tables
@@ -175,8 +176,8 @@ After schema validation, the design lint returns nonblocking warnings containing
 | `isolated_step` | When handoffs exist, a swimlane step participates in none. |
 | `state_deadlock` | An initial state or a destination of a creation or ordinary transition is nonterminal and has no exit. Check each axis separately. |
 | `state_cycle_without_terminal` | With at least one terminal, a strongly connected component containing a cycle (including a self-loop) cannot reach any terminal. |
-| `undefined_field_id` | A `data-field-id` attribute in a bound `html` block (via `fields`, or paired with `field_definitions` in `split_view` when `data-field-id` is present; decoded for basic named and decimal/hex numeric character references, ignoring comments and `style`/`script`/`textarea`/`title`/`xmp`/`iframe`/`noembed`/`noframes`/`plaintext` inner text) does not match any `id` in the referenced `field_definitions` block. |
-| `unplaced_field_id` | An `id`-bearing field in the referenced `field_definitions` block does not appear as a `data-field-id` in the bound `html` block. |
+| `undefined_field_id` | A `data-field-id` attribute in a bound `html` block (decoded for basic named and decimal/hex numeric character references, ignoring comments and `style`/`script`/`textarea`/`title`/`xmp`/`iframe`/`noembed`/`noframes`/`plaintext` inner text) or an `items[].field` in `screen_layout` does not match any `id` in the referenced `field_definitions` block. |
+| `unplaced_field_id` | An `id`-bearing field in the referenced `field_definitions` block does not appear in a bound `html` block (`data-field-id`) or `screen_layout` block (`items[].field`). |
 | `invisible_character` | A block string contains U+FEFF, U+200B, U+2060, U+00AD, U+202A–U+202E, or U+2066–U+2069. Exclude U+200C/U+200D. Group occurrences by field and code point. |
 | `oversized_markdown` | Markdown `body.length > 8000` UTF-16 code units. |
 

@@ -236,6 +236,7 @@ export function collectSpecMissingFields(
       case "decision_table":
       case "state_transitions":
       case "screen_flow":
+      case "screen_layout":
       case "split_view":
       case "permission_matrix":
       case "checklist":

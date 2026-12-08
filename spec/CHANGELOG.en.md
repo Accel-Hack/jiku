@@ -34,6 +34,7 @@ Before the public release of v1.0, gaps in the specification were filled and alt
 
 ### Added
 
+- Added the `screen_layout` block (`software` pack, 40th standard block): CSS Grid-style `areas`, `[region #id]` sections, and `items` (with optional `span` and `note`) rendered as inline DOM/SVG wireframes, with `flat` / `by_region` automatic numbering from `field_definitions`, `split_view` bidirectional hover linking, Markdown output, element-level 3-way merge, and `undefined_field_id` / `unplaced_field_id` lint checks ([example](../examples/screen-layout.jiku), [blocks](blocks.en.md), [lowering](lowering.en.md)).
 - Added optional `fields` binding on `html` blocks (plus implicit `split_view` pairing), `sandbox=""`-safe `data-field-id` automatic number badge injection with an external linked chip bar, and `undefined_field_id` / `unplaced_field_id` lint rules ([blocks](blocks.en.md), [lowering](lowering.en.md)).
 - Undirected edge operator `--` (`op: "->" | "--"`) on Layer 1 `edge` statements ([grammar](grammar.en.md)).
 - Normative 4-Layer + Registry specification ([layers](layers.en.md), requirement IDs `L-1`–`L-16`) defining isolated Layer 3 packs (`base`: 15, `software`: 23, `embedded`: 1) and Layer 3+ Registry separation.

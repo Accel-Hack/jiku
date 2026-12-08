@@ -62,7 +62,7 @@ flowchart TD
 | A new cloud icon such as `aws.bedrock` | Layer 3+ Registry + `lowering` §5 + `cloud-icons.ts` | `src/core/` / L2 / `base` / `embedded` |
 | Page-level metadata (e.g., `lang`) | Layer 2 (`protocol.ts`) | `src/core/` |
 | HTML folding, zoom, or print layout | Layer 4 (`src/renderer/`) | Required fields in L1–L3 schemas |
-| A team-specific schedule chart | `[[x-team.gantt #plan]]` | Standard 39-block schema |
+| A team-specific schedule chart | `[[x-team.gantt #plan]]` | Standard 40-block schema |
 
 ---
 
@@ -204,7 +204,7 @@ Jiku enforces every mechanical invariant in CI rather than relying on reviewer m
 | **Overall DAG** | `L-1`, `L-2` | `test/code-health.test.ts` (layer DAG, zero cycles, explicit classification of every `src/specs/` file, zero unused exports), `test/boundaries.test.ts` | Does the new module's layer match its actual responsibility (not dumped into `catalog-index` or `leaf`)? |
 | **Layer 1** | `L-3`–`L-6` | `test/layer-guards.test.ts` (frozen `JIKU_*_KINDS`, zero domain vocabulary, multi-block reuse `>= 2`, unknown-block round-trip, `formatter` independent of `lexer`), `test/jiku-conformance.test.ts` (`core/` covering all 46 reachable diagnostic codes) | Are diagnostics clear, positioned accurately, and well-behaved on non-ASCII text? |
 | **Layer 2** | `L-7`–`L-9` | `test/layer-guards.test.ts` (zero block/registry refs in L2), `test/spec-docs.test.ts` (`pageMetadataKeys` order), `protocol/merge.json` | Is the rule genuinely universal across every domain and pack? |
-| **Layer 3** | `L-10`–`L-13` | `test/code-health.test.ts` (zero cross-pack imports), `test/layer-guards.test.ts` (manifest ⇔ schema / pack files / `lowering` §4 tables & sum formula / `blocks` summary & discriminators / `block-merge.ts` 20 cases / labels / all 39 example round-trips & observed AST statement kinds / `snake_case` & closed objects) | Can an existing block or `x-` extension handle this instead? Are human labels `title` and technical IDs `name`? |
+| **Layer 3** | `L-10`–`L-13` | `test/code-health.test.ts` (zero cross-pack imports), `test/layer-guards.test.ts` (manifest ⇔ schema / pack files / `lowering` §4 tables & sum formula / `blocks` summary & discriminators / `block-merge.ts` 21 cases / labels / all 40 example round-trips & observed AST statement kinds / `snake_case` & closed objects) | Can an existing block or `x-` extension handle this instead? Are human labels `title` and technical IDs `name`? |
 | **Registry** | `L-14` | `test/layer-guards.test.ts` (zero internal imports, 60 `cloudServiceIds` ⇔ `lowering` §5 table) | Is `<provider>.<short>` naming consistent and is the SVG icon legible? |
 | **Layer 4** | `L-15` | `test/layer-guards.test.ts` (no standard block hits `LegacyBlockFallback` or `ExtensionBlockView`), `test/renderer-profile.test.tsx`, `scripts/browser-e2e.ts`, `native/test/compatibility.ts` | Desktop & mobile readability, keyboard accessibility, and zero undocumented fallback semantics? |
 | **Specs & Tests** | `L-16` | `test/spec-docs.test.ts` (no library terms, valid links, full & zero-orphan diagnostic codes, `conformance/**/*.json` `layer` field, unique `T-`/`I-`/`L-` IDs, live migration examples), `test/spec-editions.test.ts` (JP/EN parity), `scripts/mutation.ts` (all 24 mutants caught) | Can another language implement the rule from the spec alone without reading TypeScript? |

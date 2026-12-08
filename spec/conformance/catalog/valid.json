@@ -747,6 +747,69 @@
           }
         ]
       }
+    },
+    {
+      "id": "l2-screen-layout-roundtrip",
+      "description": "screen_layout block with areas, regions, shorthand field symbol items, and span/note objects",
+      "allowTbd": false,
+      "input": "[spec SL-1] \"画面レイアウト\"\nversion = 1\n\n[[field_definitions #f]] \"項目\"\n[field #email] \"メール\" { type = \"email\", required = true }\n[field #reason] \"理由\" { type = \"textarea\", required = false }\n\n[[screen_layout #layout]] \"フォーム\"\ndisplay.numbering = by_region\nfields = f\nareas = [\"main\"]\n\n[region #main] \"入力\" { kind = form, cols = 2, align = stretch }\nitems = [email, { field = reason, span = 2, note = \"補足\" }]\n",
+      "expectedDocument": {
+        "version": 1,
+        "spec_key": "SL-1",
+        "title": "画面レイアウト",
+        "blocks": [
+          {
+            "id": "f",
+            "title": "項目",
+            "type": "field_definitions",
+            "fields": [
+              {
+                "id": "email",
+                "name": "メール",
+                "type": "email",
+                "required": true
+              },
+              {
+                "id": "reason",
+                "name": "理由",
+                "type": "textarea",
+                "required": false
+              }
+            ]
+          },
+          {
+            "id": "layout",
+            "title": "フォーム",
+            "type": "screen_layout",
+            "display": {
+              "numbering": "by_region"
+            },
+            "fields": "f",
+            "areas": [
+              "main"
+            ],
+            "regions": [
+              {
+                "id": "main",
+                "title": "入力",
+                "kind": "form",
+                "cols": 2,
+                "align": "stretch",
+                "items": [
+                  {
+                    "field": "email"
+                  },
+                  {
+                    "field": "reason",
+                    "span": 2,
+                    "note": "補足"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
     }
   ]
 }

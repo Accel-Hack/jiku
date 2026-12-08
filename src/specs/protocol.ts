@@ -112,7 +112,7 @@ export const extensionBlockSchema = v.pipe(
     ),
   }),
   v.description(
-    "標準 39 種以外の拡張ブロック。内容は検証せず保持し、レンダラーは汎用表示する。",
+    "標準 40 種以外の拡張ブロック。内容は検証せず保持し、レンダラーは汎用表示する。",
   ),
 );
 export type ExtensionBlock = v.InferOutput<typeof extensionBlockSchema>;

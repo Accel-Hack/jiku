@@ -11,7 +11,7 @@ The reference implementation (`src/`) follows the **4-Layer + Registry architect
 | `protocol` | Layer 2 | `src/specs/{protocol,block-fields,group-key,markdown-images,spec-metadata,spec-uri}.ts` | Page envelope metadata, shared field primitives, URI rules, `x-` extension contract | `leaf` |
 | `registry` | Layer 3+ | `src/specs/cloud-services.ts` | External vocabulary registry (60 built-in cloud `service` IDs) | none |
 | `catalog-base` | Layer 3 (`base`) | `src/specs/base-blocks.ts` | 15 domain-neutral prose, table, and diagram blocks | `protocol`, `leaf` |
-| `catalog-software` | Layer 3 (`software`) | `src/specs/{catalog-blocks,contracts,design-blocks,flow-blocks,patterns}.ts` | 23 software design blocks | `protocol`, `registry`, `leaf` |
+| `catalog-software` | Layer 3 (`software`) | `src/specs/{catalog-blocks,contracts,design-blocks,flow-blocks,patterns}.ts` | 24 software design blocks | `protocol`, `registry`, `leaf` |
 | `catalog-embedded` | Layer 3 (`embedded`) | `src/specs/embedded/` | 1 embedded diagram block (5 modes) | `protocol`, `leaf` |
 | `catalog-index` | Layer 3 (index) | `src/specs/{document,block-manifest,block-labels,document-json-schema,asset,spec-link,references,field-numbering,lint,missing-fields,presentation,soft-warnings,patch}.ts`, `src/specs/merge/` | `SpecDocument` assembly, single-source-of-truth manifest, references, field numbering, lint, merge, patch | `catalog-base`, `catalog-software`, `catalog-embedded`, `protocol`, `registry`, `leaf` |
 | `adapter` | L3 ⇔ L1 / external | `src/specs/jiku/`, `src/specs/importers/`, `src/specs/importers.ts`, `src/specs/markdown.ts` | Conversion between the model and external formats (`.jiku`, Markdown, OpenAPI, SQL DDL) | `catalog-index`, `catalog-software`, `protocol`, `core`, `leaf` |
@@ -26,7 +26,7 @@ The same knowledge is not written in several places; it is derived from one defi
 
 - Layer 1 syntax inventories: `JIKU_STATEMENT_KINDS`, `JIKU_EDGE_OPERATORS`, `JIKU_VALUE_KINDS`, `JIKU_TOKEN_KINDS` (`src/core/`)
 - Page metadata list and handling: `pageMetadataFields` and `specDocumentVersion` (`src/specs/protocol.ts`, re-exported from `src/specs/document.ts`)
-- Standard 39-block packs, lowering categories, discriminators, statement kinds, and element-merge support: `blockManifest` (`src/specs/block-manifest.ts`)
+- Standard 40-block packs, lowering categories, discriminators, statement kinds, and element-merge support: `blockManifest` (`src/specs/block-manifest.ts`)
 - Static JSON Schema: generated from the valibot schema (`spec/document.schema.json` is generated)
 - Specification parity and layer boundaries: checked mechanically by `test/layer-guards.test.ts`, `test/spec-docs.test.ts`, and `test/spec-editions.test.ts`
 
@@ -36,7 +36,7 @@ The same knowledge is not written in several places; it is derived from one defi
 
 ## Test strength
 
-`test/layer-guards.test.ts` mechanically locks Layer 1's four statement primitives, zero domain vocabulary pollution, multi-block reuse (`>= 2`), Layer 2 and Registry isolation, full parity between `blockManifest` and the JSON Schema / pack source files / `block-merge.ts` / `spec/lowering.*.md` / `spec/blocks.*.md` / all 39 example round-trips and dedicated renderer components, as well as `snake_case` keys and closed objects across the schema.
+`test/layer-guards.test.ts` mechanically locks Layer 1's four statement primitives, zero domain vocabulary pollution, multi-block reuse (`>= 2`), Layer 2 and Registry isolation, full parity between `blockManifest` and the JSON Schema / pack source files / `block-merge.ts` / `spec/lowering.*.md` / `spec/blocks.*.md` / all 40 example round-trips and dedicated renderer components, as well as `snake_case` keys and closed objects across the schema.
 
 `bun run test:mutation` (`scripts/mutation.ts`) breaks one important rule of the specification at a time (undirected edge lookahead, directed edge enforcement, rejection of direct `columns` / `access` properties, reference existence, merge divergence, unresolved values, comments in canonical form, display safety, and so on) in a scratch copy and runs the tests there, failing if any change goes unnoticed. CI runs it too. If refactoring moves a mutated snippet, `test/mutation.test.ts` reports it in the ordinary test run.
 

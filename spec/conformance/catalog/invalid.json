@@ -660,6 +660,42 @@
       "expectedCodes": [
         "JIKU_SCHEMA_INVALID"
       ]
+    },
+    {
+      "id": "l2-screen-layout-non-rectangular-area",
+      "description": "screen_layout rejects L-shaped non-rectangular regions in areas",
+      "allowTbd": false,
+      "input": "[spec A] \"A\"\n[[field_definitions #f]] \"F\"\n[field #a] \"A\" { type = \"string\", required = true }\n[[screen_layout #l]] \"L\"\nfields = f\nareas = [\"head head\", \"head side\"]\n[region #head] \"H\" { kind = header }\nitems = [a]\n[region #side] \"S\" { kind = sidebar }\nitems = [a]\n",
+      "expectedCodes": [
+        "JIKU_SCHEMA_INVALID"
+      ]
+    },
+    {
+      "id": "l2-screen-layout-unbound",
+      "description": "screen_layout without fields must be paired with field_definitions in split_view",
+      "allowTbd": false,
+      "input": "[spec A] \"A\"\n[[screen_layout #l]] \"L\"\nareas = [\"main\"]\n[region #main] \"M\" { kind = form }\nitems = [a]\n",
+      "expectedCodes": [
+        "JIKU_SCHEMA_INVALID"
+      ]
+    },
+    {
+      "id": "l2-screen-layout-span-exceeds-cols",
+      "description": "screen_layout rejects item span larger than region cols",
+      "allowTbd": false,
+      "input": "[spec A] \"A\"\n[[field_definitions #f]] \"F\"\n[field #a] \"A\" { type = \"string\", required = true }\n[[screen_layout #l]] \"L\"\nfields = f\nareas = [\"main\"]\n[region #main] \"M\" { kind = form, cols = 2 }\nitems = [{ field = a, span = 3 }]\n",
+      "expectedCodes": [
+        "JIKU_SCHEMA_INVALID"
+      ]
+    },
+    {
+      "id": "l2-screen-layout-invalid-items-type",
+      "description": "screen_layout rejects non-array items property",
+      "allowTbd": false,
+      "input": "[spec A] \"A\"\n[[field_definitions #f]] \"F\"\n[field #a] \"A\" { type = \"string\", required = true }\n[[screen_layout #l]] \"L\"\nfields = f\nareas = [\"main\"]\n[region #main] \"M\" { kind = form }\nitems = true\n",
+      "expectedCodes": [
+        "JIKU_INVALID_TYPE"
+      ]
     }
   ]
 }

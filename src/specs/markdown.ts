@@ -12,6 +12,10 @@ import {
 } from "./inline-markdown";
 import { parseSpecMarkdown } from "./markdown-parser";
 import {
+  type FieldNumberingPlan,
+  resolveDocumentFieldNumbering,
+} from "./field-numbering";
+import {
   calloutToneLabels,
   decisionHitPolicyLabels,
   errorDefinitionFieldLabels,
@@ -21,6 +25,7 @@ import {
   JSON_MEDIA_TYPE,
   openQuestionStatusLabels,
   screenKindLabels,
+  screenLayoutRegionKindLabels,
   screenTransitionTriggerLabels,
 } from "./presentation";
 import { docStatusLabels } from "./spec-metadata";
@@ -404,9 +409,55 @@ function renderDecisionTable(block: BlockOf<"decision_table">): string {
   return parts.join("\n\n");
 }
 
+function renderScreenLayout(
+  block: BlockOf<"screen_layout">,
+  plan?: FieldNumberingPlan,
+): string {
+  const parts: string[] = [];
+  if (block.description) parts.push(block.description);
+  const meta: string[] = [];
+  const fieldsId = block.fields ?? plan?.fieldsBlockId;
+  if (fieldsId) meta.push(`参照項目定義: ${inlineCodeSpan(fieldsId)}`);
+  if (block.display?.numbering) {
+    meta.push(`採番方式: ${inlineCodeSpan(block.display.numbering)}`);
+  }
+  if (meta.length > 0) parts.push(`- ${meta.join(" / ")}`);
+  parts.push(`\`\`\`text\n${block.areas.join("\n")}\n\`\`\``);
+  const rows = block.regions.map((region, index) => {
+    const regionLabel =
+      block.display?.numbering === "by_region"
+        ? `${index + 1}. ${region.title}`
+        : region.title;
+    const itemsText = region.items
+      .map((item) => {
+        const num = plan?.labels.get(item.field);
+        const name = plan?.names.get(item.field);
+        const core = name
+          ? `${num ? `[${num}] ` : ""}${name} (${inlineCodeSpan(item.field)})`
+          : `${num ? `[${num}] ` : ""}${inlineCodeSpan(item.field)}`;
+        const details: string[] = [];
+        if (item.span !== undefined) details.push(`span=${item.span}`);
+        if (item.note) details.push(item.note);
+        return details.length > 0 ? `${core} [${details.join(", ")}]` : core;
+      })
+      .join(", ");
+    const layoutMeta: string[] = [];
+    if (region.cols !== undefined) layoutMeta.push(`${region.cols}列`);
+    if (region.align !== undefined) layoutMeta.push(region.align);
+    return [
+      `${regionLabel} (${inlineCodeSpan(region.id)})`,
+      `${screenLayoutRegionKindLabels[region.kind]}${layoutMeta.length ? ` / ${layoutMeta.join(" / ")}` : ""}`,
+      itemsText,
+    ];
+  });
+  parts.push(markdownTable(["領域", "役割", "配置項目"], rows));
+  return parts.join("\n\n");
+}
+
 function renderBlock(
   block: SpecBlock,
   linkLabels?: Readonly<Record<string, string>>,
+  fieldNumbering?: ReadonlyMap<string, FieldNumberingPlan>,
 ): string {
   if (isExtensionBlock(block)) {
     return `拡張ブロック \`${block.type}\`\n\n\`\`\`json\n${JSON.stringify({ properties: block.properties ?? {}, sections: block.sections ?? [] }, null, 2)}\n\`\`\``;
@@ -498,6 +549,8 @@ function renderBlock(
       return renderDecisionTable(block);
     case "screen_flow":
       return renderScreenFlow(block, linkLabels);
+    case "screen_layout":
+      return renderScreenLayout(block, fieldNumbering?.get(block.id));
     case "split_view": {
       const lines = [
         ...(block.description ? [block.description] : []),
@@ -567,9 +620,10 @@ export function renderSpecMarkdown(
   if (spec.description) {
     headerLines.push("", spec.description);
   }
+  const fieldNumbering = resolveDocumentFieldNumbering(spec.blocks).byBinderId;
   const sections = spec.blocks.map(
     (block, index) =>
-      `## ${index + 1}. ${block.title}\n\n${renderBlock(block, options.linkLabels)}`,
+      `## ${index + 1}. ${block.title}\n\n${renderBlock(block, options.linkLabels, fieldNumbering)}`,
   );
   return `${[headerLines.join("\n"), ...sections].join("\n\n")}\n`;
 }

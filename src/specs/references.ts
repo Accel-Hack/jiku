@@ -168,6 +168,7 @@ function blockLinks(
     case "error_definition":
     case "config_definitions":
     case "code_tabs":
+    case "screen_layout":
     case "split_view":
       return [];
     default:

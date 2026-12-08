@@ -90,6 +90,7 @@ function collectBlockImageAssets(
     case "record_layout":
     case "data_flow":
     case "report_layout":
+    case "screen_layout":
       return [];
     default:
       return block satisfies never;

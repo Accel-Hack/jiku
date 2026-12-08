@@ -11,7 +11,7 @@
 | `protocol` | Layer 2 | `src/specs/{protocol,block-fields,group-key,markdown-images,spec-metadata,spec-uri}.ts` | ページ封筒メタデータ、共通値制約、URI 規則、`x-` 拡張ブロック契約 | `leaf` |
 | `registry` | Layer 3+ | `src/specs/cloud-services.ts` | 外部語彙レジストリ（組み込みクラウド `service` ID 60 種） | なし |
 | `catalog-base` | Layer 3 (`base`) | `src/specs/base-blocks.ts` | 領域非依存の汎用ブロック 15 種 | `protocol`, `leaf` |
-| `catalog-software` | Layer 3 (`software`) | `src/specs/{catalog-blocks,contracts,design-blocks,flow-blocks,patterns}.ts` | ソフトウェア設計ブロック 23 種 | `protocol`, `registry`, `leaf` |
+| `catalog-software` | Layer 3 (`software`) | `src/specs/{catalog-blocks,contracts,design-blocks,flow-blocks,patterns}.ts` | ソフトウェア設計ブロック 24 種 | `protocol`, `registry`, `leaf` |
 | `catalog-embedded` | Layer 3 (`embedded`) | `src/specs/embedded/` | 組み込み設計図ブロック 1 種（5 モード） | `protocol`, `leaf` |
 | `catalog-index` | Layer 3 (合成) | `src/specs/{document,block-manifest,block-labels,document-json-schema,asset,spec-link,references,field-numbering,lint,missing-fields,presentation,soft-warnings,patch}.ts`, `src/specs/merge/` | `SpecDocument` 合成、単一正本マニフェスト、参照・項目採番・lint・マージ・パッチ | `catalog-base`, `catalog-software`, `catalog-embedded`, `protocol`, `registry`, `leaf` |
 | `adapter` | L3 ⇔ L1 / 外部 | `src/specs/jiku/`, `src/specs/importers/`, `src/specs/importers.ts`, `src/specs/markdown.ts` | モデルと外部形式（`.jiku`、Markdown、OpenAPI、SQL DDL）の変換 | `catalog-index`, `catalog-software`, `protocol`, `core`, `leaf` |
@@ -26,7 +26,7 @@
 
 - Layer 1 構文インベントリ: `JIKU_STATEMENT_KINDS`・`JIKU_EDGE_OPERATORS`・`JIKU_VALUE_KINDS`・`JIKU_TOKEN_KINDS`（`src/core/`）
 - ページメタデータの一覧と扱い: `pageMetadataFields`・`specDocumentVersion`（`src/specs/protocol.ts`、`src/specs/document.ts` から再公開）
-- 標準 39 ブロックの所属パック・Lowering 分類・判別子・使用文種別・要素マージ対応: `blockManifest`（`src/specs/block-manifest.ts`）
+- 標準 40 ブロックの所属パック・Lowering 分類・判別子・使用文種別・要素マージ対応: `blockManifest`（`src/specs/block-manifest.ts`）
 - 静的 JSON Schema: valibot のスキーマから生成（`spec/document.schema.json` は生成物）
 - 仕様書との一致と層境界の機械検証: `test/layer-guards.test.ts`・`test/spec-docs.test.ts`・`test/spec-editions.test.ts` が照合
 
@@ -36,7 +36,7 @@
 
 ## テストの強さ
 
-`test/layer-guards.test.ts` は、Layer 1 の 4 文種別凍結・ドメイン語彙非混入・複数ブロック再利用（`>= 2`）、Layer 2 / Registry の独立性、`blockManifest` と JSON Schema / パックファイル / `block-merge.ts` / `spec/lowering.*.md` / `spec/blocks.*.md` / 全 39 種の作例往復およびレンダラー専用表示の一致、さらに全固定キー `snake_case`・全固定オブジェクト閉構造を自動検証します。
+`test/layer-guards.test.ts` は、Layer 1 の 4 文種別凍結・ドメイン語彙非混入・複数ブロック再利用（`>= 2`）、Layer 2 / Registry の独立性、`blockManifest` と JSON Schema / パックファイル / `block-merge.ts` / `spec/lowering.*.md` / `spec/blocks.*.md` / 全 40 種の作例往復およびレンダラー専用表示の一致、さらに全固定キー `snake_case`・全固定オブジェクト閉構造を自動検証します。
 
 `bun run test:mutation`（`scripts/mutation.ts`）は、仕様の重要な判定（無向エッジ先読み、有向エッジ強制、`columns` / `access` 直接代入拒否、参照の実在、マージの分岐、未決値、正規形のコメント、表示の安全性など）を 1 つずつ壊した複製でテストを実行し、すべてのテストが通ってしまう変更（見逃し）がないことを確かめます。CI でも実行します。対象の箇所がリファクタで見つからなくなった場合は、`test/mutation.test.ts` が通常のテストで知らせます。
 
