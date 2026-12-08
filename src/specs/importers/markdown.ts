@@ -52,7 +52,13 @@ function offsets(node: AnyNode): { start: number; end: number } | null {
 
 function plainText(node: AnyNode): string {
   if (typeof node.value === "string") return node.value;
-  if (typeof node.alt === "string" && node.type === "image") return node.alt;
+  if (node.type === "break") return " ";
+  if (
+    typeof node.alt === "string" &&
+    (node.type === "image" || node.type === "imageReference")
+  ) {
+    return node.alt;
+  }
   return (node.children ?? []).map(plainText).join("");
 }
 
@@ -328,7 +334,7 @@ export function importMarkdownToSpec(
     if (url.startsWith(markdownAssetScheme)) {
       if (parseMarkdownAssetUrl(url)) return { url, keepImage: true };
       warnings.push(
-        `画像「${url}」はアセットとして使えないファイル名または形式のため、通常のリンクに変えました（英数字始まりの PNG / JPEG / WebP、128 文字以内）。`,
+        `画像「${url}」はアセットとして使えないファイル名または形式のため、通常のリンクに変えました（英数字始まりの PNG / JPEG / WebP / SVG、128 文字以内）。`,
       );
       return { url, keepImage: false };
     }
@@ -341,7 +347,7 @@ export function importMarkdownToSpec(
     const filename = assetFilename(url);
     if (!filename) {
       warnings.push(
-        `画像「${url}」は対応していないファイル名または形式のため、通常のリンクに変えました（英数字始まりの PNG / JPEG / WebP、128 文字以内）。`,
+        `画像「${url}」は対応していないファイル名または形式のため、通常のリンクに変えました（英数字始まりの PNG / JPEG / WebP / SVG、128 文字以内）。`,
       );
       return { url, keepImage: false };
     }

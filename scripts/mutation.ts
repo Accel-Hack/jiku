@@ -268,6 +268,48 @@ export const mutants: readonly Mutant[] = [
     from: "meta.totals.screensWithProgress > 0 || meta.totals.todoTotal > 0;",
     to: "meta.totals.screensWithProgress > 0 || meta.totals.todoTotal > 0 || Boolean(meta.pageImplStatus);",
   },
+  {
+    id: "cover-inline-markdown",
+    rule: "DocumentCover renders spec.title and spec.description via InlineRichText",
+    file: "src/renderer/components/document-view.tsx",
+    from: "<InlineRichText body={spec.title} allowLinks={false} />",
+    to: "{spec.title}",
+  },
+  {
+    id: "md-nested-link-collect",
+    rule: "inlineMarkdownLinks walks link children so nested autolinks are collected",
+    file: "src/specs/inline-markdown.ts",
+    from: "        links.push(node.href);\n        walk(node.children);",
+    to: "        links.push(node.href);",
+  },
+  {
+    id: "md-rejected-link-inert",
+    rule: "InlineRichText suppresses inner links when the outer link is rejected",
+    file: "src/renderer/components/blocks/content.tsx",
+    from: "return (\n              <Fragment key={index}>{renderNodes(node.children, true)}</Fragment>\n            );",
+    to: "return (\n              <Fragment key={index}>{renderNodes(node.children, insideLink)}</Fragment>\n            );",
+  },
+  {
+    id: "md-escape-cell-pipe",
+    rule: "escapeCell does not double-escape already-escaped table pipes",
+    file: "src/specs/markdown.ts",
+    from: '.replaceAll(/(?<!\\\\)((?:\\\\\\\\)*)\\|/g, "$1\\\\|")',
+    to: '.replaceAll("|", "\\\\|")',
+  },
+  {
+    id: "md-escape-link-label",
+    rule: "escapeLinkLabel escapes backslashes as well as brackets",
+    file: "src/specs/markdown.ts",
+    from: 'function escapeLinkLabel(label: string) {\n  return label.replaceAll(/([\\\\[\\]])/g, "\\\\$1");\n}',
+    to: 'function escapeLinkLabel(label: string) {\n  return label.replaceAll(/([[\\]])/g, "\\\\$1");\n}',
+  },
+  {
+    id: "md-format-link-destination",
+    rule: "formatLinkDestination encodes backslashes and newlines and wraps parens",
+    file: "src/specs/markdown.ts",
+    from: '  return /[\\s()]/.test(encoded) ? `<${encoded}>` : encoded;',
+    to: "  return encoded;",
+  },
 ];
 
 const root = resolve(import.meta.dir, "..");

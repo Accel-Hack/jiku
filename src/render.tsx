@@ -12,6 +12,7 @@ import {
   parseSpecReference,
   type SpecReference,
 } from "@jiku-lang/jiku/spec-link";
+import { stripInlineMarkdown } from "@jiku-lang/jiku/inline-markdown";
 import { collectSpecReferences } from "@jiku-lang/jiku/references";
 import { createHash } from "node:crypto";
 import { readFile, realpath, writeFile } from "node:fs/promises";
@@ -280,7 +281,7 @@ export async function renderFile(
   const policy = buildCspPolicy(runtimeScripts, allowHostedStyles);
   const view = renderToStaticMarkup(
     <HtmlShell
-      title={spec.title}
+      title={stripInlineMarkdown(spec.title).trim() || spec.spec_key}
       policy={policy}
       styleText={`body{margin:0}${controlsCss}\n${typographyCss}${themeCss}${stylesheet}${extraStyles}`}
       iconHref={logoSource}
