@@ -268,6 +268,13 @@ export const mutants: readonly Mutant[] = [
     from: "meta.totals.screensWithProgress > 0 || meta.totals.todoTotal > 0;",
     to: "meta.totals.screensWithProgress > 0 || meta.totals.todoTotal > 0 || Boolean(meta.pageImplStatus);",
   },
+  {
+    id: "cover-inline-markdown",
+    rule: "DocumentCover renders spec.title and spec.description via InlineRichText",
+    file: "src/renderer/components/document-view.tsx",
+    from: "<InlineRichText body={spec.title} allowLinks={false} />",
+    to: "{spec.title}",
+  },
 ];
 
 const root = resolve(import.meta.dir, "..");

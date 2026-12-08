@@ -281,6 +281,19 @@
     line-height: 1.8;
     margin: 14px 0 0;
   }
+  .document-cover :is(h1, .lead) code {
+    font-family: var(--mono, ui-monospace, monospace);
+    font-size: 0.88em;
+    padding: 0.08em 0.34em;
+    border-radius: 5px;
+    background: color-mix(in srgb, currentColor 12%, transparent);
+    border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  }
+  .document-cover .lead a {
+    color: inherit;
+    text-decoration-line: underline;
+    text-underline-offset: 2px;
+  }
   @container (max-width: 620px) {
     .cover-art {
       display: none;

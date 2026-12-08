@@ -6,6 +6,7 @@ import {
   type SpecDocument,
 } from "@jiku-lang/jiku/document";
 import { extractHtmlFieldIds } from "@jiku-lang/jiku/field-numbering";
+import { stripInlineMarkdown } from "@jiku-lang/jiku/inline-markdown";
 import { parseSpecReference } from "@jiku-lang/jiku/spec-link";
 import {
   cloudServiceCatalog,
@@ -1222,13 +1223,17 @@ export function buildDocumentPeekIndex(
     if (anchor) index[`#${anchor}`] = item;
   };
 
+  const plainTitle = stripInlineMarkdown(doc.title).trim() || doc.spec_key;
+  const plainDescription = doc.description
+    ? stripInlineMarkdown(doc.description).trim()
+    : "";
   register(null, {
     key: `spec://${doc.spec_key}`,
     kind: doc.type ?? "spec",
-    title: doc.title,
+    title: plainTitle,
     subtitle: doc.spec_key,
     summary:
-      doc.description ?? `${doc.blocks.length} ブロックで構成される仕様書`,
+      plainDescription || `${doc.blocks.length} ブロックで構成される仕様書`,
     fields: [
       { label: "Spec Key", value: doc.spec_key, code: true },
       { label: "ブロック数", value: `${doc.blocks.length} 件` },
