@@ -206,6 +206,17 @@ function hasValidSplitViews(blocks: readonly SpecBlock[]): boolean {
   return true;
 }
 
+function hasValidFieldBindings(blocks: readonly SpecBlock[]): boolean {
+  const byId = new Map(blocks.map((block) => [block.id, block]));
+  for (const block of blocks) {
+    if (block.type === "html" && block.fields !== undefined) {
+      const target = byId.get(block.fields);
+      if (!target || target.type !== "field_definitions") return false;
+    }
+  }
+  return true;
+}
+
 const documentEntries = {
   ...pageMetadataSchemaEntries,
   blocks: v.pipe(
@@ -218,6 +229,10 @@ const documentEntries = {
     v.check(
       (blocks) => hasValidSplitViews(blocks),
       "split_view の left・right には同一ページ内の split_view 以外のブロック ID を指定してください。",
+    ),
+    v.check(
+      (blocks) => hasValidFieldBindings(blocks),
+      "fields には同一ページ内の field_definitions ブロック ID を指定してください。",
     ),
   ),
 };

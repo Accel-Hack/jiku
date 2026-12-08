@@ -642,6 +642,24 @@
       "expectedCodes": [
         "JIKU_DUPLICATE_KEY"
       ]
+    },
+    {
+      "id": "l2-html-fields-missing",
+      "description": "html fields property rejects unknown block ID",
+      "allowTbd": false,
+      "input": "[spec A] \"A\"\n[[html #mock]] \"Mock\"\nfields = missing_fields\nsource = \"<div>ok</div>\"\n",
+      "expectedCodes": [
+        "JIKU_SCHEMA_INVALID"
+      ]
+    },
+    {
+      "id": "l2-html-fields-wrong-type",
+      "description": "html fields property rejects non-field_definitions block ID",
+      "allowTbd": false,
+      "input": "[spec A] \"A\"\n[[markdown #note]] \"Note\"\nbody = \"hello\"\n[[html #mock]] \"Mock\"\nfields = note\nsource = \"<div>ok</div>\"\n",
+      "expectedCodes": [
+        "JIKU_SCHEMA_INVALID"
+      ]
     }
   ]
 }

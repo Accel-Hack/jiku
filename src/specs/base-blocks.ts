@@ -149,6 +149,14 @@ export const html = v.pipe(
   v.strictObject({
     ...base,
     type: v.literal("html"),
+    fields: v.optional(
+      v.pipe(
+        id,
+        v.description(
+          "同一ページ内の field_definitions ブロック ID（data-field-id の自動採番・照合元）。",
+        ),
+      ),
+    ),
     source: v.pipe(
       text,
       v.description(

@@ -927,6 +927,9 @@ export function blockToJikuNode(block: SpecBlock): JikuBlockNode {
 
     case "html": {
       const stmts: JikuStatement[] = [];
+      if (block.fields !== undefined) {
+        stmts.push(prop("fields", encodeSymbolOrString(block.fields)));
+      }
       if (block.description !== undefined) {
         stmts.push(prop("description", encodeString(block.description)));
       }

@@ -8,6 +8,12 @@ import {
   type SpecDocument,
 } from "@jiku-lang/jiku/document";
 import {
+  type DocumentFieldNumbering,
+  type FieldNumberingPlan,
+  resolveDocumentFieldNumbering,
+  resolveSplitPairFieldNumbering,
+} from "@jiku-lang/jiku/field-numbering";
+import {
   defaultDiagramStyle,
   type DiagramStyle,
 } from "@jiku-lang/jiku/diagram-style";
@@ -183,12 +189,18 @@ export function BlockContent({
   scope,
   allBlocks,
   structuralIssues,
+  documentFieldNumbering,
+  fieldNumberingOverride,
+  fieldsTargetBlockId,
 }: {
   block: SpecBlock;
   resources: DocumentResources;
   scope?: string;
   allBlocks?: readonly SpecBlock[];
   structuralIssues?: readonly { path: string; message: string }[];
+  documentFieldNumbering?: DocumentFieldNumbering;
+  fieldNumberingOverride?: FieldNumberingPlan;
+  fieldsTargetBlockId?: string;
 }) {
   const blockIssues = structuralIssues ?? specBlockStructuralIssues(specBlock);
   if (blockIssues.length > 0) {
@@ -197,6 +209,14 @@ export function BlockContent({
   if (isExtensionBlock(specBlock)) return <ExtensionBlockView block={specBlock} />;
   const block = specBlock;
   const itemBlockId = scopedItemBlockId(block.id, scope);
+  const resolvedNumbering =
+    documentFieldNumbering ??
+    (allBlocks &&
+    (block.type === "html" ||
+      block.type === "field_definitions" ||
+      block.type === "split_view")
+      ? resolveDocumentFieldNumbering(allBlocks)
+      : undefined);
   switch (block.type) {
     case "embedded_diagram":
       return <EmbeddedDiagram block={block} />;
@@ -328,6 +348,13 @@ export function BlockContent({
         (b) =>
           b.id === block.right && b.id !== block.id && b.type !== "split_view",
       );
+      const leftScope = scope ? `${scope}:${block.id}:L` : `${block.id}:L`;
+      const rightScope = scope ? `${scope}:${block.id}:R` : `${block.id}:R`;
+      const pairNumbering = resolveSplitPairFieldNumbering(
+        leftBlock,
+        rightBlock,
+        block.display?.link_by,
+      );
       return (
         <div
           className={`split-view-block split-ratio-${block.display?.ratio ?? "equal"}`}
@@ -347,8 +374,19 @@ export function BlockContent({
                   <BlockContent
                     block={leftBlock}
                     resources={resources}
-                    scope={scope ? `${scope}:${block.id}:L` : `${block.id}:L`}
+                    scope={leftScope}
                     allBlocks={allBlocks}
+                    documentFieldNumbering={resolvedNumbering}
+                    fieldNumberingOverride={pairNumbering ?? undefined}
+                    fieldsTargetBlockId={
+                      pairNumbering &&
+                      leftBlock.id === pairNumbering.binderBlockId
+                        ? scopedItemBlockId(
+                            pairNumbering.fieldsBlockId,
+                            rightScope,
+                          )
+                        : undefined
+                    }
                   />
                 </>
               ) : (
@@ -364,8 +402,19 @@ export function BlockContent({
                   <BlockContent
                     block={rightBlock}
                     resources={resources}
-                    scope={scope ? `${scope}:${block.id}:R` : `${block.id}:R`}
+                    scope={rightScope}
                     allBlocks={allBlocks}
+                    documentFieldNumbering={resolvedNumbering}
+                    fieldNumberingOverride={pairNumbering ?? undefined}
+                    fieldsTargetBlockId={
+                      pairNumbering &&
+                      rightBlock.id === pairNumbering.binderBlockId
+                        ? scopedItemBlockId(
+                            pairNumbering.fieldsBlockId,
+                            leftScope,
+                          )
+                        : undefined
+                    }
                   />
                 </>
               ) : (
@@ -401,13 +450,17 @@ export function BlockContent({
           resolveLink={resources.linkTarget}
         />
       );
-    case "field_definitions":
+    case "field_definitions": {
+      const plan =
+        fieldNumberingOverride ?? resolvedNumbering?.byFieldsId.get(block.id);
       return (
         <FieldDefinitionsBlock
           block={{ ...block, id: itemBlockId }}
           resolveLink={resources.linkTarget}
+          fieldNumbers={plan?.labels}
         />
       );
+    }
     case "markdown":
       return (
         <MarkdownBlock
@@ -448,8 +501,18 @@ export function BlockContent({
           src={resources.imageSource(block.asset)}
         />
       );
-    case "html":
-      return <HtmlBlock block={block} resolveLink={resources.linkTarget} />;
+    case "html": {
+      const plan =
+        fieldNumberingOverride ?? resolvedNumbering?.byBinderId.get(block.id);
+      return (
+        <HtmlBlock
+          block={block}
+          resolveLink={resources.linkTarget}
+          fieldNumbering={plan}
+          fieldsTargetBlockId={fieldsTargetBlockId}
+        />
+      );
+    }
     default: {
       const _exhaustive: never = block;
       void _exhaustive;
@@ -589,6 +652,7 @@ export function DocumentSections({
     Array.isArray(spec.blocks) && validBlocks.length === allBlocks.length
       ? spec
       : { ...spec, blocks: validBlocks };
+  const documentFieldNumbering = resolveDocumentFieldNumbering(validBlocks);
   return (
     <DiagramStyleContext.Provider value={diagramStyle}>
       <DocumentReaderContext spec={validSpec}>
@@ -657,6 +721,7 @@ export function DocumentSections({
                           block={block}
                           resources={resources}
                           allBlocks={validBlocks}
+                          documentFieldNumbering={documentFieldNumbering}
                           structuralIssues={blockStructuralIssues}
                         />
                       </div>
@@ -666,6 +731,7 @@ export function DocumentSections({
                       block={block}
                       resources={resources}
                       allBlocks={validBlocks}
+                      documentFieldNumbering={documentFieldNumbering}
                       structuralIssues={blockStructuralIssues}
                     />
                   )}

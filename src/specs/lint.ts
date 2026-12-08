@@ -1,6 +1,7 @@
 import { findInvisibleCharacters, formatInvisibleCharacterHit } from "../text";
 import { addDirectedEdge, stronglyConnectedComponents } from "./directed-graph";
 import type { Block, SpecBlock, SpecDocument } from "./document";
+import { resolveDocumentFieldNumbering } from "./field-numbering";
 
 export type SpecLintRule =
   | "unused_group"
@@ -11,6 +12,8 @@ export type SpecLintRule =
   | "isolated_step"
   | "state_deadlock"
   | "state_cycle_without_terminal"
+  | "undefined_field_id"
+  | "unplaced_field_id"
   | "invisible_character"
   | "oversized_markdown";
 
@@ -228,8 +231,34 @@ export function collectSpecLintWarnings(
   doc: Pick<SpecDocument, "blocks">,
 ): SpecLintWarning[] {
   const out: SpecLintWarning[] = [];
+  const fieldNumbering = resolveDocumentFieldNumbering(doc.blocks);
   for (const block of doc.blocks) {
     switch (block.type) {
+      case "html": {
+        const plan = fieldNumbering.byBinderId.get(block.id);
+        if (!plan) break;
+        for (const fieldId of plan.undefinedFieldIds) {
+          addWarning(
+            out,
+            block,
+            "undefined_field_id",
+            `HTML モック「${block.title}」(#${block.id}) の data-field-id="${fieldId}" は参照先の項目定義 (#${plan.fieldsBlockId}) に定義されていません。`,
+            fieldId,
+          );
+        }
+        for (const fieldId of plan.unplacedFieldIds) {
+          const fieldName = plan.names.get(fieldId);
+          const label = fieldName ? `「${fieldName}」(${fieldId})` : fieldId;
+          addWarning(
+            out,
+            block,
+            "unplaced_field_id",
+            `項目定義 (#${plan.fieldsBlockId}) の項目 ${label} が HTML モック「${block.title}」(#${block.id}) に配置されていません。`,
+            fieldId,
+          );
+        }
+        break;
+      }
       case "markdown": {
         if (block.body.length > oversizedMarkdownThreshold) {
           addWarning(

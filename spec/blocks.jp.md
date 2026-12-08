@@ -153,17 +153,17 @@ hit_policy = first
 | `diagram` | `source` に Mermaid のフロー（`flowchart` / `graph`）・シーケンス・ER・ガント図（最大 20,000 文字、ディレクティブ `%%{` 禁止）。任意の `description`・`display.tone_prefix`（既定 `jiku`、最大 32 文字）・`nodes`・`edges`（ノード／エッジ単位の `summary`・`badge`・`status`・`ref`・`details`） | 組み込み SVG レンダラーでインライン SVG として描画し、各ノード／エッジの識別子と補足メタデータをホバー・ドロワーで閲覧できる。構文エラー時は元の記法を表示する。 |
 | `links` | 1 件以上の `items`。各項目に `title`・`href`、任意の `description` | 外部の HTTP(S) 資料、`spec://ページキー`（任意の `#ブロックID`・`#ブロックID.項目ID`・`#ブロックID.テーブル.列` 付き）、または `code://相対パス` のコード参照を一覧にする。 |
 | `image` | `asset` に PNG・JPEG・WebP・SVG のファイル名（最大 128 文字）、`alt` に代替文。任意の `caption`・`annotations`（1〜200 件、一意な 1 以上の整数 `number`・0〜100 の `x`/`y`・`title`・`spec://` / `http(s)://` / `code://` 参照の `ref`） | 図版とキャプション。CLI は入力 Jiku の隣の `assets/` から読み込み、HTML に埋め込む。 |
-| `html` | `source` に画面モックの HTML（`<meta>`・`<base>` タグ禁止）、任意の `description` | スクリプト実行権限を持たない sandbox 付き iframe に描画する。インライン CSS と埋め込み画像を使用できる。 |
+| `html` | `source` に画面モックの HTML（`<meta>`・`<base>` タグ禁止）、任意の `fields`（同一ページ内の `field_definitions` ブロック ID）・`description` | スクリプト実行権限を持たない sandbox 付き iframe に描画する。インライン CSS と埋め込み画像を使用できる。`fields` 指定時または `split_view` で `field_definitions` と対にしたとき、`data-field-id` 初出順に番号バッジを自動注入し、iframe 外に連動チップバーを表示する。 |
 | `disclosure` | 1 件以上の `items`。各項目に `title`・Markdown の `body`、任意の真偽値 `open`（既定は閉じる） | 1 件なら単体の折りたたみ補足、2 件以上なら同一ブロック内で 1 項目ずつ排他開閉する FAQ アコーディオンとして表示する。 |
 | `checklist` | 任意の `kind`（`verify`［既定・確認リスト］ / `todo`［作業 TODO］）、1〜100 件の `items`（各項目に `title`、任意の `id`［指定時はブロック内一意］・`done`・`category`・`required`・`evidence`・`ref`） | `verify` は必須・分類・証跡付きの確認リスト（Pass/Fail/Blocked QA 検証モード＆Markdown レポート出力）、`todo` は作業項目と完了状態（仕様書本文およびプロジェクト TODO 一覧）を表示する。 |
 | `open_questions` | 1 件以上の `items`。各項目に `question`・`status`、任意の `context`（背景）・`interim`（暫定扱い）・`owner` | `open`・`in_progress`・`resolved` を日本語の状態ラベルと背景・暫定扱いと一緒に表示する。 |
 | `glossary_items` | 1 件以上の `items`。各項目に `term`・`definition`、任意の `id`（ブロック内一意）、文字列配列 `code_names`（コード上の名前）・`aliases`・`avoid`、禁止理由マップ `avoid_notes`（キーは `avoid` 内の表記） | 定義リストにコード上の名前・別名・使用を避ける表記と理由を添える。 |
 | `acceptance_criteria` | 1 件以上の `scenarios` に `title`・`given`（前提）・`when`（操作）・`then`（期待結果）、任意の `cases`・`ref` | シナリオごとに受け入れ条件とケース別の入力・期待結果を読む。 |
-| `field_definitions` | 1 件以上の `fields` に項目名 `name`・型 `type`・必須フラグ `required`、任意の識別子・領域・例・表示/編集条件・取得元・操作・制約・エラー文言・参照 | 項目の定義を表で比較し、狭い画面では項目ごとに読む。 |
+| `field_definitions` | 1 件以上の `fields` に項目名 `name`・型 `type`・必須フラグ `required`、任意の識別子・領域・例・表示/編集条件・取得元・操作・制約・エラー文言・参照 | 項目の定義を表で比較し、狭い画面では項目ごとに読む。単独表示では `id` を持つ行のみを 1 から連番採番し、`html` と紐づく場合は画面上の初出順に揃える。 |
 
 ### 画面項目・受け入れ条件と図の見本
 
-`field_definitions` は1件以上の `fields` を取る。各項目に `name`、`type`、真偽値の `required` を指定し、任意でブロック内一意な `id`、`region`、`example`、`visible_when`、`editable_when`、`source`、`action`、`constraint`、`error`、および参照（`spec://`・`http(s)://`・`code://`）の `ref` を加える。広い画面では比較表、狭い画面では項目ごとに必須・制約・エラー文言を読む。
+`field_definitions` は1件以上の `fields` を取る。各項目に `name`、`type`、真偽値の `required` を指定し、任意でブロック内一意な `id`、`region`、`example`、`visible_when`、`editable_when`、`source`、`action`、`constraint`、`error`、および参照（`spec://`・`http(s)://`・`code://`）の `ref` を加える。広い画面では比較表、狭い画面では項目ごとに必須・制約・エラー文言を読む。`id` を持つ行の番号バッジは `id` なし行を挟んでも飛ばず、`html` ブロックと紐づいた場合は `data-field-id` の初出順（重複配置は同番号）で自動採番される。
 
 `acceptance_criteria` は1件以上の `scenarios` を取る。各シナリオに `title`、`given`（前提）、`when`（操作）、`then`（期待結果）を指定し、任意で参照（`spec://`・`http(s)://`・`code://`）の `ref` と 1〜200 件の `cases`（各要素にブロック内で一意な `id`（`#<block>.<case>` で参照可能）、1〜200 件で `name` が一意な `inputs`［`name` と任意の JSON 値 `value`］、`expected`、任意の `requirement_ref`）を加える。
 
@@ -192,7 +192,7 @@ bun run render:spec examples/invitations.jiku INV-001.html --show-source
 - `initial` を省略すると先頭の画面が選択される。画面選択は `#screen:ブロックID:画面ID` で共有でき、戻る・進むに対応する。任意の `journeys`（代表ジャーニー）を指定するとグループをまたいでステップ再生でき、`display.view`（`overview`・`interactive`・`focus`・`matrix`）で初期表示モードを指定できる。`display.view` を省略した場合、2 グループ以上かつ 16 画面以上のブロックは既定で **グループマップ（`overview`・抽象型）** を開き、小規模なブロックは **画面マップ（`interactive`）** を開く。
 - 代表ジャーニーで同じ出発画面・到着画面の組に複数の遷移がある場合は、原稿順で最初の遷移の条件を表示します。
 - 表示モードはツールバーから切り替えられる。グループマップの「全体表示」は表示幅とウィンドウの高さに合わせ、すべてのカード・遷移線・件数バッジを枠内に収める。「原寸 (100%)」では図を等倍でスクロールして読める。**グループマップ（抽象型）** ではグループブロックとグループ間遷移件数を俯瞰でき、グループクリックでそのグループの **画面マップ**（他グループ・外部仕様ポータル付き）へズームインし、矢印バッジクリックでグループ間遷移の内訳を右ドロワーに開ける。**画面マップ** では「全領域」タブから全画面のクラスタ一括表示（ズーム・領域間の線切替付き）へも切り替えられる。**紙芝居（`focus`）** では中央に画面プレビュー（`asset` 画像＋座標ホットスポットピン／領域枠、またはインタラクティブ画面モック）と画面外トリガー専用レーンを分離表示し、各操作要素および画面外トリガーから右側の遷移先カードへ SVG 曲線矢印で直接接続しながら、クリックと履歴パンくずで連続追跡できる。8 画面以上では画面名・ID・パス・グループによるクイック検索ジャンプが使え、`scope: shared` を持つ画面がある場合は「共通ハブを隠す」で共通配線を折り畳める。
-- `split_view` や `image`（注釈番号付き）・`field_definitions`・`report_layout` では番号／項目 ID による双方向ホバー強調が働き、`html` ブロック内の `data-goto`・`data-spec-ref` 属性は sandbox 実行権限を緩めずに安全な操作バーとして描画される。
+- `split_view` や `image`（注釈番号付き）・`field_definitions`・`report_layout` では番号／項目 ID による双方向ホバー強調が働き、`html` ブロック内の `data-goto`・`data-spec-ref`・`data-field-id` 属性は `sandbox=""` を維持したまま安全な操作バー・番号バッジ／連動チップバーとして描画される。
 - 1ブロックに1〜300画面、0〜1000遷移、最大50グループを指定できる。初期選択・遷移・モック操作・ジャーニー・グループで未定義の ID を参照すると入力エラーになる。終端、分岐、循環、同じ画面間の異なる条件、および `to_ref` による別仕様への外部遷移を表現できる。
 
 ### API・DB・エラーの定義
@@ -513,7 +513,7 @@ Layer 1 の字句解析エラー（`JIKU_LEX_*`）および構文解析エラー
 
 ### 不可視文字の lint（invisible_character）
 
-設計品質 lint は全 10 ルールの非ブロッキング警告を検査します（一覧は [Layer 2 変換仕様の第 6 節](./lowering.jp.md#6-設計品質-lint-ルール全-10-種)）。そのうち `invisible_character` の対象文字は以下のとおりです。
+設計品質 lint は全 12 ルールの非ブロッキング警告を検査します（一覧は [Layer 2 変換仕様の第 6 節](./lowering.jp.md#6-設計品質-lint-ルール全-12-種)）。そのうち `invisible_character` の対象文字は以下のとおりです。
 
 | 対象の文字 | コードポイント |
 | --- | --- |

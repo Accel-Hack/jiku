@@ -34,6 +34,7 @@ v1.0 の正式公開前に、仕様書の欠落を埋め、別記法を削除し
 
 ### 追加
 
+- `field_definitions` の単独採番を `id` 付き行のみの連番（飛び番なし）に統一し、`html` ブロックに任意の `fields` 参照（または `split_view` による自動バインド）、`sandbox=""` 維持の `data-field-id` 自動番号バッジ注入・iframe 外連動チップバー、および `undefined_field_id` / `unplaced_field_id` lint ルールを追加しました（[blocks.md](./blocks.jp.md)・[lowering.md](./lowering.jp.md)）。
 - Layer 1 の `edge` 文に無向エッジ演算子 `--`（`op: "->" | "--"`）を追加しました（[grammar.md](./grammar.jp.md)）。
 - 4 層 + レジストリの規範仕様（[layers.md](./layers.jp.md)、要件 ID `L-1`〜`L-16`）を追加し、Layer 3 パック（`base` 15 種・`software` 23 種・`embedded` 1 種）の独立と Layer 3+ Registry 分離を定めました。
 

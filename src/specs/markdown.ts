@@ -451,8 +451,12 @@ function renderBlock(
         );
       return lines.join("\n\n");
     }
-    case "html":
-      return renderFencedBlock("html", block.source, block.description);
+    case "html": {
+      const fenced = renderFencedBlock("html", block.source, block.description);
+      return block.fields
+        ? `${fenced}\n\n- 参照項目定義: ${inlineCodeSpan(block.fields)}`
+        : fenced;
+    }
     case "diagram":
       return renderDiagram(block, linkLabels);
     case "checklist":

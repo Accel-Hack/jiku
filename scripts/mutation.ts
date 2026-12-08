@@ -31,6 +31,20 @@ export type Mutant = {
 
 export const mutants: readonly Mutant[] = [
   {
+    id: "field-numbering-gap-free",
+    rule: "Standalone field_definitions numbering skips rows without an id so numbers have no gaps.",
+    file: "src/specs/field-numbering.ts",
+    from: "    if (!field.id) continue;\n    labels.set(field.id, String(next++));",
+    to: "    const current = next++;\n    if (!field.id) continue;\n    labels.set(field.id, String(current));",
+  },
+  {
+    id: "html-field-binding-type",
+    rule: "html.fields must reference a field_definitions block on the same page (lowering.md 3).",
+    file: "src/specs/document.ts",
+    from: 'if (!target || target.type !== "field_definitions") return false;',
+    to: "if (!target) return false;",
+  },
+  {
     id: "embedded-queue-full",
     rule: "An ISR producer cannot wait for space in a full queue.",
     file: "src/specs/embedded/communication.ts",

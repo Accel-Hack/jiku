@@ -467,6 +467,12 @@
               "type": {
                 "const": "html"
               },
+              "fields": {
+                "type": "string",
+                "minLength": 1,
+                "description": "同一ページ内の field_definitions ブロック ID（data-field-id の自動採番・照合元）。",
+                "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+              },
               "source": {
                 "type": "string",
                 "minLength": 1,

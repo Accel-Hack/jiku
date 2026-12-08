@@ -91,7 +91,7 @@
 | `JIKU_DUPLICATE_SPEC_KEY` | error | 同じ `spec_key` のページが入力集合にすでにある（[references.md 第 7 節](./references.jp.md#7-プロジェクトと解決規則) 規則 1） |
 | `JIKU_REF_NOT_FOUND` | error / warning | `spec://` の参照先が入力集合にない、またはアンカーが存在しない。同じページ内ならエラー、別ページなら警告（同規則 2・3） |
 | `JIKU_MISSING_FIELDS` | warning | 推奨項目が未記入（[blocks.md](./blocks.jp.md) の推奨項目） |
-| `JIKU_LINT_<RULE>` | warning | 設計品質 lint の警告。`<RULE>` は [lowering.md 第 6 節](./lowering.jp.md#6-設計品質-lint-ルール全-10-種) のルール名を大文字にしたもの（例: `unused_group` → `JIKU_LINT_UNUSED_GROUP`） |
+| `JIKU_LINT_<RULE>` | warning | 設計品質 lint の警告。`<RULE>` は [lowering.md 第 6 節](./lowering.jp.md#6-設計品質-lint-ルール全-12-種) のルール名を大文字にしたもの（例: `unused_group` → `JIKU_LINT_UNUSED_GROUP`） |
 | `JIKU_TOO_MANY_IMAGES` | warning | 1 ページの画像アセットが推奨上限を超える |
 | `JIKU_FMT_UNFORMATTED` | error | `--check` で、正規形と一致しないファイルがある（第 5 節） |
 | `JIKU_FMT_NOT_REGULAR_FILE` | error | 整形の対象が通常ファイルでない（第 5 節） |

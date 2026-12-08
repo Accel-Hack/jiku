@@ -1,3 +1,4 @@
+export { buildHtmlMockSrcDoc } from "./components/blocks/media";
 export { ChecklistBlock } from "./components/blocks/patterns";
 export { DocumentMenu } from "./components/document-menu";
 export {
