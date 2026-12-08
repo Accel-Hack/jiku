@@ -5053,6 +5053,167 @@
                     "minLength": 1,
                     "description": "ページ内目次で同じ見出しの下にまとめるグループ名。"
                   },
+                  "numbering": {
+                    "enum": [
+                      "flat",
+                      "by_region"
+                    ],
+                    "type": "string",
+                    "description": "自動採番方式（flat: 1, 2, 3…［既定］ / by_region: 1-1, 1-2, 2-1…）。"
+                  }
+                },
+                "required": [],
+                "additionalProperties": false,
+                "description": "目次グループや初期ビューなどの表示制御オプション。"
+              },
+              "type": {
+                "const": "screen_layout"
+              },
+              "fields": {
+                "type": "string",
+                "minLength": 1,
+                "description": "同一ページ内の field_definitions ブロック ID（省略時は split_view の対向ブロックから自動解決）。",
+                "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1,
+                "description": "画面レイアウトの補足説明。"
+              },
+              "areas": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "minItems": 1,
+                "maxItems": 24,
+                "description": "CSS Grid 風の領域配置行（空白区切りの領域 ID または空セル `.`、各行同列数・矩形のみ）。"
+              },
+              "regions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "英字始まりの識別子（半角英数字・ハイフン・下線）。",
+                      "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "kind": {
+                      "enum": [
+                        "header",
+                        "toolbar",
+                        "form",
+                        "table",
+                        "card",
+                        "summary",
+                        "actions",
+                        "sidebar",
+                        "footer"
+                      ],
+                      "type": "string",
+                      "description": "領域の役割（header / toolbar / form / table / card / summary / actions / sidebar / footer）。"
+                    },
+                    "cols": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 12,
+                      "description": "領域内のグリッド列数（1〜12）。"
+                    },
+                    "align": {
+                      "enum": [
+                        "start",
+                        "center",
+                        "end",
+                        "stretch"
+                      ],
+                      "type": "string",
+                      "description": "領域内の整列方向（start / center / end / stretch）。"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "field": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "参照先 field_definitions の項目 ID。",
+                            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+                          },
+                          "span": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 12,
+                            "description": "領域グリッド内で占有する横方向の列数（1〜12）。"
+                          },
+                          "note": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "この配置箇所固有の短い補足。"
+                          }
+                        },
+                        "required": [
+                          "field"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "minItems": 1,
+                      "maxItems": 200,
+                      "description": "この領域に配置する項目一覧（上から順・左から順に自動採番）。"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "title",
+                    "kind",
+                    "items"
+                  ],
+                  "additionalProperties": false
+                },
+                "minItems": 1,
+                "maxItems": 50,
+                "description": "areas の各領域 ID に対応する領域定義一覧。"
+              }
+            },
+            "required": [
+              "id",
+              "title",
+              "type",
+              "areas",
+              "regions"
+            ],
+            "additionalProperties": false,
+            "description": "構造化画面レイアウト（CSS Grid 風 areas と領域ごとの項目配置からワイヤーフレームを自動描画し、field_definitions と自動採番・双方向連動）。"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "description": "ページ内で一意の不変ブロック ID（リンク先アンカーに使用）。",
+                "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "description": "ブロックの見出し（読者に表示される名称）。"
+              },
+              "display": {
+                "type": "object",
+                "properties": {
+                  "menu_group": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "ページ内目次で同じ見出しの下にまとめるグループ名。"
+                  },
                   "ratio": {
                     "enum": [
                       "equal",
@@ -7163,12 +7324,12 @@
               "title"
             ],
             "additionalProperties": false,
-            "description": "標準 39 種以外の拡張ブロック。内容は検証せず保持し、レンダラーは汎用表示する。"
+            "description": "標準 40 種以外の拡張ブロック。内容は検証せず保持し、レンダラーは汎用表示する。"
           }
         ]
       },
       "minItems": 1,
-      "description": "ページを構成する本文ブロック一覧（標準 39 種と x- 拡張ブロック、記載順に表示）。"
+      "description": "ページを構成する本文ブロック一覧（標準 40 種と x- 拡張ブロック、記載順に表示）。"
     }
   },
   "required": [
@@ -7179,6 +7340,6 @@
   ],
   "additionalProperties": false,
   "title": "Jiku 仕様スキーマ (v1)",
-  "description": "Jiku の仕様書1ページを定義するスキーマ（version: 1、39 種のコアブロックと x- 拡張ブロック。Jiku .jiku および JSON 表現で共通）。",
+  "description": "Jiku の仕様書1ページを定義するスキーマ（version: 1、40 種のコアブロックと x- 拡張ブロック。Jiku .jiku および JSON 表現で共通）。",
   "$schema": "https://json-schema.org/draft/2020-12/schema"
 }

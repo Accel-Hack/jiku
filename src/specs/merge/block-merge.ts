@@ -529,6 +529,16 @@ function blockFieldStrategies(
       return {
         fields: { kind: "keyed-array", keyOf: byId, fallbackKeyOf: byName },
       };
+    case "screen_layout":
+      return {
+        regions: {
+          kind: "keyed-array",
+          keyOf: byId,
+          itemFields: {
+            items: { kind: "keyed-array", keyOf: stringField("field") },
+          },
+        },
+      };
     case "architecture":
       if (block.mode === "logical") {
         return {

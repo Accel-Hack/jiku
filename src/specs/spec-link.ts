@@ -95,6 +95,11 @@ export function itemTargets(
         id: screen.id,
         label: screen.title,
       }));
+    case "screen_layout":
+      return storedItems(block.regions).map((region) => ({
+        id: region.id,
+        label: region.title,
+      }));
     case "data_flow":
       if (block.mode === "pipeline") {
         return storedItems(block.stages).map((s) => ({

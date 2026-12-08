@@ -17,7 +17,7 @@ flowchart TB
   L4["Layer 4: Tooling & Renderer (CLI / LSP / HTML・SVG / native lint)"]
   L3I["Layer 3: Catalog Index (SpecDocument 合成・マニフェスト・lint・要素マージ)"]
   L3B["L3 Pack: base (15種)"]
-  L3S["L3 Pack: software (23種)"]
+  L3S["L3 Pack: software (24種)"]
   L3E["L3 Pack: embedded (1種 / 5モード)"]
   REG["Layer 3+ Registry (cloud service ID 60種)"]
   L2["Layer 2: Document Protocol (ページ封筒・URI参照・? 未決・x- 拡張)"]
@@ -90,12 +90,12 @@ Layer 2 は、どの領域のブロックを載せるかに関係なく、すべ
 
 ## 4. Layer 3: Block Catalog とパック分離
 
-Layer 3 は、Layer 1 の 4 種の文と Layer 2 のページ封筒の上に構築される標準 39 種のブロック語彙です。領域の肥大化と結合を防ぐため、標準ブロックを次の 3 パックに分割します。
+Layer 3 は、Layer 1 の 4 種の文と Layer 2 のページ封筒の上に構築される標準 40 種のブロック語彙です。領域の肥大化と結合を防ぐため、標準ブロックを次の 3 パックに分割します。
 
 | パック | ブロック数 | 対象領域 | 含まれるブロック `type` |
 | --- | --- | --- | --- |
 | **`base`** | 15 | 領域非依存の汎用文書・表・判定表・図版 | `markdown`, `callout`, `html`, `split_view`, `links`, `disclosure`, `checklist`, `open_questions`, `glossary_items`, `code_tabs`, `image`, `diagram`, `compare`, `table`, `decision_table` |
-| **`software`** | 23 | 業務システム・API・DB・画面遷移・運用・構成図 | `error_definition`, `event_contract`, `field_definitions`, `runbook`, `config_definitions`, `requirements`, `impact_analysis`, `record_layout`, `acceptance_criteria`, `api_operation`, `use_case`, `slo_targets`, `decision_record`, `report_layout`, `state_transitions`, `screen_flow`, `data_model`, `job_flow`, `crud_matrix`, `permission_matrix`, `architecture`, `swimlane`, `data_flow` |
+| **`software`** | 24 | 業務システム・API・DB・画面遷移・画面レイアウト・運用・構成図 | `error_definition`, `event_contract`, `field_definitions`, `runbook`, `config_definitions`, `requirements`, `impact_analysis`, `record_layout`, `acceptance_criteria`, `api_operation`, `use_case`, `slo_targets`, `decision_record`, `report_layout`, `screen_layout`, `state_transitions`, `screen_flow`, `data_model`, `job_flow`, `crud_matrix`, `permission_matrix`, `architecture`, `swimlane`, `data_flow` |
 | **`embedded`** | 1（5 モード） | 組み込みファームウェア・ハードウェア設計図 | `embedded_diagram`（`timing` / `bits` / `execution` / `memory` / `communication`） |
 
 - **L-10** Layer 3 の各ブロックパック（`base`・`software`・`embedded`）は、互いに直接依存してはなりません（**MUST NOT**）。複数パックで共有する基本型・述語は Layer 2 に配置しなければなりません（**MUST**）。なお、`base` パックのブロック（例: `html.fields`）が他パックのブロック種別を指し得る任意の同一ページ内ブロック ID フィールドを持つ場合、パック自体は他パックのスキーマを参照せず、参照先の種別整合は全パックを統合するカタログ索引層で検証します。
@@ -106,7 +106,7 @@ Layer 3 は、Layer 1 の 4 種の文と Layer 2 のページ封筒の上に構�
   4. 表示制御オプションはデータ本体から分離し、`display.*` に格納する。
   5. 同一の意味を表す別名キー・別名セクション・省略記法を持たない（[governance.md 第 2.2 節](./governance.jp.md#22-記法は-1-通り)）。
 - **L-12** 新しい標準ブロックを追加するときは Layer 1 の構文を変更せず、既存の 4 種の文プリミティブと `[section]`・ドットパスプロパティの組み合わせで表現しなければなりません（**MUST**）。
-- **L-13** 全標準ブロックのメタデータ（所属パック、Lowering 分類 `6 + 12 + 11 + 10 = 39`、判別子とバリアント一覧、使用する Layer 1 文種別、要素マージ対応 20 種）は単一のブロックマニフェストに集約し、JSON Schema・マージ実装・表示ラベル・作例・[blocks.md](./blocks.jp.md)・[lowering.md](./lowering.jp.md) と常に一致させなければなりません（**MUST**）。
+- **L-13** 全標準ブロックのメタデータ（所属パック、Lowering 分類 `6 + 12 + 12 + 10 = 40`、判別子とバリアント一覧、使用する Layer 1 文種別、要素マージ対応 21 種）は単一のブロックマニフェストに集約し、JSON Schema・マージ実装・表示ラベル・作例・[blocks.md](./blocks.jp.md)・[lowering.md](./lowering.jp.md) と常に一致させなければなりません（**MUST**）。
 
 参照実装: 単一正本は `src/specs/block-manifest.ts`、各パックは `src/specs/base-blocks.ts`（`base`）・`src/specs/{catalog-blocks,contracts,design-blocks,flow-blocks,patterns}.ts`（`software`）・`src/specs/embedded/`（`embedded`）です。
 

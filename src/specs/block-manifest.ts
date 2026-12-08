@@ -34,9 +34,9 @@ export type BlockManifestEntry = {
 };
 
 /**
- * Single-source-of-truth manifest for all 39 standard Layer 3 blocks.
- * Pack counts: base (15) + software (23) + embedded (1) = 39.
- * Lowering counts: flat (6) + item_list (12) + nested_map (11) + diagram_matrix (10) = 39.
+ * Single-source-of-truth manifest for all 40 standard Layer 3 blocks.
+ * Pack counts: base (15) + software (24) + embedded (1) = 40.
+ * Lowering counts: flat (6) + item_list (12) + nested_map (12) + diagram_matrix (10) = 40.
  */
 export const blockManifest = [
   // --- base pack (15) ---
@@ -146,7 +146,7 @@ export const blockManifest = [
     elementMerge: "none",
   },
 
-  // --- software pack (23) ---
+  // --- software pack (24) ---
   {
     type: "error_definition",
     pack: "software",
@@ -247,6 +247,13 @@ export const blockManifest = [
     loweringCategory: "nested_map",
     statements: ["property"],
     elementMerge: "none",
+  },
+  {
+    type: "screen_layout",
+    pack: "software",
+    loweringCategory: "nested_map",
+    statements: ["property"],
+    elementMerge: "all",
   },
   {
     type: "state_transitions",

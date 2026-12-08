@@ -1,4 +1,8 @@
-import type { BlockOf, SpecBlock } from "./document";
+import {
+  type BlockOf,
+  orderScreenLayoutRegions,
+  type SpecBlock,
+} from "./document";
 
 export type HtmlFieldIdOccurrence = {
   fieldId: string;
@@ -22,6 +26,7 @@ export type FieldNumberingPlan = {
   explicit: boolean;
   labels: ReadonlyMap<string, string>;
   names: ReadonlyMap<string, string>;
+  regionNumbers?: ReadonlyMap<string, number>;
   entries: readonly FieldNumberEntry[];
   undefinedFieldIds: readonly string[];
   unplacedFieldIds: readonly string[];
@@ -379,10 +384,81 @@ export function computeHtmlFieldNumbering(
 }
 
 /**
- * Resolves a direct `split_view` pairing between an `html` block and a
- * `field_definitions` block. Returns `null` when `linkBy === "none"`, when an
- * explicit `fields` binding points to a different block, or when an unbound
- * `html` block contains no `data-field-id` attributes.
+ * Computes screen-appearance-order field numbering (`flat` or `by_region`) for
+ * a `screen_layout` block bound to a `field_definitions` block. Duplicate
+ * placements reuse the first assigned number.
+ */
+export function computeScreenLayoutFieldNumbering(
+  layoutBlock: BlockOf<"screen_layout">,
+  fieldsBlock: BlockOf<"field_definitions">,
+  explicit: boolean,
+): FieldNumberingPlan {
+  const names = new Map<string, string>();
+  const definedOrder: string[] = [];
+  for (const field of fieldsBlock.fields) {
+    if (!field.id) continue;
+    names.set(field.id, field.name);
+    definedOrder.push(field.id);
+  }
+
+  const mode = layoutBlock.display?.numbering ?? "flat";
+  const labels = new Map<string, string>();
+  const regionNumbers = new Map<string, number>();
+  const entries: FieldNumberEntry[] = [];
+  const undefinedFieldIds: string[] = [];
+  const seenUndefined = new Set<string>();
+  let flatNext = 1;
+
+  orderScreenLayoutRegions(layoutBlock.areas, layoutBlock.regions).forEach(
+    (region, regionIndex) => {
+      const regionNum = regionIndex + 1;
+      regionNumbers.set(region.id, regionNum);
+      let regionNext = 1;
+    for (const item of region.items) {
+      const fieldId = item.field;
+      const name = names.get(fieldId);
+      if (name === undefined) {
+        if (!seenUndefined.has(fieldId)) {
+          seenUndefined.add(fieldId);
+          undefinedFieldIds.push(fieldId);
+        }
+        continue;
+      }
+      if (labels.has(fieldId)) continue;
+      const label =
+        mode === "by_region"
+          ? `${regionNum}-${regionNext++}`
+          : String(flatNext++);
+      labels.set(fieldId, label);
+      entries.push({ id: fieldId, label, name });
+    }
+  });
+
+  const unplacedFieldIds = definedOrder.filter((id) => !labels.has(id));
+  return {
+    binderBlockId: layoutBlock.id,
+    fieldsBlockId: fieldsBlock.id,
+    explicit,
+    labels,
+    names,
+    regionNumbers,
+    entries,
+    undefinedFieldIds,
+    unplacedFieldIds,
+  };
+}
+
+function isFieldBinder(
+  block: SpecBlock,
+): block is BlockOf<"html"> | BlockOf<"screen_layout"> {
+  return block.type === "html" || block.type === "screen_layout";
+}
+
+/**
+ * Resolves a direct `split_view` pairing between an `html` or `screen_layout`
+ * block and a `field_definitions` block. Returns `null` when
+ * `linkBy === "none"`, when an explicit `fields` binding points to a different
+ * block, or when an unbound `html` block contains no `data-field-id` attributes.
  */
 export function resolveSplitPairFieldNumbering(
   left: SpecBlock | undefined,
@@ -390,23 +466,28 @@ export function resolveSplitPairFieldNumbering(
   linkBy: "annotation_number" | "field_id" | "none" | undefined,
 ): FieldNumberingPlan | null {
   if (linkBy === "none" || !left || !right) return null;
-  let htmlBlock: BlockOf<"html"> | undefined;
+  let binder: BlockOf<"html"> | BlockOf<"screen_layout"> | undefined;
   let fieldsBlock: BlockOf<"field_definitions"> | undefined;
-  if (left.type === "html" && right.type === "field_definitions") {
-    htmlBlock = left;
+  if (isFieldBinder(left) && right.type === "field_definitions") {
+    binder = left;
     fieldsBlock = right;
-  } else if (right.type === "html" && left.type === "field_definitions") {
-    htmlBlock = right;
+  } else if (isFieldBinder(right) && left.type === "field_definitions") {
+    binder = right;
     fieldsBlock = left;
   } else {
     return null;
   }
-  if (htmlBlock.fields !== undefined) {
-    if (htmlBlock.fields !== fieldsBlock.id) return null;
-    return computeHtmlFieldNumbering(htmlBlock, fieldsBlock, true);
+  if (binder.fields !== undefined) {
+    if (binder.fields !== fieldsBlock.id) return null;
+    return binder.type === "screen_layout"
+      ? computeScreenLayoutFieldNumbering(binder, fieldsBlock, true)
+      : computeHtmlFieldNumbering(binder, fieldsBlock, true);
   }
-  if (extractHtmlFieldIds(htmlBlock.source).length === 0) return null;
-  return computeHtmlFieldNumbering(htmlBlock, fieldsBlock, false);
+  if (binder.type === "screen_layout") {
+    return computeScreenLayoutFieldNumbering(binder, fieldsBlock, false);
+  }
+  if (extractHtmlFieldIds(binder.source).length === 0) return null;
+  return computeHtmlFieldNumbering(binder, fieldsBlock, false);
 }
 
 /**
@@ -427,7 +508,7 @@ export function resolveDocumentFieldNumbering(
     }
   }
 
-  const implicitFieldsByHtmlId = new Map<string, string>();
+  const implicitFieldsByBinderId = new Map<string, string>();
   for (const block of blocks) {
     if (block.type !== "split_view" || block.display?.link_by === "none") {
       continue;
@@ -435,13 +516,13 @@ export function resolveDocumentFieldNumbering(
     const left = byId.get(block.left);
     const right = byId.get(block.right);
     if (!left || !right) continue;
-    if (left.type === "html" && right.type === "field_definitions") {
-      if (!implicitFieldsByHtmlId.has(left.id)) {
-        implicitFieldsByHtmlId.set(left.id, right.id);
+    if (isFieldBinder(left) && right.type === "field_definitions") {
+      if (!implicitFieldsByBinderId.has(left.id)) {
+        implicitFieldsByBinderId.set(left.id, right.id);
       }
-    } else if (right.type === "html" && left.type === "field_definitions") {
-      if (!implicitFieldsByHtmlId.has(right.id)) {
-        implicitFieldsByHtmlId.set(right.id, left.id);
+    } else if (isFieldBinder(right) && left.type === "field_definitions") {
+      if (!implicitFieldsByBinderId.has(right.id)) {
+        implicitFieldsByBinderId.set(right.id, left.id);
       }
     }
   }
@@ -450,22 +531,29 @@ export function resolveDocumentFieldNumbering(
   const byFieldsId = new Map<string, FieldNumberingPlan>();
 
   for (const block of blocks) {
-    if (block.type !== "html") continue;
+    if (!isFieldBinder(block)) continue;
     let explicit = false;
     let targetFieldsId: string | undefined;
     if (block.fields !== undefined) {
       explicit = true;
       targetFieldsId = block.fields;
     } else {
-      const implicitId = implicitFieldsByHtmlId.get(block.id);
-      if (implicitId && extractHtmlFieldIds(block.source).length > 0) {
+      const implicitId = implicitFieldsByBinderId.get(block.id);
+      if (
+        implicitId &&
+        (block.type === "screen_layout" ||
+          extractHtmlFieldIds(block.source).length > 0)
+      ) {
         targetFieldsId = implicitId;
       }
     }
     if (!targetFieldsId) continue;
     const fieldsBlock = fieldsById.get(targetFieldsId);
     if (!fieldsBlock) continue;
-    const plan = computeHtmlFieldNumbering(block, fieldsBlock, explicit);
+    const plan =
+      block.type === "screen_layout"
+        ? computeScreenLayoutFieldNumbering(block, fieldsBlock, explicit)
+        : computeHtmlFieldNumbering(block, fieldsBlock, explicit);
     byBinderId.set(block.id, plan);
     const existing = byFieldsId.get(fieldsBlock.id);
     if (!existing || (!existing.explicit && plan.explicit)) {

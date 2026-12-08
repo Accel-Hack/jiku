@@ -1374,6 +1374,25 @@ export function buildDocumentPeekIndex(
         const item = payload.nodes[stage.id];
         if (item) register(`${block.id}.${stage.id}`, item);
       }
+    } else if (block.type === "screen_layout") {
+      for (const region of block.regions) {
+        register(`${block.id}.${region.id}`, {
+          key: `spec://${doc.spec_key}#${block.id}.${region.id}`,
+          kind: "画面領域",
+          title: region.title,
+          badge: region.kind,
+          summary: `配置項目 ${region.items.length} 件`,
+          fields: [
+            { label: "領域 ID", value: region.id, code: true },
+            { label: "役割", value: region.kind, code: true },
+            {
+              label: "項目",
+              value: region.items.map((item) => item.field).join(", "),
+              code: true,
+            },
+          ],
+        });
+      }
     } else if (block.type === "report_layout") {
       for (const section of block.sections) {
         for (const f of section.fields) {

@@ -16,6 +16,7 @@ const interactiveBlockTypes: ReadonlySet<string> = new Set<Block["type"]>([
   "code_tabs",
   "split_view",
   "field_definitions",
+  "screen_layout",
   "report_layout",
   "html",
   "data_model",

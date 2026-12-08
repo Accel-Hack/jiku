@@ -660,6 +660,69 @@
       "expectedCodes": [
         "JIKU_SCHEMA_INVALID"
       ]
+    },
+    {
+      "id": "l2-screen-layout-non-rectangular-area",
+      "description": "screen_layout rejects L-shaped non-rectangular regions in areas",
+      "allowTbd": false,
+      "input": "[spec A] \"A\"\n[[field_definitions #f]] \"F\"\n[field #a] \"A\" { type = \"string\", required = true }\n[[screen_layout #l]] \"L\"\nfields = f\nareas = [\"head head\", \"head side\"]\n[region #head] \"H\" { kind = header }\nitems = [a]\n[region #side] \"S\" { kind = sidebar }\nitems = [a]\n",
+      "expectedCodes": [
+        "JIKU_SCHEMA_INVALID"
+      ]
+    },
+    {
+      "id": "l2-screen-layout-unbound",
+      "description": "screen_layout without fields must be paired with field_definitions in split_view",
+      "allowTbd": false,
+      "input": "[spec A] \"A\"\n[[screen_layout #l]] \"L\"\nareas = [\"main\"]\n[region #main] \"M\" { kind = form }\nitems = [a]\n",
+      "expectedCodes": [
+        "JIKU_SCHEMA_INVALID"
+      ]
+    },
+    {
+      "id": "l2-screen-layout-span-exceeds-cols",
+      "description": "screen_layout rejects item span larger than region cols",
+      "allowTbd": false,
+      "input": "[spec A] \"A\"\n[[field_definitions #f]] \"F\"\n[field #a] \"A\" { type = \"string\", required = true }\n[[screen_layout #l]] \"L\"\nfields = f\nareas = [\"main\"]\n[region #main] \"M\" { kind = form, cols = 2 }\nitems = [{ field = a, span = 3 }]\n",
+      "expectedCodes": [
+        "JIKU_SCHEMA_INVALID"
+      ]
+    },
+    {
+      "id": "l2-screen-layout-invalid-items-type",
+      "description": "screen_layout rejects non-array items property",
+      "allowTbd": false,
+      "input": "[spec A] \"A\"\n[[field_definitions #f]] \"F\"\n[field #a] \"A\" { type = \"string\", required = true }\n[[screen_layout #l]] \"L\"\nfields = f\nareas = [\"main\"]\n[region #main] \"M\" { kind = form }\nitems = true\n",
+      "expectedCodes": [
+        "JIKU_INVALID_TYPE"
+      ]
+    },
+    {
+      "id": "l2-screen-layout-reserved-area-id",
+      "description": "screen_layout rejects CSS reserved grid/global keywords as area IDs",
+      "allowTbd": false,
+      "input": "[spec A] \"A\"\n[[field_definitions #f]] \"F\"\n[field #a] \"A\" { type = \"string\", required = true }\n[[screen_layout #l]] \"L\"\nfields = f\nareas = [\"auto span\"]\n[region #auto] \"Auto\" { kind = form }\nitems = [a]\n[region #span] \"Span\" { kind = sidebar }\nitems = [a]\n",
+      "expectedCodes": [
+        "JIKU_SCHEMA_INVALID"
+      ]
+    },
+    {
+      "id": "l2-screen-layout-regions-property",
+      "description": "screen_layout rejects direct regions property assignment in favor of [region #id] sections",
+      "allowTbd": false,
+      "input": "[spec A] \"A\"\n[[field_definitions #f]] \"F\"\n[field #a] \"A\" { type = \"string\", required = true }\n[[screen_layout #l]] \"L\"\nfields = f\nareas = [\"main\"]\nregions = [{ id = main, title = \"M\", kind = form, items = [a] }]\n",
+      "expectedCodes": [
+        "JIKU_SCREEN_LAYOUT_REGIONS_PROPERTY"
+      ]
+    },
+    {
+      "id": "l2-screen-layout-redundant-item-object",
+      "description": "screen_layout rejects { field = id } objects without span or note (use bare field ID)",
+      "allowTbd": false,
+      "input": "[spec A] \"A\"\n[[field_definitions #f]] \"F\"\n[field #a] \"A\" { type = \"string\", required = true }\n[[screen_layout #l]] \"L\"\nfields = f\nareas = [\"main\"]\n[region #main] \"M\" { kind = form }\nitems = [{ field = a }]\n",
+      "expectedCodes": [
+        "JIKU_INVALID_TYPE"
+      ]
     }
   ]
 }

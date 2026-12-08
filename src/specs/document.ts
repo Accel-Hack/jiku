@@ -35,6 +35,7 @@ import {
   acceptanceCriteria,
   fieldDefinitions,
   screenFlow,
+  screenLayout,
   transitions,
 } from "./flow-blocks";
 import {
@@ -96,11 +97,24 @@ export {
   maxScreenFlowGroups,
   maxScreenFlowScreens,
   maxScreenFlowTransitions,
+  maxScreenLayoutCols,
+  maxScreenLayoutRegions,
+  maxScreenLayoutRows,
+  orderScreenLayoutRegions,
+  type ParsedScreenLayoutAreas,
+  parseScreenLayoutAreas,
   type ScreenFlowView,
   type ScreenKind,
+  type ScreenLayoutAlignment,
+  type ScreenLayoutAreaRect,
+  type ScreenLayoutNumberingMode,
+  type ScreenLayoutRegionKind,
   type ScreenTransitionTrigger,
   screenFlowViews,
   screenKinds,
+  screenLayoutAlignments,
+  screenLayoutNumberingModes,
+  screenLayoutRegionKinds,
   screenTransitionTriggers,
 } from "./flow-blocks";
 export {
@@ -166,6 +180,7 @@ export const blockSchema = v.variant("type", [
   codeTabs,
   transitions,
   screenFlow,
+  screenLayout,
   splitView,
   requirements,
   architecture,
@@ -208,10 +223,29 @@ function hasValidSplitViews(blocks: readonly SpecBlock[]): boolean {
 
 function hasValidFieldBindings(blocks: readonly SpecBlock[]): boolean {
   const byId = new Map(blocks.map((block) => [block.id, block]));
+  const splitPairedWithFields = new Set<string>();
   for (const block of blocks) {
-    if (block.type === "html" && block.fields !== undefined) {
+    if (block.type !== "split_view" || block.display?.link_by === "none") {
+      continue;
+    }
+    const left = byId.get(block.left);
+    const right = byId.get(block.right);
+    if (!left || !right) continue;
+    if (left.type === "field_definitions") splitPairedWithFields.add(right.id);
+    if (right.type === "field_definitions") splitPairedWithFields.add(left.id);
+  }
+  for (const block of blocks) {
+    if (
+      (block.type === "html" || block.type === "screen_layout") &&
+      block.fields !== undefined
+    ) {
       const target = byId.get(block.fields);
       if (!target || target.type !== "field_definitions") return false;
+    } else if (
+      block.type === "screen_layout" &&
+      !splitPairedWithFields.has(block.id)
+    ) {
+      return false;
     }
   }
   return true;
@@ -223,7 +257,7 @@ const documentEntries = {
     v.array(specBlockSchema),
     v.minLength(1),
     v.description(
-      "ページを構成する本文ブロック一覧（標準 39 種と x- 拡張ブロック、記載順に表示）。",
+      "ページを構成する本文ブロック一覧（標準 40 種と x- 拡張ブロック、記載順に表示）。",
     ),
     v.check((blocks) => distinctIds(blocks), "ブロック ID が重複しています。"),
     v.check(
@@ -232,7 +266,7 @@ const documentEntries = {
     ),
     v.check(
       (blocks) => hasValidFieldBindings(blocks),
-      "fields には同一ページ内の field_definitions ブロック ID を指定してください。",
+      "fields には同一ページ内の field_definitions ブロック ID を指定してください（screen_layout で省略する場合は split_view で field_definitions と対にしてください）。",
     ),
   ),
 };
@@ -248,13 +282,13 @@ export const standardBlocksDocumentSchema = v.pipe(
       v.array(blockSchema),
       v.minLength(1),
       v.description(
-        "ページを構成する本文ブロック一覧（標準 39 種と x- 拡張ブロック、記載順に表示）。",
+        "ページを構成する本文ブロック一覧（標準 40 種と x- 拡張ブロック、記載順に表示）。",
       ),
     ),
   }),
   v.title("Jiku 仕様スキーマ (v1)"),
   v.description(
-    "Jiku の仕様書1ページを定義するスキーマ（version: 1、39 種のコアブロックと x- 拡張ブロック。Jiku .jiku および JSON 表現で共通）。",
+    "Jiku の仕様書1ページを定義するスキーマ（version: 1、40 種のコアブロックと x- 拡張ブロック。Jiku .jiku および JSON 表現で共通）。",
   ),
 );
 
@@ -262,7 +296,7 @@ export const documentSchema = v.pipe(
   v.strictObject(documentEntries),
   v.title("Jiku 仕様スキーマ (v1)"),
   v.description(
-    "Jiku の仕様書1ページを定義するスキーマ（version: 1、39 種のコアブロックと x- 拡張ブロック。Jiku .jiku および JSON 表現で共通）。",
+    "Jiku の仕様書1ページを定義するスキーマ（version: 1、40 種のコアブロックと x- 拡張ブロック。Jiku .jiku および JSON 表現で共通）。",
   ),
 );
 export type SpecDocument = v.InferOutput<typeof documentSchema>;

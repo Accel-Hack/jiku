@@ -14,6 +14,7 @@ export const blockSearchTypeLabels: Record<Block["type"], string> = {
   embedded_diagram: "組み込み設計図",
   diagram: "Mermaid 図",
   screen_flow: "画面遷移図",
+  screen_layout: "画面レイアウト",
   split_view: "2ペイン連動",
   state_transitions: "状態遷移",
   use_case: "ユースケース",

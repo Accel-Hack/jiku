@@ -655,6 +655,100 @@ function jikuToReportLayout(
   return obj;
 }
 
+function normalizeScreenLayoutItems(
+  raw: unknown,
+  ctx: JikuConvertContext,
+  path: string,
+  span: JikuSectionNode["span"],
+): unknown {
+  if (raw === undefined) return undefined;
+  if (!Array.isArray(raw)) {
+    addConvertError(
+      ctx,
+      "JIKU_INVALID_TYPE",
+      "items には項目 ID または { field = ..., span/note } の配列を指定してください。",
+      path,
+      span,
+    );
+    return raw;
+  }
+  return raw.map((item, idx) => {
+    if (typeof item === "string") {
+      return { field: item };
+    }
+    if (item !== null && typeof item === "object" && !Array.isArray(item)) {
+      const keys = Object.keys(item);
+      const itemPath = `${path}.${idx}`;
+      const hasTbdAttr = ctx.tbdItems.some((tbd) =>
+        tbd.path.startsWith(`${itemPath}.`),
+      );
+      if (keys.length === 1 && keys[0] === "field" && !hasTbdAttr) {
+        addConvertError(
+          ctx,
+          "JIKU_INVALID_TYPE",
+          "span や note を持たない項目は { field = ... } ではなく項目 ID を直接記述してください。",
+          itemPath,
+          ctx.spanMap.get(itemPath) ?? span,
+        );
+      }
+      return item;
+    }
+    addConvertError(
+      ctx,
+      "JIKU_INVALID_TYPE",
+      "items の各要素には項目 ID（シンボル／文字列）またはオブジェクトを指定してください。",
+      `${path}.${idx}`,
+      span,
+    );
+    return item;
+  });
+}
+
+function jikuToScreenLayout(
+  node: JikuBlockNode,
+  ctx: JikuConvertContext,
+  basePath: string,
+): Record<string, unknown> {
+  const obj = buildBaseBlockObject(node, ctx, basePath);
+  if (obj.regions !== undefined) {
+    addConvertError(
+      ctx,
+      "JIKU_SCREEN_LAYOUT_REGIONS_PROPERTY",
+      'screen_layout の領域は regions プロパティではなく [region #id] "タイトル" セクションで記述してください。',
+      `${basePath}.regions`,
+      ctx.spanMap.get(`${basePath}.regions`) ?? node.span,
+    );
+    delete obj.regions;
+  }
+  const regions: Record<string, unknown>[] = [];
+  for (const sec of node.sections) {
+    if (sec.kind !== "region") {
+      addConvertError(
+        ctx,
+        "JIKU_UNKNOWN_SECTION",
+        `screen_layout ブロックでは未対応のセクション [${sec.kind}] です。`,
+        basePath,
+        sec.span,
+      );
+      continue;
+    }
+    const rPath = `${basePath}.regions.${regions.length}`;
+    const reg = lowerSectionHeader(sec, idAndTitleFields, ctx, rPath);
+    applyEntriesAndProperties(reg, sec.attrs, sec.statements, ctx, rPath);
+    if (reg.items !== undefined) {
+      reg.items = normalizeScreenLayoutItems(
+        reg.items,
+        ctx,
+        `${rPath}.items`,
+        sec.span,
+      );
+    }
+    regions.push(reg);
+  }
+  obj.regions = regions;
+  return obj;
+}
+
 export function jikuBlockToJs(
   node: JikuBlockNode,
   ctx: JikuConvertContext,
@@ -779,6 +873,8 @@ export function jikuBlockToJs(
       });
     case "report_layout":
       return jikuToReportLayout(node, ctx, basePath);
+    case "screen_layout":
+      return jikuToScreenLayout(node, ctx, basePath);
     default: {
       // markdown, callout, html, split_view, error_definition, event_contract, and unknown types (caught by Valibot)
       const obj = buildBaseBlockObject(node, ctx, basePath);
@@ -1796,6 +1892,63 @@ export function blockToJikuNode(block: SpecBlock): JikuBlockNode {
           });
         }
       }
+      return makeBlockNode(block, stmts, sections);
+    }
+
+    case "screen_layout": {
+      const stmts: JikuStatement[] = [];
+      if (block.fields !== undefined) {
+        stmts.push(prop("fields", encodeSymbolOrString(block.fields)));
+      }
+      if (block.description !== undefined) {
+        stmts.push(prop("description", encodeString(block.description)));
+      }
+      stmts.push(
+        prop("areas", {
+          kind: "list",
+          items: block.areas.map((row) => encodeString(row)),
+        }),
+      );
+      const sections: JikuSectionNode[] = block.regions.map((region) => {
+        const attrs: JikuPropertyEntry[] = [
+          entry("kind", encodeSymbolOrString(region.kind)),
+        ];
+        if (region.cols !== undefined) {
+          attrs.push(entry("cols", { kind: "number", value: region.cols }));
+        }
+        if (region.align !== undefined) {
+          attrs.push(entry("align", encodeSymbolOrString(region.align)));
+        }
+        const regionStmts: JikuStatement[] = [
+          prop("items", {
+            kind: "list",
+            items: region.items.map((item) => {
+              if (item.span === undefined && item.note === undefined) {
+                return encodeSymbolOrString(item.field);
+              }
+              const itemEntries: JikuPropertyEntry[] = [
+                entry("field", encodeSymbolOrString(item.field)),
+              ];
+              if (item.span !== undefined) {
+                itemEntries.push(
+                  entry("span", { kind: "number", value: item.span }),
+                );
+              }
+              if (item.note !== undefined) {
+                itemEntries.push(entry("note", encodeString(item.note)));
+              }
+              return { kind: "object", entries: itemEntries };
+            }),
+          }),
+        ];
+        return {
+          kind: "region",
+          id: region.id,
+          title: region.title,
+          attrs: { kind: "object", entries: attrs },
+          statements: regionStmts,
+        };
+      });
       return makeBlockNode(block, stmts, sections);
     }
 

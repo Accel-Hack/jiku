@@ -234,15 +234,20 @@ export function collectSpecLintWarnings(
   const fieldNumbering = resolveDocumentFieldNumbering(doc.blocks);
   for (const block of doc.blocks) {
     switch (block.type) {
-      case "html": {
+      case "html":
+      case "screen_layout": {
         const plan = fieldNumbering.byBinderId.get(block.id);
         if (!plan) break;
+        const kindLabel =
+          block.type === "html" ? "HTML モック" : "画面レイアウト";
+        const refLabel =
+          block.type === "html" ? "data-field-id" : "項目参照";
         for (const fieldId of plan.undefinedFieldIds) {
           addWarning(
             out,
             block,
             "undefined_field_id",
-            `HTML モック「${block.title}」(#${block.id}) の data-field-id="${fieldId}" は参照先の項目定義 (#${plan.fieldsBlockId}) に定義されていません。`,
+            `${kindLabel}「${block.title}」(#${block.id}) の ${refLabel} "${fieldId}" は参照先の項目定義 (#${plan.fieldsBlockId}) に定義されていません。`,
             fieldId,
           );
         }
@@ -253,7 +258,7 @@ export function collectSpecLintWarnings(
             out,
             block,
             "unplaced_field_id",
-            `項目定義 (#${plan.fieldsBlockId}) の項目 ${label} が HTML モック「${block.title}」(#${block.id}) に配置されていません。`,
+            `項目定義 (#${plan.fieldsBlockId}) の項目 ${label} が${kindLabel}「${block.title}」(#${block.id}) に配置されていません。`,
             fieldId,
           );
         }

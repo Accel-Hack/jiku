@@ -1,0 +1,171 @@
+[spec UI-LAYOUT-001] "経費申請画面｜構造化レイアウトと HTML モック"
+version = 1
+description = "screen_layout（flat / by_region 自動採番・split_view 双方向連動）と html バインド（data-field-id 自動バッジ注入）の作例。"
+
+[[field_definitions #expense-fields]] "経費申請フォームの項目定義"
+
+[field #page_title] "画面タイトル"
+type = "heading"
+required = false
+example = "新規経費申請"
+
+[field #status] "申請ステータス"
+type = "status"
+required = false
+example = "下書き"
+
+[field #expense_date] "利用日"
+type = "date"
+required = true
+example = "2026-12-08"
+constraint = "当日以前の日付"
+error = "利用日を入力してください"
+
+[field #category] "費目区分"
+type = "select"
+required = true
+example = "交通費"
+constraint = "交通費 / 宿泊費 / 会議費"
+error = "費目区分を選択してください"
+
+[field #amount] "金額"
+type = "integer"
+required = true
+example = "2,400 円"
+constraint = "1〜1,000,000 円"
+error = "1円以上の金額を入力してください"
+
+[field #receipt_flag] "領収書添付済み"
+type = "checkbox"
+required = false
+example = "添付あり"
+
+[field #reason] "申請理由"
+type = "textarea"
+required = true
+example = "顧客定例（渋谷）往復の電車賃"
+constraint = "500文字以内"
+error = "申請理由を入力してください"
+
+[field #approver] "承認者"
+type = "readonly"
+required = false
+example = "田中 部長"
+visible_when = "金額が 1,000 円以上のとき"
+
+[field #save_draft] "下書き保存"
+type = "button"
+required = false
+action = "一時保存して一覧へ戻る"
+
+[field #submit] "承認申請する"
+type = "button"
+required = true
+action = "入力検証後に申請を送信する"
+
+[[screen_layout #expense-layout]] "経費申請フォーム（flat 採番）"
+fields = expense-fields
+display.numbering = flat
+description = "同一 field_id（amount）をフォームとサマリーに重複配置しても同じ番号が付く。"
+areas = [
+  "header header header",
+  "form form summary",
+  "actions actions actions",
+]
+
+[region #header] "ページヘッダー" { kind = header, align = start }
+items = [page_title, status]
+
+[region #form] "申請内容" { kind = form, cols = 2 }
+items = [
+  expense_date,
+  category,
+  amount,
+  receipt_flag,
+  { field = reason, span = 2, note = "訪問先・目的を簡潔に記載" },
+]
+
+[region #summary] "申請サマリー" { kind = summary }
+items = [amount, approver]
+
+[region #actions] "操作" { kind = actions, align = end }
+items = [save_draft, submit]
+
+[[split_view #expense-split]] "ワイヤーフレームと項目定義の 2 ペイン照合"
+display.ratio = wide_left
+display.link_by = field_id
+left = expense-layout
+right = expense-fields
+description = "左右の項目をホバー／フォーカスすると同一 field_id が双方向に強調されます。"
+
+[[field_definitions #list-fields]] "申請一覧の項目定義"
+
+[field #keyword] "検索キーワード"
+type = "string"
+required = false
+example = "交通費"
+
+[field #filter_status] "状態フィルタ"
+type = "select"
+required = false
+example = "すべて"
+
+[field #col_date] "申請日"
+type = "date"
+required = true
+example = "2026-12-08"
+
+[field #col_title] "件名"
+type = "string"
+required = true
+example = "顧客定例 交通費"
+
+[field #col_amount] "合計金額"
+type = "integer"
+required = true
+example = "2,400 円"
+
+[field #col_state] "状態"
+type = "status"
+required = true
+example = "申請中"
+
+[[screen_layout #list-layout]] "申請一覧画面（by_region 採番）"
+fields = list-fields
+display.numbering = by_region
+areas = ["toolbar", "table"]
+
+[region #toolbar] "絞り込み" { kind = toolbar, align = start }
+items = [keyword, filter_status]
+
+[region #table] "申請明細" { kind = table }
+items = [col_date, col_title, col_amount, col_state]
+
+[[html #compact-mock]] "HTML モック（data-field-id 自動バッジ注入）"
+fields = list-fields
+description = "sandbox=\"\" を維持したまま番号バッジを自動注入し、iframe 外チップバーで連動する。"
+source = """html
+<style>
+  body { font: 13px/1.5 system-ui, sans-serif; margin: 12px; color: #1b2420; }
+  .bar { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { border: 1px solid #d0d7d2; padding: 6px 8px; text-align: left; }
+</style>
+<div class="bar">
+  <input data-field-id="keyword" placeholder="交通費">
+  <select data-field-id="filter_status"><option>すべて</option></select>
+</div>
+<table>
+  <thead>
+    <tr>
+      <th data-field-id="col_date">申請日</th>
+      <th data-field-id="col_title">件名</th>
+      <th data-field-id="col_amount">合計金額</th>
+      <th data-field-id="col_state">状態</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td>2026-12-08</td><td>顧客定例 交通費</td><td>2,400 円</td><td>申請中</td></tr>
+  </tbody>
+</table>
+"""

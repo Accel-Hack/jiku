@@ -115,7 +115,7 @@ const LINEAGE_STAGE_DEFS: ReadonlyArray<{
   {
     key: "input",
     label: "入力・画面",
-    types: new Set(["field_definitions", "screen_flow"]),
+    types: new Set(["field_definitions", "screen_flow", "screen_layout"]),
   },
   {
     key: "api",

@@ -43,10 +43,10 @@ function* sectionHeaderProbes(section: JikuSectionNode, marker: string): Generat
   }
 }
 
-describe("Jiku 39-block lossless round-trip against all repository Jiku examples", () => {
+describe("Jiku 40-block lossless round-trip against all repository Jiku examples", () => {
   const exampleFiles = collectExampleJikuFiles();
 
-  test("finds all repository example Jiku files including 39-block catalog and large-scale samples", () => {
+  test("finds all repository example Jiku files including 40-block catalog and large-scale samples", () => {
     expect(exampleFiles.length).toBeGreaterThanOrEqual(24);
     expect(exampleFiles.some((f) => f.endsWith("authoring-catalog.jiku"))).toBe(
       true,

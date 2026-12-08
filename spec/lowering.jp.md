@@ -2,7 +2,7 @@
 
 [English](lowering.en.md) · [日本語](lowering.jp.md)
 
-[値変換と衝突](#1-値変換とキー衝突規則) · [未決 `?` と `&` 参照](#2-未決リテラルと型付き参照の評価規則) · [メタデータと共通制約](#3-ページメタデータと共通制約) · [全39ブロック写像](#4-全-39-種ブロックの-jiku--specdocument-写像) · [組み込み service ID](#5-組み込み-service-id-一覧全-60-種) · [設計品質 lint](#6-設計品質-lint-ルール全-12-種) · [入力ファイルと埋め込み言語](#7-入力ファイルと埋め込み言語サブセット) · [参照と名前解決](./references.jp.md) · [適合性・運用仕様](./governance.jp.md)
+[値変換と衝突](#1-値変換とキー衝突規則) · [未決 `?` と `&` 参照](#2-未決リテラルと型付き参照の評価規則) · [メタデータと共通制約](#3-ページメタデータと共通制約) · [全40ブロック写像](#4-全-40-種ブロックの-jiku--specdocument-写像) · [組み込み service ID](#5-組み込み-service-id-一覧全-60-種) · [設計品質 lint](#6-設計品質-lint-ルール全-12-種) · [入力ファイルと埋め込み言語](#7-入力ファイルと埋め込み言語サブセット) · [参照と名前解決](./references.jp.md) · [適合性・運用仕様](./governance.jp.md)
 
 本書は、Core Layer 1 の AST（[spec/grammar.md](./grammar.jp.md)）と `SpecDocument` JSON（静的 JSON Schema: [spec/document.schema.json](./document.schema.json)）の間の変換規則・境界制約・lint ルール・マルチファイル解決を定めます。執筆ガイドは [spec/blocks.md](./blocks.jp.md) を参照してください。
 
@@ -78,7 +78,7 @@ Layer 2 変換（`validateSpecJiku` / `parseSpecJiku`）は、次の手順で実
 
 ---
 
-## 4. 全 39 種ブロックの `.jiku` ⇔ `SpecDocument` 写像
+## 4. 全 40 種ブロックの `.jiku` ⇔ `SpecDocument` 写像
 
 すべてのブロックは `[[<type> #<id>]] "<title>" [attrs]` から `{ id, type, title, ...attrs, ...properties }` を構築します。正規シリアライズでは `display.*` プロパティをブロック先頭に出力します（`display.menu_group` は常にクォート文字列、他の `display.*` はシンボル化可能なら裸出力）。
 
@@ -122,7 +122,7 @@ Layer 2 変換（`validateSpecJiku` / `parseSpecJiku`）は、次の手順で実
 
 > 上表は 12 種です（`record_layout` を含む。`record_layout` は `format = fixed | delimited` の自動推論を行わないため明示必須です）。
 
-### 4.3 階層・マップ・専用構造ブロック（11 種）
+### 4.3 階層・マップ・専用構造ブロック（12 種）
 
 | `type` | 許可セクションと位置引数 | 親セクション要件・特殊写像 |
 | --- | --- | --- |
@@ -136,6 +136,7 @@ Layer 2 変換（`validateSpecJiku` / `parseSpecJiku`）は、次の手順で実
 | `decision_record` | `[alternative] "<option>"` → `alternatives[]` | セクション 0 件なら省略 |
 | `compare` | `[left] "<title>"` → `left`、`[right] "<title>"` → `right` | 同側を再記述すると後勝ちで上書き |
 | `report_layout` | `[section] "<title>"` → `sections[]`、`[field #id] "<title>"` → 直前セクションの `fields[]` | `[section]` なしの `[field]` は `JIKU_ORPHAN_REPORT_FIELD`。`fields` が配列以外なら `JIKU_INVALID_TYPE` |
+| `screen_layout` | `[region #id] "<title>"` → `regions[]` | `regions` の直接代入は `JIKU_SCREEN_LAYOUT_REGIONS_PROPERTY` で拒否（`[region #id]` のみ受理）。`areas`（1〜24 行・1〜12 列、各行同列数・矩形、CSS 予約語 `auto`/`span`/`inherit`/`initial`/`unset`/`revert`/`revert-layer`/`default`/`none` 大小文字無視で禁止、`regions[].id` と 1 対 1 一致）。採番順（`flat` / `by_region`）は `areas` 上の表示位置 `(rowStart, colStart)` の昇順。`[region]` の `items` は `span`・`note` なしを項目 ID で直接書き、`{ field = id }` 単独オブジェクト・配列外・不正要素は `JIKU_INVALID_TYPE`（正規出力は裸シンボル）。`fields` 指定時は同一ページの `field_definitions` ID でなければならず、省略時は同一ページの `split_view`（`link_by != "none"`）で `field_definitions` と対になっていることが必須 |
 | `table` | ブロック直下に `pipe_row` / `pipe_sep` のみ（セクション不可） | 区切り行の直前 1 行を `columns`、後続を `rows`。`columns`・`rows` をプロパティで書くと `JIKU_TABLE_PROPERTY`。`pipe_row` の `=>` は `JIKU_TABLE_PIPE_ARROW`、末尾 `{ ... }` は `JIKU_TABLE_PIPE_ATTRS`。正規出力は常にパイプ表 |
 
 ### 4.4 図表・マトリクス・判定表ブロック（10 種）
@@ -153,7 +154,7 @@ Layer 2 変換（`validateSpecJiku` / `parseSpecJiku`）は、次の手順で実
 | `swimlane` | — | `[step #id] "<title>"`（`edge` 可）、`[handoffs]`、直下 `edge`（ラベル → `deliverable`） | `handoff`: `from`, `to` |
 | `data_flow` | `mappings` が 1 件以上かつ `stages`/`flows` が 0 件なら `mapping`、それ以外は `pipeline` | `pipeline`: `[stage #id] "<title>"`（`edge` 可）、`[flows]`、直下 `edge`（ラベル → `title`）。`mapping`: `[mapping]` → `mappings[]`。モード不整合は `JIKU_MODE_MISMATCH` | `flow`: `from`, `to` |
 
-> 計 `6 + 12 + 11 + 10 = 39` 種（[document.schema.json](./document.schema.json) の `blocks` 要素の定義と一致）。
+> 計 `6 + 12 + 12 + 10 = 40` 種（[document.schema.json](./document.schema.json) の `blocks` 要素の定義と一致）。
 
 判定表を評価するときは、各条件セルと入力値の前後の空白を取り除きます（第 3.2 節の `text` と同じ空白集合）。条件セル `"*"` はすべての入力値に一致します。ほかの値は大文字・小文字を区別し、文字列が完全に一致したときだけ一致します。全列が一致した行を原稿順に集めます。シミュレーターで未選択の列は絞り込みに使いません。
 
@@ -207,8 +208,8 @@ Layer 2 変換（`validateSpecJiku` / `parseSpecJiku`）は、次の手順で実
 | `isolated_step` | `swimlane` | `handoffs` 1 件以上のとき、どの引き渡しにも接続されない手順がある |
 | `state_deadlock` | `state_transitions`（`single` / 各軸） | 到達対象（`initial`・`creation_transitions[].to`・`transitions[].to`）のうち、出口遷移がなく `terminal` にも含まれない状態がある |
 | `state_cycle_without_terminal` | `state_transitions`（`single` / 各軸） | `terminal` が 1 件以上あるとき、自己ループを含む強連結成分で、どの `terminal` 状態にも到達できない循環がある |
-| `undefined_field_id` | `html`（`fields` 指定時または `split_view` で `field_definitions` と対になり `data-field-id` を含むとき） | モック内の `data-field-id`（基本実体参照および 10 進・16 進数値文字参照をデコードして照合。コメントおよび `style` / `script` / `textarea` / `title` / `xmp` / `iframe` / `noembed` / `noframes` / `plaintext` 本文内は除外）が参照先 `field_definitions` の `id` に定義されていない |
-| `unplaced_field_id` | `html`（同上） | 参照先 `field_definitions` の `id` 付き項目がモック内のどの `data-field-id` にも配置されていない |
+| `undefined_field_id` | `html`（`fields` 指定時または `split_view` で `field_definitions` と対になり `data-field-id` を含むとき）, `screen_layout` | `html` 内の `data-field-id`（基本実体参照および 10 進・16 進数値文字参照をデコードして照合。コメントおよび `style` / `script` / `textarea` / `title` / `xmp` / `iframe` / `noembed` / `noframes` / `plaintext` 本文内は除外）または `screen_layout` の `items[].field` が参照先 `field_definitions` の `id` に定義されていない |
+| `unplaced_field_id` | `html`（同上）, `screen_layout` | 参照先 `field_definitions` の `id` 付き項目が `html` の `data-field-id` または `screen_layout` の `items[].field` に 1 度も配置されていない |
 | `invisible_character` | 全ブロック | ブロック内の任意の文字列値に文中 BOM（`U+FEFF`）・ゼロ幅スペース（`U+200B`）・ワードジョイナー（`U+2060`）・ソフトハイフン（`U+00AD`）・双方向制御文字（`U+202A`–`U+202E`, `U+2066`–`U+2069`）が含まれる（`U+200C`/`U+200D` は除外）。同一項目・同一コードポイントは 1 件に集約 |
 | `oversized_markdown` | `markdown` | `body` が 8,000 UTF-16 コード単位を超える |
 

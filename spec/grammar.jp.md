@@ -365,7 +365,7 @@ type JikuSectionNode = {
 | エッジ（有向・無向） | `JIKU_PARSE_EDGE_NODE`, `JIKU_PARSE_EDGE_EXIT`, `JIKU_PARSE_JOIN_MIXED`, `JIKU_PARSE_EDGE_ARROW`, `JIKU_PARSE_EDGE_TO`, `JIKU_PARSE_EDGE_LABEL` | `->` / `--`（AND/OR 混在禁止・端点・ラベル）の構文不備 |
 | パイプ表・パイプ区切り行 | `JIKU_PARSE_PIPE_EMPTY`, `JIKU_PARSE_PIPE_SEP_CELL`, `JIKU_PARSE_PIPE_ARROW_DUP`, `JIKU_PARSE_PIPE_TRAILING`, `JIKU_PARSE_PIPE_CLOSE` | 空パイプ行、区切り行の非 `---` セル、`=>` 重複、閉じ `\|` 後の不正トークン、行末 `\|` 欠落 |
 
-> Layer 2（文書変換・全 39 種ブロック意味検証・スキーマ検証）の診断コード一覧は [spec/blocks.md](./blocks.jp.md#診断コード一覧) を参照してください。
+> Layer 2（文書変換・全 40 種ブロック意味検証・スキーマ検証）の診断コード一覧は [spec/blocks.md](./blocks.jp.md#診断コード一覧) を参照してください。
 
 ---
 

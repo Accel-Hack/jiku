@@ -249,17 +249,17 @@ describe("Layer 3 block manifest single-source-of-truth parity", () => {
   });
 
   test("manifest matches specBlockTypes, document.schema.json, pack source files, and block labels", () => {
-    expect(blockManifest.length).toBe(39);
-    expect(blockManifestByType.size).toBe(39);
-    expect(standardVariants.length).toBe(39);
-    expect(allOneOf.length).toBe(40); // 39 standard + 1 x- extension
+    expect(blockManifest.length).toBe(40);
+    expect(blockManifestByType.size).toBe(40);
+    expect(standardVariants.length).toBe(40);
+    expect(allOneOf.length).toBe(41); // 40 standard + 1 x- extension
 
     const manifestTypes = blockManifest.map((e) => e.type).sort();
     expect(manifestTypes).toEqual([...specBlockTypes].sort());
 
-    // Pack partition sums to 39 with exact counts.
+    // Pack partition sums to 40 with exact counts.
     const packTotals = BLOCK_PACKS.map((pack) => blockTypesByPack(pack).length);
-    expect(packTotals).toEqual([15, 23, 1]);
+    expect(packTotals).toEqual([15, 24, 1]);
 
     // Every schema literal in pack source files belongs to the matching manifest pack.
     const literalsIn = (files: string[]) =>
@@ -340,7 +340,7 @@ describe("Layer 3 block manifest single-source-of-truth parity", () => {
       .map((e) => e.type)
       .sort();
     expect(switchTypes).toEqual(manifestMergeTypes);
-    expect(switchTypes.length).toBe(20);
+    expect(switchTypes.length).toBe(21);
   });
 
   test("manifest lowering categories match spec/lowering.{jp,en}.md section 4 tables and sum formula", () => {
@@ -391,7 +391,7 @@ describe("Layer 3 block manifest single-source-of-truth parity", () => {
 
   test("spec/blocks.{jp,en}.md summary table and discriminator lists match blockManifest", () => {
     const jp = read("spec/blocks.jp.md");
-    const summaryStart = jp.indexOf("## 全39種のブロックリファレンス");
+    const summaryStart = jp.indexOf("## 全40種のブロックリファレンス");
     const summaryEnd = jp.indexOf("### よくある用途と既存ブロックの使い分け");
     const summaryTable = jp.slice(summaryStart, summaryEnd);
     const summaryTypes = new Set<string>();
@@ -421,7 +421,7 @@ describe("Layer 3 block manifest single-source-of-truth parity", () => {
     for (const t of discTypes) expect(enDiscLine).toContain(`\`${t}\``);
   });
 
-  test("all 39 standard blocks appear in examples, round-trip idempotently, match manifest statement kinds, and render without extension fallback", () => {
+  test("all 40 standard blocks appear in examples, round-trip idempotently, match manifest statement kinds, and render without extension fallback", () => {
     const covered = new Set<string>();
     const observedStatements = new Map<string, Set<string>>();
     const resources = {

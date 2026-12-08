@@ -586,11 +586,13 @@
       if (!item) return;
       const splitScope = item.closest("[data-split-view]");
       if (splitScope?.dataset.linkBy === "none") return;
-      const section = item.closest("section[id]");
+      const section = item.closest("section[id][data-block-type]");
       const blockType = section?.dataset?.blockType;
       const scope =
         splitScope ??
-        (blockType === "field_definitions" || blockType === "report_layout"
+        (blockType === "field_definitions" ||
+        blockType === "report_layout" ||
+        blockType === "screen_layout"
           ? section
           : null);
       if (!scope) return;
@@ -5151,6 +5153,43 @@
           if (code) {
             void copyButtonText(this, copyBtn, code.textContent || "");
           }
+        }
+      };
+    },
+  );
+
+  // -------------------------------------------------------------------------
+  // Screen Layout Wireframe (Example / Type & Constraint toggle)
+  // -------------------------------------------------------------------------
+  defineOnce(
+    "jiku-screen-layout",
+    class extends HTMLElement {
+      connectedCallback() {
+        const toolbar = this.querySelector("[data-sl-toolbar]");
+        if (toolbar) toolbar.hidden = false;
+        this.addEventListener("click", this.handleClick);
+      }
+
+      disconnectedCallback() {
+        this.removeEventListener("click", this.handleClick);
+      }
+
+      handleClick = (event) => {
+        if (!(event.target instanceof Element)) return;
+        const btn = event.target.closest("[data-sl-mode-btn]");
+        if (!btn || !this.contains(btn)) return;
+        const mode = btn.getAttribute("data-sl-mode-btn") || "example";
+        for (const pill of this.querySelectorAll("[data-sl-mode-btn]")) {
+          pill.setAttribute("aria-pressed", String(pill === btn));
+        }
+        this.dataset.slMode = mode;
+        for (const el of this.querySelectorAll("[data-sl-value]")) {
+          const next =
+            mode === "meta"
+              ? el.getAttribute("data-sl-meta") || ""
+              : el.getAttribute("data-sl-example") || "";
+          el.textContent = next;
+          el.classList.toggle("is-sl-meta", mode === "meta");
         }
       };
     },

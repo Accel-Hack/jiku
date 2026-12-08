@@ -61,6 +61,7 @@ import { DataFlowBlock } from "./blocks/data-flow";
 import { DesignDiagramBlock } from "./blocks/design-diagrams";
 import { DesignRecordBlock } from "./blocks/design-records";
 import { ScreenFlowBlock } from "./blocks/screen-flow";
+import { ScreenLayoutBlock } from "./blocks/screen-layout";
 import type { GlossaryEntry } from "@jiku-lang/jiku/presentation";
 import { scopedItemBlockId } from "./blocks/block-primitives";
 import { DocumentMenu } from "./document-menu";
@@ -213,6 +214,7 @@ export function BlockContent({
     documentFieldNumbering ??
     (allBlocks &&
     (block.type === "html" ||
+      block.type === "screen_layout" ||
       block.type === "field_definitions" ||
       block.type === "split_view")
       ? resolveDocumentFieldNumbering(allBlocks)
@@ -339,6 +341,29 @@ export function BlockContent({
           scope={scope}
         />
       );
+    case "screen_layout": {
+      const plan =
+        fieldNumberingOverride === null
+          ? undefined
+          : (fieldNumberingOverride ?? resolvedNumbering?.byBinderId.get(block.id));
+      const targetFieldsId = plan?.fieldsBlockId ?? block.fields;
+      const candidateFields = targetFieldsId
+        ? allBlocks?.find((b) => b.id === targetFieldsId)
+        : undefined;
+      const fieldsBlock =
+        candidateFields && candidateFields.type === "field_definitions"
+          ? candidateFields
+          : undefined;
+      return (
+        <ScreenLayoutBlock
+          block={{ ...block, id: itemBlockId }}
+          fieldsBlock={fieldsBlock}
+          fieldNumbering={plan}
+          fieldsTargetBlockId={fieldsTargetBlockId}
+          resolveLink={resources.linkTarget}
+        />
+      );
+    }
     case "split_view": {
       const leftBlock = allBlocks?.find(
         (b) =>
@@ -364,6 +389,7 @@ export function BlockContent({
           pane.type === "field_definitions" &&
           (other?.type === "image" ||
             other?.type === "html" ||
+            other?.type === "screen_layout" ||
             block.display?.link_by === "annotation_number" ||
             block.display?.link_by === "none")
         ) {

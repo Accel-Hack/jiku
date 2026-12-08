@@ -177,6 +177,25 @@
           "targetId": "a"
         }
       ]
+    },
+    {
+      "id": "screen-layout-field-id-warnings",
+      "description": "A screen_layout block reports undefined item field IDs and unplaced field_definitions IDs.",
+      "input": "[spec L-014] \"lint\"\nversion = 1\n\n[[field_definitions #f]] \"項目\"\n[field #a] \"A\" { type = \"string\", required = true }\n[field #b] \"B\" { type = \"string\", required = false }\n\n[[screen_layout #layout]] \"画面\"\nfields = f\nareas = [\"main\"]\n[region #main] \"本体\" { kind = form }\nitems = [a, missing_field]\n",
+      "expectedWarnings": [
+        {
+          "rule": "undefined_field_id",
+          "blockId": "layout",
+          "blockType": "screen_layout",
+          "targetId": "missing_field"
+        },
+        {
+          "rule": "unplaced_field_id",
+          "blockId": "layout",
+          "blockType": "screen_layout",
+          "targetId": "b"
+        }
+      ]
     }
   ]
 }

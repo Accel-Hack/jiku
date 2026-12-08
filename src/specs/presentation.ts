@@ -6,6 +6,7 @@ import type {
   ItemScope,
   OpenQuestionStatusValue,
   ScreenKind,
+  ScreenLayoutRegionKind,
   ScreenTransitionTrigger,
 } from "./document";
 export const JSON_MEDIA_TYPE = "application/json";
@@ -66,6 +67,18 @@ export const screenKindLabels = {
   drawer: "ドロワー",
   dialog: "ダイアログ",
 } as const satisfies Record<ScreenKind, string>;
+
+export const screenLayoutRegionKindLabels = {
+  header: "ヘッダー",
+  toolbar: "ツールバー",
+  form: "フォーム",
+  table: "一覧表",
+  card: "カード",
+  summary: "サマリー",
+  actions: "操作",
+  sidebar: "サイドバー",
+  footer: "フッター",
+} as const satisfies Record<ScreenLayoutRegionKind, string>;
 
 export {
   cloudServiceCatalog,

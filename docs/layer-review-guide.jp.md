@@ -62,7 +62,7 @@ flowchart TD
 | `aws.bedrock` などクラウドアイコン追加 | Layer 3+ Registry + `lowering` §5 + `cloud-icons.ts` | `src/core/` / L2 / `base` / `embedded` |
 | ページ全体のメタデータ（例: `lang`） | Layer 2（`protocol.ts`） | `src/core/` |
 | HTML の折りたたみ・ズーム・印刷レイアウト | Layer 4（`src/renderer/`） | L1〜L3 の必須スキーマ |
-| チーム独自の工程表ブロック | `[[x-team.gantt #plan]]` | 標準 39 種のスキーマ |
+| チーム独自の工程表ブロック | `[[x-team.gantt #plan]]` | 標準 40 種のスキーマ |
 
 ---
 
@@ -204,9 +204,9 @@ PR の diff に次のいずれかが現れたら、Approve する前に設計を
 | **全体 DAG** | `L-1`, `L-2` | `test/code-health.test.ts`（層依存 DAG・循環 import・`src/specs/` 全ファイル明示分類・未使用 export）・`test/boundaries.test.ts` | 新モジュールの層割り当てが責務に合っているか（安易に `catalog-index` や `leaf` に逃げていないか） |
 | **Layer 1** | `L-3`〜`L-6` | `test/layer-guards.test.ts`（`JIKU_STATEMENT_KINDS` 等 4 定数の完全一致、ドメイン語彙ゼロ、複数ブロック再利用 `>= 2`、未知ブロック往復、`formatter` の `lexer` 非依存）・`test/jiku-conformance.test.ts`（`core/` 全 46 到達可能診断コード） | 診断メッセージの明確さ、エラー位置の直感性、非 ASCII の扱い |
 | **Layer 2** | `L-7`〜`L-9` | `test/layer-guards.test.ts`（L2 のブロック種別・Registry 非参照）・`test/spec-docs.test.ts`（`pageMetadataKeys` 順序一致）・`protocol/merge.json` | 本当に全領域・全パックに共通するプロトコル要素か |
-| **Layer 3** | `L-10`〜`L-13` | `test/code-health.test.ts`（パック間 import 禁止）・`test/layer-guards.test.ts`（マニフェスト ⇔ スキーマ / パックファイル / `lowering` §4 表と合計式 / `blocks` 要約表と判別子 / `block-merge.ts` 20 種 / ラベル / 全 39 作例往復 & AST 使用文種別 / `snake_case` & 閉オブジェクト） | 既存ブロックや `x-` 拡張で代替できないか、フィールド名が人向け `title` / 技術識別子 `name` の規約に沿っているか |
+| **Layer 3** | `L-10`〜`L-13` | `test/code-health.test.ts`（パック間 import 禁止）・`test/layer-guards.test.ts`（マニフェスト ⇔ スキーマ / パックファイル / `lowering` §4 表と合計式 / `blocks` 要約表と判別子 / `block-merge.ts` 21 種 / ラベル / 全 40 作例往復 & AST 使用文種別 / `snake_case` & 閉オブジェクト） | 既存ブロックや `x-` 拡張で代替できないか、フィールド名が人向け `title` / 技術識別子 `name` の規約に沿っているか |
 | **Registry** | `L-14` | `test/layer-guards.test.ts`（内部 import ゼロ、`cloudServiceIds` 60 種 ⇔ `lowering` §5 表一致） | プロバイダ横断で一貫した命名（`<provider>.<short>`）か、SVG アイコンの視認性 |
-| **Layer 4** | `L-15` | `test/layer-guards.test.ts`（全 39 種が `LegacyBlockFallback` / `ExtensionBlockView` に落ちない）・`test/renderer-profile.test.tsx`・`scripts/browser-e2e.ts`・`native/test/compatibility.ts` | PC / モバイルでの可読性、情報密度、キーボード操作性、独自フォールバック解釈がないか |
+| **Layer 4** | `L-15` | `test/layer-guards.test.ts`（全 40 種が `LegacyBlockFallback` / `ExtensionBlockView` に落ちない）・`test/renderer-profile.test.tsx`・`scripts/browser-e2e.ts`・`native/test/compatibility.ts` | PC / モバイルでの可読性、情報密度、キーボード操作性、独自フォールバック解釈がないか |
 | **仕様・テスト** | `L-16` | `test/spec-docs.test.ts`（ライブラリ語禁止、リンク切れ、診断コード網羅＆孤立コードゼロ、`conformance/**/*.json` の `layer` 一致、`T-`/`I-`/`L-` 要件 ID 一意性、移行例の生実行）・`test/spec-editions.test.ts`（日英同期）・`scripts/mutation.ts`（24 ミュータント全検出） | 仕様書だけを読んで他言語実装できるか、日本語と英語で意味の取り違えがないか |
 
 ---

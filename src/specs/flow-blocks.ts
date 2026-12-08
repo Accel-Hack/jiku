@@ -675,3 +675,283 @@ export const screenFlow = v.pipe(
     );
   }, "初期画面・遷移・モック操作・ジャーニーの参照先には、このブロック内の画面 ID を指定してください。"),
 );
+
+export const maxScreenLayoutCols = 12;
+export const maxScreenLayoutRows = 24;
+export const maxScreenLayoutRegions = 50;
+
+export const screenLayoutRegionKinds = [
+  "header",
+  "toolbar",
+  "form",
+  "table",
+  "card",
+  "summary",
+  "actions",
+  "sidebar",
+  "footer",
+] as const;
+export type ScreenLayoutRegionKind = (typeof screenLayoutRegionKinds)[number];
+
+export const screenLayoutAlignments = [
+  "start",
+  "center",
+  "end",
+  "stretch",
+] as const;
+export type ScreenLayoutAlignment = (typeof screenLayoutAlignments)[number];
+
+export const screenLayoutNumberingModes = ["flat", "by_region"] as const;
+export type ScreenLayoutNumberingMode =
+  (typeof screenLayoutNumberingModes)[number];
+
+export type ScreenLayoutAreaRect = {
+  rowStart: number;
+  rowEnd: number;
+  colStart: number;
+  colEnd: number;
+};
+
+export type ParsedScreenLayoutAreas = {
+  rows: string[][];
+  colCount: number;
+  regionIds: Set<string>;
+  rects: Map<string, ScreenLayoutAreaRect>;
+};
+
+const areaTokenPattern = /^[A-Za-z][A-Za-z0-9_-]*$/;
+const cssReservedAreaTokens = new Set([
+  "auto",
+  "default",
+  "inherit",
+  "initial",
+  "none",
+  "revert",
+  "revert-layer",
+  "span",
+  "unset",
+]);
+
+/**
+ * Parses CSS Grid-style `areas` rows and verifies equal column widths (1..12),
+ * absence of CSS reserved grid/global keywords, and contiguous rectangular
+ * coverage for every non-`.` region token.
+ */
+export function parseScreenLayoutAreas(
+  areas: readonly string[],
+): ParsedScreenLayoutAreas | null {
+  if (areas.length === 0 || areas.length > maxScreenLayoutRows) return null;
+  const rows: string[][] = [];
+  let colCount = -1;
+  const bounds = new Map<
+    string,
+    { minRow: number; maxRow: number; minCol: number; maxCol: number; count: number }
+  >();
+
+  for (let r = 0; r < areas.length; r++) {
+    const trimmed = areas[r]!.trim();
+    if (!trimmed) return null;
+    const tokens = trimmed.split(/\s+/);
+    if (tokens.length === 0 || tokens.length > maxScreenLayoutCols) return null;
+    if (colCount === -1) colCount = tokens.length;
+    else if (tokens.length !== colCount) return null;
+
+    for (let c = 0; c < tokens.length; c++) {
+      const token = tokens[c]!;
+      if (token === ".") continue;
+      if (
+        !areaTokenPattern.test(token) ||
+        cssReservedAreaTokens.has(token.toLowerCase())
+      ) {
+        return null;
+      }
+      const box = bounds.get(token);
+      if (!box) {
+        bounds.set(token, {
+          minRow: r,
+          maxRow: r,
+          minCol: c,
+          maxCol: c,
+          count: 1,
+        });
+      } else {
+        if (r < box.minRow) box.minRow = r;
+        if (r > box.maxRow) box.maxRow = r;
+        if (c < box.minCol) box.minCol = c;
+        if (c > box.maxCol) box.maxCol = c;
+        box.count++;
+      }
+    }
+    rows.push(tokens);
+  }
+
+  if (bounds.size === 0) return null;
+
+  const rects = new Map<string, ScreenLayoutAreaRect>();
+  for (const [token, box] of bounds) {
+    const expectedCount =
+      (box.maxRow - box.minRow + 1) * (box.maxCol - box.minCol + 1);
+    // Every occurrence of `token` lies inside its bounding box and each cell holds one token.
+    if (box.count !== expectedCount) return null;
+    rects.set(token, {
+      rowStart: box.minRow + 1,
+      rowEnd: box.maxRow + 2,
+      colStart: box.minCol + 1,
+      colEnd: box.maxCol + 2,
+    });
+  }
+
+  return {
+    rows,
+    colCount,
+    regionIds: new Set(bounds.keys()),
+    rects,
+  };
+}
+
+/**
+ * Orders `screen_layout` regions by their visual first-appearance position
+ * `(rowStart, colStart)` in `areas`, falling back to declaration order.
+ */
+export function orderScreenLayoutRegions<T extends { readonly id: string }>(
+  areas: readonly string[],
+  regions: readonly T[],
+): T[] {
+  const parsed = parseScreenLayoutAreas(areas);
+  if (!parsed) return [...regions];
+  return regions
+    .map((region, index) => ({
+      region,
+      index,
+      rect: parsed.rects.get(region.id),
+    }))
+    .sort((a, b) => {
+      if (a.rect && b.rect) {
+        return (
+          a.rect.rowStart - b.rect.rowStart ||
+          a.rect.colStart - b.rect.colStart ||
+          a.index - b.index
+        );
+      }
+      if (a.rect) return -1;
+      if (b.rect) return 1;
+      return a.index - b.index;
+    })
+    .map((entry) => entry.region);
+}
+
+function hasValidScreenLayoutAreas(
+  areas: readonly string[],
+  regions: readonly { id: string }[],
+): boolean {
+  const parsed = parseScreenLayoutAreas(areas);
+  if (!parsed) return false;
+  if (parsed.regionIds.size !== regions.length) return false;
+  return regions.every((region) => parsed.regionIds.has(region.id));
+}
+
+const screenLayoutItem = v.strictObject({
+  field: v.pipe(
+    id,
+    v.description("参照先 field_definitions の項目 ID。"),
+  ),
+  span: v.optional(
+    v.pipe(
+      v.number(),
+      v.integer(),
+      v.minValue(1),
+      v.maxValue(maxScreenLayoutCols),
+      v.description("領域グリッド内で占有する横方向の列数（1〜12）。"),
+    ),
+  ),
+  note: v.optional(
+    v.pipe(text, v.description("この配置箇所固有の短い補足。")),
+  ),
+});
+
+const screenLayoutRegion = v.pipe(
+  v.strictObject({
+    id,
+    title: text,
+    kind: v.pipe(
+      v.picklist(screenLayoutRegionKinds),
+      v.description(
+        "領域の役割（header / toolbar / form / table / card / summary / actions / sidebar / footer）。",
+      ),
+    ),
+    cols: v.optional(
+      v.pipe(
+        v.number(),
+        v.integer(),
+        v.minValue(1),
+        v.maxValue(maxScreenLayoutCols),
+        v.description("領域内のグリッド列数（1〜12）。"),
+      ),
+    ),
+    align: v.optional(
+      v.pipe(
+        v.picklist(screenLayoutAlignments),
+        v.description("領域内の整列方向（start / center / end / stretch）。"),
+      ),
+    ),
+    items: v.pipe(
+      entries(screenLayoutItem),
+      v.description("この領域に配置する項目一覧（上から順・左から順に自動採番）。"),
+    ),
+  }),
+  v.check(
+    (region) =>
+      region.cols === undefined ||
+      region.items.every(
+        (item) => item.span === undefined || item.span <= region.cols!,
+      ),
+    "items[].span は領域の cols 以下にしてください。",
+  ),
+);
+
+export const screenLayout = v.pipe(
+  v.strictObject({
+    ...baseWithDisplay({
+      numbering: v.optional(
+        v.pipe(
+          v.picklist(screenLayoutNumberingModes),
+          v.description(
+            "自動採番方式（flat: 1, 2, 3…［既定］ / by_region: 1-1, 1-2, 2-1…）。",
+          ),
+        ),
+      ),
+    }),
+    type: v.literal("screen_layout"),
+    fields: v.optional(
+      v.pipe(
+        id,
+        v.description(
+          "同一ページ内の field_definitions ブロック ID（省略時は split_view の対向ブロックから自動解決）。",
+        ),
+      ),
+    ),
+    description: v.optional(
+      v.pipe(text, v.description("画面レイアウトの補足説明。")),
+    ),
+    areas: v.pipe(
+      v.array(text),
+      v.minLength(1),
+      v.maxLength(maxScreenLayoutRows),
+      v.description(
+        "CSS Grid 風の領域配置行（空白区切りの領域 ID または空セル `.`、各行同列数・矩形のみ）。",
+      ),
+    ),
+    regions: v.pipe(
+      entries(screenLayoutRegion, maxScreenLayoutRegions),
+      v.description("areas の各領域 ID に対応する領域定義一覧。"),
+    ),
+  }),
+  v.description(
+    "構造化画面レイアウト（CSS Grid 風 areas と領域ごとの項目配置からワイヤーフレームを自動描画し、field_definitions と自動採番・双方向連動）。",
+  ),
+  v.check((b) => distinctIds(b.regions), "領域 ID が重複しています。"),
+  v.check(
+    (b) => hasValidScreenLayoutAreas(b.areas, b.regions),
+    "areas は各行同列数（1〜12 列）・矩形の領域 ID（または `.`）で構成し、regions の ID と過不足なく一致させてください。",
+  ),
+);
