@@ -114,6 +114,7 @@ export function inlineMarkdownLinks(source: string): string[] {
     for (const node of nodes) {
       if (node.type === "link") {
         links.push(node.href);
+        walk(node.children);
       } else if (node.type === "strong" || node.type === "emphasis") {
         walk(node.children);
       }
@@ -123,4 +124,39 @@ export function inlineMarkdownLinks(source: string): string[] {
     walk(line);
   }
   return links;
+}
+
+const inlineMarkdownSyntaxHint = /[`*_[\]<&\\]/;
+
+function flattenInlineNodes(nodes: readonly InlineMarkdownNode[]): string {
+  let out = "";
+  for (const node of nodes) {
+    switch (node.type) {
+      case "text":
+      case "code":
+        out += node.value;
+        break;
+      case "strong":
+      case "emphasis":
+      case "link":
+        out += flattenInlineNodes(node.children);
+        break;
+      default: {
+        node satisfies never;
+        break;
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Strips inline Markdown formatting into plain text for document titles,
+ * breadcrumbs, tooltips, and directory labels.
+ */
+export function stripInlineMarkdown(source: string): string {
+  if (!source || !inlineMarkdownSyntaxHint.test(source)) return source;
+  return parseInlineMarkdownLines(source)
+    .map((line) => flattenInlineNodes(line))
+    .join("\n");
 }

@@ -19,6 +19,7 @@ import {
 } from "@jiku-lang/jiku/diagram-style";
 import { Disclosure } from "@jiku-lang/jiku/ui";
 import {
+  InlineRichText,
   MarkdownBlock,
   TableBlock,
   CalloutBlock,
@@ -579,6 +580,7 @@ export function DocumentCover({
   actions,
   logoSource,
   brandName,
+  resolveLink,
 }: {
   spec: SpecDocument;
   chapter?: string;
@@ -586,6 +588,7 @@ export function DocumentCover({
   actions?: React.ReactNode;
   logoSource?: string;
   brandName?: string;
+  resolveLink?: (href: string) => string;
 }) {
   return (
     <header className="document-cover">
@@ -613,11 +616,15 @@ export function DocumentCover({
         </div>
         <h1 data-jiku-annotation="title">
           {chapter && `${chapter}　`}
-          {spec.title}
+          <InlineRichText body={spec.title} allowLinks={false} />
         </h1>
         {spec.description && (
           <p className="lead" data-jiku-annotation="description">
-            {spec.description}
+            <InlineRichText
+              body={spec.description}
+              resolveLink={resolveLink}
+              allowLinks={Boolean(resolveLink)}
+            />
           </p>
         )}
         {actions && <div className="cover-actions">{actions}</div>}
@@ -627,6 +634,21 @@ export function DocumentCover({
       </div>
     </header>
   );
+}
+
+function partitionSpecBlocks(spec: SpecDocument) {
+  const allBlocks = Array.isArray(spec.blocks) ? spec.blocks : [];
+  const issuesByIndex = allBlocks.map((block) =>
+    specBlockStructuralIssues(block),
+  );
+  const validBlocks = allBlocks.filter(
+    (_, index) => (issuesByIndex[index]?.length ?? 0) === 0,
+  );
+  const validSpec: SpecDocument =
+    Array.isArray(spec.blocks) && validBlocks.length === allBlocks.length
+      ? spec
+      : { ...spec, blocks: validBlocks };
+  return { allBlocks, issuesByIndex, validBlocks, validSpec };
 }
 
 export function DocumentView({
@@ -644,17 +666,21 @@ export function DocumentView({
   diagramStyle?: DiagramStyle;
   renderBlockFooter?: (block: SpecBlock) => React.ReactNode;
 }) {
+  const { validSpec } = partitionSpecBlocks(spec);
   return (
     <div
       className={blockSource ? "spec-document source-catalog" : "spec-document"}
       lang={spec.lang}
     >
-      <DocumentCover
-        actions={coverActions}
-        spec={spec}
-        logoSource={resources.logoSource}
-        brandName={resources.brandName}
-      />
+      <DocumentReaderContext spec={validSpec}>
+        <DocumentCover
+          actions={coverActions}
+          spec={spec}
+          logoSource={resources.logoSource}
+          brandName={resources.brandName}
+          resolveLink={resources.linkTarget}
+        />
+      </DocumentReaderContext>
       <div className="layout">
         <DocumentMenu spec={spec} />
         <main>
@@ -693,17 +719,8 @@ export function DocumentSections({
   overlayMetrics?: DocumentOverlayExternalMetrics;
   renderBlockFooter?: (block: SpecBlock) => React.ReactNode;
 }) {
-  const allBlocks = Array.isArray(spec.blocks) ? spec.blocks : [];
-  const issuesByIndex = allBlocks.map((block) =>
-    specBlockStructuralIssues(block),
-  );
-  const validBlocks = allBlocks.filter(
-    (_, index) => (issuesByIndex[index]?.length ?? 0) === 0,
-  );
-  const validSpec: SpecDocument =
-    Array.isArray(spec.blocks) && validBlocks.length === allBlocks.length
-      ? spec
-      : { ...spec, blocks: validBlocks };
+  const { allBlocks, issuesByIndex, validBlocks, validSpec } =
+    partitionSpecBlocks(spec);
   const documentFieldNumbering = resolveDocumentFieldNumbering(validBlocks);
   return (
     <DiagramStyleContext.Provider value={diagramStyle}>

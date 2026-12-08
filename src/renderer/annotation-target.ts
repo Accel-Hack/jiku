@@ -5,11 +5,11 @@ export type AnnotationTarget =
   | { kind: "point"; label: string; figure: number; x: number; y: number };
 export type Annotation = { blockId: string | null; target: AnnotationTarget };
 
-const textSelector =
+export const annotationTextSelector =
   "[data-jiku-annotation], .document-cover h1, .document-cover .lead, .section-heading, p, li, th, td, pre, dt, dd, h3, h4, blockquote";
-const figureSelector =
+export const annotationFigureSelector =
   ".diagram-canvas,.cluster-overview-stage,.flow-graph,.flow-overview-graph,.flow-focus-img-stage,svg:not(svg svg), img.attachment, figure img";
-const nodeAttributes = [
+export const annotationNodeAttributes = [
   "data-diagram-node",
   "data-screen",
   "data-er-ov-card",
@@ -25,16 +25,32 @@ const nodeAttributes = [
   "data-diagram-edge-label",
   "data-edge-index",
   "data-portal-key",
-];
-const nodeSelector = nodeAttributes.map((attr) => "[" + attr + "]").join(",");
-const excluded =
-  ".cover-actions,.cover-meta,.diagram-actions,.doc-lens-bar,.diagram-toolbar,[data-annotation-ui],input,textarea,select,[contenteditable=true]";
-function isControl(el: Element) {
+] as const;
+export const annotationNodeSelector = annotationNodeAttributes
+  .map((attr) => `[${attr}]`)
+  .join(",");
+export const annotationExcludedSelector =
+  ".cover-actions,.cover-meta,.diagram-actions,.doc-lens-bar,.diagram-toolbar,.block-comments,[data-annotation-ui],input,textarea,select,[contenteditable=true]";
+export const annotationFocusableSelector = [
+  ".document-cover :is([data-jiku-annotation], h1, .lead)",
+  "section[id][data-block-type] :is([data-jiku-annotation], .section-heading, p, li, th, td, pre, dt, dd, h3, h4, blockquote)",
+  `section[id][data-block-type] :is(${annotationNodeSelector})`,
+  "section[id][data-block-type] :is(.diagram-canvas,.cluster-overview-stage,.flow-graph,.flow-overview-graph,.flow-focus-img-stage,img.attachment,figure img)",
+].join(", ");
+
+const textSelector = annotationTextSelector;
+const figureSelector = annotationFigureSelector;
+const nodeAttributes = annotationNodeAttributes;
+const nodeSelector = annotationNodeSelector;
+const excluded = annotationExcludedSelector;
+
+export function isAnnotationControl(el: Element): boolean {
   const button = el.closest("button");
   return Boolean(
     el.closest(excluded) || (button && !button.matches(nodeSelector)),
   );
 }
+const isControl = isAnnotationControl;
 function within(scope: Element, selector: string) {
   return Array.from(scope.querySelectorAll(selector)).filter(
     (el) => !isControl(el),

@@ -281,6 +281,19 @@
     line-height: 1.8;
     margin: 14px 0 0;
   }
+  .document-cover :is(h1, .lead) code {
+    font-family: var(--mono, ui-monospace, monospace);
+    font-size: 0.88em;
+    padding: 0.08em 0.34em;
+    border-radius: 5px;
+    background: color-mix(in srgb, currentColor 12%, transparent);
+    border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  }
+  .document-cover .lead a {
+    color: inherit;
+    text-decoration-line: underline;
+    text-underline-offset: 2px;
+  }
   @container (max-width: 620px) {
     .cover-art {
       display: none;
@@ -8248,7 +8261,36 @@
 .spec-document[data-jiku-annotation-mode], .spec-document[data-jiku-annotation-mode] * {
   cursor: var(--jiku-annotation-cursor) !important;
 }
-.spec-document[data-jiku-annotation-mode] :is(.document-cover h1,.document-cover .lead,.section-heading,section[data-block-type] p,[data-screen],[data-er-ov-card],[data-job-ov-card],[data-diagram-node],[data-diagram-edge],img.attachment):hover {
+.spec-document[data-jiku-annotation-mode] :is(
+  .document-cover :is([data-jiku-annotation], h1, .lead),
+  section[id][data-block-type] :is([data-jiku-annotation], .section-heading, p, li, th, td, pre, dt, dd, h3, h4, blockquote, img.attachment, figure img, .diagram-canvas, .cluster-overview-stage, .flow-graph, .flow-overview-graph, .flow-focus-img-stage),
+  section[id][data-block-type] :is(
+    [data-diagram-node],
+    [data-screen],
+    [data-er-ov-card],
+    [data-er-ov-edge],
+    [data-er-ov-badge],
+    [data-job-ov-card],
+    [data-job-ov-edge],
+    [data-job-ov-badge],
+    [data-overview-area],
+    [data-area-edge],
+    [data-area-edge-btn],
+    [data-diagram-edge],
+    [data-diagram-edge-label],
+    [data-edge-index],
+    [data-portal-key]
+  )
+):not(
+  :is(.cover-actions, .cover-meta, .diagram-actions, .doc-lens-bar, .diagram-toolbar, .block-comments, [data-annotation-ui], [data-jiku-annotation-selected], input, textarea, select, [contenteditable="true"]),
+  :is(.cover-actions, .cover-meta, .diagram-actions, .doc-lens-bar, .diagram-toolbar, .block-comments, [data-annotation-ui], input, textarea, select, [contenteditable="true"]) *
+):is(:hover, :focus-visible) {
   outline: 2px solid #5484a8;
   outline-offset: 2px;
+}
+.spec-document [data-jiku-annotation-selected],
+.spec-document[data-jiku-annotation-mode] [data-jiku-annotation-selected]:is(:hover, :focus-visible) {
+  outline: 2px solid #307d71;
+  outline-offset: 2px;
+  border-radius: 3px;
 }

@@ -1,10 +1,14 @@
 import type { SpecDocument } from "@jiku-lang/jiku/document";
 import { glossaryAnchor } from "@jiku-lang/jiku/glossary-text";
+import { stripInlineMarkdown } from "@jiku-lang/jiku/inline-markdown";
 import { formatSpecReference, itemTargets } from "@jiku-lang/jiku/spec-link";
 
 export function localTargetNames(spec: SpecDocument) {
   const names = new Map<string, string>();
-  names.set(formatSpecReference(spec.spec_key), spec.title);
+  names.set(
+    formatSpecReference(spec.spec_key),
+    stripInlineMarkdown(spec.title).trim() || spec.spec_key,
+  );
   for (const block of spec.blocks) {
     names.set(formatSpecReference(spec.spec_key, block.id), block.title);
     for (const item of itemTargets(block))
