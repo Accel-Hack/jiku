@@ -4,6 +4,7 @@ import {
   baseWithDisplay,
   entries,
   extendedRef,
+  htmlMockSource,
   id,
   markdownBody,
   noReservedRecordKeys,
@@ -20,25 +21,6 @@ const maxDiagramSourceLength = 20_000;
 const maxGlossaryPhrases = 20;
 const maxChecklistItems = 100;
 const maxCodeTabs = 10;
-
-const disallowedHtmlMockTagSource = "(?:meta|base)";
-const disallowedHtmlMockTagCheckPattern = new RegExp(
-  `<\\s*${disallowedHtmlMockTagSource}\\b`,
-  "i",
-);
-const disallowedHtmlMockTagStripPattern = new RegExp(
-  `<\\s*${disallowedHtmlMockTagSource}\\b[^>]*>`,
-  "gi",
-);
-
-export function sanitizeHtmlMockSource(source: string): string {
-  let sanitized = source;
-  while (true) {
-    const next = sanitized.replace(disallowedHtmlMockTagStripPattern, "");
-    if (next === sanitized) return sanitized;
-    sanitized = next;
-  }
-}
 
 export const markdown = v.pipe(
   v.strictObject({
@@ -157,16 +139,7 @@ export const html = v.pipe(
         ),
       ),
     ),
-    source: v.pipe(
-      text,
-      v.description(
-        "sandbox 付き iframe 内で描画する HTML / CSS モックソース（meta / base タグ不可）。",
-      ),
-      v.check(
-        (s) => !disallowedHtmlMockTagCheckPattern.test(s),
-        "html ブロックに meta / base タグは記述できません。",
-      ),
-    ),
+    source: htmlMockSource,
     description: v.optional(
       v.pipe(text, v.description("HTML モックの補足説明。")),
     ),

@@ -228,8 +228,14 @@ items = [{ field = c, note = "${footerNote}" }]
     const merged = mergeSpecDocuments(base, proposal, current);
     expect(merged.conflicts).toEqual([]);
     const wire = merged.result.blocks[1] as BlockOf<"screen_layout">;
-    expect(wire.regions[0]!.items.map((i) => i.field)).toEqual(["a", "b"]);
-    expect(wire.regions[1]!.items[0]!.note).toBe("v2");
+    const main = wire.regions[0]!;
+    const footer = wire.regions[1]!;
+    expect(main.kind).toBe("form");
+    expect(footer.kind).toBe("footer");
+    if (main.kind !== "custom" && footer.kind !== "custom") {
+      expect(main.items.map((i) => i.field)).toEqual(["a", "b"]);
+      expect(footer.items[0]!.note).toBe("v2");
+    }
   });
 
   test("rejects mismatched area/region IDs and duplicate region IDs", () => {
@@ -283,11 +289,13 @@ version = 1
 [field #b] "B" { type = "string", required = false }
 [[screen_layout #wire]] "W"
 fields = f
-areas = ["top", "body"]
+areas = ["top", "body", "slot"]
 [region #top] "上部" { kind = header }
 items = [a]
 [region #body] "本体" { kind = form }
 items = [b]
+[region #slot] "自由枠" { kind = custom }
+source = "<div data-field-id=\\"a\\">x</div>"
 `);
     const markup = renderToStaticMarkup(
       createElement(DocumentView, { spec: doc, resources }),
@@ -295,10 +303,10 @@ items = [b]
     const sectionIds = [...markup.matchAll(/<section\b[^>]*\bid="([^"]+)"/g)].map(
       (m) => m[1],
     );
-    // Only the two top-level block sections carry <section id="...">.
     expect(sectionIds).toEqual(["f", "wire"]);
     expect(markup).toContain('<div id="wire.top" role="region"');
     expect(markup).toContain('<div id="wire.body" role="region"');
+    expect(markup).toContain('<div id="wire.slot" role="region"');
   });
 
   test("numbers flat and by_region in visual (rowStart, colStart) areas order regardless of region declaration order", () => {
@@ -394,6 +402,263 @@ items = [{ field = a }]
     expect(bareObject.valid).toBe(false);
     expect(bareObject.diagnostics.map((d) => d.code)).toContain(
       "JIKU_INVALID_TYPE",
+    );
+  });
+
+  test("supports kind = custom HTML slot with unified by_region numbering in example", () => {
+    const source = readFileSync(
+      resolve(import.meta.dir, "../examples/screen-layout.jiku"),
+      "utf8",
+    );
+    const doc = parseSpecJiku(source);
+    const numbering = resolveDocumentFieldNumbering(doc.blocks);
+    const plan = numbering.byBinderId.get("reserve-layout");
+    expect(plan).toBeDefined();
+    expect(plan!.undefinedFieldIds).toEqual([]);
+    expect(plan!.unplacedFieldIds).toEqual([]);
+    expect(plan!.labels.get("room_name")).toBe("1-1");
+    expect(plan!.labels.get("reserve_date")).toBe("2-1");
+    expect(plan!.labels.get("time_slot")).toBe("2-2");
+    expect(plan!.labels.get("reserve_submit")).toBe("3-1");
+
+    const layout = doc.blocks.find(
+      (b): b is BlockOf<"screen_layout"> =>
+        b.type === "screen_layout" && b.id === "reserve-layout",
+    )!;
+    expect(blockAnchors(layout)).toEqual([
+      "reserve-layout",
+      "reserve-layout.sidebar",
+      "reserve-layout.calendar",
+      "reserve-layout.actions",
+    ]);
+
+    const markup = renderToStaticMarkup(
+      createElement(DocumentView, { spec: doc, resources }),
+    );
+    expect(markup).toContain("is-kind-custom");
+    expect(markup).toContain("screen-layout-custom-iframe");
+    expect(markup).toContain('sandbox=""');
+    expect(markup).toContain("height:160px");
+    expect(markup).toContain("jiku-field-badge");
+    expect(markup).toContain("html-mock-fields is-slot");
+    expect(markup).toContain('data-annot-num="2-1"');
+    expect(markup).toContain('href="#reserve-fields.time_slot"');
+
+    const md = renderSpecMarkdown(doc);
+    expect(md).toContain("2-1");
+    expect(md).toContain("160px");
+    expect(md).toContain("```html");
+    expect(md).toContain('data-field-id="reserve_date"');
+
+    const formatted = formatSpecJiku(doc);
+    expect(formatted).toContain("display.height = 160");
+    expect(parseSpecJiku(formatted)).toEqual(doc);
+    expect(formatSpecJiku(parseSpecJiku(formatted))).toBe(formatted);
+    const astDiff = diffJikuAst(
+      parseJikuCore(source).ast!,
+      parseJikuCore(formatted).ast!,
+    );
+    expect(astDiff.blockChanges).toEqual([]);
+  });
+
+  test("shares first-assigned number for duplicate field_id across standard and custom regions and renders undefined chip", () => {
+    const doc = parseSpecJiku(`[spec SL-C1] "重複と未定義"
+version = 1
+
+[[field_definitions #f]] "項目"
+[field #a] "項目A" { type = "string", required = true }
+[field #b] "項目B" { type = "string", required = false }
+[field #unused] "未使用" { type = "string", required = false }
+
+[[screen_layout #wire]] "画面"
+fields = f
+areas = ["main slot"]
+
+[region #main] "標準" { kind = form }
+items = [a]
+
+[region #slot] "自由枠" { kind = custom }
+source = """html
+<div data-field-id="a">再掲</div>
+<input data-field-id="b">
+<span data-field-id="ghost">不明</span>
+"""
+`);
+    const fields = doc.blocks[0] as BlockOf<"field_definitions">;
+    const wire = doc.blocks[1] as BlockOf<"screen_layout">;
+    const plan = computeScreenLayoutFieldNumbering(wire, fields, true);
+    expect(plan.labels.get("a")).toBe("1");
+    expect(plan.labels.get("b")).toBe("2");
+    expect(plan.undefinedFieldIds).toEqual(["ghost"]);
+    expect(plan.unplacedFieldIds).toEqual(["unused"]);
+
+    const warnings = collectSpecLintWarnings(doc);
+    expect(
+      warnings.map((w) => [w.rule, w.blockId, w.targetId]),
+    ).toEqual([
+      ["undefined_field_id", "wire", "ghost"],
+      ["unplaced_field_id", "wire", "unused"],
+    ]);
+
+    const markup = renderToStaticMarkup(
+      createElement(DocumentView, { spec: doc, resources }),
+    );
+    expect(markup).toContain("html-mock-field-chip is-undefined-field");
+    expect(markup).toContain('data-field-id="ghost"');
+    expect(markup).toContain("未定義");
+  });
+
+  test("merges concurrent edits across standard and custom regions via 3-way merge", () => {
+    const makeDoc = (items: string, htmlBody: string, height: number) =>
+      parseSpecJiku(`[spec SL-CM] "マージ"
+version = 1
+
+[[field_definitions #f]] "項目"
+[field #a] "A" { type = "string", required = true }
+[field #b] "B" { type = "string", required = false }
+[field #c] "C" { type = "string", required = false }
+
+[[screen_layout #wire]] "画面"
+fields = f
+areas = ["side slot"]
+
+[region #side] "条件" { kind = sidebar }
+items = [${items}]
+
+[region #slot] "自由枠" { kind = custom }
+display.height = ${height}
+source = """html
+${htmlBody}
+"""
+`);
+    const base = makeDoc("a", '<div data-field-id="c">v1</div>', 120);
+    const proposal = makeDoc("a, b", '<div data-field-id="c">v1</div>', 120);
+    const current = makeDoc("a", '<div data-field-id="c">v2</div>', 200);
+    const merged = mergeSpecDocuments(base, proposal, current);
+    expect(merged.conflicts).toEqual([]);
+    const wire = merged.result.blocks[1] as BlockOf<"screen_layout">;
+    const side = wire.regions[0]!;
+    const slot = wire.regions[1]!;
+    expect(side.kind).toBe("sidebar");
+    expect(slot.kind).toBe("custom");
+    if (side.kind !== "custom") {
+      expect(side.items.map((i) => i.field)).toEqual(["a", "b"]);
+    }
+    if (slot.kind === "custom") {
+      expect(slot.display?.height).toBe(200);
+      expect(slot.source).toContain("v2");
+    }
+  });
+
+  test("reports precise variant error paths for invalid custom and standard regions", () => {
+    const cases: Array<{ regionBody: string; expectedPath: string }> = [
+      {
+        regionBody: `[region #s] "S" { kind = custom }\nsource = "<meta http-equiv=\\"refresh\\"><div data-field-id=\\"a\\">A</div>"`,
+        expectedPath: "blocks.1.regions.0.source",
+      },
+      {
+        regionBody: `[region #s] "S" { kind = custom }\nsource = "<base href=\\"https://example.test/\\"><div data-field-id=\\"a\\">A</div>"`,
+        expectedPath: "blocks.1.regions.0.source",
+      },
+      {
+        regionBody: `[region #s] "S" { kind = custom }`,
+        expectedPath: "blocks.1.regions.0.source",
+      },
+      {
+        regionBody: `[region #s] "S" { kind = custom }\nsource = "<div data-field-id=\\"a\\">A</div>"\nitems = [a]`,
+        expectedPath: "blocks.1.regions.0.items",
+      },
+      {
+        regionBody: `[region #s] "S" { kind = custom, cols = 2 }\nsource = "<div data-field-id=\\"a\\">A</div>"`,
+        expectedPath: "blocks.1.regions.0.cols",
+      },
+      {
+        regionBody: `[region #s] "S" { kind = custom, align = center }\nsource = "<div data-field-id=\\"a\\">A</div>"`,
+        expectedPath: "blocks.1.regions.0.align",
+      },
+      {
+        regionBody: `[region #s] "S" { kind = custom, height = 160 }\nsource = "<div>bare</div>"`,
+        expectedPath: "blocks.1.regions.0.height",
+      },
+      {
+        regionBody: `[region #s] "S" { kind = form }\nitems = [a]\nsource = "<div>no</div>"`,
+        expectedPath: "blocks.1.regions.0.source",
+      },
+      {
+        regionBody: `[region #s] "S" { kind = form }`,
+        expectedPath: "blocks.1.regions.0.items",
+      },
+      {
+        regionBody: `[region #s] "S" { kind = foo }\nitems = [a]`,
+        expectedPath: "blocks.1.regions.0.kind",
+      },
+      {
+        regionBody: `[region #s] "S" { kind = custom }\ndisplay.height = 39\nsource = "<div>short</div>"`,
+        expectedPath: "blocks.1.regions.0.display.height",
+      },
+      {
+        regionBody: `[region #s] "S" { kind = custom }\ndisplay.height = 2001\nsource = "<div>tall</div>"`,
+        expectedPath: "blocks.1.regions.0.display.height",
+      },
+      {
+        regionBody: `[region #s] "S" { kind = custom }\ndisplay.height = 100.5\nsource = "<div>float</div>"`,
+        expectedPath: "blocks.1.regions.0.display.height",
+      },
+    ];
+    for (const { regionBody, expectedPath } of cases) {
+      const res = validateSpecJiku(`[spec EC] "EC"
+version = 1
+[[field_definitions #f]] "F"
+[field #a] "A" { type = "string", required = true }
+[[screen_layout #w]] "W"
+fields = f
+areas = ["s"]
+${regionBody}
+`);
+      expect(res.valid).toBe(false);
+      const schemaErrors = res.diagnostics.filter(
+        (d) => d.code === "JIKU_SCHEMA_INVALID",
+      );
+      expect(schemaErrors.map((d) => d.path)).toContain(expectedPath);
+    }
+  });
+
+  test("upgrades quote/markdown fences for delimiter collisions and preserves SVG inside custom slots", () => {
+    const htmlWithDelimiters = [
+      '<svg><g data-field-id="a"><circle r="5"/></g></svg>',
+      '"""',
+      "```",
+    ].join("\n");
+    const doc = parseSpecJiku(`[spec SL-EDGE] "境界"
+version = 1
+[[field_definitions #f]] "F"
+[field #a] "A" { type = "string", required = true }
+[[screen_layout #w]] "W"
+fields = f
+areas = ["slot"]
+[region #slot] "自由枠" { kind = custom }
+source = """"html
+${htmlWithDelimiters}
+""""
+`);
+    const formatted = formatSpecJiku(doc);
+    expect(formatted).toContain('""""html');
+    expect(parseSpecJiku(formatted)).toEqual(doc);
+
+    const md = renderSpecMarkdown(doc);
+    expect(md).toContain("````html");
+
+    const markup = renderToStaticMarkup(
+      createElement(DocumentView, { spec: doc, resources }),
+    );
+    const match = markup.match(/srcDoc="([^"]*)"|srcdoc="([^"]*)"/i);
+    const decoded = (match?.[1] ?? match?.[2] ?? "")
+      .replace(/&quot;/g, '"')
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&amp;/g, "&");
+    expect(decoded).toContain(
+      '</span><svg><g data-field-id="a"><circle r="5"/></g></svg>',
     );
   });
 });

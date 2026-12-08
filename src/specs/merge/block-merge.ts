@@ -535,7 +535,11 @@ function blockFieldStrategies(
           kind: "keyed-array",
           keyOf: byId,
           itemFields: {
-            items: { kind: "keyed-array", keyOf: stringField("field") },
+            items: {
+              kind: "keyed-array",
+              keyOf: stringField("field"),
+              optional: true,
+            },
           },
         },
       };

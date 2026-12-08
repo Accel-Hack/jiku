@@ -1,4 +1,23 @@
+import { disallowedHtmlMockTagSource } from "@jiku-lang/jiku/document";
 import { extractHtmlFieldIdOccurrences } from "@jiku-lang/jiku/field-numbering";
+
+const disallowedHtmlMockTagStripPattern = new RegExp(
+  `<\\s*${disallowedHtmlMockTagSource}\\b[^>]*>`,
+  "gi",
+);
+
+/**
+ * Strips disallowed `<meta>` and `<base>` tags as defense-in-depth before
+ * embedding HTML mockup fragments into a sandboxed `iframe` `srcDoc`.
+ */
+export function sanitizeHtmlMockSource(source: string): string {
+  let sanitized = source;
+  while (true) {
+    const next = sanitized.replace(disallowedHtmlMockTagStripPattern, "");
+    if (next === sanitized) return sanitized;
+    sanitized = next;
+  }
+}
 
 const HTML_BADGE_BEFORE_TAGS = new Set([
   "area",

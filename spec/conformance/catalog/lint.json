@@ -196,6 +196,25 @@
           "targetId": "b"
         }
       ]
+    },
+    {
+      "id": "screen-layout-custom-slot-warnings",
+      "description": "A screen_layout block with kind = custom scans data-field-id for undefined/unplaced checks while ignoring comments and style text.",
+      "input": "[spec L-015] \"lint\"\nversion = 1\n\n[[field_definitions #f]] \"項目\"\n[field #a] \"A\" { type = \"string\", required = true }\n[field #b] \"B\" { type = \"string\", required = false }\n[field #c] \"C\" { type = \"string\", required = false }\n\n[[screen_layout #layout]] \"画面\"\nfields = f\nareas = [\"side slot\"]\n[region #side] \"条件\" { kind = sidebar }\nitems = [a]\n[region #slot] \"自由枠\" { kind = custom }\nsource = \"\"\"html\n<style>[data-field-id=\"ignored_css\"] { color: red; }</style>\n<!-- <div data-field-id=\"ignored_comment\"></div> -->\n<div data-field-id=\"b\">B</div>\n<div data-field-id=\"ghost_slot\">?</div>\n\"\"\"\n",
+      "expectedWarnings": [
+        {
+          "rule": "undefined_field_id",
+          "blockId": "layout",
+          "blockType": "screen_layout",
+          "targetId": "ghost_slot"
+        },
+        {
+          "rule": "unplaced_field_id",
+          "blockId": "layout",
+          "blockType": "screen_layout",
+          "targetId": "c"
+        }
+      ]
     }
   ]
 }

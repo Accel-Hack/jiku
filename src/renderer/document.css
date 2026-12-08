@@ -3685,6 +3685,25 @@
     border-radius: 999px;
     background: color-mix(in srgb, var(--line) 65%, transparent);
   }
+  .screen-layout-custom-slot {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+  }
+  .screen-layout-custom-iframe {
+    display: block;
+    width: 100%;
+    height: 220px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: #fff;
+  }
+  .html-mock-fields.is-slot {
+    margin-top: 0;
+    padding: 6px 8px;
+    gap: 6px;
+  }
   @media (max-width: 720px) {
     .screen-layout-frame {
       display: flex;

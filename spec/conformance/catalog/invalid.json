@@ -723,6 +723,51 @@
       "expectedCodes": [
         "JIKU_INVALID_TYPE"
       ]
+    },
+    {
+      "id": "l2-screen-layout-custom-meta",
+      "description": "screen_layout kind = custom rejects meta tags in HTML source",
+      "allowTbd": false,
+      "input": "[spec A] \"A\"\n[[field_definitions #f]] \"F\"\n[field #a] \"A\" { type = \"string\", required = true }\n[[screen_layout #l]] \"L\"\nfields = f\nareas = [\"slot\"]\n[region #slot] \"Slot\" { kind = custom }\nsource = \"<meta charset=\\\"utf-8\\\"><div data-field-id=\\\"a\\\">A</div>\"\n",
+      "expectedCodes": [
+        "JIKU_SCHEMA_INVALID"
+      ]
+    },
+    {
+      "id": "l2-screen-layout-custom-with-items",
+      "description": "screen_layout kind = custom rejects items property",
+      "allowTbd": false,
+      "input": "[spec A] \"A\"\n[[field_definitions #f]] \"F\"\n[field #a] \"A\" { type = \"string\", required = true }\n[[screen_layout #l]] \"L\"\nfields = f\nareas = [\"slot\"]\n[region #slot] \"Slot\" { kind = custom }\nsource = \"<div data-field-id=\\\"a\\\">A</div>\"\nitems = [a]\n",
+      "expectedCodes": [
+        "JIKU_SCHEMA_INVALID"
+      ]
+    },
+    {
+      "id": "l2-screen-layout-standard-with-source",
+      "description": "screen_layout standard region rejects source property",
+      "allowTbd": false,
+      "input": "[spec A] \"A\"\n[[field_definitions #f]] \"F\"\n[field #a] \"A\" { type = \"string\", required = true }\n[[screen_layout #l]] \"L\"\nfields = f\nareas = [\"main\"]\n[region #main] \"M\" { kind = form }\nitems = [a]\nsource = \"<div>no</div>\"\n",
+      "expectedCodes": [
+        "JIKU_SCHEMA_INVALID"
+      ]
+    },
+    {
+      "id": "l2-screen-layout-custom-height-range",
+      "description": "screen_layout kind = custom rejects display.height outside 40..2000",
+      "allowTbd": false,
+      "input": "[spec A] \"A\"\n[[field_definitions #f]] \"F\"\n[field #a] \"A\" { type = \"string\", required = true }\n[[screen_layout #l]] \"L\"\nfields = f\nareas = [\"slot\"]\n[region #slot] \"Slot\" { kind = custom }\ndisplay.height = 10\nsource = \"<div data-field-id=\\\"a\\\">A</div>\"\n",
+      "expectedCodes": [
+        "JIKU_SCHEMA_INVALID"
+      ]
+    },
+    {
+      "id": "l2-screen-layout-custom-bare-height",
+      "description": "screen_layout kind = custom rejects bare height outside display.*",
+      "allowTbd": false,
+      "input": "[spec A] \"A\"\n[[field_definitions #f]] \"F\"\n[field #a] \"A\" { type = \"string\", required = true }\n[[screen_layout #l]] \"L\"\nfields = f\nareas = [\"slot\"]\n[region #slot] \"Slot\" { kind = custom, height = 160 }\nsource = \"<div data-field-id=\\\"a\\\">A</div>\"\n",
+      "expectedCodes": [
+        "JIKU_SCHEMA_INVALID"
+      ]
     }
   ]
 }

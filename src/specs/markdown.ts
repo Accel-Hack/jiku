@@ -13,6 +13,7 @@ import {
 } from "./inline-markdown";
 import { parseSpecMarkdown } from "./markdown-parser";
 import {
+  extractHtmlFieldIds,
   type FieldNumberingPlan,
   resolveDocumentFieldNumbering,
 } from "./field-numbering";
@@ -424,6 +425,7 @@ function renderScreenLayout(
   }
   if (meta.length > 0) parts.push(`- ${meta.join(" / ")}`);
   parts.push(`\`\`\`text\n${block.areas.join("\n")}\n\`\`\``);
+  const customSnippets: string[] = [];
   const orderedRegions = orderScreenLayoutRegions(block.areas, block.regions);
   const rows = orderedRegions.map((region, index) => {
     const regionNum = plan?.regionNumbers?.get(region.id) ?? index + 1;
@@ -431,6 +433,31 @@ function renderScreenLayout(
       block.display?.numbering === "by_region"
         ? `${regionNum}. ${region.title}`
         : region.title;
+    if (region.kind === "custom") {
+      const slotIds = extractHtmlFieldIds(region.source);
+      const itemsText =
+        slotIds.length > 0
+          ? slotIds
+              .map((fieldId) => {
+                const num = plan?.labels.get(fieldId);
+                const name = plan?.names.get(fieldId);
+                return name
+                  ? `${num ? `[${num}] ` : ""}${name} (${inlineCodeSpan(fieldId)})`
+                  : `${num ? `[${num}] ` : ""}${inlineCodeSpan(fieldId)}`;
+              })
+              .join(", ")
+          : "（HTML 断片）";
+      const customHeight = region.display?.height;
+      const roleMeta = customHeight !== undefined ? ` / ${customHeight}px` : "";
+      customSnippets.push(
+        `### ${region.title} (${inlineCodeSpan(region.id)})\n\n${renderFencedBlock("html", region.source)}`,
+      );
+      return [
+        `${regionLabel} (${inlineCodeSpan(region.id)})`,
+        `${screenLayoutRegionKindLabels[region.kind]}${roleMeta}`,
+        itemsText,
+      ];
+    }
     const itemsText = region.items
       .map((item) => {
         const num = plan?.labels.get(item.field);
@@ -454,6 +481,7 @@ function renderScreenLayout(
     ];
   });
   parts.push(markdownTable(["領域", "役割", "配置項目"], rows));
+  for (const snippet of customSnippets) parts.push(snippet);
   return parts.join("\n\n");
 }
 

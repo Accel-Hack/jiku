@@ -65,8 +65,8 @@ export {
   diagramTonePrefixPattern,
   type OpenQuestionStatusValue,
   openQuestionStatuses,
-  sanitizeHtmlMockSource,
 } from "./base-blocks";
+export { disallowedHtmlMockTagSource } from "./block-fields";
 export { type ItemScope, itemScopes } from "./block-fields";
 export {
   type CloudServiceCategory,

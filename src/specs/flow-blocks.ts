@@ -7,6 +7,7 @@ import {
   extendedRef,
   groupDefinition,
   hasValidGroupRefs,
+  htmlMockSource,
   id,
   itemScope,
   jsonValue,
@@ -680,7 +681,7 @@ export const maxScreenLayoutCols = 12;
 export const maxScreenLayoutRows = 24;
 export const maxScreenLayoutRegions = 50;
 
-export const screenLayoutRegionKinds = [
+export const screenLayoutStandardRegionKinds = [
   "header",
   "toolbar",
   "form",
@@ -691,7 +692,15 @@ export const screenLayoutRegionKinds = [
   "sidebar",
   "footer",
 ] as const;
+
+export const screenLayoutRegionKinds = [
+  ...screenLayoutStandardRegionKinds,
+  "custom",
+] as const;
 export type ScreenLayoutRegionKind = (typeof screenLayoutRegionKinds)[number];
+
+export const minScreenLayoutCustomHeight = 40;
+export const maxScreenLayoutCustomHeight = 2000;
 
 export const screenLayoutAlignments = [
   "start",
@@ -869,14 +878,14 @@ const screenLayoutItem = v.strictObject({
   ),
 });
 
-const screenLayoutRegion = v.pipe(
+const screenLayoutStandardRegion = v.pipe(
   v.strictObject({
     id,
     title: text,
     kind: v.pipe(
-      v.picklist(screenLayoutRegionKinds),
+      v.picklist(screenLayoutStandardRegionKinds),
       v.description(
-        "領域の役割（header / toolbar / form / table / card / summary / actions / sidebar / footer）。",
+        "標準領域の役割（header / toolbar / form / table / card / summary / actions / sidebar / footer）。",
       ),
     ),
     cols: v.optional(
@@ -908,6 +917,39 @@ const screenLayoutRegion = v.pipe(
     "items[].span は領域の cols 以下にしてください。",
   ),
 );
+
+const screenLayoutCustomRegion = v.strictObject({
+  id,
+  title: text,
+  kind: v.pipe(
+    v.literal("custom"),
+    v.description(
+      '局所 HTML スロット領域（sandbox="" iframe + data-field-id 自動バッジ注入）。',
+    ),
+  ),
+  display: v.optional(
+    v.pipe(
+      v.strictObject({
+        height: v.optional(
+          v.pipe(
+            v.number(),
+            v.integer(),
+            v.minValue(minScreenLayoutCustomHeight),
+            v.maxValue(maxScreenLayoutCustomHeight),
+            v.description("スロット iframe の表示高さ（px、40〜2000）。"),
+          ),
+        ),
+      }),
+      v.description("局所 HTML スロットの表示設定。"),
+    ),
+  ),
+  source: htmlMockSource,
+});
+
+const screenLayoutRegion = v.variant("kind", [
+  screenLayoutStandardRegion,
+  screenLayoutCustomRegion,
+]);
 
 export const screenLayout = v.pipe(
   v.strictObject({
