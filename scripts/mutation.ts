@@ -254,6 +254,13 @@ export const mutants: readonly Mutant[] = [
     from: '"JIKU_CRUD_ACCESS_PROPERTY",',
     to: '"JIKU_INVALID_TYPE",',
   },
+  {
+    id: "annotation-hover-li",
+    rule: "Annotation hover/focus outline covers list items and table cells matching annotationTextSelector",
+    file: "src/renderer/document.css",
+    from: "p, li, th, td, pre, dt, dd, h3, h4, blockquote, img.attachment",
+    to: "p, img.attachment",
+  },
 ];
 
 const root = resolve(import.meta.dir, "..");
