@@ -496,11 +496,15 @@ export function DocumentCover({
           )}
           {metadata}
         </div>
-        <h1>
+        <h1 data-jiku-annotation="title">
           {chapter && `${chapter}　`}
           {spec.title}
         </h1>
-        {spec.description && <p className="lead">{spec.description}</p>}
+        {spec.description && (
+          <p className="lead" data-jiku-annotation="description">
+            {spec.description}
+          </p>
+        )}
         {actions && <div className="cover-actions">{actions}</div>}
       </div>
       <div className="cover-art" aria-hidden="true">
@@ -630,7 +634,10 @@ export function DocumentSections({
                   key={`${blockId}:${index}`}
                   data-block-type={blockType}
                 >
-                  <h2 className="section-heading">
+                  <h2
+                    className="section-heading"
+                    data-jiku-annotation="heading"
+                  >
                     <span aria-hidden="true" className="section-number">
                       {String(index + 1).padStart(2, "0")}
                     </span>

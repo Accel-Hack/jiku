@@ -650,7 +650,11 @@
   });
 
   document.addEventListener("pointerover", (event) => {
-    if (event.pointerType === "touch" || !(event.target instanceof Element))
+    if (
+      event.pointerType === "touch" ||
+      !(event.target instanceof Element) ||
+      event.target.closest("[data-jiku-annotation-mode]")
+    )
       return;
     const node = event.target.closest(
       ".spec-document .diagram svg.diagram-svg [data-diagram-node]",
@@ -686,7 +690,11 @@
       const specRef = specLink.getAttribute("data-spec-ref");
       if (!specRef) return;
       void resolveSpecPeekItem(specRef, specLink).then((item) => {
-        if (item && specLink.matches(":hover")) {
+        if (
+          item &&
+          specLink.matches(":hover") &&
+          !specLink.closest("[data-jiku-annotation-mode]")
+        ) {
           showHoverCard(
             specLink,
             item,

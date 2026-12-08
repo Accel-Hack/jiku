@@ -47,6 +47,7 @@
     "./glossary-text": "./src/specs/glossary-text.ts",
     "./diagram-style": "./src/diagram-style.ts",
     "./render": "./src/render.tsx",
+    "./renderer/annotation-target": "./src/renderer/annotation-target.ts",
     "./renderer/typography.css": "./src/renderer/typography.css",
     "./renderer/document.css": "./src/renderer/document.css",
     "./renderer/screen-flow.js": "./src/renderer/screen-flow.js",

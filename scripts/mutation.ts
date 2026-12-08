@@ -254,7 +254,8 @@ function main() {
       writeFileSync(path, original.replace(mutant.from, mutant.to));
       try {
         // The fixture-integrity test checks the unmodified source and would kill every mutant.
-        const run = spawnSync("bun", testArgs, { cwd: dir, encoding: "utf8" });
+        // Expected failures can print entire rendered documents. Only the exit status is used.
+        const run = spawnSync("bun", testArgs, { cwd: dir, stdio: "ignore" });
         if (run.error || run.status === null) throw run.error ?? new Error("Mutation test process interrupted");
         const caught = run.status !== 0;
         console.log(`${caught ? "caught  " : "SURVIVED"} ${mutant.id}: ${mutant.rule}`);
