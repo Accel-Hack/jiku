@@ -7809,3 +7809,14 @@
 .embedded-diagram .execution-ready { fill: none; stroke: var(--quiet); stroke-dasharray: 4 2; }
 .embedded-diagram .execution-blocked { fill: color-mix(in srgb, var(--quiet) 12%, transparent); stroke: var(--line); }
 .embedded-diagram .deadline { stroke: var(--quiet); stroke-width: 2.5; stroke-dasharray: 3 2; }
+/* Host readers opt in only while picking an annotation target. */
+.spec-document[data-jiku-annotation-mode] {
+  --jiku-annotation-cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 30 30'%3E%3Cpath d='M2 2l2 17 4-6 6-3z' fill='%23172f50' stroke='white' stroke-width='2'/%3E%3Cpath d='M13 14h14v10h-7l-5 4v-4h-2z' fill='%23172f50' stroke='white' stroke-width='1.8'/%3E%3C/svg%3E") 2 2, crosshair;
+}
+.spec-document[data-jiku-annotation-mode], .spec-document[data-jiku-annotation-mode] * {
+  cursor: var(--jiku-annotation-cursor) !important;
+}
+.spec-document[data-jiku-annotation-mode] :is(.document-cover h1,.document-cover .lead,.section-heading,section[data-block-type] p,[data-screen],[data-er-ov-card],[data-job-ov-card],[data-diagram-node],[data-diagram-edge],img.attachment):hover {
+  outline: 2px solid #5484a8;
+  outline-offset: 2px;
+}

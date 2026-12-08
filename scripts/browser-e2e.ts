@@ -225,6 +225,23 @@ async function main() {
   const { chrome, cdp } = await launchChrome(profile);
   let failures = 0;
   try {
+    const fixture = await Bun.build({
+      entrypoints: [join(root, "test/renderer/annotation-browser.ts")],
+      target: "browser",
+    });
+    if (!fixture.success) throw new Error(fixture.logs.join("\n"));
+    const moduleUrl = "data:text/javascript;base64," + Buffer.from(await fixture.outputs[0]!.text()).toString("base64");
+    const { targetId } = await cdp.send("Target.createTarget", { url: "about:blank" });
+    try {
+      const { sessionId } = await cdp.send("Target.attachToTarget", { targetId, flatten: true });
+      const { exceptionDetails } = await cdp.send("Runtime.evaluate", {
+        expression: `import(${JSON.stringify(moduleUrl)}).then(m => m.verifyAnnotationTargets())`,
+        awaitPromise: true,
+      }, sessionId);
+      if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
+    } finally {
+      await cdp.send("Target.closeTarget", { targetId });
+    }
     for (const page of pages) {
       for (const viewport of viewports) {
         const problems = await checkPage(cdp, page.html, page.ids, viewport, shots);
