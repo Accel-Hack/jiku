@@ -34,7 +34,7 @@ Before the public release of v1.0, gaps in the specification were filled and alt
 
 ### Added
 
-- Unified standalone `field_definitions` numbering to count only `id`-bearing rows without gaps, and added optional `fields` binding on `html` blocks (plus implicit `split_view` pairing), `sandbox=""`-safe `data-field-id` automatic number badge injection with an external linked chip bar, and `undefined_field_id` / `unplaced_field_id` lint rules ([blocks](blocks.en.md), [lowering](lowering.en.md)).
+- Added optional `fields` binding on `html` blocks (plus implicit `split_view` pairing), `sandbox=""`-safe `data-field-id` automatic number badge injection with an external linked chip bar, and `undefined_field_id` / `unplaced_field_id` lint rules ([blocks](blocks.en.md), [lowering](lowering.en.md)).
 - Undirected edge operator `--` (`op: "->" | "--"`) on Layer 1 `edge` statements ([grammar](grammar.en.md)).
 - Normative 4-Layer + Registry specification ([layers](layers.en.md), requirement IDs `L-1`–`L-16`) defining isolated Layer 3 packs (`base`: 15, `software`: 23, `embedded`: 1) and Layer 3+ Registry separation.
 
@@ -66,6 +66,7 @@ Before the public release of v1.0, gaps in the specification were filled and alt
 
 ### Changed
 
+- **Compatibility note — gap-free standalone `field_definitions` numbering:** Standalone numbering now counts only `id`-bearing rows (`1, 2, 3…`) instead of `rowIndex + 1`. Existing documents that pair a `field_definitions` block containing un-ID'd rows with an `image` via `split_view` (`display.link_by = annotation_number`) should update subsequent `[annotation]` numbers to match the contiguous `id`-bearing row numbers ([blocks](blocks.en.md)).
 - Semantic diffs match attributed sections without an ID, key, or title (such as `[fk] { ... }`) by their canonical attributes instead of position, so inserting or removing an earlier section no longer pairs unrelated foreign keys ([governance](governance.en.md)).
 
 ### Documentation

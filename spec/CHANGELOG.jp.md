@@ -34,7 +34,7 @@ v1.0 の正式公開前に、仕様書の欠落を埋め、別記法を削除し
 
 ### 追加
 
-- `field_definitions` の単独採番を `id` 付き行のみの連番（飛び番なし）に統一し、`html` ブロックに任意の `fields` 参照（または `split_view` による自動バインド）、`sandbox=""` 維持の `data-field-id` 自動番号バッジ注入・iframe 外連動チップバー、および `undefined_field_id` / `unplaced_field_id` lint ルールを追加しました（[blocks.md](./blocks.jp.md)・[lowering.md](./lowering.jp.md)）。
+- `html` ブロックに任意の `fields` 参照（または `split_view` による自動バインド）、`sandbox=""` 維持の `data-field-id` 自動番号バッジ注入・iframe 外連動チップバー、および `undefined_field_id` / `unplaced_field_id` lint ルールを追加しました（[blocks.md](./blocks.jp.md)・[lowering.md](./lowering.jp.md)）。
 - Layer 1 の `edge` 文に無向エッジ演算子 `--`（`op: "->" | "--"`）を追加しました（[grammar.md](./grammar.jp.md)）。
 - 4 層 + レジストリの規範仕様（[layers.md](./layers.jp.md)、要件 ID `L-1`〜`L-16`）を追加し、Layer 3 パック（`base` 15 種・`software` 23 種・`embedded` 1 種）の独立と Layer 3+ Registry 分離を定めました。
 
@@ -66,6 +66,7 @@ v1.0 の正式公開前に、仕様書の欠落を埋め、別記法を削除し
 
 ### 変更
 
+- **互換性に注意 — `field_definitions` 単独採番の飛び番解消**: 単独表示の番号バッジを配列位置 `index + 1` から `id` 付き行のみの連番（`1, 2, 3…`）に変更しました。途中に `id` なし行（見出し行等）を含み `split_view`（`display.link_by = annotation_number`）で `image` 注釈番号と照合していた既存文書は、後続行の番号が繰り上がるため `image` の `[annotation]` 番号を `id` 付き行の連番に合わせて見直してください（[blocks.md](./blocks.jp.md)）。
 - 意味差分で、ID・キー・タイトルのない属性付きセクション（`[fk] { ... }` など）を位置ではなく正規形の属性で対応付けるようにしました。前方に節を追加・削除しても、無関係な外部キー同士が対応付けられなくなります（[governance.md](./governance.jp.md)）。
 
 ### 文書

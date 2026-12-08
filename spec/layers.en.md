@@ -98,7 +98,7 @@ Layer 3 provides the 39 standard block vocabularies built on top of Layer 1's 4 
 | **`software`** | 23 | Software systems, APIs, databases, flows, operations | `error_definition`, `event_contract`, `field_definitions`, `runbook`, `config_definitions`, `requirements`, `impact_analysis`, `record_layout`, `acceptance_criteria`, `api_operation`, `use_case`, `slo_targets`, `decision_record`, `report_layout`, `state_transitions`, `screen_flow`, `data_model`, `job_flow`, `crud_matrix`, `permission_matrix`, `architecture`, `swimlane`, `data_flow` |
 | **`embedded`** | 1 (5 modes) | Embedded firmware and hardware diagrams | `embedded_diagram` (`timing` / `bits` / `execution` / `memory` / `communication`) |
 
-- **L-10** Layer 3 block packs (`base`, `software`, `embedded`) MUST NOT directly depend on one another (**MUST NOT**). Any shared field type or predicate MUST be placed in Layer 2 (**MUST**).
+- **L-10** Layer 3 block packs (`base`, `software`, `embedded`) MUST NOT directly depend on one another (**MUST NOT**). Any shared field type or predicate MUST be placed in Layer 2 (**MUST**). Where a `base` block carries an optional same-page block ID field that targets another pack's block type (such as `html.fields`), the pack itself stays free of cross-pack schema dependencies and target-type validation lives in the catalog assembly layer.
 - **L-11** Every standard block MUST satisfy these schema hygiene rules (**MUST**):
   1. All fixed property keys use `snake_case` (`/^[a-z][a-z0-9_]*$/`).
   2. All fixed-property objects are closed (unknown keys are rejected).

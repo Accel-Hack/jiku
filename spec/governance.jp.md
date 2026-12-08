@@ -355,4 +355,4 @@ type JikuTbdChange = {
 | **Layer 3+ Registry** | 組み込みクラウド `service` ID（60 種）など、外部都合で独立に増減する語彙レジストリ。 |
 | **Layer 4（Tooling & Renderer）** | CLI・LSP・エディタ・HTML/SVG レンダラー・ネイティブ lint など、Layer 1〜3 を消費するツール層。 |
 | **Lowering（変換）** | Layer 1 AST のブロック／セクション／汎用ステートメントを `SpecDocument` JSON 構造へ展開する処理。 |
-| **ソフト警告（Soft Warning）** | スキーマ検証自体は通るが、推奨項目欠落や設計品質 lint（全 10 ルール）として報告される非ブロッキング診断。 |
+| **ソフト警告（Soft Warning）** | スキーマ検証自体は通るが、推奨項目欠落や設計品質 lint（全 12 ルール）として報告される非ブロッキング診断。 |

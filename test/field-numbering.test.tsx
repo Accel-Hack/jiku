@@ -3,14 +3,17 @@ import {
   computeHtmlFieldNumbering,
   extractHtmlFieldIdOccurrences,
   extractHtmlFieldIds,
-  injectHtmlFieldBadges,
   resolveDocumentFieldNumbering,
   resolveSplitPairFieldNumbering,
   resolveStandaloneFieldNumbering,
 } from "@jiku-lang/jiku/field-numbering";
 import { collectSpecLintWarnings } from "@jiku-lang/jiku/lint";
 import { renderSpecMarkdown } from "@jiku-lang/jiku/markdown";
-import { buildHtmlMockSrcDoc, DocumentView } from "@jiku-lang/jiku/renderer";
+import {
+  buildHtmlMockSrcDoc,
+  DocumentView,
+  injectHtmlFieldBadges,
+} from "@jiku-lang/jiku/renderer";
 import {
   formatSpecJiku,
   parseSpecJiku,
@@ -306,5 +309,167 @@ fields = md
 source = "<div>x</div>"
 `);
     expect(wrongType.valid).toBe(false);
+  });
+
+  test("places badges for SVG and MathML descendants before the outermost foreign root tag", () => {
+    const svgSrc =
+      '<svg><g data-field-id="a"><circle r="5"/></g><rect data-field-id="b"/><rect data-field-id="a"/></svg><p data-field-id="c">x</p>';
+    const occs = extractHtmlFieldIdOccurrences(svgSrc);
+    expect(occs.map((o) => [o.fieldId, o.foreignRootStart])).toEqual([
+      ["a", 0],
+      ["b", 0],
+      ["a", 0],
+      ["c", undefined],
+    ]);
+    const labels = new Map([
+      ["a", "1"],
+      ["b", "2"],
+      ["c", "3"],
+    ]);
+    const badged = injectHtmlFieldBadges(svgSrc, labels);
+    // No <span> may be injected inside <svg>...</svg> (avoids HTML5 foreign content breakout).
+    const svgMatch = badged.match(/<svg>[\s\S]*?<\/svg>/);
+    expect(svgMatch?.[0]).toBe(
+      '<svg><g data-field-id="a"><circle r="5"/></g><rect data-field-id="b"/><rect data-field-id="a"/></svg>',
+    );
+    // Deduplicated badges appear in source order right before <svg>.
+    expect(badged).toContain(
+      'data-jiku-field-badge="a" title="1" aria-hidden="true">1</span><span class="jiku-field-badge" data-jiku-field-badge="b" title="2" aria-hidden="true">2</span><svg>',
+    );
+    expect(badged).toContain('<p data-field-id="c"><span class="jiku-field-badge"');
+
+    // MathML and self-closing <svg/>
+    const mathSrc =
+      '<svg data-field-id="a"/><math><mi data-field-id="b">x</mi></math>';
+    const mathBadged = injectHtmlFieldBadges(mathSrc, labels);
+    expect(mathBadged).toContain('>1</span><svg data-field-id="a"/><span class="jiku-field-badge" data-jiku-field-badge="b"');
+    expect(mathBadged).toContain('<math><mi data-field-id="b">x</mi></math>');
+  });
+
+  test("skips RCDATA, RAWTEXT, and PLAINTEXT inner bodies regardless of self-closing slash", () => {
+    const html = [
+      '<textarea data-field-id="ta"/><div data-field-id="in_ta">x</div></textarea>',
+      '<title><span data-field-id="in_title">t</span></title>',
+      '<xmp><div data-field-id="in_xmp">x</div></xmp>',
+      '<iframe data-field-id="frame"><div data-field-id="in_iframe">f</div></iframe>',
+      '<noembed><div data-field-id="in_noembed">n</div></noembed>',
+      '<noframes><div data-field-id="in_noframes">n</div></noframes>',
+      '<script foo><div data-field-id="in_script">s</div></script bar>',
+      '<div data-field-id="after_script">ok</div>',
+      '<plaintext><div data-field-id="in_plaintext">p</div>',
+    ].join("");
+    expect(extractHtmlFieldIds(html)).toEqual([
+      "ta",
+      "frame",
+      "after_script",
+    ]);
+  });
+
+  test("handles abruptly closed comments, unquoted trailing slash, and numeric character references", () => {
+    expect(extractHtmlFieldIds('<!--><div data-field-id="a"></div>')).toEqual([
+      "a",
+    ]);
+    expect(extractHtmlFieldIds('<!---><div data-field-id="b"></div>')).toEqual([
+      "b",
+    ]);
+    // Per HTML5 unquoted attribute value rules, `/` is part of the value.
+    expect(extractHtmlFieldIds("<input data-field-id=a/>")).toEqual(["a/"]);
+    // Decimal and hexadecimal numeric character references decode before matching.
+    expect(
+      extractHtmlFieldIds(
+        '<input data-field-id="order&#95;id"><input data-field-id="order&#x5F;id"><input data-field-id="user&#x2d;name">',
+      ),
+    ).toEqual(["order_id", "user-name"]);
+  });
+
+  test("skips inline badges for option/optgroup and injects tbody/thead/tfoot badges inside first cell", () => {
+    const src =
+      '<select><optgroup data-field-id="og" label="G"><option data-field-id="opt">Opt</option></optgroup></select>' +
+      '<table><thead data-field-id="thg"><tr><th>H</th></tr></thead><tbody data-field-id="tbg"><tr><td>D</td></tr></tbody><tfoot data-field-id="tfg"><tr><td>F</td></tr></tfoot></table>';
+    const labels = new Map([
+      ["og", "1"],
+      ["opt", "2"],
+      ["thg", "3"],
+      ["tbg", "4"],
+      ["tfg", "5"],
+    ]);
+    const badged = injectHtmlFieldBadges(src, labels);
+    expect(badged).not.toContain('data-jiku-field-badge="og"');
+    expect(badged).not.toContain('data-jiku-field-badge="opt"');
+    expect(badged).toContain('<th><span class="jiku-field-badge" data-jiku-field-badge="thg"');
+    expect(badged).toContain('<td><span class="jiku-field-badge" data-jiku-field-badge="tbg"');
+    expect(badged).toContain('<td><span class="jiku-field-badge" data-jiku-field-badge="tfg"');
+  });
+
+  test("preserves image annotation numbering in split_view when another html mock explicitly binds fields in a different order", () => {
+    const doc = parseSpecJiku(`[spec UI-IMG-PRESERVE] "画像注釈の保持"
+version = 1
+
+[[image #screen]] "招待画面"
+asset = "invite.png"
+alt = "招待画面"
+[annotation] "メール" { number = 1, x = 20, y = 30, ref = "spec://UI-IMG-PRESERVE#invite_fields.email" }
+[annotation] "ロール" { number = 2, x = 20, y = 60, ref = "spec://UI-IMG-PRESERVE#invite_fields.role" }
+
+[[field_definitions #invite_fields]] "項目定義"
+[field #email] "メール" { type = "email", required = true }
+[field #role] "ロール" { type = "select", required = true }
+
+[[html #alt_mock]] "別順モック"
+fields = invite_fields
+source = """html
+<select data-field-id="role"><option>admin</option></select>
+<input data-field-id="email" type="email">
+"""
+
+[[split_view #invite_split]] "画像と項目表"
+left = screen
+right = invite_fields
+display.link_by = annotation_number
+`);
+    const markup = renderToStaticMarkup(
+      createElement(DocumentView, { spec: doc, resources }),
+    );
+    // Inside the image split_view pane, email stays 1 and role stays 2 to match image annotations.
+    expect(markup).toContain(
+      'id="item:invite_split:R:invite_fields.email" data-annot-num="1" data-field-id="email"',
+    );
+    expect(markup).toContain(
+      'id="item:invite_split:R:invite_fields.role" data-annot-num="2" data-field-id="role"',
+    );
+    // Standalone field_definitions block still reflects the explicit html mock (role = 1, email = 2).
+    expect(markup).toContain(
+      'id="invite_fields.role" data-annot-num="1" data-field-id="role"',
+    );
+    expect(markup).toContain(
+      'id="invite_fields.email" data-annot-num="2" data-field-id="email"',
+    );
+  });
+
+  test("gives explicit fields binding precedence over earlier implicit split_view binding in byFieldsId", () => {
+    const doc = parseSpecJiku(`[spec UI-PREC] "優先順位"
+version = 1
+
+[[field_definitions #f]] "項目"
+[field #a] "A" { type = "string", required = true }
+[field #b] "B" { type = "string", required = true }
+
+[[html #implicit_mock]] "暗黙"
+source = "<div data-field-id=\\"a\\"></div><div data-field-id=\\"b\\"></div>"
+
+[[split_view #sv]] "照合"
+left = implicit_mock
+right = f
+display.link_by = field_id
+
+[[html #explicit_mock]] "明示"
+fields = f
+source = "<div data-field-id=\\"b\\"></div><div data-field-id=\\"a\\"></div>"
+`);
+    const numbering = resolveDocumentFieldNumbering(doc.blocks);
+    expect(numbering.byBinderId.get("implicit_mock")?.labels.get("a")).toBe("1");
+    expect(numbering.byBinderId.get("explicit_mock")?.labels.get("b")).toBe("1");
+    expect(numbering.byFieldsId.get("f")?.binderBlockId).toBe("explicit_mock");
+    expect(numbering.byFieldsId.get("f")?.labels.get("b")).toBe("1");
   });
 });

@@ -1,4 +1,5 @@
 export { buildHtmlMockSrcDoc } from "./components/blocks/media";
+export { injectHtmlFieldBadges } from "./html-mock";
 export { ChecklistBlock } from "./components/blocks/patterns";
 export { DocumentMenu } from "./components/document-menu";
 export {

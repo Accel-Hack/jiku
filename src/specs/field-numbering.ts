@@ -6,6 +6,8 @@ export type HtmlFieldIdOccurrence = {
   tagStart: number;
   tagEnd: number;
   selfClosing: boolean;
+  /** Start offset of the outermost enclosing `<svg>` or `<math>` tag when inside foreign content. */
+  foreignRootStart?: number;
 };
 
 export type FieldNumberEntry = {
@@ -30,39 +32,15 @@ export type DocumentFieldNumbering = {
   byFieldsId: ReadonlyMap<string, FieldNumberingPlan>;
 };
 
-const HTML_BADGE_BEFORE_TAGS = new Set([
-  "area",
-  "audio",
-  "base",
-  "br",
-  "canvas",
-  "col",
-  "embed",
-  "hr",
+const HTML_RAW_SKIP_ALL_TAGS = new Set(["style", "script"]);
+const HTML_RAW_TEXT_CONTENT_TAGS = new Set([
   "iframe",
-  "img",
-  "input",
-  "link",
-  "meta",
-  "ol",
-  "param",
-  "select",
-  "source",
-  "svg",
-  "table",
+  "noembed",
+  "noframes",
   "textarea",
-  "track",
-  "ul",
-  "video",
-  "wbr",
+  "title",
+  "xmp",
 ]);
-
-const HTML_BADGE_STYLE =
-  `<style data-jiku-field-badges="">` +
-  `.jiku-field-badge{display:inline-flex;align-items:center;justify-content:center;min-width:1.45em;height:1.45em;padding:0 .3em;margin-right:.32em;border-radius:999px;background:#1f5d3a;color:#fff;font:700 11px/1 system-ui,-apple-system,sans-serif;font-variant-numeric:tabular-nums;vertical-align:middle;box-shadow:0 0 0 1.5px #fff;user-select:none;white-space:nowrap}` +
-  `@media (prefers-color-scheme:dark){.jiku-field-badge{background:#4ca973;color:#0b1a12;box-shadow:0 0 0 1.5px #141916}}` +
-  `@media print{.jiku-field-badge{-webkit-print-color-adjust:exact;print-color-adjust:exact}}` +
-  `</style>`;
 
 function isAsciiLetter(code: number): boolean {
   return (code >= 65 && code <= 90) || (code >= 97 && code <= 122);
@@ -81,33 +59,40 @@ function isHtmlSpace(code: number): boolean {
   return code === 32 || code === 9 || code === 10 || code === 12 || code === 13;
 }
 
-function decodeBasicHtmlEntities(value: string): string {
+function safeCodePoint(codePoint: number): string {
+  if (
+    !Number.isFinite(codePoint) ||
+    codePoint <= 0 ||
+    codePoint > 0x10ffff ||
+    (codePoint >= 0xd800 && codePoint <= 0xdfff)
+  ) {
+    return "\uFFFD";
+  }
+  return String.fromCodePoint(codePoint);
+}
+
+function decodeHtmlAttributeEntities(value: string): string {
   return value.replace(
-    /&(?:amp|lt|gt|quot|#39|#x27);/gi,
-    (entity) => {
-      switch (entity.toLowerCase()) {
-        case "&amp;":
+    /&(?:#x([0-9a-f]+);|#([0-9]+);|(amp|lt|gt|quot|apos);)/gi,
+    (entity, hex?: string, dec?: string, named?: string) => {
+      if (hex !== undefined) return safeCodePoint(Number.parseInt(hex, 16));
+      if (dec !== undefined) return safeCodePoint(Number.parseInt(dec, 10));
+      switch (named?.toLowerCase()) {
+        case "amp":
           return "&";
-        case "&lt;":
+        case "lt":
           return "<";
-        case "&gt;":
+        case "gt":
           return ">";
-        case "&quot;":
+        case "quot":
           return '"';
-        default:
+        case "apos":
           return "'";
+        default:
+          return entity;
       }
     },
   );
-}
-
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
 }
 
 function findClosingRawTag(
@@ -115,7 +100,7 @@ function findClosingRawTag(
   tagName: string,
   from: number,
 ): number {
-  const pattern = new RegExp(`</${tagName}\\s*>`, "gi");
+  const pattern = new RegExp(`</${tagName}(?=[\\s/>])[^>]*>`, "gi");
   pattern.lastIndex = from;
   const match = pattern.exec(source);
   return match ? match.index + match[0].length : source.length;
@@ -188,15 +173,12 @@ function scanTagEnd(source: string, start: number): {
         while (pos < len) {
           const c = source.charCodeAt(pos);
           if (isHtmlSpace(c) || c === 62) break;
-          if (c === 47 && pos + 1 < len && source.charCodeAt(pos + 1) === 62) {
-            break;
-          }
           pos++;
         }
         rawValue = source.slice(valStart, pos);
       }
       if (attrName === "data-field-id" && fieldId === undefined) {
-        const trimmed = decodeBasicHtmlEntities(rawValue).trim();
+        const trimmed = decodeHtmlAttributeEntities(rawValue).trim();
         if (trimmed.length > 0) fieldId = trimmed;
       }
     }
@@ -206,14 +188,16 @@ function scanTagEnd(source: string, start: number): {
 
 /**
  * Scans HTML source for opening tags carrying a non-empty `data-field-id`
- * attribute, skipping HTML comments and raw `<style>` / `<script>` /
- * `<textarea>` contents (while still capturing `data-field-id` on `<textarea>`
- * itself).
+ * attribute, skipping HTML comments (including abruptly closed `<!-->` /
+ * `<!--->`) and RCDATA / RAWTEXT / PLAINTEXT element bodies while still
+ * capturing `data-field-id` on opening tags such as `<textarea>` and tracking
+ * foreign-content roots (`<svg>` / `<math>`).
  */
 export function extractHtmlFieldIdOccurrences(
   source: string,
 ): HtmlFieldIdOccurrence[] {
   const occurrences: HtmlFieldIdOccurrence[] = [];
+  const foreignStack: Array<{ tagName: "svg" | "math"; start: number }> = [];
   const len = source.length;
   let pos = 0;
 
@@ -222,6 +206,14 @@ export function extractHtmlFieldIdOccurrences(
     if (lt === -1 || lt + 1 >= len) break;
 
     if (source.startsWith("<!--", lt)) {
+      if (source.startsWith("<!-->", lt)) {
+        pos = lt + 5;
+        continue;
+      }
+      if (source.startsWith("<!--->", lt)) {
+        pos = lt + 6;
+        continue;
+      }
       const end = source.indexOf("-->", lt + 4);
       if (end === -1) break;
       pos = end + 3;
@@ -229,8 +221,30 @@ export function extractHtmlFieldIdOccurrences(
     }
 
     const next = source.charCodeAt(lt + 1);
-    if (next === 33 || next === 63 || next === 47) {
-      // <! ...>, <? ...>, </ ...>
+    if (next === 47) {
+      // </ ...>
+      const end = source.indexOf(">", lt + 2);
+      if (end === -1) break;
+      if (foreignStack.length > 0 && lt + 2 < end && isAsciiLetter(source.charCodeAt(lt + 2))) {
+        let closeEnd = lt + 3;
+        while (closeEnd < end && isTagNameChar(source.charCodeAt(closeEnd))) {
+          closeEnd++;
+        }
+        const closeName = source.slice(lt + 2, closeEnd).toLowerCase();
+        if (closeName === "svg" || closeName === "math") {
+          for (let i = foreignStack.length - 1; i >= 0; i--) {
+            if (foreignStack[i]!.tagName === closeName) {
+              foreignStack.length = i;
+              break;
+            }
+          }
+        }
+      }
+      pos = end + 1;
+      continue;
+    }
+    if (next === 33 || next === 63) {
+      // <! ...>, <? ...>
       const end = source.indexOf(">", lt + 2);
       if (end === -1) break;
       pos = end + 1;
@@ -250,10 +264,12 @@ export function extractHtmlFieldIdOccurrences(
     const scanned = scanTagEnd(source, nameEnd);
     if (!scanned) break;
 
-    if (tagName === "style" || tagName === "script") {
-      pos = scanned.selfClosing
-        ? scanned.tagEnd
-        : findClosingRawTag(source, tagName, scanned.tagEnd);
+    const inForeign = foreignStack.length > 0;
+    if (HTML_RAW_SKIP_ALL_TAGS.has(tagName)) {
+      pos =
+        inForeign && scanned.selfClosing
+          ? scanned.tagEnd
+          : findClosingRawTag(source, tagName, scanned.tagEnd);
       continue;
     }
 
@@ -264,12 +280,22 @@ export function extractHtmlFieldIdOccurrences(
         tagStart: lt,
         tagEnd: scanned.tagEnd,
         selfClosing: scanned.selfClosing,
+        ...(inForeign ? { foreignRootStart: foreignStack[0]!.start } : {}),
       });
     }
 
-    if (tagName === "textarea" && !scanned.selfClosing) {
-      pos = findClosingRawTag(source, "textarea", scanned.tagEnd);
-      continue;
+    if (!inForeign) {
+      if (tagName === "plaintext") {
+        break;
+      }
+      if (HTML_RAW_TEXT_CONTENT_TAGS.has(tagName)) {
+        pos = findClosingRawTag(source, tagName, scanned.tagEnd);
+        continue;
+      }
+    }
+
+    if ((tagName === "svg" || tagName === "math") && !scanned.selfClosing) {
+      foreignStack.push({ tagName, start: lt });
     }
 
     pos = scanned.tagEnd;
@@ -288,95 +314,6 @@ export function extractHtmlFieldIds(source: string): string[] {
     ids.push(occ.fieldId);
   }
   return ids;
-}
-
-function findFirstTableCellInsertOffset(
-  source: string,
-  from: number,
-): number | null {
-  const len = source.length;
-  let pos = from;
-  while (pos < len) {
-    const lt = source.indexOf("<", pos);
-    if (lt === -1 || lt + 1 >= len) return null;
-    if (source.startsWith("<!--", lt)) {
-      const end = source.indexOf("-->", lt + 4);
-      if (end === -1) return null;
-      pos = end + 3;
-      continue;
-    }
-    if (source.charCodeAt(lt + 1) === 47) {
-      const end = source.indexOf(">", lt + 2);
-      if (end === -1) return null;
-      const closing = source.slice(lt + 2, end).trim().toLowerCase();
-      if (closing === "tr" || closing === "table") return null;
-      pos = end + 1;
-      continue;
-    }
-    if (!isAsciiLetter(source.charCodeAt(lt + 1))) {
-      pos = lt + 1;
-      continue;
-    }
-    let nameEnd = lt + 2;
-    while (nameEnd < len && isTagNameChar(source.charCodeAt(nameEnd))) {
-      nameEnd++;
-    }
-    const tagName = source.slice(lt + 1, nameEnd).toLowerCase();
-    const scanned = scanTagEnd(source, nameEnd);
-    if (!scanned) return null;
-    if (tagName === "td" || tagName === "th") {
-      return scanned.tagEnd;
-    }
-    if (tagName === "tr" || tagName === "table") {
-      return null;
-    }
-    pos = scanned.tagEnd;
-  }
-  return null;
-}
-
-/**
- * Injects numbered `.jiku-field-badge` spans for each `data-field-id` element
- * present in `labels`, without requiring scripts inside a sandboxed iframe.
- */
-export function injectHtmlFieldBadges(
-  source: string,
-  labels: ReadonlyMap<string, string>,
-  names?: ReadonlyMap<string, string>,
-): string {
-  if (labels.size === 0) return source;
-  const insertions: Array<{ offset: number; order: number; html: string }> = [];
-  const occurrences = extractHtmlFieldIdOccurrences(source);
-
-  occurrences.forEach((occ, order) => {
-    const label = labels.get(occ.fieldId);
-    if (!label) return;
-    let offset: number | null;
-    if (occ.tagName === "tr") {
-      offset = findFirstTableCellInsertOffset(source, occ.tagEnd);
-    } else if (occ.selfClosing || HTML_BADGE_BEFORE_TAGS.has(occ.tagName)) {
-      offset = occ.tagStart;
-    } else {
-      offset = occ.tagEnd;
-    }
-    if (offset === null) return;
-    const fieldName = names?.get(occ.fieldId);
-    const title = fieldName ? `${label} ${fieldName}` : label;
-    const html =
-      `<span class="jiku-field-badge" data-jiku-field-badge="${escapeHtml(occ.fieldId)}" ` +
-      `title="${escapeHtml(title)}" aria-hidden="true">${escapeHtml(label)}</span>`;
-    insertions.push({ offset, order, html });
-  });
-
-  if (insertions.length === 0) return source;
-
-  // Apply right-to-left while keeping ties in original document order.
-  insertions.sort((a, b) => b.offset - a.offset || b.order - a.order);
-  let out = source;
-  for (const ins of insertions) {
-    out = out.slice(0, ins.offset) + ins.html + out.slice(ins.offset);
-  }
-  return `${HTML_BADGE_STYLE}${out}`;
 }
 
 /**

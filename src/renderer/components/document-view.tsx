@@ -199,7 +199,7 @@ export function BlockContent({
   allBlocks?: readonly SpecBlock[];
   structuralIssues?: readonly { path: string; message: string }[];
   documentFieldNumbering?: DocumentFieldNumbering;
-  fieldNumberingOverride?: FieldNumberingPlan;
+  fieldNumberingOverride?: FieldNumberingPlan | null;
   fieldsTargetBlockId?: string;
 }) {
   const blockIssues = structuralIssues ?? specBlockStructuralIssues(specBlock);
@@ -355,6 +355,22 @@ export function BlockContent({
         rightBlock,
         block.display?.link_by,
       );
+      const paneFieldOverride = (
+        pane: SpecBlock,
+        other: SpecBlock | undefined,
+      ): FieldNumberingPlan | null | undefined => {
+        if (pairNumbering) return pairNumbering;
+        if (
+          pane.type === "field_definitions" &&
+          (other?.type === "image" ||
+            other?.type === "html" ||
+            block.display?.link_by === "annotation_number" ||
+            block.display?.link_by === "none")
+        ) {
+          return null;
+        }
+        return undefined;
+      };
       return (
         <div
           className={`split-view-block split-ratio-${block.display?.ratio ?? "equal"}`}
@@ -377,7 +393,10 @@ export function BlockContent({
                     scope={leftScope}
                     allBlocks={allBlocks}
                     documentFieldNumbering={resolvedNumbering}
-                    fieldNumberingOverride={pairNumbering ?? undefined}
+                    fieldNumberingOverride={paneFieldOverride(
+                      leftBlock,
+                      rightBlock,
+                    )}
                     fieldsTargetBlockId={
                       pairNumbering &&
                       leftBlock.id === pairNumbering.binderBlockId
@@ -405,7 +424,10 @@ export function BlockContent({
                     scope={rightScope}
                     allBlocks={allBlocks}
                     documentFieldNumbering={resolvedNumbering}
-                    fieldNumberingOverride={pairNumbering ?? undefined}
+                    fieldNumberingOverride={paneFieldOverride(
+                      rightBlock,
+                      leftBlock,
+                    )}
                     fieldsTargetBlockId={
                       pairNumbering &&
                       rightBlock.id === pairNumbering.binderBlockId
@@ -452,7 +474,9 @@ export function BlockContent({
       );
     case "field_definitions": {
       const plan =
-        fieldNumberingOverride ?? resolvedNumbering?.byFieldsId.get(block.id);
+        fieldNumberingOverride === null
+          ? undefined
+          : (fieldNumberingOverride ?? resolvedNumbering?.byFieldsId.get(block.id));
       return (
         <FieldDefinitionsBlock
           block={{ ...block, id: itemBlockId }}
@@ -503,7 +527,9 @@ export function BlockContent({
       );
     case "html": {
       const plan =
-        fieldNumberingOverride ?? resolvedNumbering?.byBinderId.get(block.id);
+        fieldNumberingOverride === null
+          ? undefined
+          : (fieldNumberingOverride ?? resolvedNumbering?.byBinderId.get(block.id));
       return (
         <HtmlBlock
           block={block}

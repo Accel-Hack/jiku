@@ -74,7 +74,6 @@ Layer 2 変換（`validateSpecJiku` / `parseSpecJiku`）は、次の手順で実
 - **配列件数上限**: 個別表記のない必須配列は `1〜200` 件。
 - **参照 URI とアセットのファイル名**: `spec://`・`code://`・`http(s)://` の形式とアセットのファイル名は [references.md 第 3〜5 節](./references.jp.md#3-spec-uri) に従います。
 - **`html` ブロックのタグ禁止**: `<meta` および `<base` タグ（大小文字無視）を含む `source` はスキーマ検証で拒否します。
-- **`fields` の参照整合**: `html` ブロックに `fields` を指定する場合、同一ページ内に存在する `field_definitions` ブロックの ID でなければなりません。
 - **`split_view` の参照整合**: `left`・`right` はいずれも同一ページ内に存在するブロック ID であり、かつ参照先が `split_view` であってはなりません（ネスト禁止）。
 
 ---
@@ -97,7 +96,7 @@ Layer 2 変換（`validateSpecJiku` / `parseSpecJiku`）は、次の手順で実
 | --- | --- |
 | `markdown` | `body`（正規出力は `"""markdown ... """`） |
 | `callout` | `tone`, `body`（改行を含むとき生フェンス） |
-| `html` | `source`（正規出力は `"""html ... """`、`meta`/`base` タグ禁止）, 任意 `fields`（同一ページの `field_definitions` ID）・`description` |
+| `html` | `source`（正規出力は `"""html ... """`、`meta`/`base` タグ禁止）, 任意 `fields`（指定時は同一ページ内に存在する `field_definitions` ブロックの ID でなければならない。未存在・他種別はスキーマ検証で拒否）・`description` |
 | `split_view` | `left`, `right`, 任意 `description`, `display.ratio`, `display.link_by` |
 | `error_definition` | `cause`, `message`, `retry`, 任意 `audience`, `recovery` |
 | `event_contract` | `event_name`, `producer`, `consumer`, 任意 `delivery_guarantee`, `ordering`, `idempotency_key`, `deduplication`, `out_of_order`, `retry_policy`, `recovery_ref`, `payload.schema`, `payload.example` |
@@ -208,7 +207,7 @@ Layer 2 変換（`validateSpecJiku` / `parseSpecJiku`）は、次の手順で実
 | `isolated_step` | `swimlane` | `handoffs` 1 件以上のとき、どの引き渡しにも接続されない手順がある |
 | `state_deadlock` | `state_transitions`（`single` / 各軸） | 到達対象（`initial`・`creation_transitions[].to`・`transitions[].to`）のうち、出口遷移がなく `terminal` にも含まれない状態がある |
 | `state_cycle_without_terminal` | `state_transitions`（`single` / 各軸） | `terminal` が 1 件以上あるとき、自己ループを含む強連結成分で、どの `terminal` 状態にも到達できない循環がある |
-| `undefined_field_id` | `html`（`fields` 指定時または `split_view` で `field_definitions` と対になり `data-field-id` を含むとき） | モック内の `data-field-id` が参照先 `field_definitions` の `id` に定義されていない（コメントおよび `style` / `script` / `textarea` 本文内は除外） |
+| `undefined_field_id` | `html`（`fields` 指定時または `split_view` で `field_definitions` と対になり `data-field-id` を含むとき） | モック内の `data-field-id`（基本実体参照および 10 進・16 進数値文字参照をデコードして照合。コメントおよび `style` / `script` / `textarea` / `title` / `xmp` / `iframe` / `noembed` / `noframes` / `plaintext` 本文内は除外）が参照先 `field_definitions` の `id` に定義されていない |
 | `unplaced_field_id` | `html`（同上） | 参照先 `field_definitions` の `id` 付き項目がモック内のどの `data-field-id` にも配置されていない |
 | `invisible_character` | 全ブロック | ブロック内の任意の文字列値に文中 BOM（`U+FEFF`）・ゼロ幅スペース（`U+200B`）・ワードジョイナー（`U+2060`）・ソフトハイフン（`U+00AD`）・双方向制御文字（`U+202A`–`U+202E`, `U+2066`–`U+2069`）が含まれる（`U+200C`/`U+200D` は除外）。同一項目・同一コードポイントは 1 件に集約 |
 | `oversized_markdown` | `markdown` | `body` が 8,000 UTF-16 コード単位を超える |
