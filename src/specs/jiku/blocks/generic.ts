@@ -666,7 +666,7 @@ function normalizeScreenLayoutItems(
     addConvertError(
       ctx,
       "JIKU_INVALID_TYPE",
-      "items には項目 ID または { field = ... } の配列を指定してください。",
+      "items には項目 ID または { field = ..., span/note } の配列を指定してください。",
       path,
       span,
     );
@@ -677,6 +677,20 @@ function normalizeScreenLayoutItems(
       return { field: item };
     }
     if (item !== null && typeof item === "object" && !Array.isArray(item)) {
+      const keys = Object.keys(item);
+      const itemPath = `${path}.${idx}`;
+      const hasTbdAttr = ctx.tbdItems.some((tbd) =>
+        tbd.path.startsWith(`${itemPath}.`),
+      );
+      if (keys.length === 1 && keys[0] === "field" && !hasTbdAttr) {
+        addConvertError(
+          ctx,
+          "JIKU_INVALID_TYPE",
+          "span や note を持たない項目は { field = ... } ではなく項目 ID を直接記述してください。",
+          itemPath,
+          ctx.spanMap.get(itemPath) ?? span,
+        );
+      }
       return item;
     }
     addConvertError(
@@ -696,21 +710,17 @@ function jikuToScreenLayout(
   basePath: string,
 ): Record<string, unknown> {
   const obj = buildBaseBlockObject(node, ctx, basePath);
-  const regions = readArrayProperty(obj, "regions", ctx, basePath);
-  for (let i = 0; i < regions.length; i++) {
-    const existing = regions[i];
-    if (existing !== null && typeof existing === "object" && !Array.isArray(existing)) {
-      const rec = existing as Record<string, unknown>;
-      if (rec.items !== undefined) {
-        rec.items = normalizeScreenLayoutItems(
-          rec.items,
-          ctx,
-          `${basePath}.regions.${i}.items`,
-          node.span,
-        );
-      }
-    }
+  if (obj.regions !== undefined) {
+    addConvertError(
+      ctx,
+      "JIKU_SCREEN_LAYOUT_REGIONS_PROPERTY",
+      'screen_layout の領域は regions プロパティではなく [region #id] "タイトル" セクションで記述してください。',
+      `${basePath}.regions`,
+      ctx.spanMap.get(`${basePath}.regions`) ?? node.span,
+    );
+    delete obj.regions;
   }
+  const regions: Record<string, unknown>[] = [];
   for (const sec of node.sections) {
     if (sec.kind !== "region") {
       addConvertError(

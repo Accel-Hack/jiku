@@ -1,4 +1,4 @@
-[spec INV-CATALOG] "仕様 Jiku 全39種の作例"
+[spec INV-CATALOG] "仕様 Jiku 全40種の作例"
 version = 1
 description = "架空のメンバー招待を題材に、本文から画面、業務ルール、API、運用までを1ページにまとめました。各作例の下で入力 Jiku を開けます。"
 

@@ -274,4 +274,126 @@ items = [a]
       "JIKU_UNKNOWN_SECTION",
     );
   });
+
+  test("renders regions as div[role=region] without nested section[id] elements", () => {
+    const doc = parseSpecJiku(`[spec SL-SEC] "セクション構造"
+version = 1
+[[field_definitions #f]] "F"
+[field #a] "A" { type = "string", required = true }
+[field #b] "B" { type = "string", required = false }
+[[screen_layout #wire]] "W"
+fields = f
+areas = ["top", "body"]
+[region #top] "上部" { kind = header }
+items = [a]
+[region #body] "本体" { kind = form }
+items = [b]
+`);
+    const markup = renderToStaticMarkup(
+      createElement(DocumentView, { spec: doc, resources }),
+    );
+    const sectionIds = [...markup.matchAll(/<section\b[^>]*\bid="([^"]+)"/g)].map(
+      (m) => m[1],
+    );
+    // Only the two top-level block sections carry <section id="...">.
+    expect(sectionIds).toEqual(["f", "wire"]);
+    expect(markup).toContain('<div id="wire.top" role="region"');
+    expect(markup).toContain('<div id="wire.body" role="region"');
+  });
+
+  test("numbers flat and by_region in visual (rowStart, colStart) areas order regardless of region declaration order", () => {
+    const makeDoc = (numbering: "flat" | "by_region") =>
+      parseSpecJiku(`[spec SL-VIS] "視覚順採番"
+version = 1
+[[field_definitions #f]] "F"
+[field #m] "メイン項目" { type = "string", required = true }
+[field #s] "サイド項目" { type = "string", required = true }
+[[screen_layout #wire]] "W"
+display.numbering = ${numbering}
+fields = f
+areas = ["side main"]
+[region #main] "メイン" { kind = form }
+items = [m]
+[region #side] "サイド" { kind = sidebar }
+items = [s]
+`);
+    const byRegionDoc = makeDoc("by_region");
+    const byRegionPlan = resolveDocumentFieldNumbering(
+      byRegionDoc.blocks,
+    ).byBinderId.get("wire")!;
+    expect(byRegionPlan.regionNumbers?.get("side")).toBe(1);
+    expect(byRegionPlan.regionNumbers?.get("main")).toBe(2);
+    expect([...byRegionPlan.labels.entries()]).toEqual([
+      ["s", "1-1"],
+      ["m", "2-1"],
+    ]);
+
+    const md = renderSpecMarkdown(byRegionDoc);
+    expect(md.indexOf("1. サイド")).toBeGreaterThan(-1);
+    expect(md.indexOf("2. メイン")).toBeGreaterThan(md.indexOf("1. サイド"));
+
+    const markup = renderToStaticMarkup(
+      createElement(DocumentView, { spec: byRegionDoc, resources }),
+    );
+    expect(markup.indexOf('data-region-id="side"')).toBeLessThan(
+      markup.indexOf('data-region-id="main"'),
+    );
+
+    const flatDoc = makeDoc("flat");
+    const flatPlan = resolveDocumentFieldNumbering(
+      flatDoc.blocks,
+    ).byBinderId.get("wire")!;
+    expect([...flatPlan.labels.entries()]).toEqual([
+      ["s", "1"],
+      ["m", "2"],
+    ]);
+  });
+
+  test("rejects CSS reserved grid/global keywords as area IDs", () => {
+    for (const kw of [
+      "auto",
+      "AUTO",
+      "span",
+      "inherit",
+      "initial",
+      "unset",
+      "revert",
+      "revert-layer",
+      "default",
+      "none",
+    ]) {
+      expect(parseScreenLayoutAreas([kw])).toBeNull();
+    }
+  });
+
+  test("enforces single notation by rejecting direct regions property and bare { field = id } objects", () => {
+    const directRegions = validateSpecJiku(`[spec SN-1] "SN"
+version = 1
+[[field_definitions #f]] "F"
+[field #a] "A" { type = "string", required = true }
+[[screen_layout #w]] "W"
+fields = f
+areas = ["main"]
+regions = [{ id = main, title = "M", kind = form, items = [a] }]
+`);
+    expect(directRegions.valid).toBe(false);
+    expect(directRegions.diagnostics.map((d) => d.code)).toContain(
+      "JIKU_SCREEN_LAYOUT_REGIONS_PROPERTY",
+    );
+
+    const bareObject = validateSpecJiku(`[spec SN-2] "SN"
+version = 1
+[[field_definitions #f]] "F"
+[field #a] "A" { type = "string", required = true }
+[[screen_layout #w]] "W"
+fields = f
+areas = ["main"]
+[region #main] "M" { kind = form }
+items = [{ field = a }]
+`);
+    expect(bareObject.valid).toBe(false);
+    expect(bareObject.diagnostics.map((d) => d.code)).toContain(
+      "JIKU_INVALID_TYPE",
+    );
+  });
 });

@@ -261,8 +261,8 @@ type JikuTbdChange = {
   - 生存する共通キー列を比較し、双方が `base` から異なる順序へ並べ替えた場合、または双方で同一キーを異なる挿入位置アンカー（直前の新規追加キー `insertionAnchors`）に挿入した場合に `{ kind: "order" }` 競合を報告します。
   - `proposal` が既存要素を並べ替えた場合は `proposal` を主順序、そうでなければ `current` を主順序とし、副順序側の新規追加要素は副順序で直前にあった生存要素の直後へ挿入します。
 - **要素単位マージ（`tryMergeStructuredBlock`）**:
-  - `original` / `proposed` / `live` の 3 者が同一 `type`・同一 `mode`・同一 `format`（`sameBlockVariant`）であり、かつ以下の **20 種** に該当する場合、キー付き配列／レコード単位で 3-way マージを試みます:
-    `data_model`, `screen_flow`, `api_operation`, `job_flow`, `field_definitions`, `architecture`, `requirements`, `runbook`, `use_case`, `crud_matrix`, `permission_matrix`, `config_definitions`, `glossary_items`, `checklist`, `state_transitions`, `swimlane`, `data_flow`, `record_layout`, `code_tabs`, `diagram`。
+  - `original` / `proposed` / `live` の 3 者が同一 `type`・同一 `mode`・同一 `format`（`sameBlockVariant`）であり、かつ以下の **21 種** に該当する場合、キー付き配列／レコード単位で 3-way マージを試みます:
+    `data_model`, `screen_flow`, `screen_layout`（`regions` は `id`、`items` は `field` で対応付け）, `api_operation`, `job_flow`, `field_definitions`, `architecture`, `requirements`, `runbook`, `use_case`, `crud_matrix`, `permission_matrix`, `config_definitions`, `glossary_items`, `checklist`, `state_transitions`, `swimlane`, `data_flow`, `record_layout`, `code_tabs`, `diagram`。
   - マージ後に `specBlockIssues(merged)` でスキーマおよびクロス要素不変条件を検証します。**マージ結果がスキーマ違反になる場合は壊れたブロックを `result` に漏らさず `proposed` へフォールバック**し、`{ kind: "block", blockId, detail? }` 競合を報告します（**MUST**）。
   - 対象外ブロック（`embedded_diagram` を含む 19 種）や `type`/`mode`/`format` 変更で `diverged` の場合はブロック全体競合 `{ kind: "block", blockId }` を報告し、`proposal` を採用します。
 - **ページ全体の検証**: 早期終了を含め、返す前に結果のページ全体を検証します。空のブロック一覧や分割表示の参照切れなどで無効なら、修復用に候補を保持し、既存の競合の末尾にページ単位の `{ kind: "invalid-result" }` を 1 件追加します。この候補は `use_result` で採用できません。

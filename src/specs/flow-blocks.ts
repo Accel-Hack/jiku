@@ -720,10 +720,22 @@ export type ParsedScreenLayoutAreas = {
 };
 
 const areaTokenPattern = /^[A-Za-z][A-Za-z0-9_-]*$/;
+const cssReservedAreaTokens = new Set([
+  "auto",
+  "default",
+  "inherit",
+  "initial",
+  "none",
+  "revert",
+  "revert-layer",
+  "span",
+  "unset",
+]);
 
 /**
- * Parses CSS Grid-style `areas` rows and verifies equal column widths (1..12)
- * and contiguous rectangular coverage for every non-`.` region token.
+ * Parses CSS Grid-style `areas` rows and verifies equal column widths (1..12),
+ * absence of CSS reserved grid/global keywords, and contiguous rectangular
+ * coverage for every non-`.` region token.
  */
 export function parseScreenLayoutAreas(
   areas: readonly string[],
@@ -747,7 +759,12 @@ export function parseScreenLayoutAreas(
     for (let c = 0; c < tokens.length; c++) {
       const token = tokens[c]!;
       if (token === ".") continue;
-      if (!areaTokenPattern.test(token)) return null;
+      if (
+        !areaTokenPattern.test(token) ||
+        cssReservedAreaTokens.has(token.toLowerCase())
+      ) {
+        return null;
+      }
       const box = bounds.get(token);
       if (!box) {
         bounds.set(token, {
@@ -790,6 +807,37 @@ export function parseScreenLayoutAreas(
     regionIds: new Set(bounds.keys()),
     rects,
   };
+}
+
+/**
+ * Orders `screen_layout` regions by their visual first-appearance position
+ * `(rowStart, colStart)` in `areas`, falling back to declaration order.
+ */
+export function orderScreenLayoutRegions<T extends { readonly id: string }>(
+  areas: readonly string[],
+  regions: readonly T[],
+): T[] {
+  const parsed = parseScreenLayoutAreas(areas);
+  if (!parsed) return [...regions];
+  return regions
+    .map((region, index) => ({
+      region,
+      index,
+      rect: parsed.rects.get(region.id),
+    }))
+    .sort((a, b) => {
+      if (a.rect && b.rect) {
+        return (
+          a.rect.rowStart - b.rect.rowStart ||
+          a.rect.colStart - b.rect.colStart ||
+          a.index - b.index
+        );
+      }
+      if (a.rect) return -1;
+      if (b.rect) return 1;
+      return a.index - b.index;
+    })
+    .map((entry) => entry.region);
 }
 
 function hasValidScreenLayoutAreas(

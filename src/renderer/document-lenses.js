@@ -143,7 +143,7 @@
     }
     const focusSet = LENS_FOCUS[mode];
     const dimSet = LENS_DIM[mode];
-    for (const sec of docRoot.querySelectorAll("section[id]")) {
+    for (const sec of docRoot.querySelectorAll("section[id][data-block-type]")) {
       const bType = sec.dataset.blockType || "";
       if (mode === "all" || !bType) {
         sec.removeAttribute("data-lens-emphasis");
@@ -276,7 +276,7 @@
     for (const chip of docRoot.querySelectorAll("[data-doc-overlay-chip]")) {
       chip.remove();
     }
-    for (const sec of docRoot.querySelectorAll("section[id]")) {
+    for (const sec of docRoot.querySelectorAll("section[id][data-block-type]")) {
       sec.removeAttribute("data-overlay-hit");
     }
 
@@ -285,7 +285,7 @@
       return;
     }
 
-    for (const sec of docRoot.querySelectorAll("section[id]")) {
+    for (const sec of docRoot.querySelectorAll("section[id][data-block-type]")) {
       const m = meta.byBlock[sec.id];
       if (!m) continue;
       let chipText = "";
@@ -338,7 +338,7 @@
   let activePresent = null;
 
   function getPresentSections(docRoot) {
-    return [...docRoot.querySelectorAll("section[id]")].filter(
+    return [...docRoot.querySelectorAll("section[id][data-block-type]")].filter(
       (sec) => sec instanceof HTMLElement,
     );
   }

@@ -3,6 +3,7 @@ import {
   type Block,
   type BlockOf,
   isExtensionBlock,
+  orderScreenLayoutRegions,
   type SpecBlock,
   type SpecDocument,
 } from "./document";
@@ -423,10 +424,12 @@ function renderScreenLayout(
   }
   if (meta.length > 0) parts.push(`- ${meta.join(" / ")}`);
   parts.push(`\`\`\`text\n${block.areas.join("\n")}\n\`\`\``);
-  const rows = block.regions.map((region, index) => {
+  const orderedRegions = orderScreenLayoutRegions(block.areas, block.regions);
+  const rows = orderedRegions.map((region, index) => {
+    const regionNum = plan?.regionNumbers?.get(region.id) ?? index + 1;
     const regionLabel =
       block.display?.numbering === "by_region"
-        ? `${index + 1}. ${region.title}`
+        ? `${regionNum}. ${region.title}`
         : region.title;
     const itemsText = region.items
       .map((item) => {

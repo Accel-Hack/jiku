@@ -136,7 +136,7 @@ Layer 2 変換（`validateSpecJiku` / `parseSpecJiku`）は、次の手順で実
 | `decision_record` | `[alternative] "<option>"` → `alternatives[]` | セクション 0 件なら省略 |
 | `compare` | `[left] "<title>"` → `left`、`[right] "<title>"` → `right` | 同側を再記述すると後勝ちで上書き |
 | `report_layout` | `[section] "<title>"` → `sections[]`、`[field #id] "<title>"` → 直前セクションの `fields[]` | `[section]` なしの `[field]` は `JIKU_ORPHAN_REPORT_FIELD`。`fields` が配列以外なら `JIKU_INVALID_TYPE` |
-| `screen_layout` | `[region #id] "<title>"` → `regions[]` | `areas`（1〜24 行・1〜12 列、各行同列数・矩形、`regions[].id` と 1 対 1 一致）。`[region]` の `items` はシンボル／文字列を `{ field }` に展開し、配列外・不正要素は `JIKU_INVALID_TYPE`。正規出力では `span`/`note` なしの要素を裸シンボルで出力。`fields` 省略時は `split_view` で `field_definitions` と対になっていることが必須 |
+| `screen_layout` | `[region #id] "<title>"` → `regions[]` | `regions` の直接代入は `JIKU_SCREEN_LAYOUT_REGIONS_PROPERTY` で拒否（`[region #id]` のみ受理）。`areas`（1〜24 行・1〜12 列、各行同列数・矩形、CSS 予約語 `auto`/`span`/`inherit`/`initial`/`unset`/`revert`/`revert-layer`/`default`/`none` 大小文字無視で禁止、`regions[].id` と 1 対 1 一致）。採番順（`flat` / `by_region`）は `areas` 上の表示位置 `(rowStart, colStart)` の昇順。`[region]` の `items` は `span`・`note` なしを項目 ID で直接書き、`{ field = id }` 単独オブジェクト・配列外・不正要素は `JIKU_INVALID_TYPE`（正規出力は裸シンボル）。`fields` 指定時は同一ページの `field_definitions` ID でなければならず、省略時は同一ページの `split_view`（`link_by != "none"`）で `field_definitions` と対になっていることが必須 |
 | `table` | ブロック直下に `pipe_row` / `pipe_sep` のみ（セクション不可） | 区切り行の直前 1 行を `columns`、後続を `rows`。`columns`・`rows` をプロパティで書くと `JIKU_TABLE_PROPERTY`。`pipe_row` の `=>` は `JIKU_TABLE_PIPE_ARROW`、末尾 `{ ... }` は `JIKU_TABLE_PIPE_ATTRS`。正規出力は常にパイプ表 |
 
 ### 4.4 図表・マトリクス・判定表ブロック（10 種）

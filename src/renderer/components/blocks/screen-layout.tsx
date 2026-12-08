@@ -1,6 +1,7 @@
 // biome-ignore-all lint/suspicious/noArrayIndexKey: Layout items preserve authored order and allow repeated field references.
 import {
   type BlockOf,
+  orderScreenLayoutRegions,
   parseScreenLayoutAreas,
   type ScreenLayoutRegionKind,
 } from "@jiku-lang/jiku/document";
@@ -578,93 +579,103 @@ export function ScreenLayoutBlock({
           role="group"
           aria-label={block.title}
         >
-          {block.regions.map((region, regionIdx) => {
-            const regionNum =
-              numberingMode === "by_region"
-                ? (fieldNumbering?.regionNumbers?.get(region.id) ?? regionIdx + 1)
-                : undefined;
-            const isHorizontal = HORIZONTAL_REGION_KINDS.has(region.kind);
-            const effectiveCols =
-              region.cols ??
-              (isHorizontal
-                ? 1
-                : Math.min(
-                    Math.max(1, ...region.items.map((item) => item.span ?? 1)),
-                    12,
-                  ));
-            const bodyStyle: CSSProperties | undefined =
-              !isHorizontal && region.kind !== "table"
-                ? ({ "--sl-cols": String(effectiveCols) } as CSSProperties)
-                : undefined;
-            const lastActionIdx =
-              region.kind === "actions" ? region.items.length - 1 : -1;
+          {orderScreenLayoutRegions(block.areas, block.regions).map(
+            (region, regionIdx) => {
+              const regionNum =
+                numberingMode === "by_region"
+                  ? (fieldNumbering?.regionNumbers?.get(region.id) ??
+                    regionIdx + 1)
+                  : undefined;
+              const isHorizontal = HORIZONTAL_REGION_KINDS.has(region.kind);
+              const effectiveCols =
+                region.cols ??
+                (isHorizontal
+                  ? 1
+                  : Math.min(
+                      Math.max(1, ...region.items.map((item) => item.span ?? 1)),
+                      12,
+                    ));
+              const bodyStyle: CSSProperties | undefined =
+                !isHorizontal && region.kind !== "table"
+                  ? ({ "--sl-cols": String(effectiveCols) } as CSSProperties)
+                  : undefined;
+              const lastActionIdx =
+                region.kind === "actions" ? region.items.length - 1 : -1;
+              const regionHeadingId = `${block.id}.${region.id}.title`;
 
-            return (
-              <section
-                key={region.id}
-                id={`${block.id}.${region.id}`}
-                className={`screen-layout-region is-kind-${region.kind} is-align-${region.align ?? (isHorizontal ? "start" : "stretch")}`}
-                style={parsed ? { gridArea: region.id } : undefined}
-                data-region-id={region.id}
-                data-region-kind={region.kind}
-              >
-                <header className="screen-layout-region-head">
-                  {regionNum !== undefined && (
-                    <span
-                      className="screen-layout-region-num"
-                      aria-hidden="true"
+              return (
+                <div
+                  key={region.id}
+                  id={`${block.id}.${region.id}`}
+                  role="region"
+                  aria-labelledby={regionHeadingId}
+                  className={`screen-layout-region is-kind-${region.kind} is-align-${region.align ?? (isHorizontal ? "start" : "stretch")}`}
+                  style={parsed ? { gridArea: region.id } : undefined}
+                  data-region-id={region.id}
+                  data-region-kind={region.kind}
+                >
+                  <header className="screen-layout-region-head">
+                    {regionNum !== undefined && (
+                      <span
+                        className="screen-layout-region-num"
+                        aria-hidden="true"
+                      >
+                        {regionNum}
+                      </span>
+                    )}
+                    <strong
+                      id={regionHeadingId}
+                      className="screen-layout-region-title"
                     >
-                      {regionNum}
+                      {region.title}
+                    </strong>
+                    <span className="screen-layout-region-kind">
+                      {screenLayoutRegionKindLabels[region.kind]}
                     </span>
+                  </header>
+                  {region.kind === "table" ? (
+                    <TableRegionBody
+                      region={region}
+                      fieldsById={fieldsById}
+                      labels={labels}
+                      targetBlockId={targetBlockId}
+                      resolveLink={resolveLink}
+                    />
+                  ) : (
+                    <div
+                      className={
+                        isHorizontal
+                          ? "screen-layout-row"
+                          : "screen-layout-grid"
+                      }
+                      style={bodyStyle}
+                    >
+                      {region.items.map((item, idx) => {
+                        const field = fieldsById.get(item.field);
+                        return (
+                          <WireframeItem
+                            key={`${item.field}:${idx}`}
+                            item={item}
+                            regionKind={region.kind}
+                            effectiveCols={effectiveCols}
+                            field={field}
+                            label={labels.get(item.field)}
+                            targetBlockId={targetBlockId}
+                            resolveLink={resolveLink}
+                            isPrimaryAction={
+                              region.kind === "actions" &&
+                              (field?.required === true ||
+                                idx === lastActionIdx)
+                            }
+                          />
+                        );
+                      })}
+                    </div>
                   )}
-                  <strong className="screen-layout-region-title">
-                    {region.title}
-                  </strong>
-                  <span className="screen-layout-region-kind">
-                    {screenLayoutRegionKindLabels[region.kind]}
-                  </span>
-                </header>
-                {region.kind === "table" ? (
-                  <TableRegionBody
-                    region={region}
-                    fieldsById={fieldsById}
-                    labels={labels}
-                    targetBlockId={targetBlockId}
-                    resolveLink={resolveLink}
-                  />
-                ) : (
-                  <div
-                    className={
-                      isHorizontal
-                        ? "screen-layout-row"
-                        : "screen-layout-grid"
-                    }
-                    style={bodyStyle}
-                  >
-                    {region.items.map((item, idx) => {
-                      const field = fieldsById.get(item.field);
-                      return (
-                        <WireframeItem
-                          key={`${item.field}:${idx}`}
-                          item={item}
-                          regionKind={region.kind}
-                          effectiveCols={effectiveCols}
-                          field={field}
-                          label={labels.get(item.field)}
-                          targetBlockId={targetBlockId}
-                          resolveLink={resolveLink}
-                          isPrimaryAction={
-                            region.kind === "actions" &&
-                            (field?.required === true || idx === lastActionIdx)
-                          }
-                        />
-                      );
-                    })}
-                  </div>
-                )}
-              </section>
-            );
-          })}
+                </div>
+              );
+            },
+          )}
         </div>
         {block.description && <figcaption>{block.description}</figcaption>}
       </figure>

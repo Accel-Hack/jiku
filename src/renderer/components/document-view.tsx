@@ -343,7 +343,9 @@ export function BlockContent({
       );
     case "screen_layout": {
       const plan =
-        fieldNumberingOverride ?? resolvedNumbering?.byBinderId.get(block.id);
+        fieldNumberingOverride === null
+          ? undefined
+          : (fieldNumberingOverride ?? resolvedNumbering?.byBinderId.get(block.id));
       const targetFieldsId = plan?.fieldsBlockId ?? block.fields;
       const candidateFields = targetFieldsId
         ? allBlocks?.find((b) => b.id === targetFieldsId)
@@ -387,6 +389,7 @@ export function BlockContent({
           pane.type === "field_definitions" &&
           (other?.type === "image" ||
             other?.type === "html" ||
+            other?.type === "screen_layout" ||
             block.display?.link_by === "annotation_number" ||
             block.display?.link_by === "none")
         ) {

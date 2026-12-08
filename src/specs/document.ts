@@ -100,6 +100,7 @@ export {
   maxScreenLayoutCols,
   maxScreenLayoutRegions,
   maxScreenLayoutRows,
+  orderScreenLayoutRegions,
   type ParsedScreenLayoutAreas,
   parseScreenLayoutAreas,
   type ScreenFlowView,

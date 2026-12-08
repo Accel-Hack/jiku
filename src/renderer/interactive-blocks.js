@@ -586,7 +586,7 @@
       if (!item) return;
       const splitScope = item.closest("[data-split-view]");
       if (splitScope?.dataset.linkBy === "none") return;
-      const section = item.closest("section[id]");
+      const section = item.closest("section[id][data-block-type]");
       const blockType = section?.dataset?.blockType;
       const scope =
         splitScope ??

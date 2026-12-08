@@ -146,7 +146,7 @@ export const blockManifest = [
     elementMerge: "none",
   },
 
-  // --- software pack (23) ---
+  // --- software pack (24) ---
   {
     type: "error_definition",
     pack: "software",

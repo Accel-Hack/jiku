@@ -1,4 +1,8 @@
-import type { BlockOf, SpecBlock } from "./document";
+import {
+  type BlockOf,
+  orderScreenLayoutRegions,
+  type SpecBlock,
+} from "./document";
 
 export type HtmlFieldIdOccurrence = {
   fieldId: string;
@@ -405,10 +409,11 @@ export function computeScreenLayoutFieldNumbering(
   const seenUndefined = new Set<string>();
   let flatNext = 1;
 
-  layoutBlock.regions.forEach((region, regionIndex) => {
-    const regionNum = regionIndex + 1;
-    regionNumbers.set(region.id, regionNum);
-    let regionNext = 1;
+  orderScreenLayoutRegions(layoutBlock.areas, layoutBlock.regions).forEach(
+    (region, regionIndex) => {
+      const regionNum = regionIndex + 1;
+      regionNumbers.set(region.id, regionNum);
+      let regionNext = 1;
     for (const item of region.items) {
       const fieldId = item.field;
       const name = names.get(fieldId);
