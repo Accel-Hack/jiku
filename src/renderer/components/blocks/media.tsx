@@ -34,7 +34,15 @@ export function ImageBlock({
   src: string;
   resolveLink: ResolveLink;
 }) {
-  const image = <img className="attachment" src={src} alt={block.alt} />;
+  const image = (
+    <img
+      className="attachment"
+      src={src}
+      alt={block.alt}
+      loading="lazy"
+      decoding="async"
+    />
+  );
   return (
     <figure>
       {block.annotations ? (
@@ -89,6 +97,21 @@ export function ImageBlock({
 }
 const defaultMermaidLabelPattern = /["#%&;<>`\\|]/g;
 
+function hashDiagramFigureKey(parts: readonly string[]): string {
+  let h1 = 0x811c9dc5;
+  let h2 = 0x01000193;
+  for (const part of parts) {
+    for (let i = 0; i < part.length; i++) {
+      const code = part.charCodeAt(i);
+      h1 = Math.imul(h1 ^ code, 0x01000193);
+      h2 = Math.imul(h2 ^ (code + i), 0x85ebca6b);
+    }
+    h1 = Math.imul(h1 ^ 0x1f, 0x01000193);
+    h2 = Math.imul(h2 ^ 0x1f, 0x85ebca6b);
+  }
+  return `${(h1 >>> 0).toString(36)}-${(h2 >>> 0).toString(36)}`;
+}
+
 // Numeric entity escapes are swapped for single PUA glyphs before Mermaid parses
 // a generated diagram (when `generatedLabels` is enabled) and restored into SVG
 // text nodes afterward, preserving exact authored punctuation without triggering
@@ -137,7 +160,7 @@ export function DiagramBlock({
       : undefined);
   return (
     <figure
-      key={JSON.stringify([
+      key={hashDiagramFigureKey([
         diagramStyle,
         block.source,
         block.description ?? block.title,
@@ -199,11 +222,10 @@ export function DiagramBlock({
 const HTML_MOCK_CSP_POLICY =
   "default-src 'none'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'";
 
-export function buildHtmlMockSrcDoc(
-  source: string,
+function wrapSanitizedHtmlMockSrcDoc(
+  safeSource: string,
   fieldNumbering?: Pick<FieldNumberingPlan, "labels" | "names">,
 ): string {
-  const safeSource = sanitizeHtmlMockSource(source);
   const badgedSource =
     fieldNumbering && fieldNumbering.labels.size > 0
       ? injectHtmlFieldBadges(
@@ -213,6 +235,16 @@ export function buildHtmlMockSrcDoc(
         )
       : safeSource;
   return `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${HTML_MOCK_CSP_POLICY}">${badgedSource}`;
+}
+
+export function buildHtmlMockSrcDoc(
+  source: string,
+  fieldNumbering?: Pick<FieldNumberingPlan, "labels" | "names">,
+): string {
+  return wrapSanitizedHtmlMockSrcDoc(
+    sanitizeHtmlMockSource(source),
+    fieldNumbering,
+  );
 }
 
 export function HtmlBlock({
@@ -236,7 +268,7 @@ export function HtmlBlock({
         title={block.title}
         sandbox=""
         referrerPolicy="no-referrer"
-        srcDoc={buildHtmlMockSrcDoc(safeSource, fieldNumbering)}
+        srcDoc={wrapSanitizedHtmlMockSrcDoc(safeSource, fieldNumbering)}
       />
       {fieldEntries.length > 0 && targetBlockId && (
         <nav

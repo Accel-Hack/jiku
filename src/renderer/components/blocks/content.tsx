@@ -187,6 +187,85 @@ function RichTextLink({
   );
 }
 
+const RichTextRenderContext = createContext<{
+  glossary: readonly GlossaryEntry[];
+  resolveLink: ResolveLink;
+  resolveImage?: ResolveImage;
+}>({
+  glossary: [],
+  resolveLink: defaultResolveLink,
+});
+
+const markdownUrlTransform: Options["urlTransform"] = (url, key, node) =>
+  key === "src" && node?.tagName === "img"
+    ? parseMarkdownAssetUrl(url)
+      ? url
+      : ""
+    : safeInlineUrl(url);
+
+const markdownComponents: Options["components"] = {
+  a: function MarkdownLink({ href, title, children }) {
+    const { resolveLink } = useContext(RichTextRenderContext);
+    return (
+      <RichTextLink
+        href={href ?? ""}
+        title={title}
+        resolveLink={resolveLink}
+      >
+        {children}
+      </RichTextLink>
+    );
+  },
+  img: function MarkdownImage({ src, alt }) {
+    const { resolveImage } = useContext(RichTextRenderContext);
+    const asset = src ? parseMarkdownAssetUrl(src) : null;
+    const trimmedAlt = alt?.trim() ?? "";
+    if (!asset || !trimmedAlt || !resolveImage) return null;
+    return (
+      <img
+        className="inline-attachment"
+        src={resolveImage(asset)}
+        alt={trimmedAlt}
+        loading="lazy"
+        decoding="async"
+      />
+    );
+  },
+  p: function MarkdownParagraph({ children }) {
+    const { glossary, resolveLink } = useContext(RichTextRenderContext);
+    return <p>{annotateChildren(children, glossary, resolveLink)}</p>;
+  },
+  li: function MarkdownListItem({ children, className }) {
+    const { glossary, resolveLink } = useContext(RichTextRenderContext);
+    return (
+      <li className={className}>
+        {annotateChildren(children, glossary, resolveLink)}
+      </li>
+    );
+  },
+  table: function MarkdownTable({ children }) {
+    return (
+      <div className="scroll">
+        <table>{children}</table>
+      </div>
+    );
+  },
+  th: function MarkdownHeaderCell({ children, style }) {
+    const { glossary, resolveLink } = useContext(RichTextRenderContext);
+    return (
+      <th scope="col" style={style}>
+        {annotateChildren(children, glossary, resolveLink)}
+      </th>
+    );
+  },
+  td: function MarkdownDataCell({ children, style }) {
+    const { glossary, resolveLink } = useContext(RichTextRenderContext);
+    return (
+      <td style={style}>{annotateChildren(children, glossary, resolveLink)}</td>
+    );
+  },
+};
+
 export function RichText({
   body,
   resolveLink,
@@ -198,66 +277,18 @@ export function RichText({
 }) {
   const glossary = useContext(GlossaryContext);
   return (
-    <Markdown
-      skipHtml
-      remarkPlugins={specMarkdownPlugins}
-      urlTransform={(url, key, node) =>
-        key === "src" && node?.tagName === "img"
-          ? parseMarkdownAssetUrl(url)
-            ? url
-            : ""
-          : safeInlineUrl(url)
-      }
-      components={{
-        a: ({ href, title, children }) => (
-          <RichTextLink
-            href={href ?? ""}
-            title={title}
-            resolveLink={resolveLink}
-          >
-            {children}
-          </RichTextLink>
-        ),
-        img: ({ src, alt }) => {
-          const asset = src ? parseMarkdownAssetUrl(src) : null;
-          const trimmedAlt = alt?.trim() ?? "";
-          if (!asset || !trimmedAlt || !resolveImage) return null;
-          return (
-            <img
-              className="inline-attachment"
-              src={resolveImage(asset)}
-              alt={trimmedAlt}
-              loading="lazy"
-            />
-          );
-        },
-        p: ({ children }) => (
-          <p>{annotateChildren(children, glossary, resolveLink)}</p>
-        ),
-        li: ({ children, className }) => (
-          <li className={className}>
-            {annotateChildren(children, glossary, resolveLink)}
-          </li>
-        ),
-        table: ({ children }) => (
-          <div className="scroll">
-            <table>{children}</table>
-          </div>
-        ),
-        th: ({ children, style }) => (
-          <th scope="col" style={style}>
-            {annotateChildren(children, glossary, resolveLink)}
-          </th>
-        ),
-        td: ({ children, style }) => (
-          <td style={style}>
-            {annotateChildren(children, glossary, resolveLink)}
-          </td>
-        ),
-      }}
+    <RichTextRenderContext.Provider
+      value={{ glossary, resolveLink, resolveImage }}
     >
-      {body}
-    </Markdown>
+      <Markdown
+        skipHtml
+        remarkPlugins={specMarkdownPlugins}
+        urlTransform={markdownUrlTransform}
+        components={markdownComponents}
+      >
+        {body}
+      </Markdown>
+    </RichTextRenderContext.Provider>
   );
 }
 export function MarkdownBlock({

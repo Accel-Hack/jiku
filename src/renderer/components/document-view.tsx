@@ -17,6 +17,7 @@ import {
   defaultDiagramStyle,
   type DiagramStyle,
 } from "@jiku-lang/jiku/diagram-style";
+import { memo } from "react";
 import { Disclosure } from "@jiku-lang/jiku/ui";
 import {
   InlineRichText,
@@ -636,7 +637,23 @@ export function DocumentCover({
   );
 }
 
-function partitionSpecBlocks(spec: SpecDocument) {
+type PartitionedSpecBlocks = {
+  allBlocks: readonly SpecBlock[];
+  issuesByIndex: readonly (readonly { path: string; message: string }[])[];
+  validBlocks: readonly SpecBlock[];
+  validSpec: SpecDocument;
+};
+
+const specPartitionCache = new WeakMap<
+  SpecDocument,
+  { blocksRef: unknown; result: PartitionedSpecBlocks }
+>();
+
+function partitionSpecBlocks(spec: SpecDocument): PartitionedSpecBlocks {
+  const cached = specPartitionCache.get(spec);
+  if (cached && cached.blocksRef === spec.blocks) {
+    return cached.result;
+  }
   const allBlocks = Array.isArray(spec.blocks) ? spec.blocks : [];
   const issuesByIndex = allBlocks.map((block) =>
     specBlockStructuralIssues(block),
@@ -648,10 +665,32 @@ function partitionSpecBlocks(spec: SpecDocument) {
     Array.isArray(spec.blocks) && validBlocks.length === allBlocks.length
       ? spec
       : { ...spec, blocks: validBlocks };
-  return { allBlocks, issuesByIndex, validBlocks, validSpec };
+  const result: PartitionedSpecBlocks = {
+    allBlocks,
+    issuesByIndex,
+    validBlocks,
+    validSpec,
+  };
+  specPartitionCache.set(spec, { blocksRef: spec.blocks, result });
+  return result;
 }
 
-export function DocumentView({
+const fieldNumberingCache = new WeakMap<
+  readonly SpecBlock[],
+  DocumentFieldNumbering
+>();
+
+function cachedDocumentFieldNumbering(
+  validBlocks: readonly SpecBlock[],
+): DocumentFieldNumbering {
+  const cached = fieldNumberingCache.get(validBlocks);
+  if (cached) return cached;
+  const computed = resolveDocumentFieldNumbering(validBlocks);
+  fieldNumberingCache.set(validBlocks, computed);
+  return computed;
+}
+
+export const DocumentView = memo(function DocumentView({
   coverActions,
   spec,
   resources,
@@ -695,12 +734,12 @@ export function DocumentView({
       </div>
     </div>
   );
-}
+});
 
 const emptyLabels: Readonly<Record<string, string>> = {};
 const emptyGlossary: readonly GlossaryEntry[] = [];
 
-export function DocumentSections({
+export const DocumentSections = memo(function DocumentSections({
   spec,
   resources,
   blockSource,
@@ -721,7 +760,7 @@ export function DocumentSections({
 }) {
   const { allBlocks, issuesByIndex, validBlocks, validSpec } =
     partitionSpecBlocks(spec);
-  const documentFieldNumbering = resolveDocumentFieldNumbering(validBlocks);
+  const documentFieldNumbering = cachedDocumentFieldNumbering(validBlocks);
   return (
     <DiagramStyleContext.Provider value={diagramStyle}>
       <DocumentReaderContext spec={validSpec}>
@@ -813,4 +852,4 @@ export function DocumentSections({
       </DocumentReaderContext>
     </DiagramStyleContext.Provider>
   );
-}
+});

@@ -590,7 +590,23 @@
   }
 
   if (typeof MutationObserver === "function" && document.documentElement) {
-    const observer = new MutationObserver(() => upgradeBars(document));
+    let upgradeScheduled = false;
+    const scheduleUpgrade = () => {
+      if (upgradeScheduled) return;
+      upgradeScheduled = true;
+      queueMicrotask(() => {
+        upgradeScheduled = false;
+        upgradeBars(document);
+      });
+    };
+    const observer = new MutationObserver((records) => {
+      for (const record of records) {
+        if (record.addedNodes.length > 0) {
+          scheduleUpgrade();
+          return;
+        }
+      }
+    });
     observer.observe(document.documentElement, {
       childList: true,
       subtree: true,
