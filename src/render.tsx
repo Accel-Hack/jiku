@@ -9,6 +9,7 @@ import {
 import {
   hasReferenceTarget,
   isHttpReference,
+  parseExternalReference,
   parseSpecReference,
   type SpecReference,
 } from "@jiku-lang/jiku/spec-link";
@@ -95,6 +96,7 @@ function exportLink(
   doc: SpecDocument,
   externalSpecLinks?: Readonly<Record<string, string>>,
 ) {
+  if (parseExternalReference(href)) return "";
   const ref = parseSpecReference(href);
   if (!ref) return href;
   assertInternalReferenceTarget(ref, doc);

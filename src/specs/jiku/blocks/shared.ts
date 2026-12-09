@@ -104,6 +104,12 @@ export function resolveJikuRef(raw: string, asAsset = false): string {
   if (raw.startsWith("code:")) {
     return `code://${raw.slice("code:".length)}`;
   }
+  if (raw.startsWith("ref://")) {
+    return raw;
+  }
+  if (raw.startsWith("ref:")) {
+    return `ref://${raw.slice("ref:".length)}`;
+  }
   if (/^https?:\/\//i.test(raw)) {
     return raw;
   }
@@ -120,9 +126,18 @@ export function encodeRefValue(uri: string): JikuValue {
       isValidRefLiteralBody(body) &&
       !body.startsWith("asset:") &&
       !body.startsWith("code:") &&
+      !body.startsWith("ref:") &&
+      !body.startsWith("ref://") &&
       !/^https?:\/\//i.test(body) &&
       !body.startsWith("spec://")
     ) {
+      return { kind: "ref", value: body };
+    }
+    return { kind: "string", value: uri };
+  }
+  if (uri.startsWith("ref://")) {
+    const body = `ref:${uri.slice("ref://".length)}`;
+    if (isValidRefLiteralBody(body)) {
       return { kind: "ref", value: body };
     }
     return { kind: "string", value: uri };

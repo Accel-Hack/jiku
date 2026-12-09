@@ -13,6 +13,7 @@
 | 種類 | 正規形 | 指す先 | 実在の検証 |
 | --- | --- | --- | --- |
 | ページ参照 | `spec://<KEY>[#<anchor>]` | 同じプロジェクトの仕様ページ、そのブロック・要素・列 | する（[第 7 節](#7-プロジェクトと解決規則)） |
+| 外部資料参照 | `ref://<KEY>[/<subkey>][#<anchor>]` | プロジェクトに登録された外部資料・外部依存仕様（ファイル・URL・外部プロジェクト等） | しない（ホストツールが解決） |
 | コード参照 | `code://<path>[#L<start>[-L<end>]]` | リポジトリのルートからの相対パスと行範囲 | しない |
 | 外部参照 | `http://...` / `https://...` | Web 上の資料 | しない |
 | アセット | `<ファイル名>` | ページと同じディレクトリの `assets/` 配下の画像 | しない（[第 5 節](#5-https-uri-とアセット)） |
@@ -25,6 +26,8 @@
 | --- | --- | --- |
 | `asset:` | 代入先の末尾キーが `asset` のときだけ、`asset:` を除いたファイル名。それ以外のキーでは `"asset:..."` のまま | `asset = &asset:ui.png` → `"ui.png"` |
 | `code:` | `"code://"` + `raw` の 6 文字目以降 | `&code:src/a.ts#L10` → `"code://src/a.ts#L10"` |
+| `ref://` | `raw` のまま（`ref://` を重ねない） | `&ref://fee-table` → `"ref://fee-table"` |
+| `ref:` | `"ref://"` + `raw` の 5 文字目以降 | `&ref:fee-table` → `"ref://fee-table"` |
 | `http://` / `https://`（大小文字を区別しない） | `raw` のまま | `&https://example.com` → `"https://example.com"` |
 | `spec://` | `raw` のまま（`spec://` を重ねない） | `&spec://A-1` → `"spec://A-1"` |
 | 上記以外 | `"spec://"` + `raw` | `&REV-001#roles` → `"spec://REV-001#roles"` |
@@ -33,7 +36,8 @@ Layer 2 の検証結果 `references[]` には、リテラル 1 個ごとに `{ p
 
 **正規出力（`SpecDocument` → `.jiku`）**では、次の条件を満たす場合だけリテラルで出力し、それ以外は JSON 文字列で出力します。
 
-- `spec://...`: 本体が `RefLiteral` の本体として字句解析でき（先頭 `[A-Za-z_]`、残りが `RefBodyChar`）、かつ `asset:`・`code:`・`http(s)://`・`spec://` のいずれでも始まらない。
+- `spec://...`: 本体が `RefLiteral` の本体として字句解析でき（先頭 `[A-Za-z_]`、残りが `RefBodyChar`）、かつ `asset:`・`code:`・`ref:`・`ref://`・`http(s)://`・`spec://` のいずれでも始まらない。
+- `ref://...`: `ref:<本体>` が `RefLiteral` の本体として字句解析できる。
 - `code://...`: `code:<本体>` が `RefLiteral` の本体として字句解析できる。
 - アセット: `asset:<ファイル名>` が `RefLiteral` の本体として字句解析できる。
 - `http(s)://` は常に JSON 文字列で出力する。
@@ -76,11 +80,25 @@ Line     = 1 以上の安全整数（先頭 0 なし）
 - `http(s)://` URI は、制御文字を含まず、`http://` または `https://`（大小文字を区別しない）で始まり、[WHATWG URL Standard](https://url.spec.whatwg.org/) の URL パーサーで失敗せずに解析できなければなりません（**MUST**）。
 - アセットのファイル名は最大 128 文字で、`^[a-zA-Z0-9][\w.-]*\.(?:png|jpe?g|webp|svg)$`（拡張子は大小文字を区別しない）に一致しなければなりません（**MUST**）。パス区切りを含められないため、ページと同じディレクトリの `assets/` 直下だけを指します。Markdown 本文の画像は `![代替テキスト](asset:<ファイル名>)` と書きます（[lowering.md 第 7.2 節](./lowering.jp.md#72-埋め込み言語サブセット)）。
 
+### 5.1 `ref://` URI
+
+```text
+RefUri   = "ref://" Key [ "/" SubKey ] [ "#" Anchor ]
+Key      = Segment
+SubKey   = Segment
+Anchor   = Segment *2( "." Segment )      ; 最大 3 段
+Segment  = ALPHA *( ALPHA / DIGIT / "_" / "-" )
+```
+
+- 全体で最大 500 文字、制御文字を含めてはなりません（**MUST NOT**）。
+- `Key` はプロジェクトに登録された外部資料の識別子を表します。任意の `SubKey` は外部プロジェクト内の仕様キーやファイル内サブ識別子、任意の `Anchor` は構造化ブロック・項目アンカーを指します。
+- Layer 2 検証では構文の妥当性のみを検証し、実在の解決はホストツールに委ねます。表示時にホストツールが安全なリンク先を返さない場合（外部共有で非公開とする場合など）、レンダラーはリンクなしのテキスト要素として安全に描画します。
+
 ## 6. 参照を書ける項目
 
-- 汎用の参照欄（`links.items[].href`、各ブロックの `ref`・`*_ref`・`*_refs`）には、`spec://`・`code://`・`http(s)://` のいずれも書けます。
+- 汎用の参照欄（`links.items[].href`、各ブロックの `ref`・`*_ref`・`*_refs`）には、`spec://`・`ref://`・`code://`・`http(s)://` のいずれも書けます。
 - 仕様どうしの関係を表す次の項目は、`spec://` だけを受け付けます（**MUST**）。`impact_analysis` の `origin`・`target`・`via`、`decision_record.superseded_by`。
-- Markdown 本文のリンクにも `spec://` を書けます。同じ解決規則に従います。
+- Markdown 本文のリンクにも `spec://`・`ref://` を書けます。同じ解決規則に従います。
 - 拡張ブロック（`x-`）の値は参照として扱いません（[lowering.md 第 4.5 節](./lowering.jp.md#45-拡張ブロックx-)）。
 
 ## 7. プロジェクトと解決規則

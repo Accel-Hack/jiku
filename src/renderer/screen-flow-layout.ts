@@ -1,5 +1,9 @@
 import type { BlockOf } from "@jiku-lang/jiku/document";
-import { isHttpReference, parseSpecReference } from "@jiku-lang/jiku/spec-link";
+import {
+  isHttpReference,
+  parseExternalReference,
+  parseSpecReference,
+} from "@jiku-lang/jiku/spec-link";
 import { Graph, layout, type Point } from "@dagrejs/dagre";
 import type { ResolveInspectorHref } from "./inspector-model";
 import {
@@ -262,6 +266,11 @@ function resolveRefTarget(
   const parsed = parseSpecReference(ref);
   if (parsed) {
     return { href: resolveLink(ref), isSpec: true };
+  }
+  const external = parseExternalReference(ref);
+  if (external) {
+    const resolved = resolveLink(ref);
+    return { href: resolved || undefined, isSpec: false };
   }
   return {
     href: isHttpReference(ref) ? ref : undefined,

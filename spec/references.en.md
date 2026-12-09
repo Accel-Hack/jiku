@@ -9,6 +9,7 @@ This specification defines how a specification page refers to other places: the 
 | Kind | Canonical form | Target | Existence checked |
 | --- | --- | --- | --- |
 | Page reference | `spec://<KEY>[#<anchor>]` | A page in the same project, or one of its blocks, elements, or columns | Yes ([section 7](#7-projects-and-resolution-rules)) |
+| External material reference | `ref://<KEY>[/<subkey>][#<anchor>]` | An external material or external dependency registered in the project | No (resolved by the host tool) |
 | Code reference | `code://<path>[#L<start>[-L<end>]]` | A path relative to the repository root, with an optional line range | No |
 | External reference | `http://...` / `https://...` | A resource on the web | No |
 | Asset | `<filename>` | An image under `assets/` in the page's directory | No ([section 5](#5-https-uris-and-assets)) |
@@ -21,6 +22,8 @@ A reference can be a JSON string (`"spec://REV-001#roles"`) or a typed reference
 | --- | --- | --- |
 | `asset:` | The filename without `asset:`, only when the final property name is `asset`. For any other property keep `"asset:..."`. | `asset = &asset:ui.png` → `"ui.png"` |
 | `code:` | `"code://"` followed by `raw` from its sixth character | `&code:src/a.ts#L10` → `"code://src/a.ts#L10"` |
+| `ref://` | `raw` unchanged (never a doubled `ref://`) | `&ref://fee-table` → `"ref://fee-table"` |
+| `ref:` | `"ref://"` followed by `raw` from its fifth character | `&ref:fee-table` → `"ref://fee-table"` |
 | `http://` / `https://` (case-insensitive) | `raw` unchanged | `&https://example.com` → `"https://example.com"` |
 | `spec://` | `raw` unchanged (never a doubled `spec://`) | `&spec://A-1` → `"spec://A-1"` |
 | Anything else | `"spec://"` followed by `raw` | `&REV-001#roles` → `"spec://REV-001#roles"` |
@@ -29,7 +32,8 @@ Layer 2 validation records one `{ path, raw, resolved, span? }` entry in `refere
 
 **Canonical output** (`SpecDocument` → `.jiku`) writes a literal only under the conditions below. Otherwise it writes a JSON string.
 
-- `spec://...`: the body lexes as a `RefLiteral` body (starts with `[A-Za-z_]` and continues with `RefBodyChar`) and does not start with `asset:`, `code:`, `http(s)://`, or `spec://`.
+- `spec://...`: the body lexes as a `RefLiteral` body (starts with `[A-Za-z_]` and continues with `RefBodyChar`) and does not start with `asset:`, `code:`, `ref:`, `ref://`, `http(s)://`, or `spec://`.
+- `ref://...`: `ref:<body>` lexes as a `RefLiteral` body.
 - `code://...`: `code:<body>` lexes as a `RefLiteral` body.
 - Asset: `asset:<filename>` lexes as a `RefLiteral` body.
 - `http(s)://` is always written as a JSON string.
@@ -72,11 +76,25 @@ Line     = a safe integer of at least 1, without leading zeros
 - An `http(s)://` URI MUST contain no control characters, start with `http://` or `https://` (case-insensitive), and parse without failure under the [WHATWG URL Standard](https://url.spec.whatwg.org/) URL parser.
 - An asset filename MUST be at most 128 characters and match `^[a-zA-Z0-9][\w.-]*\.(?:png|jpe?g|webp|svg)$` (extension case-insensitive). It cannot contain a path separator, so it refers only to files directly under `assets/` in the page's directory. Write an image in a Markdown body as `![alt text](asset:<filename>)` ([lowering section 7](lowering.en.md#7-input-files-and-embedded-languages)).
 
+### 5.1 `ref://` URIs
+
+```text
+RefUri   = "ref://" Key [ "/" SubKey ] [ "#" Anchor ]
+Key      = Segment
+SubKey   = Segment
+Anchor   = Segment *2( "." Segment )      ; at most 3 levels
+Segment  = ALPHA *( ALPHA / DIGIT / "_" / "-" )
+```
+
+- The URI MUST be at most 500 characters and MUST NOT contain control characters.
+- `Key` identifies an external material registered in the project. The optional `SubKey` identifies a page or sub-item inside an external dependency, and the optional `Anchor` targets a structured block or element.
+- Layer 2 validation checks only the syntax; existence resolution is delegated to the host tool. When the host tool returns no safe link target (for example, private references on a shared view), the renderer renders it safely as non-link text.
+
 ## 6. Properties that accept references
 
-- General reference properties (`links.items[].href` and each block's `ref`, `*_ref`, and `*_refs`) accept `spec://`, `code://`, and `http(s)://`.
+- General reference properties (`links.items[].href` and each block's `ref`, `*_ref`, and `*_refs`) accept `spec://`, `ref://`, `code://`, and `http(s)://`.
 - Properties that relate specifications to each other accept only `spec://` (MUST): `origin`, `target`, and `via` of `impact_analysis`, and `decision_record.superseded_by`.
-- Links in Markdown bodies may also use `spec://` and follow the same resolution rules.
+- Links in Markdown bodies may also use `spec://` and `ref://` and follow the same resolution rules.
 - Values in extension blocks (`x-`) are not references ([lowering, extension blocks](lowering.en.md#extension-blocks-x-)).
 
 ## 7. Projects and resolution rules

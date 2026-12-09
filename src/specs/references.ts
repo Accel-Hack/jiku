@@ -1,7 +1,12 @@
 import { isExtensionBlock, type SpecDocument } from "./document";
 import { inlineMarkdownLinks, mayContainMarkdownLink } from "./inline-markdown";
 import { parseSpecMarkdown } from "./markdown-parser";
-import { parseSpecReference, type SpecReference } from "./spec-link";
+import {
+  type ExternalReference,
+  parseExternalReference,
+  parseSpecReference,
+  type SpecReference,
+} from "./spec-link";
 
 function markdownLinks(body: string) {
   if (!mayContainMarkdownLink(body)) return [];
@@ -207,4 +212,39 @@ export function collectSpecReferencesByBlock(
 
 export function specReferences(document: Pick<SpecDocument, "blocks">) {
   return collectSpecReferences(document).map(({ href }) => href);
+}
+
+export function collectExternalReferences(
+  document: Pick<SpecDocument, "blocks">,
+): ExternalReference[] {
+  const references = new Map<string, ExternalReference>();
+  for (const block of document.blocks) {
+    for (const href of blockLinks(block)) {
+      if (!href) continue;
+      const reference = parseExternalReference(href);
+      if (reference) references.set(href, reference);
+    }
+  }
+  return [...references.values()];
+}
+
+/** Every `ref://` reference with the block it is written in (one entry per block and href). */
+export function collectExternalReferencesByBlock(
+  document: Pick<SpecDocument, "blocks">,
+): { blockId: string; reference: ExternalReference }[] {
+  const found: { blockId: string; reference: ExternalReference }[] = [];
+  for (const block of document.blocks) {
+    const seen = new Set<string>();
+    for (const href of blockLinks(block)) {
+      if (!href || seen.has(href)) continue;
+      seen.add(href);
+      const reference = parseExternalReference(href);
+      if (reference) found.push({ blockId: block.id, reference });
+    }
+  }
+  return found;
+}
+
+export function externalReferences(document: Pick<SpecDocument, "blocks">) {
+  return collectExternalReferences(document).map(({ href }) => href);
 }

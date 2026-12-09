@@ -31,8 +31,8 @@
     },
     {
       "id": "l2-ref-resolution-and-asset-key",
-      "description": "Resolves &SPEC, &spec://, &code:, &https://, and strips asset: prefix only for leaf key asset.",
-      "input": "[spec REF-1] \"Refs\"\n[[image #img]] \"Shot\"\nasset = &asset:shot.png\nalt = \"Screenshot\"\n\n[[links #lnk]] \"Links\"\n[link] \"Spec\"\nhref = &OTHER-1#blk\n[link] \"ExplicitSpec\"\nhref = &spec://OTHER-2#blk.item\n[link] \"Code\"\nhref = &code:src/app.ts#L1-L5\n[link] \"Web\"\nhref = &https://example.com/docs\n\n[[table #tbl]] \"AssetInCell\"\n| \"Col\" |\n| --- |\n| &asset:shot.png |\n",
+      "description": "Resolves &SPEC, &spec://, &ref:, &ref://, &code:, &https://, and strips asset: prefix only for leaf key asset.",
+      "input": "[spec REF-1] \"Refs\"\n[[image #img]] \"Shot\"\nasset = &asset:shot.png\nalt = \"Screenshot\"\n\n[[links #lnk]] \"Links\"\n[link] \"Spec\"\nhref = &OTHER-1#blk\n[link] \"ExplicitSpec\"\nhref = &spec://OTHER-2#blk.item\n[link] \"ExternalMaterial\"\nhref = &ref:fee-table\n[link] \"ExternalProjectAnchor\"\nhref = &ref://auth/API-001#token.claim\n[link] \"Code\"\nhref = &code:src/app.ts#L1-L5\n[link] \"Web\"\nhref = &https://example.com/docs\n\n[[table #tbl]] \"AssetInCell\"\n| \"Col\" |\n| --- |\n| &asset:shot.png |\n",
       "allowTbd": false,
       "expectedDocument": {
         "version": 1,
@@ -58,6 +58,14 @@
               {
                 "title": "ExplicitSpec",
                 "href": "spec://OTHER-2#blk.item"
+              },
+              {
+                "title": "ExternalMaterial",
+                "href": "ref://fee-table"
+              },
+              {
+                "title": "ExternalProjectAnchor",
+                "href": "ref://auth/API-001#token.claim"
               },
               {
                 "title": "Code",

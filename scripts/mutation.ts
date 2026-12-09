@@ -310,6 +310,41 @@ export const mutants: readonly Mutant[] = [
     from: '  return /[\\s()]/.test(encoded) ? `<${encoded}>` : encoded;',
     to: "  return encoded;",
   },
+  {
+    id: "ref-max-length-500",
+    rule: "ref:// URIs are at most 500 characters (references.md 5.1).",
+    file: "src/specs/spec-uri.ts",
+    from: "href.length > maxExternalReferenceLength ||",
+    to: "href.length > maxExternalReferenceLength + 1 ||",
+  },
+  {
+    id: "ref-extended-check",
+    rule: "General reference fields accept ref:// URIs via isExtendedReference (references.md 6).",
+    file: "src/specs/spec-uri.ts",
+    from: "parseExternalReference(href) !== undefined ||",
+    to: "false ||",
+  },
+  {
+    id: "ref-literal-resolve",
+    rule: "&ref:<key> resolves to ref://<key> without prepending spec:// (references.md 2).",
+    file: "src/specs/jiku/blocks/shared.ts",
+    from: '  if (raw.startsWith("ref:")) {\n    return `ref://${raw.slice("ref:".length)}`;\n  }',
+    to: '  if (raw.startsWith("ref:")) {\n    return `spec://${raw}`;\n  }',
+  },
+  {
+    id: "ref-inline-markdown-allow",
+    rule: "Markdown inline URL sanitizer preserves ref:// links (content.tsx).",
+    file: "src/renderer/components/blocks/content.tsx",
+    from: "    parseExternalReference(href) !== undefined ||\n    parseCodeReference(href) !== undefined",
+    to: "    parseCodeReference(href) !== undefined",
+  },
+  {
+    id: "ref-plain-fail-closed",
+    rule: "Unresolved ref:// targets render safely as ref-plain non-link elements (references.md 5.1).",
+    file: "src/renderer/components/reader-links.tsx",
+    from: '    return { kind: "ref-plain", href: "" };',
+    to: '    return { kind: "ref", href: target };',
+  },
 ];
 
 const root = resolve(import.meta.dir, "..");

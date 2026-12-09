@@ -33,9 +33,12 @@ import {
 import { docStatusLabels } from "./spec-metadata";
 import {
   codeUriScheme,
+  externalReferenceSource,
   formatCodeReference,
   parseCodeReference,
+  parseExternalReference,
   parseSpecReference,
+  refUriScheme,
   specReferenceSource,
   specUriScheme,
 } from "./spec-uri";
@@ -46,7 +49,7 @@ export type MarkdownOptions = {
 };
 
 const inlineSpecLinkExact = new RegExp(
-  `^\\[([\\s\\S]*)\\]\\((${specReferenceSource})(\\s+"[^"]*")?\\)$`,
+  `^\\[([\\s\\S]*)\\]\\(((?:${specReferenceSource})|(?:${externalReferenceSource}))(\\s+"[^"]*")?\\)$`,
 );
 const inlineMarkdownLinkExact = /^\[([\s\S]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)$/;
 
@@ -92,7 +95,10 @@ function resolveInlineLinks(
   linkLabels?: Readonly<Record<string, string>>,
   parseTree = parseSpecMarkdown,
 ) {
-  const hasSpec = Boolean(linkLabels && body.includes(specUriScheme));
+  const hasSpec = Boolean(
+    linkLabels &&
+      (body.includes(specUriScheme) || body.includes(refUriScheme)),
+  );
   const hasCode = body.includes(codeUriScheme);
   if (!hasSpec && !hasCode) return body;
   // Rewrite only actual Markdown link nodes so code spans and fenced code blocks stay literal.
@@ -199,7 +205,12 @@ function renderLinkText(
     return trimmed && trimmed !== href ? `${label}（${formatted}）` : formatted;
   }
   const ref = parseSpecReference(href);
-  const resolved = ref ? linkLabels?.[ref.href] : undefined;
+  const extRef = ref ? undefined : parseExternalReference(href);
+  const resolved = ref
+    ? linkLabels?.[ref.href]
+    : extRef
+      ? linkLabels?.[extRef.href]
+      : undefined;
   const dest = formatLinkDestination(href);
   if (!resolved) return `[${escapeLinkLabel(label)}](${dest})`;
   return `[${escapeLinkLabel(formatSpecLinkLabel(label, href, resolved, true))}](${dest})`;
@@ -239,7 +250,10 @@ function resolveInlineCellLinks(
   cell: string,
   linkLabels?: Readonly<Record<string, string>>,
 ) {
-  const hasSpec = Boolean(linkLabels && cell.includes(specUriScheme));
+  const hasSpec = Boolean(
+    linkLabels &&
+      (cell.includes(specUriScheme) || cell.includes(refUriScheme)),
+  );
   const hasCode = cell.includes(codeUriScheme);
   if (!hasSpec && !hasCode) return cell;
   return splitInlineLines(cell)

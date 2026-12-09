@@ -284,6 +284,24 @@
       ]
     },
     {
+      "id": "l2-ref-invalid-segment",
+      "description": "ref:// reference rejects path traversal or extra path levels.",
+      "allowTbd": false,
+      "input": "[spec I30a] \"T\"\n[[links #l]] \"L\"\n[link] \"Bad\"\nhref = &ref:a/b/c\n",
+      "expectedCodes": [
+        "JIKU_SCHEMA_INVALID"
+      ]
+    },
+    {
+      "id": "l2-ref-disallowed-in-spec-only-field",
+      "description": "decision_record.superseded_by accepts only spec://, not ref://.",
+      "allowTbd": false,
+      "input": "[spec I30b] \"T\"\n[[decision_record #adr]] \"ADR\"\nstatus = superseded\ncontext = \"Old\"\ndecision = \"Replaced\"\nsuperseded_by = &ref:external-doc\n",
+      "expectedCodes": [
+        "JIKU_SCHEMA_INVALID"
+      ]
+    },
+    {
       "id": "l2-job-and-match-any",
       "description": "A match attribute cannot reverse an AND join.",
       "allowTbd": false,

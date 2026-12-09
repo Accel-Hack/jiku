@@ -1,12 +1,18 @@
 import { isExtensionBlock, type SpecBlock, type SpecDocument } from "./document";
 import {
   type CodeReference,
+  type ExternalReference,
+  externalReference,
+  externalReferenceSource,
   formatCodeReference,
+  formatExternalReference,
   formatSpecReference,
   isExtendedReference,
   isHttpReference,
   parseCodeReference,
+  parseExternalReference,
   parseSpecReference,
+  refUriScheme,
   type SpecReference,
   specKeyPattern,
   specKeyPatternSource,
@@ -14,15 +20,21 @@ import {
 } from "./spec-uri";
 
 export {
+  externalReference,
+  externalReferenceSource,
   formatCodeReference,
+  formatExternalReference,
   formatSpecReference,
   isExtendedReference,
   isHttpReference,
   parseCodeReference,
+  parseExternalReference,
   parseSpecReference,
+  refUriScheme,
   specKeyPattern,
   specKeyPatternSource,
   type CodeReference,
+  type ExternalReference,
   type SpecReference,
   specUriScheme,
 };

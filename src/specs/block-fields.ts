@@ -69,11 +69,11 @@ export const specRef = v.pipe(
 export const extendedRef = v.pipe(
   text,
   v.description(
-    "spec://ページキー[#ブロック[.項目]]、http(s)://URL、または code://相対パス[#L開始[-L終了]] の参照。",
+    "spec://ページキー[#ブロック[.項目]]、ref://資料キー[/サブキー][#アンカー]、http(s)://URL、または code://相対パス[#L開始[-L終了]] の参照。",
   ),
   v.check(
     isExtendedReference,
-    "spec://・http(s)://・code:// のいずれかの参照を指定してください。",
+    "spec://・ref://・http(s)://・code:// のいずれかの参照を指定してください。",
   ),
 );
 export const strings = v.array(text);

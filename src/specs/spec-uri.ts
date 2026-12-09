@@ -5,6 +5,7 @@ export const specKeyPatternSource = "[A-Za-z][A-Za-z0-9_-]*";
 export const specKeyPattern = new RegExp(`^${specKeyPatternSource}$`);
 
 export const specUriScheme = "spec://";
+export const refUriScheme = "ref://";
 export const codeUriScheme = "code://";
 export const specReferenceSource = `${specUriScheme}${specKeyPatternSource}(?:#${specKeyPatternSource}(?:\\.${specKeyPatternSource}){0,2})?`;
 export const specReference = new RegExp(`^${specReferenceSource}$`);
@@ -24,6 +25,52 @@ export function parseSpecReference(href: string): SpecReference | undefined {
     href,
     key: target.slice(0, fragment),
     anchor: target.slice(fragment + 1),
+  };
+}
+
+const maxExternalReferenceLength = 500;
+export const externalReferenceSource = `${refUriScheme}${specKeyPatternSource}(?:/${specKeyPatternSource})?(?:#${specKeyPatternSource}(?:\\.${specKeyPatternSource}){0,2})?`;
+export const externalReference = new RegExp(`^${externalReferenceSource}$`);
+
+export type ExternalReference = {
+  href: string;
+  key: string;
+  subkey?: string;
+  anchor?: string;
+};
+
+export function formatExternalReference(
+  key: string,
+  options?: { subkey?: string; anchor?: string },
+): string {
+  const path = options?.subkey ? `${key}/${options.subkey}` : key;
+  return options?.anchor
+    ? `${refUriScheme}${path}#${options.anchor}`
+    : `${refUriScheme}${path}`;
+}
+
+export function parseExternalReference(
+  href: string,
+): ExternalReference | undefined {
+  if (
+    href.length > maxExternalReferenceLength ||
+    !noControlChars(href) ||
+    !externalReference.test(href)
+  ) {
+    return undefined;
+  }
+  const target = href.slice(refUriScheme.length);
+  const fragment = target.indexOf("#");
+  const path = fragment === -1 ? target : target.slice(0, fragment);
+  const anchor = fragment === -1 ? undefined : target.slice(fragment + 1);
+  const slash = path.indexOf("/");
+  const key = slash === -1 ? path : path.slice(0, slash);
+  const subkey = slash === -1 ? undefined : path.slice(slash + 1);
+  return {
+    href,
+    key,
+    ...(subkey !== undefined ? { subkey } : {}),
+    ...(anchor !== undefined ? { anchor } : {}),
   };
 }
 
@@ -89,6 +136,7 @@ export function isHttpReference(href: string): boolean {
 export function isExtendedReference(href: string): boolean {
   return (
     specReference.test(href) ||
+    parseExternalReference(href) !== undefined ||
     isHttpReference(href) ||
     parseCodeReference(href) !== undefined
   );
