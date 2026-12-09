@@ -17,7 +17,7 @@ import {
   defaultDiagramStyle,
   type DiagramStyle,
 } from "@jiku-lang/jiku/diagram-style";
-import { memo } from "react";
+import { memo, useMemo } from "react";
 import { Disclosure } from "@jiku-lang/jiku/ui";
 import {
   InlineRichText,
@@ -739,6 +739,84 @@ export const DocumentView = memo(function DocumentView({
 const emptyLabels: Readonly<Record<string, string>> = {};
 const emptyGlossary: readonly GlossaryEntry[] = [];
 
+const EMPTY_STRUCTURAL_ISSUES: readonly { path: string; message: string }[] = [];
+
+const DocumentSectionItem = memo(function DocumentSectionItem({
+  block,
+  index,
+  resources,
+  validBlocks,
+  documentFieldNumbering,
+  structuralIssues,
+  blockSource,
+  renderBlockFooter,
+}: {
+  block: SpecBlock;
+  index: number;
+  resources: DocumentResources;
+  validBlocks: readonly SpecBlock[];
+  documentFieldNumbering: DocumentFieldNumbering;
+  structuralIssues: readonly { path: string; message: string }[];
+  blockSource?: (block: SpecBlock) => string;
+  renderBlockFooter?: (block: SpecBlock) => React.ReactNode;
+}) {
+  const rawRecord =
+    block && typeof block === "object"
+      ? (block as Record<string, unknown>)
+      : null;
+  const blockId =
+    typeof rawRecord?.id === "string" && rawRecord.id.trim()
+      ? rawRecord.id
+      : `legacy-block-${index}`;
+  const blockType =
+    typeof rawRecord?.type === "string" && rawRecord.type.trim()
+      ? rawRecord.type
+      : "unknown";
+  const blockTitle =
+    typeof rawRecord?.title === "string" && rawRecord.title.trim()
+      ? rawRecord.title
+      : "（タイトル未設定）";
+  return (
+    <section id={blockId} data-block-type={blockType}>
+      <h2 className="section-heading" data-jiku-annotation="heading">
+        <span aria-hidden="true" className="section-number">
+          {String(index + 1).padStart(2, "0")}
+        </span>
+        {blockTitle}
+      </h2>
+      {blockSource ? (
+        <div className="comparison">
+          <div className="example-input">
+            <h3>入力 Jiku</h3>
+            <pre>
+              <code>{blockSource(block)}</code>
+            </pre>
+          </div>
+          <div className="example-output">
+            <h3>HTML 表示</h3>
+            <BlockContent
+              block={block}
+              resources={resources}
+              allBlocks={validBlocks}
+              documentFieldNumbering={documentFieldNumbering}
+              structuralIssues={structuralIssues}
+            />
+          </div>
+        </div>
+      ) : (
+        <BlockContent
+          block={block}
+          resources={resources}
+          allBlocks={validBlocks}
+          documentFieldNumbering={documentFieldNumbering}
+          structuralIssues={structuralIssues}
+        />
+      )}
+      {renderBlockFooter?.(block)}
+    </section>
+  );
+});
+
 export const DocumentSections = memo(function DocumentSections({
   spec,
   resources,
@@ -758,9 +836,23 @@ export const DocumentSections = memo(function DocumentSections({
   overlayMetrics?: DocumentOverlayExternalMetrics;
   renderBlockFooter?: (block: SpecBlock) => React.ReactNode;
 }) {
-  const { allBlocks, issuesByIndex, validBlocks, validSpec } =
-    partitionSpecBlocks(spec);
-  const documentFieldNumbering = cachedDocumentFieldNumbering(validBlocks);
+  const { allBlocks, issuesByIndex, validBlocks, validSpec } = useMemo(
+    () => partitionSpecBlocks(spec),
+    [spec],
+  );
+  const documentFieldNumbering = useMemo(
+    () => cachedDocumentFieldNumbering(validBlocks),
+    [validBlocks],
+  );
+  const peekIndexHtml = useMemo(
+    () =>
+      serializeJsonForScript(
+        buildDocumentPeekIndex(validSpec, resources.linkTarget, {
+          deduplicateLocalKeys: true,
+        }),
+      ),
+    [validSpec, resources.linkTarget],
+  );
   return (
     <DiagramStyleContext.Provider value={diagramStyle}>
       <DocumentReaderContext spec={validSpec}>
@@ -771,9 +863,7 @@ export const DocumentSections = memo(function DocumentSections({
               data-doc-peek-index=""
               // biome-ignore lint/security/noDangerouslySetInnerHtml: serializeJsonForScript escapes <, >, and line separators.
               dangerouslySetInnerHTML={{
-                __html: serializeJsonForScript(
-                  buildDocumentPeekIndex(validSpec, resources.linkTarget),
-                ),
+                __html: peekIndexHtml,
               }}
             />
             {!blockSource && (
@@ -791,60 +881,20 @@ export const DocumentSections = memo(function DocumentSections({
                 typeof rawRecord?.id === "string" && rawRecord.id.trim()
                   ? rawRecord.id
                   : `legacy-block-${index}`;
-              const blockType =
-                typeof rawRecord?.type === "string" && rawRecord.type.trim()
-                  ? rawRecord.type
-                  : "unknown";
-              const blockTitle =
-                typeof rawRecord?.title === "string" && rawRecord.title.trim()
-                  ? rawRecord.title
-                  : "（タイトル未設定）";
-              const blockStructuralIssues = issuesByIndex[index] ?? [];
               return (
-                <section
-                  id={blockId}
+                <DocumentSectionItem
                   key={`${blockId}:${index}`}
-                  data-block-type={blockType}
-                >
-                  <h2
-                    className="section-heading"
-                    data-jiku-annotation="heading"
-                  >
-                    <span aria-hidden="true" className="section-number">
-                      {String(index + 1).padStart(2, "0")}
-                    </span>
-                    {blockTitle}
-                  </h2>
-                  {blockSource ? (
-                    <div className="comparison">
-                      <div className="example-input">
-                        <h3>入力 Jiku</h3>
-                        <pre>
-                          <code>{blockSource(block)}</code>
-                        </pre>
-                      </div>
-                      <div className="example-output">
-                        <h3>HTML 表示</h3>
-                        <BlockContent
-                          block={block}
-                          resources={resources}
-                          allBlocks={validBlocks}
-                          documentFieldNumbering={documentFieldNumbering}
-                          structuralIssues={blockStructuralIssues}
-                        />
-                      </div>
-                    </div>
-                  ) : (
-                    <BlockContent
-                      block={block}
-                      resources={resources}
-                      allBlocks={validBlocks}
-                      documentFieldNumbering={documentFieldNumbering}
-                      structuralIssues={blockStructuralIssues}
-                    />
-                  )}
-                  {renderBlockFooter?.(block)}
-                </section>
+                  block={block}
+                  index={index}
+                  resources={resources}
+                  validBlocks={validBlocks}
+                  documentFieldNumbering={documentFieldNumbering}
+                  structuralIssues={
+                    issuesByIndex[index] ?? EMPTY_STRUCTURAL_ISSUES
+                  }
+                  blockSource={blockSource}
+                  renderBlockFooter={renderBlockFooter}
+                />
               );
             })}
           </GlossaryContext.Provider>

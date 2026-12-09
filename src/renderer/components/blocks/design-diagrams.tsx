@@ -7,7 +7,7 @@ import {
   jobKindLabels,
 } from "@jiku-lang/jiku/presentation";
 import { Button, Input } from "@jiku-lang/jiku/ui";
-import { createElement } from "react";
+import { createElement, useMemo } from "react";
 import { computeDeploymentDiff } from "../../design-explorers";
 import {
   formatJobExit,
@@ -755,51 +755,67 @@ function JobFlowBlock({
 }) {
   const diagramStyle = useDiagramStyle();
   const triggers = block.triggers ?? [];
-
-  if (
+  const isSingleDetailCard =
     block.jobs.length === 1 &&
     triggers.length === 0 &&
     !block.display?.view &&
-    hasJobDetails(block.jobs[0]!)
-  ) {
+    hasJobDetails(block.jobs[0]!);
+
+  const groupModel = useMemo(
+    () =>
+      isSingleDetailCard ? null : buildJobFlowGroupModel(block, resolveLink),
+    [block, resolveLink, isSingleDetailCard],
+  );
+  const exitCodesByJob = useMemo(() => {
+    const out: Record<string, string[]> = {};
+    if (isSingleDetailCard) return out;
+    for (const job of block.jobs) {
+      const codes = new Set<string>(["success", "failure"]);
+      for (const trig of triggers) {
+        for (const c of trig.after) {
+          if (c.job === job.id) codes.add(c.exit);
+        }
+      }
+      out[job.id] = [...codes];
+    }
+    return out;
+  }, [block.jobs, triggers, isSingleDetailCard]);
+
+  const { fullSvgTemplate, svgTemplatesByGroup } = useMemo(() => {
+    if (!groupModel) {
+      return {
+        fullSvgTemplate: "",
+        svgTemplatesByGroup: {} as Record<string, string>,
+      };
+    }
+    const full =
+      renderJobFlowToSvgTemplate(block, diagramStyle, {
+        jobGroupMap: groupModel.jobGroupMap,
+        groupTitles: groupModel.groupTitles,
+      }) ?? "";
+    const byGroup: Record<string, string> = {};
+    if (groupModel.isGrouped) {
+      byGroup.__all__ = full;
+      for (const g of groupModel.groups) {
+        byGroup[g.id] =
+          renderJobFlowToSvgTemplate(block, diagramStyle, {
+            groupId: g.id,
+            jobGroupMap: groupModel.jobGroupMap,
+            groupTitles: groupModel.groupTitles,
+          }) ?? full;
+      }
+    }
+    return { fullSvgTemplate: full, svgTemplatesByGroup: byGroup };
+  }, [block, diagramStyle, groupModel]);
+
+  if (isSingleDetailCard || !groupModel) {
     return <JobDetailCard job={block.jobs[0]!} resolveLink={resolveLink} />;
   }
 
-  const groupModel = buildJobFlowGroupModel(block, resolveLink);
   const defaultView = groupModel.effectiveDefaultView;
   const jobs = new Map(block.jobs.map((j) => [j.id, j]));
   const useInlineSimPills = block.jobs.length <= 12;
   const showZoom = groupModel.isGrouped || block.jobs.length >= 10;
-
-  const exitCodesByJob: Record<string, string[]> = {};
-  for (const job of block.jobs) {
-    const codes = new Set<string>(["success", "failure"]);
-    for (const trig of triggers) {
-      for (const c of trig.after) {
-        if (c.job === job.id) codes.add(c.exit);
-      }
-    }
-    exitCodesByJob[job.id] = [...codes];
-  }
-
-  const fullSvgTemplate =
-    renderJobFlowToSvgTemplate(block, diagramStyle, {
-      jobGroupMap: groupModel.jobGroupMap,
-      groupTitles: groupModel.groupTitles,
-    }) ?? "";
-
-  const svgTemplatesByGroup: Record<string, string> = {};
-  if (groupModel.isGrouped) {
-    svgTemplatesByGroup.__all__ = fullSvgTemplate;
-    for (const g of groupModel.groups) {
-      svgTemplatesByGroup[g.id] =
-        renderJobFlowToSvgTemplate(block, diagramStyle, {
-          groupId: g.id,
-          jobGroupMap: groupModel.jobGroupMap,
-          groupTitles: groupModel.groupTitles,
-        }) ?? fullSvgTemplate;
-    }
-  }
 
   const initialGroup = groupModel.isGrouped
     ? (groupModel.groups[0]?.id ?? "__all__")

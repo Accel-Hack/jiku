@@ -100,12 +100,18 @@ function decodeHtmlAttributeEntities(value: string): string {
   );
 }
 
+const closingRawTagRegexCache = new Map<string, RegExp>();
+
 function findClosingRawTag(
   source: string,
   tagName: string,
   from: number,
 ): number {
-  const pattern = new RegExp(`</${tagName}(?=[\\s/>])[^>]*>`, "gi");
+  let pattern = closingRawTagRegexCache.get(tagName);
+  if (!pattern) {
+    pattern = new RegExp(`</${tagName}(?=[\\s/>])[^>]*>`, "gi");
+    closingRawTagRegexCache.set(tagName, pattern);
+  }
   pattern.lastIndex = from;
   const match = pattern.exec(source);
   return match ? match.index + match[0].length : source.length;

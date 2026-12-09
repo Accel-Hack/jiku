@@ -96,6 +96,10 @@ export function parseInlineMarkdownLines(
 ): InlineMarkdownNode[][] {
   if (!source) return [];
   return splitInlineLines(source).map((line) => {
+    if (!inlineMarkdownSyntaxHint.test(line)) {
+      const trimmed = line.replace(/^[ \t]+|[ \t]+$/g, "");
+      return trimmed ? [{ type: "text", value: trimmed }] : [];
+    }
     const first = parseInlineMarkdownLineTree(line).children[0];
     if (!first || !("children" in first)) return [];
     return convertPhrasing(first.children as readonly MdastNode[]);

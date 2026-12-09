@@ -43,8 +43,21 @@
     for (const script of scope.querySelectorAll(
       'script[type="application/json"][data-doc-peek-index]',
     )) {
-      const parsed = parseJsonScript(script);
-      if (parsed && typeof parsed === "object") Object.assign(merged, parsed);
+      let parsed = script.__jikuPeekCache;
+      if (parsed === undefined) {
+        parsed = parseJsonScript(script);
+        script.__jikuPeekCache = parsed;
+      }
+      if (parsed && typeof parsed === "object") {
+        for (const [key, item] of Object.entries(parsed)) {
+          merged[key] = item;
+          const hashIdx = key.indexOf("#");
+          if (hashIdx > 0 && key.startsWith("spec://")) {
+            const shortKey = key.slice(hashIdx);
+            if (!(shortKey in merged)) merged[shortKey] = item;
+          }
+        }
+      }
     }
     return merged;
   }

@@ -34,21 +34,22 @@ export type DeleteCascadeResult = {
   setNullCount: number;
 };
 
-export function computeDeleteCascade(
-  block: DataModel,
-  originTable: string,
-): DeleteCascadeResult {
-  const tableSet = new Set(block.tables.map((t) => t.name));
-  if (!tableSet.has(originTable)) {
-    return {
-      origin: originTable,
-      impacts: [],
-      blockedBy: [],
-      cascadeCount: 0,
-      setNullCount: 0,
-    };
-  }
+type ErExplorerIndex = {
+  tableSet: ReadonlySet<string>;
+  incoming: ReadonlyMap<
+    string,
+    readonly {
+      childTable: string;
+      columns: string[];
+      references: string[];
+      onDelete: string;
+    }[]
+  >;
+  adj: ReadonlyMap<string, ReadonlySet<string>>;
+};
 
+export function buildErExplorerIndex(block: DataModel): ErExplorerIndex {
+  const tableSet = new Set<string>();
   const incoming = new Map<
     string,
     {
@@ -58,18 +59,48 @@ export function computeDeleteCascade(
       onDelete: string;
     }[]
   >();
+  const adj = new Map<string, Set<string>>();
+  for (const t of block.tables) {
+    tableSet.add(t.name);
+    adj.set(t.name, new Set());
+  }
   for (const table of block.tables) {
     for (const fk of table.foreign_keys ?? []) {
-      const list = incoming.get(fk.table) ?? [];
+      let list = incoming.get(fk.table);
+      if (!list) {
+        list = [];
+        incoming.set(fk.table, list);
+      }
       list.push({
         childTable: table.name,
         columns: [...fk.columns],
         references: [...fk.references],
         onDelete: fk.on_delete ?? "NO ACTION",
       });
-      incoming.set(fk.table, list);
+      adj.get(table.name)?.add(fk.table);
+      adj.get(fk.table)?.add(table.name);
     }
   }
+  return { tableSet, incoming, adj };
+}
+
+export function computeDeleteCascade(
+  block: DataModel,
+  originTable: string,
+  index?: ErExplorerIndex,
+): DeleteCascadeResult {
+  const resolved = index ?? buildErExplorerIndex(block);
+  if (!resolved.tableSet.has(originTable)) {
+    return {
+      origin: originTable,
+      impacts: [],
+      blockedBy: [],
+      cascadeCount: 0,
+      setNullCount: 0,
+    };
+  }
+
+  const { incoming } = resolved;
 
   const impacts: DeleteImpactItem[] = [
     { table: originTable, action: "origin", depth: 0 },
@@ -81,8 +112,8 @@ export function computeDeleteCascade(
     { table: originTable, depth: 0 },
   ];
 
-  while (queue.length > 0) {
-    const current = queue.shift()!;
+  for (let head = 0; head < queue.length; head++) {
+    const current = queue[head]!;
     const refs = incoming.get(current.table) ?? [];
     for (const ref of refs) {
       if (ref.onDelete === "CASCADE") {
@@ -145,15 +176,9 @@ export function computeHopNeighborhood(
   block: DataModel,
   originTable: string,
   hops = 1,
+  index?: ErExplorerIndex,
 ): string[] {
-  const adj = new Map<string, Set<string>>();
-  for (const t of block.tables) adj.set(t.name, new Set());
-  for (const t of block.tables) {
-    for (const fk of t.foreign_keys ?? []) {
-      adj.get(t.name)?.add(fk.table);
-      adj.get(fk.table)?.add(t.name);
-    }
-  }
+  const { adj } = index ?? buildErExplorerIndex(block);
   if (!adj.has(originTable)) return [];
 
   const visited = new Set<string>([originTable]);

@@ -166,10 +166,27 @@ export function buildDocumentDataLineage(
   return stages;
 }
 
-export function buildDocumentLensMetadata(
-  doc: SpecDocument,
-  external?: DocumentOverlayExternalMetrics,
-): DocumentLensMetadata {
+type BaseBlockLensMetrics = Omit<BlockOverlayMetrics, "openComments">;
+
+type BaseDocumentLensData = {
+  roles: DocumentRoleOption[];
+  lineage: DataLineageStage[];
+  blocks: BaseBlockLensMetrics[];
+  totals: {
+    missingFields: number;
+    openQuestions: number;
+    todoOpen: number;
+    todoTotal: number;
+    screensWithProgress: number;
+  };
+};
+
+const baseLensCache = new WeakMap<SpecDocument, BaseDocumentLensData>();
+
+function getBaseDocumentLensData(doc: SpecDocument): BaseDocumentLensData {
+  const cached = baseLensCache.get(doc);
+  if (cached) return cached;
+
   const roles = collectDocumentRoles(doc);
   const lineage = buildDocumentDataLineage(doc);
   const missingList = collectSpecMissingFields(doc);
@@ -183,10 +200,7 @@ export function buildDocumentLensMetadata(
     missingByBlock.set(item.blockId, list);
   }
 
-  const commentsByBlock = external?.openCommentsByBlock ?? {};
-  const byBlock: Record<string, BlockOverlayMetrics> = {};
-
-  let totalOpenComments = 0;
+  const blocks: BaseBlockLensMetrics[] = [];
   let totalOpenQuestions = 0;
   let totalTodoOpen = 0;
   let totalTodoTotal = 0;
@@ -194,9 +208,6 @@ export function buildDocumentLensMetadata(
 
   for (const block of doc.blocks) {
     const missingFieldLabels = missingByBlock.get(block.id) ?? [];
-    const openComments = Math.max(0, commentsByBlock[block.id] ?? 0);
-    totalOpenComments += openComments;
-
     let openQuestionsCount = 0;
     let todoOpenCount = 0;
     let todoTotalCount = 0;
@@ -228,31 +239,64 @@ export function buildDocumentLensMetadata(
       }
     }
 
-    byBlock[block.id] = {
+    blocks.push({
       blockId: block.id,
       blockType: block.type,
-      openComments,
       missingFieldsCount: missingFieldLabels.length,
       missingFieldLabels,
       openQuestionsCount,
       todoOpenCount,
       todoTotalCount,
       screenProgress,
-    };
+    });
   }
 
-  return {
+  const base: BaseDocumentLensData = {
     roles,
-    pageImplStatus: external?.pageImplStatus ?? null,
-    byBlock,
     lineage,
+    blocks,
     totals: {
       missingFields: missingList.length,
-      openComments: totalOpenComments,
       openQuestions: totalOpenQuestions,
       todoOpen: totalTodoOpen,
       todoTotal: totalTodoTotal,
       screensWithProgress: totalScreensWithProgress,
+    },
+  };
+  baseLensCache.set(doc, base);
+  return base;
+}
+
+export function buildDocumentLensMetadata(
+  doc: SpecDocument,
+  external?: DocumentOverlayExternalMetrics,
+): DocumentLensMetadata {
+  const base = getBaseDocumentLensData(doc);
+  const commentsByBlock = external?.openCommentsByBlock ?? {};
+  const byBlock: Record<string, BlockOverlayMetrics> = {};
+  let totalOpenComments = 0;
+
+  for (const entry of base.blocks) {
+    const openComments = Math.max(0, commentsByBlock[entry.blockId] ?? 0);
+    totalOpenComments += openComments;
+    byBlock[entry.blockId] = {
+      ...entry,
+      openComments,
+    };
+  }
+
+  return {
+    roles: base.roles,
+    pageImplStatus: external?.pageImplStatus ?? null,
+    byBlock,
+    lineage: base.lineage,
+    totals: {
+      missingFields: base.totals.missingFields,
+      openComments: totalOpenComments,
+      openQuestions: base.totals.openQuestions,
+      todoOpen: base.totals.todoOpen,
+      todoTotal: base.totals.todoTotal,
+      screensWithProgress: base.totals.screensWithProgress,
     },
   };
 }
