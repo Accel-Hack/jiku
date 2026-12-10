@@ -9,6 +9,7 @@ import {
   formatCodeReference,
   isHttpReference,
   parseCodeReference,
+  parseExternalReference,
   parseSpecReference,
 } from "@jiku-lang/jiku/spec-link";
 import {
@@ -180,6 +181,13 @@ export function formatExternalTargetLabel(ref: string, label?: string): string {
   const spec = parseSpecReference(ref);
   if (spec) {
     return spec.anchor ? `${spec.key}#${spec.anchor}` : spec.key;
+  }
+  const external = parseExternalReference(ref);
+  if (external) {
+    const path = external.subkey
+      ? `${external.key}/${external.subkey}`
+      : external.key;
+    return external.anchor ? `${path}#${external.anchor}` : path;
   }
   const code = parseCodeReference(ref);
   if (code) {
@@ -715,11 +723,15 @@ export function buildScreenFlowClientRecords(
     let refLabel: string | undefined;
     if (screen.ref) {
       const parsed = parseSpecReference(screen.ref);
+      const external = parsed ? undefined : parseExternalReference(screen.ref);
       if (parsed) {
         refHref = resolveLink(screen.ref);
         refLabel = parsed.anchor
           ? `${parsed.key}#${parsed.anchor}`
           : parsed.key;
+      } else if (external) {
+        refHref = resolveLink(screen.ref) || undefined;
+        refLabel = formatExternalTargetLabel(screen.ref);
       } else if (isHttpReference(screen.ref)) {
         refHref = screen.ref;
         refLabel = screen.ref;
@@ -803,11 +815,14 @@ export function buildScreenFlowClientRecords(
       }
       if (tr.to_ref) {
         const parsed = parseSpecReference(tr.to_ref);
+        const external = parsed ? undefined : parseExternalReference(tr.to_ref);
         const toHref = parsed
           ? resolveLink(tr.to_ref)
-          : isHttpReference(tr.to_ref)
-            ? tr.to_ref
-            : undefined;
+          : external
+            ? resolveLink(tr.to_ref) || undefined
+            : isHttpReference(tr.to_ref)
+              ? tr.to_ref
+              : undefined;
         return {
           index,
           from: tr.from,

@@ -86,6 +86,47 @@
       }
     },
     {
+      "id": "l2-ref-uri-string-and-legacy-literal",
+      "description": "Accepts ref:// URI strings in reference fields while keeping existing &ref:... literal resolution unchanged.",
+      "input": "[spec REF-2] \"ExternalRefs\"\n[[links #lnk]] \"Links\"\n[link] \"FeeTable\"\nhref = \"ref://fee-table\"\n[link] \"FeeSheetAnchor\"\nhref = \"ref://fee-table/sheet1#rates.pro\"\n\n[[table #fees]] \"Fees\"\n| \"Evidence\" |\n| --- |\n| &ref:fee-table |\n",
+      "allowTbd": false,
+      "expectedDocument": {
+        "version": 1,
+        "spec_key": "REF-2",
+        "title": "ExternalRefs",
+        "blocks": [
+          {
+            "id": "lnk",
+            "title": "Links",
+            "type": "links",
+            "items": [
+              {
+                "title": "FeeTable",
+                "href": "ref://fee-table"
+              },
+              {
+                "title": "FeeSheetAnchor",
+                "href": "ref://fee-table/sheet1#rates.pro"
+              }
+            ]
+          },
+          {
+            "id": "fees",
+            "title": "Fees",
+            "type": "table",
+            "columns": [
+              "Evidence"
+            ],
+            "rows": [
+              [
+                "spec://ref:fee-table"
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
       "id": "l2-allow-tbd-optional",
       "description": "allowTbd: true collects TBD items and omits optional TBD properties while passing schema validation.",
       "input": "[spec TBD-1] \"Draft\"\n[[open_questions #q]] \"Questions\"\n[question] \"Who approves?\"\nstatus = open\ninterim = ? \"Confirm next week\"\n",

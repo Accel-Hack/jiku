@@ -8,7 +8,9 @@ import {
   formatSpecReference,
   isHttpReference,
   parseCodeReference,
+  parseExternalReference,
   parseSpecReference,
+  refUriScheme,
   specUriScheme,
 } from "@jiku-lang/jiku/spec-link";
 import {
@@ -109,10 +111,19 @@ function isSafeResolvedHref(target: string): boolean {
   return !trimmed.startsWith("//") && !trimmed.startsWith("/\\");
 }
 
+function formatExternalRefFallback(href: string) {
+  const extRef = parseExternalReference(href);
+  if (!extRef) return href;
+  const path = extRef.subkey ? `${extRef.key}/${extRef.subkey}` : extRef.key;
+  return extRef.anchor ? `${path}#${extRef.anchor}` : path;
+}
+
 type ResolvedExtendedRef =
   | { kind: "code"; formatted: string; href: string }
   | { kind: "http"; href: string }
   | { kind: "spec"; href: string }
+  | { kind: "ref"; href: string }
+  | { kind: "ref-plain"; href: "" }
   | { kind: "unsafe"; href: "" };
 
 export function resolveExtendedRef(
@@ -128,6 +139,13 @@ export function resolveExtendedRef(
   }
   if (isHttpReference(href)) {
     return { kind: "http", href };
+  }
+  if (parseExternalReference(href)) {
+    const target = resolveLink(href);
+    if (isSafeResolvedHref(target)) {
+      return { kind: "ref", href: target };
+    }
+    return { kind: "ref-plain", href: "" };
   }
   if (parseSpecReference(href) || isSafeRelativeOrAnchorHref(href)) {
     const target = resolveLink(href);
@@ -151,23 +169,51 @@ export function ReferenceLink({
   label: string;
   compactLabel?: boolean;
 }) {
+  const labels = useContext(LinkLabelsContext);
   const codeNode = renderCodeRef(href, label);
   if (codeNode) return codeNode;
   const resolved = resolveExtendedRef(href, resolveLink);
   if (resolved.kind === "unsafe") {
     return <span>{label}</span>;
   }
+  if (resolved.kind === "ref-plain") {
+    const fallbackLabel =
+      label.trim() && label.trim() !== href
+        ? label
+        : (labels[href] ?? formatExternalRefFallback(href));
+    return (
+      <span
+        className="external-ref-plain"
+        data-external-ref={href}
+        title={labels[href] ?? href}
+      >
+        {fallbackLabel}
+      </span>
+    );
+  }
   const external = resolved.kind === "http";
-  const specRef = !external && parseSpecReference(href) ? href : undefined;
+  const isExternalRef = resolved.kind === "ref";
+  const specRef =
+    !external && !isExternalRef && parseSpecReference(href) ? href : undefined;
+  const externalRefAttr = isExternalRef ? href : undefined;
+  const displayLabel = isExternalRef
+    ? label.trim() && label.trim() !== href
+      ? label
+      : (labels[href] ?? formatExternalRefFallback(href))
+    : external || compactLabel
+      ? label
+      : specRefLabel(label, href);
   return (
     <Link
+      className={isExternalRef ? "external-ref-link" : undefined}
       data-spec-ref={specRef}
+      data-external-ref={externalRefAttr}
       icon={icon}
       href={resolved.href}
-      title={external ? href : undefined}
+      title={external ? href : isExternalRef ? (labels[href] ?? href) : undefined}
       {...externalLinkProps(external)}
     >
-      {external || compactLabel ? label : specRefLabel(label, href)}
+      {displayLabel}
     </Link>
   );
 }
@@ -227,6 +273,29 @@ export function SpecTargetLink({
     return (
       <Link title={href} href={resolved.href} {...externalLinkProps(true)}>
         {children ?? href}
+      </Link>
+    );
+  }
+  if (resolved.kind === "ref-plain") {
+    return (
+      <span
+        className="external-ref-plain"
+        data-external-ref={href}
+        title={labels[href] ?? href}
+      >
+        {children ?? labels[href] ?? formatExternalRefFallback(href)}
+      </span>
+    );
+  }
+  if (resolved.kind === "ref") {
+    return (
+      <Link
+        className="external-ref-link"
+        data-external-ref={href}
+        title={labels[href] ?? href}
+        href={resolved.href}
+      >
+        {children ?? labels[href] ?? formatExternalRefFallback(href)}
       </Link>
     );
   }
@@ -299,6 +368,8 @@ export function ReaderLink({
     return <span>{children}</span>;
   }
   const external = resolved.kind === "http";
+  const isExternalRef =
+    resolved.kind === "ref" || resolved.kind === "ref-plain";
   let targetHref = resolved.href;
   let reference = hints.get(href);
   if (isTermLink && !reference) {
@@ -311,10 +382,12 @@ export function ReaderLink({
     reference = formatGlossaryHint(match);
     targetHref = glossaryTermHref(match, resolveLink);
   }
-  const resolvedLabel = href.startsWith(specUriScheme)
-    ? linkLabels[href]
-    : undefined;
+  const resolvedLabel =
+    href.startsWith(specUriScheme) || href.startsWith(refUriScheme)
+      ? linkLabels[href]
+      : undefined;
   const specRef = parseSpecReference(href) ? href : undefined;
+  const externalRefAttr = isExternalRef ? href : undefined;
   const display =
     resolvedLabel &&
     (children === undefined ||
@@ -328,11 +401,30 @@ export function ReaderLink({
     reference ||
     resolvedLabel ||
     (external ? href : undefined);
+  if (resolved.kind === "ref-plain") {
+    return (
+      <span
+        className="external-ref-plain"
+        data-reader-hint={hint}
+        data-external-ref={externalRefAttr}
+        title={hint ?? href}
+      >
+        {display}
+      </span>
+    );
+  }
   return (
     <Link
-      className={isTermLink ? "glossary-term" : undefined}
+      className={
+        isTermLink
+          ? "glossary-term"
+          : isExternalRef
+            ? "external-ref-link"
+            : undefined
+      }
       data-reader-hint={hint}
       data-spec-ref={specRef}
+      data-external-ref={externalRefAttr}
       title={hint}
       href={targetHref}
       {...externalLinkProps(external)}

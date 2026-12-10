@@ -9,7 +9,10 @@ import {
   type InlineMarkdownNode,
   parseInlineMarkdownLines,
 } from "@jiku-lang/jiku/inline-markdown";
-import { parseCodeReference } from "@jiku-lang/jiku/spec-link";
+import {
+  parseCodeReference,
+  parseExternalReference,
+} from "@jiku-lang/jiku/spec-link";
 import { parseSpecMarkdown } from "@jiku-lang/jiku/markdown-parser";
 import {
   calloutToneLabels,
@@ -81,7 +84,9 @@ function annotateChildren(
 }
 
 function safeInlineUrl(href: string): string {
-  return specReference.test(href) || parseCodeReference(href) !== undefined
+  return specReference.test(href) ||
+    parseExternalReference(href) !== undefined ||
+    parseCodeReference(href) !== undefined
     ? href
     : defaultUrlTransform(href);
 }
