@@ -1,10 +1,9 @@
 // biome-ignore-all lint/suspicious/noArrayIndexKey: Layout items preserve authored order and allow repeated field references.
+import type { BlockOf, ScreenLayoutRegionKind } from "@jiku-lang/jiku/document";
 import {
-  type BlockOf,
   orderScreenLayoutRegions,
   parseScreenLayoutAreas,
-  type ScreenLayoutRegionKind,
-} from "@jiku-lang/jiku/document";
+} from "@jiku-lang/jiku/catalog-helpers";
 import {
   extractHtmlFieldIds,
   type FieldNumberingPlan,

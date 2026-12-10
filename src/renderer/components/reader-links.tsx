@@ -1,4 +1,5 @@
-import { noControlChars, type SpecDocument } from "@jiku-lang/jiku/document";
+import type { SpecDocument } from "@jiku-lang/jiku/document";
+import { noControlChars } from "@jiku-lang/jiku/text";
 import {
   glossaryAnchor,
   glossaryTermAnchorPrefix,

@@ -11,6 +11,7 @@
   }
   if (window.__jikuDocumentLensesBound) return;
   window.__jikuDocumentLensesBound = true;
+  document.documentElement?.setAttribute("data-jiku-js", "1");
 
   const LENS_NOTES = {
     pm: "PM・企画レンズ: 全体フロー・要件・判断を強調し、低レベルなスキーマ／設定詳細を控えめに表示します。",

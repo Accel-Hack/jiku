@@ -1,8 +1,5 @@
-import {
-  type BlockOf,
-  orderScreenLayoutRegions,
-  type SpecBlock,
-} from "./document";
+import type { BlockOf, SpecBlock } from "./document";
+import { orderScreenLayoutRegions } from "./screen-layout-areas";
 
 export type HtmlFieldIdOccurrence = {
   fieldId: string;

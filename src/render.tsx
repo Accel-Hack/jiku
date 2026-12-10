@@ -22,6 +22,8 @@ import { formatBlockJiku, parseSpecJiku } from "@jiku-lang/jiku/spec-blocks";
 import {
   diagramTonePrefixMaxLength,
   diagramTonePrefixPattern,
+} from "@jiku-lang/jiku/catalog-helpers";
+import {
   parseSpecDocument,
   type SpecDocument,
 } from "@jiku-lang/jiku/document";
@@ -141,20 +143,41 @@ async function loadEmbeddedImages(
   return images;
 }
 
-async function readResolvedText(specifier: string): Promise<string> {
-  return readFile(import.meta.resolveSync(specifier), "utf8");
+const runtimeAssetCache = new Map<string, Promise<string>>();
+
+function readCachedAsset(
+  key: string,
+  loader: () => Promise<string>,
+): Promise<string> {
+  const existing = runtimeAssetCache.get(key);
+  if (existing) return existing;
+  const pending = loader().catch((error) => {
+    runtimeAssetCache.delete(key);
+    throw error;
+  });
+  runtimeAssetCache.set(key, pending);
+  return pending;
 }
 
-async function bundleDiagramScript(): Promise<string> {
-  const result = await Bun.build({
-    entrypoints: [import.meta.resolveSync("@jiku-lang/jiku/renderer/diagrams.js")],
-    target: "browser",
-    format: "iife",
-    minify: true,
+async function readResolvedText(specifier: string): Promise<string> {
+  return readCachedAsset(`text:${specifier}`, () =>
+    readFile(import.meta.resolveSync(specifier), "utf8"),
+  );
+}
+
+async function bundleRuntimeScript(specifier: string): Promise<string> {
+  return readCachedAsset(`bundle:${specifier}`, async () => {
+    const result = await Bun.build({
+      entrypoints: [import.meta.resolveSync(specifier)],
+      target: "browser",
+      format: "iife",
+      minify: true,
+    });
+    const script = result.outputs[0];
+    if (!result.success || !script) throw new Error(result.logs.join("\n"));
+    const text = await script.text();
+    return text.replaceAll(/<\/script/gi, "<\\/script");
   });
-  const script = result.outputs[0];
-  if (!result.success || !script) throw new Error(result.logs.join("\n"));
-  return script.text();
 }
 
 function hasUnrenderedMermaidPre(html: string): boolean {
@@ -199,6 +222,7 @@ async function loadRuntimeScripts(
   spec: SpecDocument,
   pageScript: string,
   needsMermaidRuntime: boolean,
+  needsLensesRuntime: boolean,
 ): Promise<string[]> {
   const hasDiagram = documentNeedsMermaid(spec) || needsMermaidRuntime;
   const [
@@ -211,18 +235,22 @@ async function loadRuntimeScripts(
     rawMermaid,
     bootstrap,
   ] = await Promise.all([
-    readResolvedText("@jiku-lang/jiku/renderer/reader-hints.js"),
-    readResolvedText("@jiku-lang/jiku/renderer/spec-inspector.js"),
-    readResolvedText("@jiku-lang/jiku/renderer/document-lenses.js"),
-    readResolvedText("@jiku-lang/jiku/renderer/print.js"),
+    bundleRuntimeScript("@jiku-lang/jiku/renderer/reader-hints.js"),
+    bundleRuntimeScript("@jiku-lang/jiku/renderer/spec-inspector.js"),
+    needsLensesRuntime
+      ? bundleRuntimeScript("@jiku-lang/jiku/renderer/document-lenses.js")
+      : "",
+    bundleRuntimeScript("@jiku-lang/jiku/renderer/print.js"),
     documentNeedsScreenFlow(spec)
-      ? readResolvedText("@jiku-lang/jiku/renderer/screen-flow.js")
+      ? bundleRuntimeScript("@jiku-lang/jiku/renderer/screen-flow.js")
       : "",
     documentNeedsInteractiveBlocks(spec)
-      ? readResolvedText("@jiku-lang/jiku/renderer/interactive-blocks.js")
+      ? bundleRuntimeScript("@jiku-lang/jiku/renderer/interactive-blocks.js")
       : "",
     needsMermaidRuntime ? readResolvedText("@mermaid-js/tiny") : "",
-    hasDiagram ? bundleDiagramScript() : "",
+    hasDiagram
+      ? bundleRuntimeScript("@jiku-lang/jiku/renderer/diagrams.js")
+      : "",
   ]);
   const mermaidRuntime = rawMermaid
     ? rawMermaid.replaceAll(/<\/script/gi, "<\\/script")
@@ -342,10 +370,12 @@ export async function renderFile(
     />,
   );
   const needsMermaidRuntime = hasUnrenderedMermaidPre(bodyHtml);
+  const needsLensesRuntime = bodyHtml.includes('data-doc-lenses=""');
   const runtimeScripts = await loadRuntimeScripts(
     spec,
     pageScript,
     needsMermaidRuntime,
+    needsLensesRuntime,
   );
   const policy = buildCspPolicy(runtimeScripts, allowHostedStyles);
   const bodyPlaceholder = "__JIKU_RENDER_BODY_SLOT__";

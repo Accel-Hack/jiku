@@ -1,5 +1,5 @@
 import { Graph, layout, type Point } from "@dagrejs/dagre";
-import { useId } from "react";
+import { useId, useMemo } from "react";
 import type { BlockOf } from "@jiku-lang/jiku/document";
 import { DesignTable } from "../blocks/design-table";
 import { ArrowMarker } from "../blocks/block-primitives";
@@ -10,19 +10,22 @@ const policies = {drop_newest: "新着を破棄", drop_oldest: "最古を破棄"
 
 export function CommunicationGraph({block}: {block: Communication}) {
   const arrow = useId();
-  const graph = new Graph().setGraph({ rankdir:"LR", marginx:16, marginy:16, ranksep:50, nodesep:18 });
-  graph.setDefaultEdgeLabel(() => ({}));
-  const nodes = [
-    ...block.actors.map((actor,i) => ({...actor, id:"actor"+i})),
-    ...block.channels.map((channel,i) => ({...channel, id:"channel"+i})),
-  ];
-  const actorIds = new Map(block.actors.map((a,i) => [a.name, "actor"+i]));
-  for (const n of nodes) graph.setNode(n.id, {width: Math.min(300, Math.max(116, n.name.length*14+20)), height: 55});
-  for (const [i,c] of block.channels.entries()) {
-    for (const writer of c.writers) graph.setEdge(actorIds.get(writer)!, "channel"+i);
-    for (const reader of c.readers) graph.setEdge("channel"+i, actorIds.get(reader)!);
-  }
-  layout(graph);
+  const { graph, nodes } = useMemo(() => {
+    const nextGraph = new Graph().setGraph({ rankdir:"LR", marginx:16, marginy:16, ranksep:50, nodesep:18 });
+    nextGraph.setDefaultEdgeLabel(() => ({}));
+    const nextNodes = [
+      ...block.actors.map((actor,i) => ({...actor, id:"actor"+i})),
+      ...block.channels.map((channel,i) => ({...channel, id:"channel"+i})),
+    ];
+    const actorIds = new Map(block.actors.map((a,i) => [a.name, "actor"+i]));
+    for (const n of nextNodes) nextGraph.setNode(n.id, {width: Math.min(300, Math.max(116, n.name.length*14+20)), height: 55});
+    for (const [i,c] of block.channels.entries()) {
+      for (const writer of c.writers) nextGraph.setEdge(actorIds.get(writer)!, "channel"+i);
+      for (const reader of c.readers) nextGraph.setEdge("channel"+i, actorIds.get(reader)!);
+    }
+    layout(nextGraph);
+    return { graph: nextGraph, nodes: nextNodes };
+  }, [block]);
   return <>
     <div className="embedded-scroll" tabIndex={0} aria-label={block.title}>
       <svg width={graph.graph().width} height={graph.graph().height} role="img" aria-label={block.title}>

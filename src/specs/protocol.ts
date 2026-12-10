@@ -117,6 +117,12 @@ export const extensionBlockSchema = v.pipe(
 );
 export type ExtensionBlock = v.InferOutput<typeof extensionBlockSchema>;
 
+export function isExtensionBlock<T extends { readonly type: string }>(
+  block: T,
+): block is T & { readonly type: ExtensionBlockType } {
+  return isExtensionBlockType(block.type);
+}
+
 /**
  * Well-formed BCP 47 language tag (language, optional script, region and
  * variants). Private-use and grandfathered tags are not accepted.

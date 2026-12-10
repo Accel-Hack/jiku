@@ -20,6 +20,7 @@ import {
   buildConnectorPath,
   escapeXml,
   formatDataAttrs,
+  measurePillLabel,
   measureTextWidth,
   pointAtMidpoint,
   renderClippedCard,
@@ -591,6 +592,26 @@ export function renderFlowchartSvg(
     depthCache.set(groupId, depth);
     return depth;
   };
+  const nodesByGroup = new Map<string, FlowNode[]>();
+  for (const node of parsed.nodes) {
+    if (!node.groupId) continue;
+    let bucket = nodesByGroup.get(node.groupId);
+    if (!bucket) {
+      bucket = [];
+      nodesByGroup.set(node.groupId, bucket);
+    }
+    bucket.push(node);
+  }
+  const childGroupsByParent = new Map<string, string[]>();
+  for (const g of parsed.groups) {
+    if (!g.parentId) continue;
+    let bucket = childGroupsByParent.get(g.parentId);
+    if (!bucket) {
+      bucket = [];
+      childGroupsByParent.set(g.parentId, bucket);
+    }
+    bucket.push(g.id);
+  }
   const groupsByDepthDesc = [...parsed.groups].sort(
     (a, b) => groupDepth(b.id) - groupDepth(a.id),
   );
@@ -599,23 +620,27 @@ export function renderFlowchartSvg(
     let minY = Number.POSITIVE_INFINITY;
     let maxX = Number.NEGATIVE_INFINITY;
     let maxY = Number.NEGATIVE_INFINITY;
-    for (const node of parsed.nodes) {
-      if (node.groupId !== group.id) continue;
-      const pos = graph.node(node.id);
-      if (!pos) continue;
-      minX = Math.min(minX, pos.x - pos.width / 2);
-      minY = Math.min(minY, pos.y - pos.height / 2);
-      maxX = Math.max(maxX, pos.x + pos.width / 2);
-      maxY = Math.max(maxY, pos.y + pos.height / 2);
+    const directNodes = nodesByGroup.get(group.id);
+    if (directNodes) {
+      for (const node of directNodes) {
+        const pos = graph.node(node.id);
+        if (!pos) continue;
+        minX = Math.min(minX, pos.x - pos.width / 2);
+        minY = Math.min(minY, pos.y - pos.height / 2);
+        maxX = Math.max(maxX, pos.x + pos.width / 2);
+        maxY = Math.max(maxY, pos.y + pos.height / 2);
+      }
     }
-    for (const childGroup of parsed.groups) {
-      if (childGroup.parentId !== group.id) continue;
-      const box = groupBoxes.get(childGroup.id);
-      if (!box) continue;
-      minX = Math.min(minX, box.x);
-      minY = Math.min(minY, box.y);
-      maxX = Math.max(maxX, box.x + box.width);
-      maxY = Math.max(maxY, box.y + box.height);
+    const directChildren = childGroupsByParent.get(group.id);
+    if (directChildren) {
+      for (const childId of directChildren) {
+        const box = groupBoxes.get(childId);
+        if (!box) continue;
+        minX = Math.min(minX, box.x);
+        minY = Math.min(minY, box.y);
+        maxX = Math.max(maxX, box.x + box.width);
+        maxY = Math.max(maxY, box.y + box.height);
+      }
     }
     if (!Number.isFinite(minX)) continue;
     const padX = 18;
@@ -703,9 +728,7 @@ export function renderFlowchartSvg(
         typeof layoutEdge.x === "number" && typeof layoutEdge.y === "number"
           ? { x: layoutEdge.x, y: layoutEdge.y }
           : pointAtMidpoint(pts);
-      const pillPreview = renderPillLabel({
-        cx: mid.x,
-        cy: mid.y,
+      const pillMetrics = measurePillLabel({
         label: edge.label,
         spec,
         tone,
@@ -716,8 +739,8 @@ export function renderFlowchartSvg(
       labelPos = {
         cx: mid.x,
         cy: mid.y,
-        width: pillPreview.width,
-        height: pillPreview.height,
+        width: pillMetrics.width,
+        height: pillMetrics.height,
         points: pts,
       };
       labelTargets.push(labelPos);

@@ -12,7 +12,7 @@ export type DiagramStyle = (typeof diagramStyles)[number];
 
 export const defaultDiagramStyle: DiagramStyle = "editorial";
 
-export const diagramStyleSchema = v.picklist(diagramStyles);
+export const diagramStyleSchema = /*#__PURE__*/ v.picklist(diagramStyles);
 
 const diagramStyleSet: ReadonlySet<string> = new Set(diagramStyles);
 

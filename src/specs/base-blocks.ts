@@ -176,18 +176,20 @@ const diagramAnnotationRecord = v.intersect([
   noReservedRecordKeys,
 ]);
 
-export const defaultDiagramTonePrefix = "jiku";
-export const diagramTonePrefixMaxLength = 32;
-export const diagramTonePrefixPattern = /^[A-Za-z][A-Za-z0-9_-]*$/;
-export const diagramToneNames = [
-  "info",
-  "success",
-  "warning",
-  "danger",
-  "muted",
-  "accent",
-] as const;
-export type DiagramToneName = (typeof diagramToneNames)[number];
+import {
+  defaultDiagramTonePrefix,
+  type DiagramToneName,
+  diagramToneNames,
+  diagramTonePrefixMaxLength,
+  diagramTonePrefixPattern,
+} from "./diagram-tones";
+export {
+  defaultDiagramTonePrefix,
+  type DiagramToneName,
+  diagramToneNames,
+  diagramTonePrefixMaxLength,
+  diagramTonePrefixPattern,
+};
 
 const diagramTonePrefix = v.pipe(
   text,

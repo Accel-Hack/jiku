@@ -1,5 +1,5 @@
 // biome-ignore-all lint/suspicious/noArrayIndexKey: Ordered rules, states and disclosures can have repeated text.
-import { createElement } from "react";
+import { createElement, useMemo } from "react";
 import type { BlockOf } from "@jiku-lang/jiku/document";
 import { decisionHitPolicyLabels } from "@jiku-lang/jiku/presentation";
 import { Button, Disclosure } from "@jiku-lang/jiku/ui";
@@ -174,23 +174,23 @@ function StateTransitionGraphView({
   const hasStateAttrs = Boolean(
     graph.states?.some((state) => state.attributes?.length),
   );
+  const inspector = useMemo(
+    () => buildStateGraphInspectorPayload(diagramId, title, graph, resolveLink),
+    [diagramId, title, graph, resolveLink],
+  );
+  const diagramSource = useMemo(() => stateDiagramSource(graph), [graph]);
   return (
     <>
       <div data-state-diagram-part="" data-state-axis-id={axisId}>
         <DiagramBlock
           generatedLabels
           svgTemplate={svgTemplate}
-          inspector={buildStateGraphInspectorPayload(
-            diagramId,
-            title,
-            graph,
-            resolveLink,
-          )}
+          inspector={inspector}
           block={{
             id: diagramId,
             title: `${title}（状態遷移図）`,
             type: "diagram",
-            source: stateDiagramSource(graph),
+            source: diagramSource,
             description: "状態遷移の全体像",
           }}
         />
@@ -368,19 +368,28 @@ function StateFlagsTable({
 export function DecisionTable({ block }: { block: BlockOf<"decision_table"> }) {
   const outcomeHeaders = block.outcome_columns ?? ["結果"];
   const hasReason = block.rules.some((rule) => rule.reason !== undefined);
-  const choices = collectConditionChoices(block);
-  const gaps = detectDecisionTableGaps(block);
-  const decisionPayload = {
-    conditions: block.conditions,
-    outcomeColumns: outcomeHeaders,
-    hitPolicy: block.hit_policy ?? "first",
-    rules: block.rules.map((rule) => ({
-      values: rule.values.map((cell) => isDecisionWildcard(cell) ? null : cell.trim()),
-      outcomes: rule.outcomes,
-      reason: rule.reason ?? "",
-    })),
-    gaps,
-  };
+  const { choices, gaps, decisionPayload } = useMemo(() => {
+    const nextChoices = collectConditionChoices(block);
+    const nextGaps = detectDecisionTableGaps(block);
+    const headers = block.outcome_columns ?? ["結果"];
+    return {
+      choices: nextChoices,
+      gaps: nextGaps,
+      decisionPayload: {
+        conditions: block.conditions,
+        outcomeColumns: headers,
+        hitPolicy: block.hit_policy ?? "first",
+        rules: block.rules.map((rule) => ({
+          values: rule.values.map((cell) =>
+            isDecisionWildcard(cell) ? null : cell.trim(),
+          ),
+          outcomes: rule.outcomes,
+          reason: rule.reason ?? "",
+        })),
+        gaps: nextGaps,
+      },
+    };
+  }, [block]);
   return createElement(
     "jiku-decision-table",
     { className: "decision-table" },
@@ -510,15 +519,46 @@ export function StateTransitions({
 }) {
   const diagramStyle = useDiagramStyle();
   const defaultView = block.display?.view ?? "diagram";
-  const simModel = buildStateMachineModel(block);
-  const axisTitles = new Map(
-    block.mode === "multi"
-      ? block.axes.map((axis: StateTransitionAxis) => [axis.id, axis.title])
-      : [],
+  const simModel = useMemo(() => buildStateMachineModel(block), [block]);
+  const axisTitles = useMemo(
+    () =>
+      new Map(
+        block.mode === "multi"
+          ? block.axes.map((axis: StateTransitionAxis) => [axis.id, axis.title])
+          : [],
+      ),
+    [block],
   );
-  const flagLabels = new Map(
-    (block.flags ?? []).map((flag) => [flag.id, flag.title]),
+  const flagLabels = useMemo(
+    () => new Map((block.flags ?? []).map((flag) => [flag.id, flag.title])),
+    [block.flags],
   );
+  const singleGraph = useMemo(
+    () =>
+      block.mode === "multi"
+        ? null
+        : {
+            initial: block.initial,
+            terminal: block.terminal,
+            states: block.states,
+            creation_transitions: block.creation_transitions,
+            transitions: block.transitions,
+          },
+    [block],
+  );
+  const svgByAxis = useMemo(() => {
+    if (block.mode === "multi") {
+      return new Map(
+        block.axes.map((axis) => [
+          axis.id,
+          renderStateTransitionAxisToSvgTemplate(axis, diagramStyle) ?? "",
+        ]),
+      );
+    }
+    return new Map([
+      ["main", renderStateTransitionsToSvgTemplate(block, diagramStyle) ?? ""],
+    ]);
+  }, [block, diagramStyle]);
   return createElement(
     "jiku-state-simulator",
     {
@@ -601,9 +641,7 @@ export function StateTransitions({
               diagramId={`${block.id}-${axis.id}`}
               title={`${block.title} / ${axis.title}`}
               graph={axis}
-              svgTemplate={
-                renderStateTransitionAxisToSvgTemplate(axis, diagramStyle) ?? ""
-              }
+              svgTemplate={svgByAxis.get(axis.id) ?? ""}
               axisTitles={axisTitles}
               flagLabels={flagLabels}
               resolveLink={resolveLink}
@@ -615,16 +653,8 @@ export function StateTransitions({
           axisId="main"
           diagramId={block.id}
           title={block.title}
-          graph={{
-            initial: block.initial,
-            terminal: block.terminal,
-            states: block.states,
-            creation_transitions: block.creation_transitions,
-            transitions: block.transitions,
-          }}
-          svgTemplate={
-            renderStateTransitionsToSvgTemplate(block, diagramStyle) ?? ""
-          }
+          graph={singleGraph!}
+          svgTemplate={svgByAxis.get("main") ?? ""}
           axisTitles={axisTitles}
           flagLabels={flagLabels}
           resolveLink={resolveLink}

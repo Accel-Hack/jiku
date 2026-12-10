@@ -1,5 +1,6 @@
 import { createElement, Fragment, useMemo } from "react";
-import { type BlockOf, unconditionalUniqueKeys } from "@jiku-lang/jiku/document";
+import type { BlockOf } from "@jiku-lang/jiku/document";
+import { unconditionalUniqueKeys } from "@jiku-lang/jiku/catalog-helpers";
 import {
   errorDefinitionFieldLabels,
   errorRetryLabels,
@@ -77,9 +78,11 @@ function buildOverviewPolylinePath(
   return parts.join(" ");
 }
 
+const identityResolveLink: ResolveLink = (href) => href;
+
 export function DataModelBlock({
   block,
-  resolveLink = (href) => href,
+  resolveLink = identityResolveLink,
 }: {
   block: Model;
   resolveLink?: ResolveLink;
@@ -152,6 +155,11 @@ export function DataModelBlock({
   }, [block, domainModel, initialDomain, svgTemplatesByDomain]);
   const ddlText = useMemo(() => generateSqlDdl(block), [block]);
   const tsText = useMemo(() => generateTypeScriptTypes(block), [block]);
+  const inspectorPayload = useMemo(
+    () => buildDiagramInspectorPayload(block, resolveLink),
+    [block, resolveLink],
+  );
+  const erSource = useMemo(() => entityRelations(block.tables), [block.tables]);
   const overviewMarkerId = `er-ov-arr-${block.id.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
 
   const viewTabs = domainModel.isGrouped
@@ -439,12 +447,12 @@ export function DataModelBlock({
                 ? (svgTemplatesByDomain[initialDomain] ?? fullSvgTemplate)
                 : fullSvgTemplate
             }
-            inspector={buildDiagramInspectorPayload(block, resolveLink)}
+            inspector={inspectorPayload}
             block={{
               id: block.id,
               title: block.title,
               type: "diagram",
-              source: entityRelations(block.tables),
+              source: erSource,
               description: domainModel.isGrouped
                 ? `テーブル間の参照関係（全 ${block.tables.length} テーブル・${domainModel.domains.length} ドメイン）`
                 : "テーブル間の参照関係",

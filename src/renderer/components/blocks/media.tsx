@@ -1,9 +1,9 @@
+import type { BlockOf } from "@jiku-lang/jiku/document";
 import {
-  type BlockOf,
   defaultDiagramTonePrefix,
   diagramTonePrefixMaxLength,
   diagramTonePrefixPattern,
-} from "@jiku-lang/jiku/document";
+} from "@jiku-lang/jiku/catalog-helpers";
 import type { FieldNumberingPlan } from "@jiku-lang/jiku/field-numbering";
 import { parseSpecReference } from "@jiku-lang/jiku/spec-link";
 import { Button, Link } from "@jiku-lang/jiku/ui";
@@ -19,11 +19,14 @@ import {
   serializeJsonForScript,
 } from "../../inspector-model";
 import { extractHtmlMockActions } from "../../screen-flow-model";
+import { useMemo } from "react";
 import {
   externalLinkProps,
   type ResolveLink,
   resolveExtendedRef,
 } from "../reader-links";
+
+const identityResolveLink: ResolveLink = (href) => href;
 
 export function ImageBlock({
   block,
@@ -172,15 +175,21 @@ export function DiagramBlock({
     diagramTonePrefixPattern.test(rawTonePrefix)
       ? rawTonePrefix
       : undefined;
-  const resolvedSvgTemplate =
-    svgTemplate !== undefined
-      ? svgTemplate
-      : renderMermaidSourceToSvgTemplate(block.source, diagramStyle);
-  const resolvedInspector =
-    inspector ??
-    (block.nodes || block.edges
-      ? buildDiagramInspectorPayload(block, resolveLink ?? ((href) => href))
-      : undefined);
+  const resolvedSvgTemplate = useMemo(
+    () =>
+      svgTemplate !== undefined
+        ? svgTemplate
+        : renderMermaidSourceToSvgTemplate(block.source, diagramStyle),
+    [svgTemplate, block.source, diagramStyle],
+  );
+  const resolvedInspector = useMemo(
+    () =>
+      inspector ??
+      (block.nodes || block.edges
+        ? buildDiagramInspectorPayload(block, resolveLink ?? identityResolveLink)
+        : undefined),
+    [inspector, block, resolveLink],
+  );
   return (
     <figure
       key={hashDiagramFigureKey([
@@ -281,8 +290,14 @@ export function HtmlBlock({
   fieldNumbering?: FieldNumberingPlan;
   fieldsTargetBlockId?: string;
 }) {
-  const safeSource = sanitizeHtmlMockSource(block.source);
-  const actions = extractHtmlMockActions(safeSource);
+  const { safeSource, actions } = useMemo(() => {
+    const safe = sanitizeHtmlMockSource(block.source);
+    return { safeSource: safe, actions: extractHtmlMockActions(safe) };
+  }, [block.source]);
+  const srcDoc = useMemo(
+    () => wrapSanitizedHtmlMockSrcDoc(safeSource, fieldNumbering),
+    [safeSource, fieldNumbering],
+  );
   const fieldEntries = fieldNumbering?.entries ?? [];
   const targetBlockId = fieldsTargetBlockId ?? fieldNumbering?.fieldsBlockId;
   return (
@@ -291,7 +306,7 @@ export function HtmlBlock({
         title={block.title}
         sandbox=""
         referrerPolicy="no-referrer"
-        srcDoc={wrapSanitizedHtmlMockSrcDoc(safeSource, fieldNumbering)}
+        srcDoc={srcDoc}
       />
       {fieldEntries.length > 0 && targetBlockId && (
         <nav

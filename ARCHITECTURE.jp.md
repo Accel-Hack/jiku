@@ -8,12 +8,12 @@
 | --- | --- | --- | --- | --- |
 | `core` | Layer 1 | `src/core/` | 字句解析・構文解析（4 種の汎用文）・正規形・意味論的差分・コメント | なし |
 | `leaf` | 共通補助 | `src/text.ts`, `src/diagram-style.ts`, `src/specs/{block-outline,directed-graph,glossary-text,image-types,inline-markdown,markdown-parser}.ts` | 層を問わず使う依存ゼロの補助 | なし |
-| `protocol` | Layer 2 | `src/specs/{protocol,block-fields,group-key,markdown-images,spec-metadata,spec-uri}.ts` | ページ封筒メタデータ、共通値制約、URI 規則、`x-` 拡張ブロック契約 | `leaf` |
+| `protocol` | Layer 2 | `src/specs/{protocol,block-fields,group-key,html-mock-policy,markdown-images,spec-metadata,spec-uri}.ts` | ページ封筒メタデータ、共通値制約、URI 規則、`x-` 拡張ブロック契約 | `leaf` |
 | `registry` | Layer 3+ | `src/specs/cloud-services.ts` | 外部語彙レジストリ（組み込みクラウド `service` ID 60 種） | なし |
-| `catalog-base` | Layer 3 (`base`) | `src/specs/base-blocks.ts` | 領域非依存の汎用ブロック 15 種 | `protocol`, `leaf` |
-| `catalog-software` | Layer 3 (`software`) | `src/specs/{catalog-blocks,contracts,design-blocks,flow-blocks,patterns}.ts` | ソフトウェア設計ブロック 24 種 | `protocol`, `registry`, `leaf` |
+| `catalog-base` | Layer 3 (`base`) | `src/specs/{base-blocks,diagram-tones}.ts` | 領域非依存の汎用ブロック 15 種 | `protocol`, `leaf` |
+| `catalog-software` | Layer 3 (`software`) | `src/specs/{catalog-blocks,contracts,data-model-keys,design-blocks,flow-blocks,patterns,screen-layout-areas}.ts` | ソフトウェア設計ブロック 24 種 | `protocol`, `registry`, `leaf` |
 | `catalog-embedded` | Layer 3 (`embedded`) | `src/specs/embedded/` | 組み込み設計図ブロック 1 種（5 モード） | `protocol`, `leaf` |
-| `catalog-index` | Layer 3 (合成) | `src/specs/{document,block-manifest,block-labels,document-json-schema,asset,spec-link,references,field-numbering,lint,missing-fields,presentation,soft-warnings,patch}.ts`, `src/specs/merge/` | `SpecDocument` 合成、単一正本マニフェスト、参照・項目採番・lint・マージ・パッチ | `catalog-base`, `catalog-software`, `catalog-embedded`, `protocol`, `registry`, `leaf` |
+| `catalog-index` | Layer 3 (合成) | `src/specs/{document,block-manifest,block-labels,catalog-helpers,document-json-schema,asset,spec-link,references,field-numbering,lint,missing-fields,presentation,soft-warnings,patch}.ts`, `src/specs/merge/` | `SpecDocument` 合成、単一正本マニフェスト、参照・項目採番・lint・マージ・パッチ | `catalog-base`, `catalog-software`, `catalog-embedded`, `protocol`, `registry`, `leaf` |
 | `adapter` | L3 ⇔ L1 / 外部 | `src/specs/jiku/`, `src/specs/importers/`, `src/specs/importers.ts`, `src/specs/markdown.ts` | モデルと外部形式（`.jiku`、Markdown、OpenAPI、SQL DDL）の変換 | `catalog-index`, `catalog-software`, `protocol`, `core`, `leaf` |
 | `tools` | Layer 4 | `src/tools/` | 整形・検査・変換・LSP（[spec/tooling.jp.md](spec/tooling.jp.md)） | `adapter`, `catalog-index`, `protocol`, `core`, `leaf` |
 | `ui` | Layer 4 | `src/ui/` | 汎用の UI 部品 | なし |

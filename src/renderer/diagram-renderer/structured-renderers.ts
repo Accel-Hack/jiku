@@ -1,10 +1,10 @@
-import {
-  type BlockOf,
-  type CloudServiceId,
-  type ConnectionTransport,
-  cloudServiceCatalog,
-  unconditionalUniqueKeys,
+import { cloudServiceCatalog } from "@jiku-lang/jiku/cloud-services";
+import type {
+  BlockOf,
+  CloudServiceId,
+  ConnectionTransport,
 } from "@jiku-lang/jiku/document";
+import { unconditionalUniqueKeys } from "@jiku-lang/jiku/catalog-helpers";
 import {
   formatJobExit,
   formatSystemComponentLabel,

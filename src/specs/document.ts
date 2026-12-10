@@ -196,9 +196,7 @@ export type Block = v.InferOutput<typeof blockSchema>;
 export type BlockOf<T extends Block["type"]> = Extract<Block, { type: T }>;
 export type SpecBlock = Block | ExtensionBlock;
 
-export function isExtensionBlock(block: SpecBlock): block is ExtensionBlock {
-  return isExtensionBlockType(block.type);
-}
+export { isExtensionBlock } from "./protocol";
 
 /** Standard blocks are checked by their variant; `x-` types by the extension schema. */
 export const specBlockSchema = v.lazy((input: unknown) =>

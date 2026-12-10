@@ -1,10 +1,10 @@
-import {
-  type Block,
-  type BlockOf,
-  isExtensionBlock,
-  type SpecBlock,
-  type SpecDocument,
+import type {
+  Block,
+  BlockOf,
+  SpecBlock,
+  SpecDocument,
 } from "@jiku-lang/jiku/document";
+import { isExtensionBlock } from "@jiku-lang/jiku/protocol";
 import { extractHtmlFieldIds } from "@jiku-lang/jiku/field-numbering";
 import { stripInlineMarkdown } from "@jiku-lang/jiku/inline-markdown";
 import {
@@ -1092,6 +1092,17 @@ function buildDataFlowPipelinePayload(
   };
 }
 
+type DiagramInspectorCacheEntry = {
+  resolveLink: ResolveInspectorHref;
+  resolveImage?: (asset: string) => string;
+  payload: DiagramInspectorPayload;
+};
+
+const diagramInspectorPayloadCache = new WeakMap<
+  object,
+  DiagramInspectorCacheEntry[]
+>();
+
 export function buildDiagramInspectorPayload(
   block:
     | BlockOf<"diagram">
@@ -1103,22 +1114,45 @@ export function buildDiagramInspectorPayload(
   resolveLink: ResolveInspectorHref,
   resolveImage?: (asset: string) => string,
 ): DiagramInspectorPayload {
+  const cachedList = diagramInspectorPayloadCache.get(block);
+  if (cachedList) {
+    for (const entry of cachedList) {
+      if (
+        entry.resolveLink === resolveLink &&
+        entry.resolveImage === resolveImage
+      ) {
+        return entry.payload;
+      }
+    }
+  }
+  let payload: DiagramInspectorPayload;
   switch (block.type) {
     case "diagram":
-      return buildFreeDiagramPayload(block, resolveLink);
+      payload = buildFreeDiagramPayload(block, resolveLink);
+      break;
     case "data_model":
-      return block.mode === "physical"
-        ? buildPhysicalDataModelPayload(block, resolveLink)
-        : buildLogicalDataModelPayload(block, resolveLink);
+      payload =
+        block.mode === "physical"
+          ? buildPhysicalDataModelPayload(block, resolveLink)
+          : buildLogicalDataModelPayload(block, resolveLink);
+      break;
     case "architecture":
-      return buildArchitectureLogicalPayload(block, resolveLink, resolveImage);
+      payload = buildArchitectureLogicalPayload(block, resolveLink, resolveImage);
+      break;
     case "swimlane":
-      return buildSwimlanePayload(block);
+      payload = buildSwimlanePayload(block);
+      break;
     case "job_flow":
-      return buildJobFlowPayload(block, resolveLink);
+      payload = buildJobFlowPayload(block, resolveLink);
+      break;
     case "data_flow":
-      return buildDataFlowPipelinePayload(block, resolveLink);
+      payload = buildDataFlowPipelinePayload(block, resolveLink);
+      break;
   }
+  const nextList = cachedList ? cachedList.slice(-3) : [];
+  nextList.push({ resolveLink, resolveImage, payload });
+  diagramInspectorPayloadCache.set(block, nextList);
+  return payload;
 }
 
 export { buildDeploymentEnvPayload };

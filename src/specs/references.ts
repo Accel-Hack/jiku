@@ -1,4 +1,5 @@
-import { isExtensionBlock, type SpecDocument } from "./document";
+import type { SpecDocument } from "./document";
+import { isExtensionBlock } from "./protocol";
 import { inlineMarkdownLinks, mayContainMarkdownLink } from "./inline-markdown";
 import { parseSpecMarkdown } from "./markdown-parser";
 import {
