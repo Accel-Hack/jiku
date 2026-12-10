@@ -18,13 +18,20 @@
     dev: "開発・実装レンズ: データモデル・API・イベント・状態遷移・設定定義・コード例を強調表示します。",
   };
 
+  const barMetaCache = new WeakMap();
+
   function readMeta(bar) {
     const script = bar.querySelector(
       'script[type="application/json"][data-doc-lens-meta]',
     );
     if (!script) return null;
+    const text = script.textContent || "";
+    const cached = barMetaCache.get(script);
+    if (cached && cached.text === text) return cached.meta;
     try {
-      return JSON.parse(script.textContent || "");
+      const meta = JSON.parse(text);
+      barMetaCache.set(script, { text, meta });
+      return meta;
     } catch {
       return null;
     }
@@ -358,7 +365,11 @@
       toggle.setAttribute("aria-pressed", "false");
     }
     const targetSec = sections[currentIdx];
-    if (targetSec && typeof targetSec.scrollIntoView === "function") {
+    if (
+      targetSec &&
+      targetSec.isConnected &&
+      typeof targetSec.scrollIntoView === "function"
+    ) {
       targetSec.scrollIntoView({ block: "start", behavior: "instant" });
     }
   }
@@ -482,6 +493,10 @@
 
   document.addEventListener("keydown", (event) => {
     if (!activePresent) return;
+    if (!activePresent.docRoot.isConnected || !activePresent.bar.isConnected) {
+      exitPresentationMode();
+      return;
+    }
     if (
       event.target instanceof Element &&
       event.target.closest("input, textarea, select, [contenteditable='true']")
@@ -596,16 +611,31 @@
       upgradeScheduled = true;
       queueMicrotask(() => {
         upgradeScheduled = false;
+        if (
+          activePresent &&
+          (!activePresent.docRoot.isConnected || !activePresent.bar.isConnected)
+        ) {
+          exitPresentationMode();
+        }
         upgradeBars(document);
       });
     };
     const observer = new MutationObserver((records) => {
+      let needsCheck = false;
       for (const record of records) {
         if (record.addedNodes.length > 0) {
-          scheduleUpgrade();
-          return;
+          needsCheck = true;
+          break;
+        }
+        if (
+          activePresent &&
+          record.removedNodes.length > 0 &&
+          (!activePresent.docRoot.isConnected || !activePresent.bar.isConnected)
+        ) {
+          exitPresentationMode();
         }
       }
+      if (needsCheck) scheduleUpgrade();
     });
     observer.observe(document.documentElement, {
       childList: true,

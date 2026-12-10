@@ -387,6 +387,55 @@ export const mutants: readonly Mutant[] = [
     from: '    return { kind: "ref-plain", href: "" };',
     to: '    return { kind: "ref", href: target };',
   },
+  {
+    id: "wave3-image-ref-plain-fail-closed",
+    rule: "ImageBlock renders unresolved ref:// annotations fail-closed as non-link spans.",
+    file: "src/renderer/components/blocks/media.tsx",
+    from: '                resolved.kind === "unsafe" ||\n                resolved.kind === "ref-plain"',
+    to: '                resolved.kind === "unsafe"',
+  },
+  {
+    id: "wave3-inspector-ref-safe-target",
+    rule: "Inspector makeRefLink rejects unsafe/control-char resolved ref:// hrefs fail-closed.",
+    file: "src/renderer/inspector-model.ts",
+    from: "      !/[\\u0000-\\u001f\\u007f]/.test(trimmedTarget) &&\n      /^(?:https?:\\/\\/|\\/(?![/\\\\])|\\.\\.?\\/|#)/i.test(trimmedTarget)",
+    to: "      true",
+  },
+  {
+    id: "wave3-scoped-block-id-preserve",
+    rule: "BlockContent preserves exact block object reference when scope does not alter block.id.",
+    file: "src/renderer/components/document-view.tsx",
+    from: "  return itemBlockId === block.id ? block : { ...block, id: itemBlockId };",
+    to: "  return { ...block, id: itemBlockId };",
+  },
+  {
+    id: "wave3-diagrams-scoped-mutation",
+    rule: "Diagram MutationObserver redraws only mutated .diagram elements rather than the whole page.",
+    file: "src/renderer/diagrams.js",
+    from: "          void queueDiagrams({ elements: [...mutatedDiagrams] });",
+    to: "          void queueDiagrams();",
+  },
+  {
+    id: "wave3-lenses-detached-cleanup",
+    rule: "Document lenses exit presentation mode when the mounted document root or lens bar is detached.",
+    file: "src/renderer/document-lenses.js",
+    from: "        upgradeScheduled = false;\n        if (\n          activePresent &&\n          (!activePresent.docRoot.isConnected || !activePresent.bar.isConnected)\n        ) {",
+    to: "        upgradeScheduled = false;\n        if (false) {",
+  },
+  {
+    id: "wave3-glossary-first-match",
+    rule: "glossaryByAnchor WeakMap index preserves first-match order on duplicate (blockId, termId) entries.",
+    file: "src/renderer/components/reader-links.tsx",
+    from: "        if (!index.has(key)) index.set(key, entry);",
+    to: "        index.set(key, entry);",
+  },
+  {
+    id: "wave3-references-external-cache",
+    rule: "collectExternalReferences reuses WeakMap-cached parsed references for the same document.",
+    file: "src/specs/references.ts",
+    from: "  const cached = externalReferencesCache.get(document);\n  if (cached && cached.blocksRef === document.blocks) return [...cached.result];",
+    to: "  const cached = externalReferencesCache.get(document);\n  if (false && cached && cached.blocksRef === document.blocks) return [...cached.result];",
+  },
 ];
 
 const root = resolve(import.meta.dir, "..");

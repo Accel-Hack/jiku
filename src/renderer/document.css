@@ -3104,6 +3104,14 @@
 .spec-inspector-chip:hover {
   background: var(--theme-surface-tinted, #eef4ef);
 }
+.spec-inspector-chip-plain {
+  cursor: default;
+  border-style: dashed;
+  color: var(--theme-text-muted, #52665c);
+}
+.spec-inspector-chip-plain:hover {
+  background: var(--theme-surface-elevated, #ffffff);
+}
 .spec-inspector-chip-primary {
   background: var(--theme-link, #206347);
   border-color: var(--theme-link, #206347);
@@ -3269,6 +3277,12 @@
   @keyframes jiku-flow-dash {
     to {
       stroke-dashoffset: -12;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .flow-graph polyline.flow-journey-active,
+    .flow-graph path.flow-cross-edge.flow-journey-active {
+      animation: none;
     }
   }
   .flow-matrix-view {

@@ -6,8 +6,12 @@
   window.__jikuReaderHintsBound = true;
   let anchor;
   let activeRectIndex = 0;
+  let anchorMultiLine = false;
   let bubble;
+  let bubbleWidth = 0;
+  let bubbleHeight = 0;
   let closeTimer;
+  let positionRaf = 0;
   function nonEmptyRects(el) {
     return Array.from(el.getClientRects()).filter(
       (r) => r.width > 0 && r.height > 0,
@@ -15,6 +19,7 @@
   }
   function pickRectIndex(el, point) {
     const rects = nonEmptyRects(el);
+    anchorMultiLine = rects.length > 1;
     if (rects.length <= 1 || !point) return 0;
     const hit = rects.findIndex(
       (r) =>
@@ -42,6 +47,7 @@
     if (!anchor.isConnected) return null;
     const rects = nonEmptyRects(anchor);
     if (rects.length === 0) return null;
+    anchorMultiLine = rects.length > 1;
     return rects[activeRectIndex] ?? rects[0];
   }
   function hintKind(link) {
@@ -95,19 +101,28 @@
     }
     return [head, body];
   }
+  let pendingRemeasure = false;
   function hide() {
     clearTimeout(closeTimer);
+    if (positionRaf) {
+      cancelAnimationFrame(positionRaf);
+      positionRaf = 0;
+    }
+    pendingRemeasure = false;
     if (!anchor) return;
     anchor.title = anchor.dataset.readerHint;
     anchor.removeAttribute("aria-describedby");
     bubble.remove();
     anchor = bubble = undefined;
     activeRectIndex = 0;
+    anchorMultiLine = false;
+    bubbleWidth = 0;
+    bubbleHeight = 0;
   }
   function show(link, point) {
     clearTimeout(closeTimer);
     if (link === anchor) {
-      if (point) {
+      if (point && anchorMultiLine) {
         const nextIndex = pickRectIndex(link, point);
         if (nextIndex !== activeRectIndex) {
           activeRectIndex = nextIndex;
@@ -125,36 +140,48 @@
     bubble.id = "jiku:reader-hint";
     bubble.dataset.hintKind = kind;
     bubble.setAttribute("role", "tooltip");
+    bubble.style.left = `${TOOLTIP_GAP_PX}px`;
+    bubble.style.top = `${TOOLTIP_GAP_PX}px`;
     bubble.append(...buildBubbleContent(link, kind));
     link.removeAttribute("title");
     link.setAttribute("aria-describedby", bubble.id);
     link.closest(".spec-document").append(bubble);
+    bubbleWidth = bubble.offsetWidth;
+    bubbleHeight = bubble.offsetHeight;
     position();
   }
-  function position() {
-    if (!anchor) return;
+  function position(remeasure = false) {
+    if (!anchor || !bubble) return;
     const rect = anchorRect();
     if (!rect || rect.bottom < 0 || rect.top > innerHeight) return hide();
-    bubble.style.left = `${TOOLTIP_GAP_PX}px`;
-    bubble.style.top = `${TOOLTIP_GAP_PX}px`;
+    if (remeasure || bubbleWidth === 0 || bubbleHeight === 0) {
+      bubble.style.left = `${TOOLTIP_GAP_PX}px`;
+      bubble.style.top = `${TOOLTIP_GAP_PX}px`;
+      bubbleWidth = bubble.offsetWidth;
+      bubbleHeight = bubble.offsetHeight;
+    }
+    const vw = document.documentElement.clientWidth;
     const left = Math.max(
       TOOLTIP_GAP_PX,
-      Math.min(
-        rect.left,
-        document.documentElement.clientWidth -
-          bubble.offsetWidth -
-          TOOLTIP_GAP_PX,
-      ),
+      Math.min(rect.left, vw - bubbleWidth - TOOLTIP_GAP_PX),
     );
     const top =
-      rect.bottom + bubble.offsetHeight + TOOLTIP_GAP_PX <= innerHeight
+      rect.bottom + bubbleHeight + TOOLTIP_GAP_PX <= innerHeight
         ? rect.bottom + TOOLTIP_GAP_PX
-        : Math.max(
-            TOOLTIP_GAP_PX,
-            rect.top - bubble.offsetHeight - TOOLTIP_GAP_PX,
-          );
+        : Math.max(TOOLTIP_GAP_PX, rect.top - bubbleHeight - TOOLTIP_GAP_PX);
     bubble.style.left = `${left}px`;
     bubble.style.top = `${top}px`;
+  }
+  function schedulePosition(remeasure = false) {
+    if (!anchor) return;
+    if (remeasure) pendingRemeasure = true;
+    if (positionRaf) return;
+    positionRaf = requestAnimationFrame(() => {
+      positionRaf = 0;
+      const shouldRemeasure = pendingRemeasure;
+      pendingRemeasure = false;
+      position(shouldRemeasure);
+    });
   }
   const linkAt = (target) =>
     target instanceof Element &&
@@ -166,7 +193,7 @@
     else if (bubble?.contains(event.target)) clearTimeout(closeTimer);
   });
   document.addEventListener("pointermove", (event) => {
-    if (event.pointerType === "touch" || !anchor) return;
+    if (event.pointerType === "touch" || !anchor || !anchorMultiLine) return;
     if (!anchor.contains(event.target)) return;
     const nextIndex = pickRectIndex(anchor, {
       x: event.clientX,
@@ -199,6 +226,8 @@
     if (event.key === "Escape") hide();
   });
   document.addEventListener("click", hide);
-  window.addEventListener("resize", position);
-  window.addEventListener("scroll", position, { capture: true, passive: true });
+  const onResize = () => schedulePosition(true);
+  const onScroll = () => schedulePosition(false);
+  window.addEventListener("resize", onResize);
+  window.addEventListener("scroll", onScroll, { capture: true, passive: true });
 })();

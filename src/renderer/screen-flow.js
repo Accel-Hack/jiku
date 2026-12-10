@@ -1885,6 +1885,31 @@ if (!customElements.get("jiku-screen-flow")) {
         }
         const w = Math.ceil(stageRect.width);
         const h = Math.ceil(stageRect.height);
+
+        const targets = new Map();
+        for (const elNode of stage.querySelectorAll(
+          "[data-focus-target-key]",
+        )) {
+          targets.set(elNode.dataset.focusTargetKey, elNode);
+        }
+        const centerRect = stage
+          .querySelector("[data-focus-center]")
+          ?.getBoundingClientRect();
+        const imgStageRect = stage
+          .querySelector(".flow-focus-img-stage")
+          ?.getBoundingClientRect();
+
+        const measuredPairs = [];
+        for (const srcEl of stage.querySelectorAll("[data-focus-src-key]")) {
+          const key = srcEl.dataset.focusSrcKey;
+          const dstEl = key ? targets.get(key) : null;
+          if (!dstEl) continue;
+          const sr = srcEl.getBoundingClientRect();
+          const dr = dstEl.getBoundingClientRect();
+          if (sr.width === 0 || dr.width === 0) continue;
+          measuredPairs.push({ key, srcEl, sr, dr });
+        }
+
         svg.setAttribute("width", String(w));
         svg.setAttribute("height", String(h));
         svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
@@ -1910,26 +1935,7 @@ if (!customElements.get("jiku-screen-flow")) {
         };
 
         const group = svgEl("g");
-        const targets = new Map();
-        for (const elNode of stage.querySelectorAll(
-          "[data-focus-target-key]",
-        )) {
-          targets.set(elNode.dataset.focusTargetKey, elNode);
-        }
-        const centerRect = stage
-          .querySelector("[data-focus-center]")
-          ?.getBoundingClientRect();
-        const imgStageRect = stage
-          .querySelector(".flow-focus-img-stage")
-          ?.getBoundingClientRect();
-
-        for (const srcEl of stage.querySelectorAll("[data-focus-src-key]")) {
-          const key = srcEl.dataset.focusSrcKey;
-          const dstEl = key ? targets.get(key) : null;
-          if (!dstEl) continue;
-          const sr = srcEl.getBoundingClientRect();
-          const dr = dstEl.getBoundingClientRect();
-          if (sr.width === 0 || dr.width === 0) continue;
+        for (const { key, srcEl, sr, dr } of measuredPairs) {
           const clippedRight =
             imgStageRect && srcEl.closest(".flow-focus-img-stage")
               ? Math.min(sr.right, imgStageRect.right)

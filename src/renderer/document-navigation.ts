@@ -3,7 +3,21 @@ import { glossaryAnchor } from "@jiku-lang/jiku/glossary-text";
 import { stripInlineMarkdown } from "@jiku-lang/jiku/inline-markdown";
 import { formatSpecReference, itemTargets } from "@jiku-lang/jiku/spec-link";
 
+const localTargetNamesCache = new WeakMap<
+  SpecDocument,
+  { blocksRef: unknown; title: string; specKey: string; result: Map<string, string> }
+>();
+
 export function localTargetNames(spec: SpecDocument) {
+  const cached = localTargetNamesCache.get(spec);
+  if (
+    cached &&
+    cached.blocksRef === spec.blocks &&
+    cached.title === spec.title &&
+    cached.specKey === spec.spec_key
+  ) {
+    return cached.result;
+  }
   const names = new Map<string, string>();
   names.set(
     formatSpecReference(spec.spec_key),
@@ -17,9 +31,25 @@ export function localTargetNames(spec: SpecDocument) {
         item.label,
       );
   }
+  localTargetNamesCache.set(spec, {
+    blocksRef: spec.blocks,
+    title: spec.title,
+    specKey: spec.spec_key,
+    result: names,
+  });
   return names;
 }
+
+const readerHintsCache = new WeakMap<
+  SpecDocument,
+  { blocksRef: unknown; result: Map<string, string> }
+>();
+
 export function readerHints(spec: SpecDocument) {
+  const cached = readerHintsCache.get(spec);
+  if (cached && cached.blocksRef === spec.blocks) {
+    return cached.result;
+  }
   const hints = new Map<string, string>();
   for (const block of spec.blocks) {
     if (block.type === "glossary_items") {
@@ -29,6 +59,7 @@ export function readerHints(spec: SpecDocument) {
       }
     }
   }
+  readerHintsCache.set(spec, { blocksRef: spec.blocks, result: hints });
   return hints;
 }
 export function groupMenuBlocks(blocks: SpecDocument["blocks"]) {

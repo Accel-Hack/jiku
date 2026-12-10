@@ -7,7 +7,10 @@ import {
 } from "@jiku-lang/jiku/document";
 import { extractHtmlFieldIds } from "@jiku-lang/jiku/field-numbering";
 import { stripInlineMarkdown } from "@jiku-lang/jiku/inline-markdown";
-import { parseSpecReference } from "@jiku-lang/jiku/spec-link";
+import {
+  parseExternalReference,
+  parseSpecReference,
+} from "@jiku-lang/jiku/spec-link";
 import {
   cloudServiceCatalog,
   componentStatusLabels,
@@ -29,8 +32,9 @@ export type InspectorLink = {
   label: string;
   href: string;
   specRef?: string;
+  externalRef?: string;
   nodeKey?: string;
-  actionType?: "spec" | "node" | "screen" | "external";
+  actionType?: "spec" | "node" | "screen" | "external" | "ref";
 };
 
 export type InspectorTable = {
@@ -85,6 +89,25 @@ function makeRefLink(
       href: resolveLink(href),
       specRef: href,
       actionType: "spec",
+    };
+  }
+  const ext = parseExternalReference(href);
+  if (ext) {
+    const path = ext.subkey ? `${ext.key}/${ext.subkey}` : ext.key;
+    const fallback = ext.anchor ? `${path}#${ext.anchor}` : path;
+    const target = resolveLink(href);
+    const trimmedTarget = typeof target === "string" ? target.trim() : "";
+    const safeTarget =
+      trimmedTarget.length > 0 &&
+      !/[\u0000-\u001f\u007f]/.test(trimmedTarget) &&
+      /^(?:https?:\/\/|\/(?![/\\])|\.\.?\/|#)/i.test(trimmedTarget)
+        ? trimmedTarget
+        : "";
+    return {
+      label: label ?? fallback,
+      href: safeTarget,
+      externalRef: href,
+      actionType: "ref",
     };
   }
   if (/^https?:\/\//i.test(href)) {
