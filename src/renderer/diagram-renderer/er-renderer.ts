@@ -8,6 +8,7 @@ import {
   buildConnectorPath,
   escapeXml,
   formatDataAttrs,
+  measurePillLabel,
   measureTextWidth,
   pointAtMidpoint,
   renderClippedCard,
@@ -313,9 +314,7 @@ export function renderErSvg(model: ErModel, style: ModernDiagramStyle): string {
         typeof layoutEdge.x === "number" && typeof layoutEdge.y === "number"
           ? { x: layoutEdge.x, y: layoutEdge.y }
           : pointAtMidpoint(pts);
-      const pillMetrics = renderPillLabel({
-        cx: labelMid.x,
-        cy: labelMid.y,
+      const pillMetrics = measurePillLabel({
         label: rel.label,
         spec,
         dashed: rel.dashed,

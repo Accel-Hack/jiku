@@ -181,7 +181,14 @@ function blockLinks(
   }
 }
 
+const specReferencesCache = new WeakMap<
+  Pick<SpecDocument, "blocks">,
+  SpecReference[]
+>();
+
 export function collectSpecReferences(document: Pick<SpecDocument, "blocks">) {
+  const cached = specReferencesCache.get(document);
+  if (cached) return [...cached];
   const references = new Map<string, SpecReference>();
   for (const block of document.blocks) {
     for (const href of blockLinks(block)) {
@@ -190,7 +197,9 @@ export function collectSpecReferences(document: Pick<SpecDocument, "blocks">) {
       if (reference) references.set(href, reference);
     }
   }
-  return [...references.values()];
+  const result = [...references.values()];
+  specReferencesCache.set(document, result);
+  return [...result];
 }
 
 /** Every `spec://` reference with the block it is written in (one entry per block and href). */

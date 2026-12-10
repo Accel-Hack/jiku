@@ -1213,14 +1213,16 @@ function buildBlockPeekItem(
 export function buildDocumentPeekIndex(
   doc: SpecDocument,
   resolveLink: ResolveInspectorHref,
+  options?: { deduplicateLocalKeys?: boolean },
 ): Record<string, InspectorItem> {
   const index: Record<string, InspectorItem> = {};
+  const includeShortAnchors = !options?.deduplicateLocalKeys;
   const register = (anchor: string | null, item: InspectorItem) => {
     const full = anchor
       ? `spec://${doc.spec_key}#${anchor}`
       : `spec://${doc.spec_key}`;
     index[full] = item;
-    if (anchor) index[`#${anchor}`] = item;
+    if (anchor && includeShortAnchors) index[`#${anchor}`] = item;
   };
 
   const plainTitle = stripInlineMarkdown(doc.title).trim() || doc.spec_key;

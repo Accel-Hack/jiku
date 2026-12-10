@@ -1642,27 +1642,76 @@ export function ScreenFlowBlock({
   const hasHubs = block.screens.some((s) => s.scope === "shared");
   const showSearch = block.screens.length >= SCREEN_FLOW_SEARCH_MIN_SCREENS;
 
-  const inspectorPayload = buildScreenFlowInspectorPayload(
-    block,
-    resolveLink,
-    href,
-    resolveImage,
-  );
-  const areaEdgeInspectors = hasMultiArea
-    ? buildScreenFlowAreaEdgeInspectors(block, areaModel, href)
-    : {};
-  const clientRecords = buildScreenFlowClientRecords(
-    block,
-    areaModel,
-    resolveLink,
-    href,
-    resolveImage,
-  );
-  const journeys = (block.journeys ?? []).map((j) => ({
-    id: j.id,
-    title: j.title,
-    steps: resolveJourneySteps(block, j.id),
-  }));
+  const { inspectorPayload, areaEdgeInspectors, clientRecords, journeys } =
+    useMemo(() => {
+      const localHref = (id: string) =>
+        resolveLink(`#${scopedAnchorId("screen", block.id, id, scope)}`);
+      return {
+        inspectorPayload: buildScreenFlowInspectorPayload(
+          block,
+          resolveLink,
+          localHref,
+          resolveImage,
+        ),
+        areaEdgeInspectors: hasMultiArea
+          ? buildScreenFlowAreaEdgeInspectors(block, areaModel, localHref)
+          : {},
+        clientRecords: buildScreenFlowClientRecords(
+          block,
+          areaModel,
+          resolveLink,
+          localHref,
+          resolveImage,
+        ),
+        journeys: (block.journeys ?? []).map((j) => ({
+          id: j.id,
+          title: j.title,
+          steps: resolveJourneySteps(block, j.id),
+        })),
+      };
+    }, [block, scope, hasMultiArea, areaModel, resolveLink, resolveImage]);
+
+  const flowElementKey = useMemo(() => {
+    let h1 = 0x811c9dc5;
+    let h2 = 0x01000193;
+    const feed = (val: unknown): void => {
+      if (val === null || val === undefined) {
+        h1 = Math.imul(h1 ^ 0x7f, 0x01000193);
+        return;
+      }
+      const t = typeof val;
+      if (t === "string") {
+        const s = val as string;
+        for (let i = 0; i < s.length; i++) {
+          const c = s.charCodeAt(i);
+          h1 = Math.imul(h1 ^ c, 0x01000193);
+          h2 = Math.imul(h2 ^ (c + i), 0x85ebca6b);
+        }
+        h1 = Math.imul(h1 ^ 0x1f, 0x01000193);
+        return;
+      }
+      if (t === "number" || t === "boolean") {
+        feed(String(val));
+        return;
+      }
+      if (Array.isArray(val)) {
+        h1 = Math.imul(h1 ^ val.length, 0x01000193);
+        for (let i = 0; i < val.length; i++) feed(val[i]);
+        return;
+      }
+      if (t === "object") {
+        const obj = val as Record<string, unknown>;
+        for (const k in obj) {
+          if (!Object.hasOwn(obj, k)) continue;
+          feed(k);
+          feed(obj[k]);
+        }
+      }
+    };
+    feed(scope ?? "");
+    feed(block);
+    return `${(h1 >>> 0).toString(36)}-${(h2 >>> 0).toString(36)}`;
+  }, [scope, block]);
 
   const viewOptions: readonly (readonly [ScreenFlowView, string])[] =
     hasMultiArea
@@ -1687,7 +1736,7 @@ export function ScreenFlowBlock({
   return createElement(
     "jiku-screen-flow",
     {
-      key: JSON.stringify([scope, block]),
+      key: flowElementKey,
       "data-history-key": `flow:${prefix}`,
       "data-prefix": prefix,
       "data-initial": initialScreenId,

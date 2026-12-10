@@ -13,8 +13,57 @@ export function canonicalJson(value: unknown): string {
   );
 }
 
+function isJsonNull(value: unknown): boolean {
+  return (
+    value === null ||
+    (typeof value === "number" && !Number.isFinite(value))
+  );
+}
+
+function equalJsonElement(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (a === undefined || isJsonNull(a)) {
+    return b === undefined || isJsonNull(b);
+  }
+  if (b === undefined || isJsonNull(b)) return false;
+  return equalValue(a, b);
+}
+
 export function equalValue(a: unknown, b: unknown): boolean {
-  return canonicalJson(a) === canonicalJson(b);
+  if (a === b) return true;
+  if (a === undefined || b === undefined) return false;
+  if (isJsonNull(a)) return isJsonNull(b);
+  if (isJsonNull(b)) return false;
+  if (typeof a !== "object" || typeof b !== "object") return false;
+  const aIsArray = Array.isArray(a);
+  if (aIsArray !== Array.isArray(b)) return false;
+  if (aIsArray) {
+    const arrA = a as readonly unknown[];
+    const arrB = b as readonly unknown[];
+    if (arrA.length !== arrB.length) return false;
+    for (let i = 0; i < arrA.length; i++) {
+      if (!equalJsonElement(arrA[i], arrB[i])) return false;
+    }
+    return true;
+  }
+  const objA = a as Record<string, unknown>;
+  const objB = b as Record<string, unknown>;
+  let definedA = 0;
+  for (const key in objA) {
+    if (!Object.hasOwn(objA, key)) continue;
+    const valA = objA[key];
+    if (valA === undefined) continue;
+    definedA += 1;
+    if (!Object.hasOwn(objB, key)) return false;
+    const valB = objB[key];
+    if (valB === undefined || !equalValue(valA, valB)) return false;
+  }
+  let definedB = 0;
+  for (const key in objB) {
+    if (!Object.hasOwn(objB, key)) continue;
+    if (objB[key] !== undefined) definedB += 1;
+  }
+  return definedA === definedB;
 }
 
 export function diverged(
@@ -85,16 +134,40 @@ export function mergeOrderedKeys(
   order: { primary: string[]; secondary: string[] },
   surviving: ReadonlyMap<string, unknown>,
 ): string[] {
-  const keys = order.primary.filter((k) => surviving.has(k));
-  // Place additions beside their preceding surviving neighbour in their source sequence.
-  let index = 0;
+  const primaryKeys = order.primary.filter((k) => surviving.has(k));
+  const primaryIndex = new Map<string, number>();
+  for (let i = 0; i < primaryKeys.length; i++) {
+    primaryIndex.set(primaryKeys[i]!, i);
+  }
+  // Place secondary-only additions beside their preceding surviving neighbour in O(N).
+  const insertedAtSlot = new Map<number, string[]>();
+  const addedSecondary = new Set<string>();
+  let slot = 0;
   for (const key of order.secondary) {
     if (!surviving.has(key)) continue;
-    const existing = keys.indexOf(key);
-    if (existing >= 0) index = existing + 1;
-    else keys.splice(index++, 0, key);
+    const existing = primaryIndex.get(key);
+    if (existing !== undefined) {
+      slot = existing + 1;
+    } else if (!addedSecondary.has(key)) {
+      addedSecondary.add(key);
+      let bucket = insertedAtSlot.get(slot);
+      if (!bucket) {
+        bucket = [];
+        insertedAtSlot.set(slot, bucket);
+      }
+      bucket.push(key);
+    }
   }
-  return keys;
+  if (insertedAtSlot.size === 0) return primaryKeys;
+  const result: string[] = [];
+  const leading = insertedAtSlot.get(0);
+  if (leading) result.push(...leading);
+  for (let i = 0; i < primaryKeys.length; i++) {
+    result.push(primaryKeys[i]!);
+    const trailing = insertedAtSlot.get(i + 1);
+    if (trailing) result.push(...trailing);
+  }
+  return result;
 }
 
 type FieldMergeResult = {

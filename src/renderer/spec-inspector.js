@@ -21,7 +21,12 @@
   let drawerEl = null;
   let drawerStack = [];
   let lastTriggerEl = null;
+  const REMOTE_PEEK_CACHE_MAX = 200;
   const remotePeekCache = new Map();
+
+  function clearPeekCache() {
+    remotePeekCache.clear();
+  }
 
   function parseJsonScript(el) {
     if (!el) return null;
@@ -38,8 +43,21 @@
     for (const script of scope.querySelectorAll(
       'script[type="application/json"][data-doc-peek-index]',
     )) {
-      const parsed = parseJsonScript(script);
-      if (parsed && typeof parsed === "object") Object.assign(merged, parsed);
+      let parsed = script.__jikuPeekCache;
+      if (parsed === undefined) {
+        parsed = parseJsonScript(script);
+        script.__jikuPeekCache = parsed;
+      }
+      if (parsed && typeof parsed === "object") {
+        for (const [key, item] of Object.entries(parsed)) {
+          merged[key] = item;
+          const hashIdx = key.indexOf("#");
+          if (hashIdx > 0 && key.startsWith("spec://")) {
+            const shortKey = key.slice(hashIdx);
+            if (!(shortKey in merged)) merged[shortKey] = item;
+          }
+        }
+      }
     }
     return merged;
   }
@@ -353,12 +371,21 @@
   async function resolveSpecPeekItem(specRef, contextRoot) {
     const local = readDocumentPeekIndex(contextRoot);
     if (local[specRef]) return local[specRef];
-    if (remotePeekCache.has(specRef)) return remotePeekCache.get(specRef);
+    if (remotePeekCache.has(specRef)) {
+      const hit = remotePeekCache.get(specRef);
+      remotePeekCache.delete(specRef);
+      remotePeekCache.set(specRef, hit);
+      return hit;
+    }
     const resolver = globalThis.__jikuResolvePeekTarget;
     if (typeof resolver === "function") {
       try {
         const fetched = await resolver(specRef);
         if (fetched) {
+          if (remotePeekCache.size >= REMOTE_PEEK_CACHE_MAX) {
+            const oldestKey = remotePeekCache.keys().next().value;
+            if (oldestKey !== undefined) remotePeekCache.delete(oldestKey);
+          }
           remotePeekCache.set(specRef, fetched);
           return fetched;
         }
@@ -794,15 +821,20 @@
     positionHoverCard(rect);
   }
 
-  window.addEventListener("scroll", repositionOnScroll, true);
+  window.addEventListener("scroll", repositionOnScroll, {
+    capture: true,
+    passive: true,
+  });
   window.addEventListener("resize", repositionOnScroll);
 
+  globalThis.__jikuClearPeekCache = clearPeekCache;
   globalThis.__jikuInspector = {
     openItem,
     openSpecRef,
     showHoverCard,
     hideHoverCard,
     close: closeDrawer,
+    clearPeekCache,
     getStack: () => drawerStack.map((e) => e.item),
     isOpen: () => Boolean(drawerEl && !drawerEl.hidden),
     scanDiagrams,

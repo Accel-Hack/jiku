@@ -80,7 +80,35 @@ function buildDocumentJsonSchema(): JsonSchemaObject {
   };
 }
 
-export const documentJsonSchema = buildDocumentJsonSchema();
+let cachedDocumentJsonSchema: JsonSchemaObject | undefined;
+
+export function getDocumentJsonSchema(): JsonSchemaObject {
+  if (!cachedDocumentJsonSchema) {
+    cachedDocumentJsonSchema = buildDocumentJsonSchema();
+  }
+  return cachedDocumentJsonSchema;
+}
+
+export const documentJsonSchema: JsonSchemaObject = new Proxy(
+  {} as JsonSchemaObject,
+  {
+    get(_target, prop, receiver) {
+      return Reflect.get(getDocumentJsonSchema(), prop, receiver);
+    },
+    has(_target, prop) {
+      return Reflect.has(getDocumentJsonSchema(), prop);
+    },
+    ownKeys() {
+      return Reflect.ownKeys(getDocumentJsonSchema());
+    },
+    getOwnPropertyDescriptor(_target, prop) {
+      return Reflect.getOwnPropertyDescriptor(getDocumentJsonSchema(), prop);
+    },
+    getPrototypeOf() {
+      return Reflect.getPrototypeOf(getDocumentJsonSchema());
+    },
+  },
+);
 
 function extractVariantBlockType(variant: unknown): Block["type"] | null {
   if (!variant || typeof variant !== "object") return null;
@@ -96,7 +124,7 @@ function extractVariantBlockType(variant: unknown): Block["type"] | null {
 }
 
 function getBlockVariants(): unknown[] {
-  const props = (documentJsonSchema as JsonSchemaObject).properties as
+  const props = getDocumentJsonSchema().properties as
     | JsonSchemaObject
     | undefined;
   const blocks = props?.blocks as JsonSchemaObject | undefined;
@@ -104,9 +132,9 @@ function getBlockVariants(): unknown[] {
   return Array.isArray(items?.oneOf) ? items.oneOf : [];
 }
 
-export const specBlockTypes: readonly Block["type"][] = getBlockVariants()
-  .map((variant) => extractVariantBlockType(variant))
-  .filter((t): t is Block["type"] => t !== null);
+export const specBlockTypes: readonly Block["type"][] = Object.keys(
+  blockSearchTypeLabels,
+) as Block["type"][];
 
 const specBlockTypeSet = new Set<string>(specBlockTypes);
 

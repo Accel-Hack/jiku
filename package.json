@@ -1,8 +1,9 @@
 {
   "name": "@jiku-lang/jiku",
-  "version": "0.5.0",
+  "version": "0.5.2",
   "license": "MIT",
   "type": "module",
+  "sideEffects": ["**/*.css", "./src/renderer/*.js"],
   "packageManager": "bun@1.4.3",
   "exports": {
     "./core": "./src/core/index.ts",
@@ -43,6 +44,12 @@
     "./image-types": "./src/specs/image-types.ts",
     "./importers/markdown": "./src/specs/importers/markdown.ts",
     "./renderer": "./src/renderer/index.ts",
+    "./renderer/capabilities": "./src/renderer/block-capabilities.ts",
+    "./renderer/enhancements": "./src/renderer/block-enhancements.ts",
+    "./renderer/primitives": "./src/renderer/components/blocks/block-primitives.tsx",
+    "./renderer/checklist": "./src/renderer/components/blocks/patterns.tsx",
+    "./renderer/inspector-model": "./src/renderer/inspector-model.ts",
+    "./renderer/cloud-icons": "./src/renderer/diagram-renderer/cloud-icons.ts",
     "./ui": "./src/ui/controls.tsx",
     "./ui/controls.css": "./src/ui/controls.css",
     "./glossary-text": "./src/specs/glossary-text.ts",

@@ -150,17 +150,57 @@ async function bundleDiagramScript(): Promise<string> {
     entrypoints: [import.meta.resolveSync("@jiku-lang/jiku/renderer/diagrams.js")],
     target: "browser",
     format: "iife",
+    minify: true,
   });
   const script = result.outputs[0];
   if (!result.success || !script) throw new Error(result.logs.join("\n"));
   return script.text();
 }
 
+function hasUnrenderedMermaidPre(html: string): boolean {
+  let pos = 0;
+  while (pos < html.length) {
+    const idx = html.indexOf("<pre", pos);
+    if (idx === -1) return false;
+    const nextChar = html[idx + 4];
+    if (
+      nextChar !== " " &&
+      nextChar !== "\t" &&
+      nextChar !== "\n" &&
+      nextChar !== "\r" &&
+      nextChar !== ">"
+    ) {
+      pos = idx + 4;
+      continue;
+    }
+    let end = idx + 4;
+    let quote: string | null = null;
+    while (end < html.length) {
+      const ch = html[end];
+      if (quote) {
+        if (ch === quote) quote = null;
+      } else if (ch === '"' || ch === "'") {
+        quote = ch;
+      } else if (ch === ">") {
+        break;
+      }
+      end += 1;
+    }
+    const tag = html.slice(idx, end + 1);
+    if (/\sdata-mermaid(?:=|\s|>)/.test(tag)) {
+      if (!/\sdata-diagram-svg="[^"]+"/.test(tag)) return true;
+    }
+    pos = end + 1;
+  }
+  return false;
+}
+
 async function loadRuntimeScripts(
   spec: SpecDocument,
   pageScript: string,
+  needsMermaidRuntime: boolean,
 ): Promise<string[]> {
-  const hasDiagram = documentNeedsMermaid(spec);
+  const hasDiagram = documentNeedsMermaid(spec) || needsMermaidRuntime;
   const [
     hints,
     inspectorScript,
@@ -181,10 +221,12 @@ async function loadRuntimeScripts(
     documentNeedsInteractiveBlocks(spec)
       ? readResolvedText("@jiku-lang/jiku/renderer/interactive-blocks.js")
       : "",
-    hasDiagram ? readResolvedText("@mermaid-js/tiny") : "",
+    needsMermaidRuntime ? readResolvedText("@mermaid-js/tiny") : "",
     hasDiagram ? bundleDiagramScript() : "",
   ]);
-  const mermaidRuntime = rawMermaid.replaceAll(/<\/script/gi, "<\\/script");
+  const mermaidRuntime = rawMermaid
+    ? rawMermaid.replaceAll(/<\/script/gi, "<\\/script")
+    : "";
   return [
     hints,
     inspectorScript,
@@ -237,7 +279,7 @@ export async function renderFile(
     diagramTonePrefix?: string;
     showSource?: boolean;
     diagramStyle?: DiagramStyle;
-    View?: typeof DocumentView;
+    View?: ComponentType<ComponentProps<typeof DocumentView>>;
     coverActions?: ComponentProps<typeof DocumentView>["coverActions"];
     extraStyles?: string;
     themeCss?: string;
@@ -273,47 +315,64 @@ export async function renderFile(
   for (const ref of collectSpecReferences(spec)) {
     assertInternalReferenceTarget(ref, spec);
   }
-  const [controlsCss, typographyCss, images, stylesheet, runtimeScripts] = await Promise.all([
+  const [controlsCss, typographyCss, images, stylesheet] = await Promise.all([
     readResolvedText("@jiku-lang/jiku/ui/controls.css"),
     readResolvedText("@jiku-lang/jiku/renderer/typography.css"),
     loadEmbeddedImages(input, spec),
     readResolvedText("@jiku-lang/jiku/renderer/document.css"),
-    loadRuntimeScripts(spec, pageScript),
   ]);
+  const bodyHtml = renderToStaticMarkup(
+    <View
+      coverActions={coverActions}
+      spec={spec}
+      diagramStyle={diagramStyle}
+      renderBlockFooter={renderBlockFooter}
+      blockSource={showSource ? formatBlockJiku : undefined}
+      resources={{
+        logoSource,
+        brandName,
+        diagramTonePrefix,
+        imageSource(asset) {
+          const src = images.get(asset);
+          if (!src) throw new Error(`画像がありません: ${asset}`);
+          return src;
+        },
+        linkTarget: (href) => exportLink(href, spec, externalSpecLinks),
+      }}
+    />,
+  );
+  const needsMermaidRuntime = hasUnrenderedMermaidPre(bodyHtml);
+  const runtimeScripts = await loadRuntimeScripts(
+    spec,
+    pageScript,
+    needsMermaidRuntime,
+  );
   const policy = buildCspPolicy(runtimeScripts, allowHostedStyles);
-  const view = renderToStaticMarkup(
+  const bodyPlaceholder = "__JIKU_RENDER_BODY_SLOT__";
+  const shellHtml = renderToStaticMarkup(
     <HtmlShell
       title={stripInlineMarkdown(spec.title).trim() || spec.spec_key}
       policy={policy}
       styleText={`body{margin:0}${controlsCss}\n${typographyCss}${themeCss}${stylesheet}${extraStyles}`}
       iconHref={logoSource}
     >
-      <View
-        coverActions={coverActions}
-        spec={spec}
-        diagramStyle={diagramStyle}
-        renderBlockFooter={renderBlockFooter}
-        blockSource={showSource ? formatBlockJiku : undefined}
-        resources={{
-          logoSource,
-          brandName,
-          diagramTonePrefix,
-          imageSource(asset) {
-            const src = images.get(asset);
-            if (!src) throw new Error(`画像がありません: ${asset}`);
-            return src;
-          },
-          linkTarget: (href) => exportLink(href, spec, externalSpecLinks),
-        }}
-      />
+      {bodyPlaceholder}
     </HtmlShell>,
   );
   const scripts = runtimeScripts
     .map((script) => `<script>${script}</script>`)
     .join("");
-  if (!view.endsWith(DOCUMENT_END_MARKER)) {
+  if (!shellHtml.endsWith(DOCUMENT_END_MARKER)) {
     throw new Error("HtmlShell は body と html の終了タグで閉じてください。");
   }
+  const slotIdx = shellHtml.lastIndexOf(bodyPlaceholder);
+  if (slotIdx === -1) {
+    throw new Error("HtmlShell は children を描画してください。");
+  }
+  const view =
+    shellHtml.slice(0, slotIdx) +
+    bodyHtml +
+    shellHtml.slice(slotIdx + bodyPlaceholder.length);
   // Slice at the document boundary so user content cannot select the insertion point.
   await writeFile(
     output,

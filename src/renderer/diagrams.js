@@ -390,7 +390,7 @@ import { isSafeSvgImageHref } from "./diagram-renderer/image-href";
         const nextDark = !currentlyDark;
         diagram.dataset.diagramTheme = nextDark ? "dark" : "light";
         themeBtn.setAttribute("aria-pressed", String(nextDark));
-        void queueDiagrams();
+        void queueDiagrams({ elements: [diagram] });
       });
     }
   }
@@ -736,14 +736,91 @@ import { isSafeSvgImageHref } from "./diagram-renderer/image-href";
     attachSizeObserver(canvas, size, measuredWidth);
   }
 
-  async function drawDiagrams(options) {
+  let drawGeneration = 0;
+  let lazyObserver = null;
+  const pendingLazyDiagrams = new Set();
+
+  function ensureLazyObserver() {
+    if (
+      lazyObserver ||
+      typeof IntersectionObserver === "undefined" ||
+      typeof document === "undefined"
+    ) {
+      return lazyObserver;
+    }
+    lazyObserver = new IntersectionObserver(
+      (entries) => {
+        const visible = [];
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          const el = entry.target;
+          lazyObserver.unobserve(el);
+          pendingLazyDiagrams.delete(el);
+          visible.push(el);
+        }
+        if (visible.length > 0) {
+          void queueDiagrams({ elements: visible });
+        }
+      },
+      { rootMargin: "400px 0px" },
+    );
+    return lazyObserver;
+  }
+
+  function flushLazyDiagrams() {
+    if (pendingLazyDiagrams.size === 0) return;
+    const elements = [...pendingLazyDiagrams];
+    for (const el of elements) {
+      lazyObserver?.unobserve(el);
+    }
+    pendingLazyDiagrams.clear();
+    void queueDiagrams({ elements, lazy: false });
+  }
+
+  function resolvePassPalette(diagram, passCache, docThemeKey) {
+    const inlineStyle = diagram.getAttribute("style");
+    const canReuse = !inlineStyle;
+    const key = canReuse
+      ? `${docThemeKey}\0${diagram.dataset.diagramTheme ?? ""}\0${diagram.dataset.tonePrefix ?? ""}`
+      : null;
+    if (key !== null && passCache.has(key)) {
+      return passCache.get(key);
+    }
+    const palette = readDiagramPalette(
+      getComputedStyle(diagram),
+      diagram.dataset.tonePrefix,
+    );
+    const entry = { palette, paletteKey: JSON.stringify(palette) };
+    if (key !== null) passCache.set(key, entry);
+    return entry;
+  }
+
+  async function drawDiagrams(options, generation) {
     const force = Boolean(options?.force);
-    const diagrams = document.querySelectorAll(".diagram");
+    const lazy = Boolean(options?.lazy) && !force;
+    const rootNode =
+      options?.root && typeof options.root.querySelectorAll === "function"
+        ? options.root
+        : document;
+    const selector =
+      typeof options?.selector === "string" && options.selector.trim()
+        ? options.selector
+        : ".diagram";
+    const diagrams = Array.isArray(options?.elements)
+      ? options.elements
+      : rootNode.querySelectorAll(selector);
     if (!diagrams.length) return;
 
+    const docEl = document.documentElement;
+    const docThemeKey = `${docEl?.dataset?.theme ?? ""}\0${docEl?.dataset?.colorScheme ?? ""}`;
+    const passPaletteCache = new Map();
+    const observer = lazy ? ensureLazyObserver() : null;
     let activePaletteKey = "";
 
     for (const diagram of diagrams) {
+      if (generation !== drawGeneration && !Array.isArray(options?.elements)) {
+        return;
+      }
       if (!diagram.isConnected) continue;
       const canvas = diagram.querySelector(".diagram-canvas");
       if (!canvas) continue;
@@ -761,11 +838,28 @@ import { isSafeSvgImageHref } from "./diagram-renderer/image-href";
       }
       if (svgTemplate === undefined && rawSource === undefined) continue;
 
-      const palette = readDiagramPalette(
-        getComputedStyle(diagram),
-        diagram.dataset.tonePrefix,
+      if (
+        observer &&
+        !svgTemplate &&
+        sourceEl &&
+        typeof diagram.getBoundingClientRect === "function"
+      ) {
+        const rect = diagram.getBoundingClientRect();
+        const vh = globalThis.innerHeight || 900;
+        if (rect.top > vh + 400 || rect.bottom < -400) {
+          if (!pendingLazyDiagrams.has(diagram)) {
+            pendingLazyDiagrams.add(diagram);
+            observer.observe(diagram);
+          }
+          continue;
+        }
+      }
+
+      const { palette, paletteKey } = resolvePassPalette(
+        diagram,
+        passPaletteCache,
+        docThemeKey,
       );
-      const paletteKey = JSON.stringify(palette);
       const cacheKeySource = svgTemplate ?? rawSource;
 
       if (
@@ -836,7 +930,14 @@ import { isSafeSvgImageHref } from "./diagram-renderer/image-href";
           `mermaid-preview-${++nextDiagramId}`,
           labels?.input ?? rawSource,
         );
-        if (!diagram.isConnected || !canvas.isConnected) continue;
+        if (
+          (generation !== drawGeneration &&
+            !Array.isArray(options?.elements)) ||
+          !diagram.isConnected ||
+          !canvas.isConnected
+        ) {
+          continue;
+        }
 
         // Mermaid SVGs may use percentage widths. Keep compact diagrams at their
         // own size when displayed as an image outside the SVG document.
@@ -890,7 +991,12 @@ import { isSafeSvgImageHref } from "./diagram-renderer/image-href";
   }
 
   function queueDiagrams(options) {
-    activeDraw = activeDraw.catch(() => {}).then(() => drawDiagrams(options));
+    const isFullPass =
+      !Array.isArray(options?.elements) && !options?.selector && !options?.root;
+    const generation = isFullPass ? ++drawGeneration : drawGeneration;
+    activeDraw = activeDraw
+      .catch(() => {})
+      .then(() => drawDiagrams(options, generation));
     return activeDraw;
   }
 
@@ -971,6 +1077,7 @@ import { isSafeSvgImageHref } from "./diagram-renderer/image-href";
         : null;
 
     const enterPrintMode = () => {
+      flushLazyDiagrams();
       for (const el of document.querySelectorAll(".diagram")) {
         const computedDark = isDarkColor(
           getComputedStyle(el).getPropertyValue("--diagram-bg"),

@@ -1,5 +1,6 @@
 import type { SpecDocument } from "@jiku-lang/jiku/document";
 import { Button, Link } from "@jiku-lang/jiku/ui";
+import { memo, useMemo } from "react";
 import {
   buildDocumentLensMetadata,
   type DocumentOverlayExternalMetrics,
@@ -13,15 +14,21 @@ const readerLensOptions = [
   ["dev", "開発・実装"],
 ] as const;
 
-export function DocumentLensBar({
+export const DocumentLensBar = memo(function DocumentLensBar({
   spec,
   overlayMetrics,
 }: {
   spec: SpecDocument;
   overlayMetrics?: DocumentOverlayExternalMetrics;
 }) {
-  if (spec.blocks.length === 0) return null;
-  const meta = buildDocumentLensMetadata(spec, overlayMetrics);
+  const meta = useMemo(
+    () =>
+      spec.blocks.length === 0
+        ? null
+        : buildDocumentLensMetadata(spec, overlayMetrics),
+    [spec, overlayMetrics],
+  );
+  if (!meta) return null;
   const hasProgressOverlay =
     meta.totals.screensWithProgress > 0 || meta.totals.todoTotal > 0;
   const hasAnyOverlay =
@@ -208,4 +215,4 @@ export function DocumentLensBar({
       />
     </div>
   );
-}
+});

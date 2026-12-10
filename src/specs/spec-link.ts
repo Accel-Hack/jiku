@@ -141,12 +141,49 @@ export function formatBlockItemTitle(
   return `${blockTitle} / ${itemLabel}`;
 }
 
+const pageBlockIndexCache = new WeakMap<
+  SpecDocument,
+  Map<string, SpecBlock>
+>();
+const blockItemLabelCache = new WeakMap<SpecBlock, Map<string, string>>();
+
+function getPageBlockIndex(page: SpecDocument): Map<string, SpecBlock> {
+  let index = pageBlockIndexCache.get(page);
+  if (!index) {
+    index = new Map();
+    for (const b of page.blocks) {
+      if (!index.has(b.id)) index.set(b.id, b);
+    }
+    pageBlockIndexCache.set(page, index);
+  }
+  return index;
+}
+
+function getBlockItemLabels(block: SpecBlock): Map<string, string> {
+  let labels = blockItemLabelCache.get(block);
+  if (!labels) {
+    labels = new Map();
+    for (const item of itemTargets(block)) {
+      if (item.id && !labels.has(item.id)) {
+        labels.set(item.id, item.label);
+      }
+    }
+    blockItemLabelCache.set(block, labels);
+  }
+  return labels;
+}
+
 export function referenceTitle(page: SpecDocument, anchor: string) {
-  const [blockId, ...path] = anchor.split(".");
-  const block = page.blocks.find((b) => b.id === blockId);
-  if (!block || !path.length) return block?.title;
-  const item = itemTargets(block).find((i) => i.id === path.join("."));
-  if (item) return formatBlockItemTitle(block.title, item.label);
+  const dotIdx = anchor.indexOf(".");
+  if (dotIdx === -1) {
+    return getPageBlockIndex(page).get(anchor)?.title;
+  }
+  const blockId = anchor.slice(0, dotIdx);
+  const itemPath = anchor.slice(dotIdx + 1);
+  const block = getPageBlockIndex(page).get(blockId);
+  if (!block) return undefined;
+  const label = getBlockItemLabels(block).get(itemPath);
+  if (label !== undefined) return formatBlockItemTitle(block.title, label);
 }
 
 export function hasReferenceTarget(
