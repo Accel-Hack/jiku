@@ -1,4 +1,4 @@
-import { createElement, Fragment } from "react";
+import { createElement, Fragment, useMemo } from "react";
 import { type BlockOf, unconditionalUniqueKeys } from "@jiku-lang/jiku/document";
 import {
   errorDefinitionFieldLabels,
@@ -11,6 +11,7 @@ import { buildDataModelDomainModel } from "../../data-model-layout";
 import { renderDataModelToSvgTemplate } from "../../diagram-renderer";
 import { useDiagramStyle } from "../../diagram-style-context";
 import {
+  buildErExplorerIndex,
   computeDeleteCascade,
   computeHopNeighborhood,
   generateSqlDdl,
@@ -84,65 +85,73 @@ export function DataModelBlock({
   resolveLink?: ResolveLink;
 }) {
   const diagramStyle = useDiagramStyle();
-  const domainModel = buildDataModelDomainModel(block);
+  const domainModel = useMemo(() => buildDataModelDomainModel(block), [block]);
   const defaultView = domainModel.effectiveDefaultView;
   const hasFk = block.tables.some((t) => (t.foreign_keys?.length ?? 0) > 0);
   const showZoom = domainModel.isGrouped || block.tables.length >= 10;
 
-  const fullSvgTemplate =
-    renderDataModelToSvgTemplate(block, diagramStyle, {
-      tableDomainMap: domainModel.tableDomainMap,
-      domainTitles: domainModel.domainTitles,
-    }) ?? "";
-
-  const svgTemplatesByDomain: Record<string, string> = {};
-  if (domainModel.isGrouped) {
-    svgTemplatesByDomain.__all__ = fullSvgTemplate;
-    for (const domain of domainModel.domains) {
-      svgTemplatesByDomain[domain.id] =
-        renderDataModelToSvgTemplate(block, diagramStyle, {
-          domainId: domain.id,
-          tableDomainMap: domainModel.tableDomainMap,
-          domainTitles: domainModel.domainTitles,
-        }) ?? fullSvgTemplate;
+  const { fullSvgTemplate, svgTemplatesByDomain } = useMemo(() => {
+    const full =
+      renderDataModelToSvgTemplate(block, diagramStyle, {
+        tableDomainMap: domainModel.tableDomainMap,
+        domainTitles: domainModel.domainTitles,
+      }) ?? "";
+    const byDomain: Record<string, string> = {};
+    if (domainModel.isGrouped) {
+      byDomain.__all__ = full;
+      for (const domain of domainModel.domains) {
+        byDomain[domain.id] =
+          renderDataModelToSvgTemplate(block, diagramStyle, {
+            domainId: domain.id,
+            tableDomainMap: domainModel.tableDomainMap,
+            domainTitles: domainModel.domainTitles,
+          }) ?? full;
+      }
     }
-  }
+    return { fullSvgTemplate: full, svgTemplatesByDomain: byDomain };
+  }, [block, diagramStyle, domainModel]);
 
   const initialDomain = domainModel.isGrouped
     ? (domainModel.domains[0]?.id ?? "__all__")
     : "__all__";
 
-  const erExplorerData = {
-    isGrouped: domainModel.isGrouped,
-    initialDomain,
-    domains: domainModel.domains,
-    crossDomainEdges: domainModel.crossDomainEdges,
-    svgTemplatesByDomain: domainModel.isGrouped
-      ? svgTemplatesByDomain
-      : undefined,
-    tables: block.tables.map((t) => {
-      const domId = domainModel.tableDomainMap.get(t.name);
-      return {
-        name: t.name,
-        domain: domId,
-        domainTitle: domId ? domainModel.domainTitles.get(domId) : undefined,
-        scope: t.scope ?? "local",
-        description: t.description,
-        columns: t.columns.map((c) => c.name),
-      };
-    }),
-    cascadesByTable: Object.fromEntries(
-      block.tables.map((t) => [t.name, computeDeleteCascade(block, t.name)]),
-    ),
-    neighborsByTable: Object.fromEntries(
-      block.tables.map((t) => [
-        t.name,
-        computeHopNeighborhood(block, t.name, 1),
-      ]),
-    ),
-  };
-  const ddlText = generateSqlDdl(block);
-  const tsText = generateTypeScriptTypes(block);
+  const erExplorerData = useMemo(() => {
+    const erIndex = buildErExplorerIndex(block);
+    return {
+      isGrouped: domainModel.isGrouped,
+      initialDomain,
+      domains: domainModel.domains,
+      crossDomainEdges: domainModel.crossDomainEdges,
+      svgTemplatesByDomain: domainModel.isGrouped
+        ? svgTemplatesByDomain
+        : undefined,
+      tables: block.tables.map((t) => {
+        const domId = domainModel.tableDomainMap.get(t.name);
+        return {
+          name: t.name,
+          domain: domId,
+          domainTitle: domId ? domainModel.domainTitles.get(domId) : undefined,
+          scope: t.scope ?? "local",
+          description: t.description,
+          columns: t.columns.map((c) => c.name),
+        };
+      }),
+      cascadesByTable: Object.fromEntries(
+        block.tables.map((t) => [
+          t.name,
+          computeDeleteCascade(block, t.name, erIndex),
+        ]),
+      ),
+      neighborsByTable: Object.fromEntries(
+        block.tables.map((t) => [
+          t.name,
+          computeHopNeighborhood(block, t.name, 1, erIndex),
+        ]),
+      ),
+    };
+  }, [block, domainModel, initialDomain, svgTemplatesByDomain]);
+  const ddlText = useMemo(() => generateSqlDdl(block), [block]);
+  const tsText = useMemo(() => generateTypeScriptTypes(block), [block]);
   const overviewMarkerId = `er-ov-arr-${block.id.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
 
   const viewTabs = domainModel.isGrouped

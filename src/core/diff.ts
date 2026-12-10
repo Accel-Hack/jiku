@@ -95,20 +95,42 @@ export function assignSectionKeys(
   });
 }
 
-function collectAstTbdsAndValues(ast: JikuDocumentAst) {
+function collectAstTbdsAndValues(
+  ast: JikuDocumentAst,
+  formatValuesForIds?: ReadonlySet<string>,
+) {
   const tbds = new Map<string, { path: string; note?: string }>();
   const values = new Map<string, string>();
+  const wantValues = Boolean(formatValuesForIds && formatValuesForIds.size > 0);
 
-  function visitValue(value: JikuValue, scope: string, segments: readonly (string | number)[] = []) {
-    // Keep object keys, sequence indices and the containing syntax node distinct.
-    const identity = JSON.stringify([scope, ...segments]);
-    values.set(identity, formatJikuValue(value, { inline: true }));
+  function visitValue(
+    value: JikuValue,
+    scope: string,
+    segments: readonly (string | number)[] = [],
+  ) {
     if (value.kind === "tbd") {
-      const path = scope + segments.map((s) =>
-        typeof s === "number" ? `[${s}]` : `.${formatKeySegment(s)}`,
-      ).join("");
+      // Keep object keys, sequence indices and the containing syntax node distinct.
+      const identity = JSON.stringify([scope, ...segments]);
+      const path =
+        scope +
+        segments
+          .map((s) =>
+            typeof s === "number" ? `[${s}]` : `.${formatKeySegment(s)}`,
+          )
+          .join("");
       tbds.set(identity, { path, note: value.note });
-    } else if (value.kind === "list" || value.kind === "tuple") {
+      if (wantValues && formatValuesForIds!.has(identity)) {
+        values.set(identity, formatJikuValue(value, { inline: true }));
+      }
+      return;
+    }
+    if (wantValues) {
+      const identity = JSON.stringify([scope, ...segments]);
+      if (formatValuesForIds!.has(identity)) {
+        values.set(identity, formatJikuValue(value, { inline: true }));
+      }
+    }
+    if (value.kind === "list" || value.kind === "tuple") {
       for (const [i, item] of value.items.entries()) {
         visitValue(item, scope, [...segments, i]);
       }
@@ -565,7 +587,10 @@ export function diffJikuAst(
   }
 
   const prevMeta = collectAstTbdsAndValues(before);
-  const nextMeta = collectAstTbdsAndValues(after);
+  const nextMeta = collectAstTbdsAndValues(
+    after,
+    prevMeta.tbds.size > 0 ? new Set(prevMeta.tbds.keys()) : undefined,
+  );
   const tbdChanges: JikuTbdChange[] = [];
 
   for (const identity of new Set([

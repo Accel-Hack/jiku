@@ -579,11 +579,17 @@ export function renderFlowchartSvg(
     string,
     { x: number; y: number; width: number; height: number; depth: number }
   >();
+  const groupById = new Map(parsed.groups.map((item) => [item.id, item]));
+  const depthCache = new Map<string, number>();
   const groupDepth = (groupId: string, visited = new Set<string>()): number => {
+    const cached = depthCache.get(groupId);
+    if (cached !== undefined) return cached;
     if (visited.has(groupId)) return 0;
     visited.add(groupId);
-    const g = parsed.groups.find((item) => item.id === groupId);
-    return g?.parentId ? 1 + groupDepth(g.parentId, visited) : 0;
+    const g = groupById.get(groupId);
+    const depth = g?.parentId ? 1 + groupDepth(g.parentId, visited) : 0;
+    depthCache.set(groupId, depth);
+    return depth;
   };
   const groupsByDepthDesc = [...parsed.groups].sort(
     (a, b) => groupDepth(b.id) - groupDepth(a.id),

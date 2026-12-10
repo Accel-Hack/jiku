@@ -37,6 +37,16 @@ describe("renderer performance optimizations", () => {
       children?: ReactElement<{ components?: unknown; urlTransform?: unknown }>;
     }>;
     const captured: MarkdownTree[] = [];
+    const richTextRender = (
+      RichText as unknown as {
+        $$typeof?: symbol;
+        type: (props: {
+          body: string;
+          resolveLink: (href: string) => string;
+        }) => MarkdownTree;
+      }
+    );
+    expect(richTextRender.$$typeof).toBe(Symbol.for("react.memo"));
     function Probe({
       body,
       resolveLink,
@@ -44,7 +54,7 @@ describe("renderer performance optimizations", () => {
       body: string;
       resolveLink: (href: string) => string;
     }) {
-      const el = RichText({ body, resolveLink }) as MarkdownTree;
+      const el = richTextRender.type({ body, resolveLink });
       captured.push(el);
       return el;
     }

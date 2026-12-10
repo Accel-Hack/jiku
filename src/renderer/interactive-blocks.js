@@ -620,6 +620,7 @@
     document.addEventListener("pointerover", (event) => {
       if (event.pointerType === "touch" || !(event.target instanceof Element))
         return;
+      if (!activeScope && !event.target.closest(".spec-document")) return;
       applyLinkedHover(event.target);
     });
 
@@ -634,6 +635,7 @@
 
     document.addEventListener("focusin", (event) => {
       if (!(event.target instanceof Element)) return;
+      if (!activeScope && !event.target.closest(".spec-document")) return;
       applyLinkedHover(event.target);
     });
 

@@ -390,7 +390,7 @@ import { isSafeSvgImageHref } from "./diagram-renderer/image-href";
         const nextDark = !currentlyDark;
         diagram.dataset.diagramTheme = nextDark ? "dark" : "light";
         themeBtn.setAttribute("aria-pressed", String(nextDark));
-        void queueDiagrams();
+        void queueDiagrams({ elements: [diagram] });
       });
     }
   }

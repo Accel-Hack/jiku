@@ -21,8 +21,10 @@ import {
   Children,
   createContext,
   Fragment,
+  memo,
   type ReactNode,
   useContext,
+  useMemo,
 } from "react";
 import Markdown, { defaultUrlTransform, type Options } from "react-markdown";
 import {
@@ -266,7 +268,7 @@ const markdownComponents: Options["components"] = {
   },
 };
 
-export function RichText({
+export const RichText = memo(function RichText({
   body,
   resolveLink,
   resolveImage,
@@ -276,10 +278,12 @@ export function RichText({
   resolveImage?: ResolveImage;
 }) {
   const glossary = useContext(GlossaryContext);
+  const renderContextValue = useMemo(
+    () => ({ glossary, resolveLink, resolveImage }),
+    [glossary, resolveLink, resolveImage],
+  );
   return (
-    <RichTextRenderContext.Provider
-      value={{ glossary, resolveLink, resolveImage }}
-    >
+    <RichTextRenderContext.Provider value={renderContextValue}>
       <Markdown
         skipHtml
         remarkPlugins={specMarkdownPlugins}
@@ -290,7 +294,7 @@ export function RichText({
       </Markdown>
     </RichTextRenderContext.Provider>
   );
-}
+});
 export function MarkdownBlock({
   block,
   resolveLink,
