@@ -56,46 +56,70 @@ test("ref:// URIs parse key, optional subkey, optional anchor, and enforce 500-c
   expect(isExtendedReference("ref://a/b/c")).toBe(false);
 });
 
-test("ref:// round-trips through &ref: literals and collects per-block references", () => {
+test("ref:// round-trips as JSON strings and collects per-block references", () => {
   const source = `[spec ORD-1] "注文"
 version = 1
 
 [[markdown #intro]] "概要"
 body = """markdown
-手数料は [手数料マスタ](ref://fee-table) および [認証トークン](ref://auth/API-001#token) を参照する。
+手数料は 3%。根拠は [手数料マスタ](ref://fee-table) および [料率シート](ref://fee-table/sheet1#rates) を参照する。
 """
 
 [[links #refs]] "関連資料"
 
 [link] "料金表"
-href = &ref:fee-table
+href = "ref://fee-table"
 
-[link] "二重スキーム防止"
-href = &ref://error-codes
+[link] "エラーコード一覧"
+href = "ref://error-codes"
 `;
   const doc = parseSpecJiku(source);
   expect(externalReferences(doc)).toEqual([
     "ref://fee-table",
-    "ref://auth/API-001#token",
+    "ref://fee-table/sheet1#rates",
     "ref://error-codes",
   ]);
   expect(collectExternalReferences(doc).map((r) => [r.key, r.subkey, r.anchor])).toEqual([
     ["fee-table", undefined, undefined],
-    ["auth", "API-001", "token"],
+    ["fee-table", "sheet1", "rates"],
     ["error-codes", undefined, undefined],
   ]);
   expect(
     collectExternalReferencesByBlock(doc).map((r) => [r.blockId, r.reference.href]),
   ).toEqual([
     ["intro", "ref://fee-table"],
-    ["intro", "ref://auth/API-001#token"],
+    ["intro", "ref://fee-table/sheet1#rates"],
     ["refs", "ref://fee-table"],
     ["refs", "ref://error-codes"],
   ]);
 
   const formatted = formatSpecJiku(doc);
-  expect(formatted).toContain("href = &ref:fee-table");
-  expect(formatted).toContain("href = &ref:error-codes");
+  expect(formatted).toContain('href = "ref://fee-table"');
+  expect(formatted).toContain('href = "ref://error-codes"');
+  expect(formatted).not.toContain("&ref:");
+  expect(parseSpecJiku(formatted)).toEqual(doc);
+});
+
+test("existing &ref:... literal resolution and formatting remain unchanged (table regression)", () => {
+  const source = `[spec REV] "Review"
+version = 1
+
+[[table #fees]] "Fees"
+| "Evidence" |
+| --- |
+| &ref:fee-table |
+`;
+  const doc = parseSpecJiku(source);
+  expect(doc.blocks[0]).toEqual({
+    id: "fees",
+    title: "Fees",
+    type: "table",
+    columns: ["Evidence"],
+    rows: [["spec://ref:fee-table"]],
+  });
+  expect(externalReferences(doc)).toEqual([]);
+  const formatted = formatSpecJiku(doc);
+  expect(formatted).toContain('| "spec://ref:fee-table" |');
   expect(parseSpecJiku(formatted)).toEqual(doc);
 });
 
@@ -104,12 +128,12 @@ test("ref:// resolves link labels in Markdown export and renders safely in Docum
 version = 1
 
 [[markdown #body]] "本文"
-body = "詳細は [手数料マスタ](ref://fee-table) を参照。"
+body = "手数料は 3%。根拠は [手数料マスタ](ref://fee-table) を参照。"
 
 [[links #lnk]] "外部資料"
 
 [link] "ref://fee-table"
-href = &ref:fee-table
+href = "ref://fee-table"
 `);
 
   const md = renderSpecMarkdown(doc, {

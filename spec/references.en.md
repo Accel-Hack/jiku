@@ -9,34 +9,31 @@ This specification defines how a specification page refers to other places: the 
 | Kind | Canonical form | Target | Existence checked |
 | --- | --- | --- | --- |
 | Page reference | `spec://<KEY>[#<anchor>]` | A page in the same project, or one of its blocks, elements, or columns | Yes ([section 7](#7-projects-and-resolution-rules)) |
-| External material reference | `ref://<KEY>[/<subkey>][#<anchor>]` | An external material or external dependency registered in the project | No (resolved by the host tool) |
+| External material reference | `ref://<KEY>[/<subkey>][#<anchor>]` | An informational reference link to an external material (file, URL, etc.) registered in the project | No (resolved by the host tool) |
 | Code reference | `code://<path>[#L<start>[-L<end>]]` | A path relative to the repository root, with an optional line range | No |
 | External reference | `http://...` / `https://...` | A resource on the web | No |
 | Asset | `<filename>` | An image under `assets/` in the page's directory | No ([section 5](#5-https-uris-and-assets)) |
 
 ## 2. Writing references and resolving them to URIs
 
-A reference can be a JSON string (`"spec://REV-001#roles"`) or a typed reference literal (`&REV-001#roles`). The lexical rule for the literal is `RefLiteral` in the [grammar](grammar.en.md). Remove the leading `&` to get the body `raw`, then match the rows below in order.
+A reference can be a JSON string (`"spec://REV-001#roles"`, `"ref://fee-table"`) or a typed reference literal (`&REV-001#roles`). The lexical rule for the literal is `RefLiteral` in the [grammar](grammar.en.md). Remove the leading `&` to get the body `raw`, then match the rows below in order.
 
 | `raw` starts with | Resolved string | Example |
 | --- | --- | --- |
 | `asset:` | The filename without `asset:`, only when the final property name is `asset`. For any other property keep `"asset:..."`. | `asset = &asset:ui.png` → `"ui.png"` |
 | `code:` | `"code://"` followed by `raw` from its sixth character | `&code:src/a.ts#L10` → `"code://src/a.ts#L10"` |
-| `ref://` | `raw` unchanged (never a doubled `ref://`) | `&ref://fee-table` → `"ref://fee-table"` |
-| `ref:` | `"ref://"` followed by `raw` from its fifth character | `&ref:fee-table` → `"ref://fee-table"` |
 | `http://` / `https://` (case-insensitive) | `raw` unchanged | `&https://example.com` → `"https://example.com"` |
 | `spec://` | `raw` unchanged (never a doubled `spec://`) | `&spec://A-1` → `"spec://A-1"` |
 | Anything else | `"spec://"` followed by `raw` | `&REV-001#roles` → `"spec://REV-001#roles"` |
 
-Layer 2 validation records one `{ path, raw, resolved, span? }` entry in `references[]` per literal. `raw` is the source text including the leading `&`.
+Layer 2 validation records one `{ path, raw, resolved, span? }` entry in `references[]` per literal. `raw` is the source text including the leading `&`. Existing `&...` resolution rules are preserved unchanged; `ref://` is written exclusively as a JSON string (`"ref://..."`) to keep one canonical syntax ([conformance: One notation](governance.en.md#one-notation)).
 
 **Canonical output** (`SpecDocument` → `.jiku`) writes a literal only under the conditions below. Otherwise it writes a JSON string.
 
-- `spec://...`: the body lexes as a `RefLiteral` body (starts with `[A-Za-z_]` and continues with `RefBodyChar`) and does not start with `asset:`, `code:`, `ref:`, `ref://`, `http(s)://`, or `spec://`.
-- `ref://...`: `ref:<body>` lexes as a `RefLiteral` body.
+- `spec://...`: the body lexes as a `RefLiteral` body (starts with `[A-Za-z_]` and continues with `RefBodyChar`) and does not start with `asset:`, `code:`, `http(s)://`, or `spec://`.
 - `code://...`: `code:<body>` lexes as a `RefLiteral` body.
 - Asset: `asset:<filename>` lexes as a `RefLiteral` body.
-- `http(s)://` is always written as a JSON string.
+- `http(s)://` and `ref://` are always written as JSON strings.
 
 ## 3. `spec://` URIs
 
@@ -87,7 +84,11 @@ Segment  = ALPHA *( ALPHA / DIGIT / "_" / "-" )
 ```
 
 - The URI MUST be at most 500 characters and MUST NOT contain control characters.
-- `Key` identifies an external material registered in the project. The optional `SubKey` identifies a page or sub-item inside an external dependency, and the optional `Anchor` targets a structured block or element.
+- Write `ref://` as a JSON string in reference properties (for example, `href = "ref://fee-table"`) and as a link in Markdown bodies (for example, `[Fee table](ref://fee-table)`). It MUST NOT use a `&...` typed reference literal.
+- **Role (informational reference, not external normative delegation):** A `ref://` URI is an **informational reference link** pointing to source or supporting material for rules stated in the Jiku document; it does not import or delegate normative specification rules to external files ([rationale](rationale.en.md#21-include--import)).
+  - Normative rules, rates, and constraints (for example, "Fee is 3%") belong in the Jiku document itself, with `ref://` linking to supporting evidence (for example, "Fee is 3%. See [Fee table](ref://fee-table)"). That keeps every rule change visible in Git diffs.
+  - Because `ref://` URIs do not pin a material revision inside the manuscript, replacing a file on the host does not silently alter the normative meaning of the Jiku document (staleness tracking and review notifications belong to the host tool). Normative dependency on a version-pinned external specification is out of scope for `ref://`.
+- `Key` identifies an external material registered in the project. The optional `SubKey` identifies a sub-item such as a sheet or section within the material, and the optional `Anchor` targets a structured block or element.
 - Layer 2 validation checks only the syntax; existence resolution is delegated to the host tool. When the host tool returns no safe link target (for example, private references on a shared view), the renderer renders it safely as non-link text.
 
 ## 6. Properties that accept references

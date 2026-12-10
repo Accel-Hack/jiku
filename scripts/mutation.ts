@@ -325,11 +325,11 @@ export const mutants: readonly Mutant[] = [
     to: "false ||",
   },
   {
-    id: "ref-literal-resolve",
-    rule: "&ref:<key> resolves to ref://<key> without prepending spec:// (references.md 2).",
-    file: "src/specs/jiku/blocks/shared.ts",
-    from: '  if (raw.startsWith("ref:")) {\n    return `ref://${raw.slice("ref:".length)}`;\n  }',
-    to: '  if (raw.startsWith("ref:")) {\n    return `spec://${raw}`;\n  }',
+    id: "ref-markdown-label-resolve",
+    rule: "Markdown export resolves link labels for ref:// URIs (markdown.ts).",
+    file: "src/specs/markdown.ts",
+    from: "    : extRef\n      ? linkLabels?.[extRef.href]\n      : undefined;",
+    to: "    : undefined;",
   },
   {
     id: "ref-inline-markdown-allow",

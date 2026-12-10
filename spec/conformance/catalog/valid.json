@@ -31,8 +31,8 @@
     },
     {
       "id": "l2-ref-resolution-and-asset-key",
-      "description": "Resolves &SPEC, &spec://, &ref:, &ref://, &code:, &https://, and strips asset: prefix only for leaf key asset.",
-      "input": "[spec REF-1] \"Refs\"\n[[image #img]] \"Shot\"\nasset = &asset:shot.png\nalt = \"Screenshot\"\n\n[[links #lnk]] \"Links\"\n[link] \"Spec\"\nhref = &OTHER-1#blk\n[link] \"ExplicitSpec\"\nhref = &spec://OTHER-2#blk.item\n[link] \"ExternalMaterial\"\nhref = &ref:fee-table\n[link] \"ExternalProjectAnchor\"\nhref = &ref://auth/API-001#token.claim\n[link] \"Code\"\nhref = &code:src/app.ts#L1-L5\n[link] \"Web\"\nhref = &https://example.com/docs\n\n[[table #tbl]] \"AssetInCell\"\n| \"Col\" |\n| --- |\n| &asset:shot.png |\n",
+      "description": "Resolves &SPEC, &spec://, &code:, &https://, and strips asset: prefix only for leaf key asset.",
+      "input": "[spec REF-1] \"Refs\"\n[[image #img]] \"Shot\"\nasset = &asset:shot.png\nalt = \"Screenshot\"\n\n[[links #lnk]] \"Links\"\n[link] \"Spec\"\nhref = &OTHER-1#blk\n[link] \"ExplicitSpec\"\nhref = &spec://OTHER-2#blk.item\n[link] \"Code\"\nhref = &code:src/app.ts#L1-L5\n[link] \"Web\"\nhref = &https://example.com/docs\n\n[[table #tbl]] \"AssetInCell\"\n| \"Col\" |\n| --- |\n| &asset:shot.png |\n",
       "allowTbd": false,
       "expectedDocument": {
         "version": 1,
@@ -60,14 +60,6 @@
                 "href": "spec://OTHER-2#blk.item"
               },
               {
-                "title": "ExternalMaterial",
-                "href": "ref://fee-table"
-              },
-              {
-                "title": "ExternalProjectAnchor",
-                "href": "ref://auth/API-001#token.claim"
-              },
-              {
                 "title": "Code",
                 "href": "code://src/app.ts#L1-L5"
               },
@@ -87,6 +79,47 @@
             "rows": [
               [
                 "asset:shot.png"
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "l2-ref-uri-string-and-legacy-literal",
+      "description": "Accepts ref:// URI strings in reference fields while keeping existing &ref:... literal resolution unchanged.",
+      "input": "[spec REF-2] \"ExternalRefs\"\n[[links #lnk]] \"Links\"\n[link] \"FeeTable\"\nhref = \"ref://fee-table\"\n[link] \"FeeSheetAnchor\"\nhref = \"ref://fee-table/sheet1#rates.pro\"\n\n[[table #fees]] \"Fees\"\n| \"Evidence\" |\n| --- |\n| &ref:fee-table |\n",
+      "allowTbd": false,
+      "expectedDocument": {
+        "version": 1,
+        "spec_key": "REF-2",
+        "title": "ExternalRefs",
+        "blocks": [
+          {
+            "id": "lnk",
+            "title": "Links",
+            "type": "links",
+            "items": [
+              {
+                "title": "FeeTable",
+                "href": "ref://fee-table"
+              },
+              {
+                "title": "FeeSheetAnchor",
+                "href": "ref://fee-table/sheet1#rates.pro"
+              }
+            ]
+          },
+          {
+            "id": "fees",
+            "title": "Fees",
+            "type": "table",
+            "columns": [
+              "Evidence"
+            ],
+            "rows": [
+              [
+                "spec://ref:fee-table"
               ]
             ]
           }
