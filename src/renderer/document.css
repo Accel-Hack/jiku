@@ -309,11 +309,6 @@
     scroll-margin-top: 20px;
     padding: 28px 0 32px;
   }
-  section[data-block-type]:not([data-block-type="split_view"]) {
-    content-visibility: auto;
-    contain-intrinsic-size: auto 420px;
-    overflow-clip-margin: 8px;
-  }
   section + section {
     border-top: 1px solid var(--line);
   }
@@ -8140,9 +8135,6 @@
     .job-timeline-scroll {
       overflow: visible;
     }
-    section[data-block-type] {
-      content-visibility: visible;
-    }
   }
 }
 
@@ -8265,9 +8257,6 @@
 /* Host readers opt in only while picking an annotation target. */
 .spec-document[data-jiku-annotation-mode] {
   --jiku-annotation-cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 30 30'%3E%3Cpath d='M2 2l2 17 4-6 6-3z' fill='%23172f50' stroke='white' stroke-width='2'/%3E%3Cpath d='M13 14h14v10h-7l-5 4v-4h-2z' fill='%23172f50' stroke='white' stroke-width='1.8'/%3E%3C/svg%3E") 2 2, crosshair;
-}
-.spec-document[data-jiku-annotation-mode] section[data-block-type] {
-  content-visibility: visible;
 }
 .spec-document[data-jiku-annotation-mode], .spec-document[data-jiku-annotation-mode] * {
   cursor: var(--jiku-annotation-cursor) !important;

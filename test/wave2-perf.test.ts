@@ -225,6 +225,38 @@ flowchart TD
       const html = await readFile(output, "utf8");
       expect(html).toContain("data-diagram-svg=");
       expect(html.length).toBeLessThan(400_000);
+      expect(html).not.toContain("content-visibility: auto");
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("renderFile accepts a plain function component for View", async () => {
+    const { createElement } = await import("react");
+    const { DocumentView } = await import("@jiku-lang/jiku/renderer");
+    const dir = await mkdtemp(join(tmpdir(), "jiku-view-fn-"));
+    try {
+      const input = join(dir, "spec.jiku");
+      const output = join(dir, "spec.html");
+      await writeFile(
+        input,
+        `[spec VIEW-1] "カスタムビュー"
+version = 1
+
+[[markdown #ov]] "概要"
+body = "本文"
+`,
+        "utf8",
+      );
+      function PlainView(
+        props: import("react").ComponentProps<typeof DocumentView>,
+      ) {
+        return createElement(DocumentView, props);
+      }
+      await renderFile(input, output, { View: PlainView });
+      const html = await readFile(output, "utf8");
+      expect(html).toContain("カスタムビュー");
+      expect(html).toContain("本文");
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

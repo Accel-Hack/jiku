@@ -277,7 +277,7 @@ export async function renderFile(
     diagramTonePrefix?: string;
     showSource?: boolean;
     diagramStyle?: DiagramStyle;
-    View?: typeof DocumentView;
+    View?: ComponentType<ComponentProps<typeof DocumentView>>;
     coverActions?: ComponentProps<typeof DocumentView>["coverActions"];
     extraStyles?: string;
     themeCss?: string;

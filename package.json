@@ -1,6 +1,6 @@
 {
   "name": "@jiku-lang/jiku",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "license": "MIT",
   "type": "module",
   "sideEffects": ["**/*.css", "./src/renderer/*.js"],
