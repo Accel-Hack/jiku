@@ -395,21 +395,46 @@ import { isSafeSvgImageHref } from "./diagram-renderer/image-href";
     }
   }
 
+  const sizeObserverTargets = new WeakMap();
+  let sharedSizeObserver = null;
+
+  function ensureSizeObserver() {
+    if (sharedSizeObserver || typeof ResizeObserver === "undefined") {
+      return sharedSizeObserver;
+    }
+    sharedSizeObserver = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        const canvas = entry.target;
+        const state = sizeObserverTargets.get(canvas);
+        if (!state || !canvas.isConnected) {
+          sharedSizeObserver.unobserve(canvas);
+          sizeObserverTargets.delete(canvas);
+          continue;
+        }
+        state.size.hidden = Math.ceil(state.width) <= entry.contentRect.width;
+        if (state.size.hidden) state.setOriginal(false);
+      }
+    });
+    return sharedSizeObserver;
+  }
+
   function attachSizeObserver(canvas, size, width) {
     const prev = canvasObservers.get(canvas);
-    if (prev) prev.disconnect();
+    if (prev) {
+      prev.unobserve(canvas);
+      canvasObservers.delete(canvas);
+    }
+    sizeObserverTargets.delete(canvas);
     if (!(width > 0) || !size) return;
+    const observer = ensureSizeObserver();
+    if (!observer) return;
     const setOriginal = (original) => {
       canvas.classList.toggle("original-size", original);
       if (original) canvas.tabIndex = 0;
       else canvas.removeAttribute("tabindex");
       size.setAttribute("aria-pressed", String(original));
     };
-    const observer = new ResizeObserver(([entry]) => {
-      if (!canvas.isConnected) return observer.disconnect();
-      size.hidden = Math.ceil(width) <= entry.contentRect.width;
-      if (size.hidden) setOriginal(false);
-    });
+    sizeObserverTargets.set(canvas, { size, width, setOriginal });
     observer.observe(canvas);
     canvasObservers.set(canvas, observer);
   }
@@ -422,8 +447,7 @@ import { isSafeSvgImageHref } from "./diagram-renderer/image-href";
       .replace(/>/g, "&gt;");
   }
 
-  function resolveSvgTemplate(template, diagramEl, palette) {
-    const styles = getComputedStyle(diagramEl);
+  function resolveSvgTemplateTokens(styles, palette) {
     const pick = (names, fallback) => {
       for (const name of names) {
         const value = styles.getPropertyValue(name).trim();
@@ -432,7 +456,7 @@ import { isSafeSvgImageHref } from "./diagram-renderer/image-href";
       return escapeXmlAttr(fallback);
     };
     const dark = Boolean(palette.darkMode);
-    const tokens = dark
+    return dark
       ? {
           __JIKU_C_FONT__: escapeXmlAttr(
             styles.fontFamily ||
@@ -533,11 +557,28 @@ import { isSafeSvgImageHref } from "./diagram-renderer/image-href";
           __JIKU_C_WARM_STROKE__: "#334155",
           __JIKU_C_WARM_BORDER__: "#64748b",
         };
+  }
+
+  function resolveSvgTemplate(template, diagramEl, palette, precomputedTokens) {
+    const tokens =
+      precomputedTokens ??
+      resolveSvgTemplateTokens(getComputedStyle(diagramEl), palette);
     return template.replace(
       /__JIKU_C_[A-Z_]+__/g,
       (token) => tokens[token] ?? token,
     );
   }
+
+  const URL_REF_ATTRS = new Set([
+    "clip-path",
+    "filter",
+    "marker-start",
+    "marker-mid",
+    "marker-end",
+    "fill",
+    "stroke",
+    "mask",
+  ]);
 
   function scopeSvgIds(root, suffix) {
     const idMap = new Map();
@@ -549,44 +590,37 @@ import { isSafeSvgImageHref } from "./diagram-renderer/image-href";
       el.setAttribute("id", nextId);
     }
     if (idMap.size === 0) return;
-    const urlAttrs = [
-      "clip-path",
-      "filter",
-      "marker-start",
-      "marker-mid",
-      "marker-end",
-      "fill",
-      "stroke",
-      "mask",
-    ];
     for (const el of root.querySelectorAll("*")) {
-      for (const attr of urlAttrs) {
-        const val = el.getAttribute(attr);
-        if (!val || !val.includes("url(#")) continue;
-        el.setAttribute(
-          attr,
-          val.replace(/url\(#([^)]+)\)/g, (full, id) =>
+      const attrs = el.attributes;
+      if (!attrs || attrs.length === 0) continue;
+      for (let i = 0; i < attrs.length; i++) {
+        const attr = attrs[i];
+        const name = attr.name;
+        const val = attr.value;
+        if (!val) continue;
+        if (URL_REF_ATTRS.has(name)) {
+          if (!val.includes("url(#")) continue;
+          const next = val.replace(/url\(#([^)]+)\)/g, (full, id) =>
             idMap.has(id) ? `url(#${idMap.get(id)})` : full,
-          ),
-        );
-      }
-      for (const hrefAttr of ["href", "xlink:href"]) {
-        const val = el.getAttribute(hrefAttr);
-        if (val?.startsWith("#")) {
+          );
+          if (next !== val) el.setAttribute(name, next);
+        } else if (
+          (name === "href" || name === "xlink:href") &&
+          val.startsWith("#")
+        ) {
           const id = val.slice(1);
-          if (idMap.has(id)) el.setAttribute(hrefAttr, `#${idMap.get(id)}`);
+          if (idMap.has(id)) el.setAttribute(name, `#${idMap.get(id)}`);
         }
       }
     }
   }
 
-  function buildInlineSvgElement(svgText, alt, width, scopeSuffix) {
-    const parsed = new DOMParser().parseFromString(svgText, "image/svg+xml");
-    const root = parsed.documentElement;
+  function sanitizeParsedSvgRoot(doc) {
+    const root = doc.documentElement;
     if (
       !root ||
       root.localName !== "svg" ||
-      parsed.querySelector("parsererror")
+      doc.querySelector("parsererror")
     ) {
       throw new Error("Invalid SVG diagram template");
     }
@@ -608,29 +642,59 @@ import { isSafeSvgImageHref } from "./diagram-renderer/image-href";
       }
       if (!hasValidHref && !hasValidXlink) img.remove();
     }
-    scopeSvgIds(root, scopeSuffix);
-    const imported = document.importNode(root, true);
+    return root;
+  }
+
+  function buildInlineSvgElement(entry, alt, scopeSuffix) {
+    if (entry.scopedCache?.has(scopeSuffix)) {
+      const cloned = entry.scopedCache.get(scopeSuffix).cloneNode(true);
+      if (alt) cloned.setAttribute("aria-label", alt);
+      else cloned.removeAttribute("aria-label");
+      return cloned;
+    }
+    let imported;
+    if (entry.svgNode) {
+      imported = entry.svgNode.cloneNode(true);
+    } else {
+      const parsed = new DOMParser().parseFromString(
+        entry.svg,
+        "image/svg+xml",
+      );
+      const root = sanitizeParsedSvgRoot(parsed);
+      imported = document.importNode(root, true);
+    }
+    scopeSvgIds(imported, scopeSuffix);
     imported.setAttribute("class", "diagram-svg");
     imported.setAttribute("role", "img");
-    if (alt) imported.setAttribute("aria-label", alt);
-    if (width > 0) imported.setAttribute("width", String(width));
+    if (entry.width > 0) imported.setAttribute("width", String(entry.width));
     imported.removeAttribute("height");
+    imported.removeAttribute("aria-label");
+    if (!entry.scopedCache) entry.scopedCache = new Map();
+    if (entry.scopedCache.size < 4) {
+      entry.scopedCache.set(scopeSuffix, imported.cloneNode(true));
+    }
+    if (alt) imported.setAttribute("aria-label", alt);
     return imported;
   }
 
-  function renderSvgTemplateEntry(template, diagramEl, palette, paletteKey) {
-    const svg = resolveSvgTemplate(template, diagramEl, palette);
+  function renderSvgTemplateEntry(
+    template,
+    diagramEl,
+    palette,
+    paletteKey,
+    svgTokens,
+  ) {
+    const svg = resolveSvgTemplate(template, diagramEl, palette, svgTokens);
     const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
-    const root = doc.documentElement;
-    if (!root || root.localName !== "svg" || doc.querySelector("parsererror")) {
-      throw new Error("Invalid SVG diagram template");
-    }
+    const root = sanitizeParsedSvgRoot(doc);
     const width = root.viewBox?.baseVal.width ?? 0;
     const roundedWidth = width > 0 ? Math.ceil(width) : 0;
+    const svgNode = document.importNode(root, true);
     return {
       source: template,
       svg,
-      src: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`,
+      svgNode,
+      scopedCache: new Map(),
       width: roundedWidth,
       paletteKey,
       inline: true,
@@ -650,13 +714,8 @@ import { isSafeSvgImageHref } from "./diagram-renderer/image-href";
     const scopeSuffix =
       canvas.dataset.diagramScopeSuffix ?? `__d${++nextDiagramId}`;
     canvas.dataset.diagramScopeSuffix = scopeSuffix;
-    if (entry.inline && entry.svg) {
-      const svgEl = buildInlineSvgElement(
-        entry.svg,
-        alt,
-        entry.width,
-        scopeSuffix,
-      );
+    if (entry.inline && (entry.svgNode || entry.svg)) {
+      const svgEl = buildInlineSvgElement(entry, alt, scopeSuffix);
       if (replaceTarget) replaceTarget.replaceWith(svgEl);
       else canvas.append(svgEl);
       diagram.dispatchEvent(
@@ -680,7 +739,7 @@ import { isSafeSvgImageHref } from "./diagram-renderer/image-href";
     const existing = canvas.querySelector("svg.diagram-svg, img");
     if (!existing) return false;
     const alt = canvas.dataset.mermaidAlt ?? "";
-    if (entry.inline && entry.svg) {
+    if (entry.inline && (entry.svgNode || entry.svg)) {
       mountDiagramVisual(diagram, canvas, entry, alt, existing);
     } else if (existing instanceof HTMLImageElement) {
       existing.src = entry.src;
@@ -767,14 +826,26 @@ import { isSafeSvgImageHref } from "./diagram-renderer/image-href";
     return lazyObserver;
   }
 
+  function pruneDetachedLazyDiagrams() {
+    for (const el of pendingLazyDiagrams) {
+      if (!el.isConnected) {
+        lazyObserver?.unobserve(el);
+        pendingLazyDiagrams.delete(el);
+      }
+    }
+  }
+
   function flushLazyDiagrams() {
     if (pendingLazyDiagrams.size === 0) return;
-    const elements = [...pendingLazyDiagrams];
-    for (const el of elements) {
+    const elements = [];
+    for (const el of pendingLazyDiagrams) {
       lazyObserver?.unobserve(el);
+      if (el.isConnected) elements.push(el);
     }
     pendingLazyDiagrams.clear();
-    void queueDiagrams({ elements, lazy: false });
+    if (elements.length > 0) {
+      void queueDiagrams({ elements, lazy: false });
+    }
   }
 
   function resolvePassPalette(diagram, passCache, docThemeKey) {
@@ -786,11 +857,13 @@ import { isSafeSvgImageHref } from "./diagram-renderer/image-href";
     if (key !== null && passCache.has(key)) {
       return passCache.get(key);
     }
-    const palette = readDiagramPalette(
-      getComputedStyle(diagram),
-      diagram.dataset.tonePrefix,
-    );
-    const entry = { palette, paletteKey: JSON.stringify(palette) };
+    const styles = getComputedStyle(diagram);
+    const palette = readDiagramPalette(styles, diagram.dataset.tonePrefix);
+    const entry = {
+      palette,
+      paletteKey: JSON.stringify(palette),
+      svgTokens: resolveSvgTemplateTokens(styles, palette),
+    };
     if (key !== null) passCache.set(key, entry);
     return entry;
   }
@@ -806,10 +879,15 @@ import { isSafeSvgImageHref } from "./diagram-renderer/image-href";
       typeof options?.selector === "string" && options.selector.trim()
         ? options.selector
         : ".diagram";
+    if (generation !== drawGeneration && !Array.isArray(options?.elements)) {
+      return;
+    }
     const diagrams = Array.isArray(options?.elements)
       ? options.elements
       : rootNode.querySelectorAll(selector);
     if (!diagrams.length) return;
+
+    pruneDetachedLazyDiagrams();
 
     const docEl = document.documentElement;
     const docThemeKey = `${docEl?.dataset?.theme ?? ""}\0${docEl?.dataset?.colorScheme ?? ""}`;
@@ -817,11 +895,33 @@ import { isSafeSvgImageHref } from "./diagram-renderer/image-href";
     const observer = lazy ? ensureLazyObserver() : null;
     let activePaletteKey = "";
 
+    // Batch geometry reads before any DOM writes when lazy observation is active
+    // so offscreen Mermaid diagrams never trigger interleaved forced reflows.
+    const deferredOffscreen = new Set();
+    if (observer) {
+      const vh = globalThis.innerHeight || 900;
+      for (const diagram of diagrams) {
+        if (!diagram.isConnected) continue;
+        const canvas = diagram.querySelector(".diagram-canvas");
+        const sourceEl = canvas?.querySelector("[data-mermaid]");
+        if (!sourceEl || sourceEl.dataset.diagramSvg) continue;
+        if (typeof diagram.getBoundingClientRect !== "function") continue;
+        const rect = diagram.getBoundingClientRect();
+        if (rect.top > vh + 400 || rect.bottom < -400) {
+          deferredOffscreen.add(diagram);
+          if (!pendingLazyDiagrams.has(diagram)) {
+            pendingLazyDiagrams.add(diagram);
+            observer.observe(diagram);
+          }
+        }
+      }
+    }
+
     for (const diagram of diagrams) {
       if (generation !== drawGeneration && !Array.isArray(options?.elements)) {
         return;
       }
-      if (!diagram.isConnected) continue;
+      if (!diagram.isConnected || deferredOffscreen.has(diagram)) continue;
       const canvas = diagram.querySelector(".diagram-canvas");
       if (!canvas) continue;
       const sourceEl = canvas.querySelector("[data-mermaid]");
@@ -838,24 +938,7 @@ import { isSafeSvgImageHref } from "./diagram-renderer/image-href";
       }
       if (svgTemplate === undefined && rawSource === undefined) continue;
 
-      if (
-        observer &&
-        !svgTemplate &&
-        sourceEl &&
-        typeof diagram.getBoundingClientRect === "function"
-      ) {
-        const rect = diagram.getBoundingClientRect();
-        const vh = globalThis.innerHeight || 900;
-        if (rect.top > vh + 400 || rect.bottom < -400) {
-          if (!pendingLazyDiagrams.has(diagram)) {
-            pendingLazyDiagrams.add(diagram);
-            observer.observe(diagram);
-          }
-          continue;
-        }
-      }
-
-      const { palette, paletteKey } = resolvePassPalette(
+      const { palette, paletteKey, svgTokens } = resolvePassPalette(
         diagram,
         passPaletteCache,
         docThemeKey,
@@ -889,6 +972,7 @@ import { isSafeSvgImageHref } from "./diagram-renderer/image-href";
             diagram,
             palette,
             paletteKey,
+            svgTokens,
           );
           if (!diagram.isConnected || !canvas.isConnected) continue;
 
@@ -1000,15 +1084,21 @@ import { isSafeSvgImageHref } from "./diagram-renderer/image-href";
     return activeDraw;
   }
 
-  function syncDiagramSnapshot(el, canvas, forceLight) {
+  function syncDiagramSnapshot(el, canvas, forceLight, passCache, docThemeKey) {
     const expectedSource =
       canvas.dataset.diagramSvgTemplate ?? canvas.dataset.mermaidSource;
     if (expectedSource === undefined) return;
-    const palette = readDiagramPalette(
-      getComputedStyle(el),
-      el.dataset.tonePrefix,
-    );
-    const paletteKey = JSON.stringify(palette);
+    const { palette, paletteKey, svgTokens } = passCache
+      ? resolvePassPalette(el, passCache, docThemeKey)
+      : (() => {
+          const styles = getComputedStyle(el);
+          const p = readDiagramPalette(styles, el.dataset.tonePrefix);
+          return {
+            palette: p,
+            paletteKey: JSON.stringify(p),
+            svgTokens: resolveSvgTemplateTokens(styles, p),
+          };
+        })();
     const cache = canvasSvgCache.get(canvas);
     const cached = forceLight
       ? cache?.get(`__light__:${palette.tonePrefix}`)
@@ -1024,7 +1114,13 @@ import { isSafeSvgImageHref } from "./diagram-renderer/image-href";
     const template = canvas.dataset.diagramSvgTemplate;
     if (template) {
       try {
-        const entry = renderSvgTemplateEntry(template, el, palette, paletteKey);
+        const entry = renderSvgTemplateEntry(
+          template,
+          el,
+          palette,
+          paletteKey,
+          svgTokens,
+        );
         const nextCache = getCanvasCache(canvas);
         nextCache.set(paletteKey, entry);
         if (!palette.darkMode)
@@ -1046,17 +1142,31 @@ import { isSafeSvgImageHref } from "./diagram-renderer/image-href";
 
     if (typeof MutationObserver !== "undefined" && document.documentElement) {
       const observer = new MutationObserver((records) => {
-        const relevant = records.some(
-          (record) =>
-            (record.target === document.documentElement &&
-              (record.attributeName === "data-theme" ||
-                record.attributeName === "data-color-scheme")) ||
-            ((record.attributeName === "data-diagram-theme" ||
+        let documentThemeChanged = false;
+        const mutatedDiagrams = new Set();
+        for (const record of records) {
+          if (
+            record.target === document.documentElement &&
+            (record.attributeName === "data-theme" ||
+              record.attributeName === "data-color-scheme")
+          ) {
+            documentThemeChanged = true;
+            break;
+          }
+          if (
+            (record.attributeName === "data-diagram-theme" ||
               record.attributeName === "data-tone-prefix") &&
-              record.target instanceof Element &&
-              record.target.classList.contains("diagram")),
-        );
-        if (relevant) void queueDiagrams();
+            record.target instanceof Element &&
+            record.target.classList.contains("diagram")
+          ) {
+            mutatedDiagrams.add(record.target);
+          }
+        }
+        if (documentThemeChanged) {
+          void queueDiagrams();
+        } else if (mutatedDiagrams.size > 0) {
+          void queueDiagrams({ elements: [...mutatedDiagrams] });
+        }
       });
       observer.observe(document.documentElement, {
         attributes: true,
@@ -1078,38 +1188,60 @@ import { isSafeSvgImageHref } from "./diagram-renderer/image-href";
 
     const enterPrintMode = () => {
       flushLazyDiagrams();
-      for (const el of document.querySelectorAll(".diagram")) {
-        const computedDark = isDarkColor(
-          getComputedStyle(el).getPropertyValue("--diagram-bg"),
-        );
-        const explicitDark = el.dataset.diagramTheme === "dark";
-        const canvas = el.querySelector(".diagram-canvas");
-        const alreadySaved = el.dataset.restoreDiagramTheme !== undefined;
-        if (computedDark || explicitDark) {
-          if (!alreadySaved) {
-            el.dataset.restoreDiagramTheme =
-              el.dataset.diagramTheme ?? "__auto__";
+      const diagrams = [...document.querySelectorAll(".diagram")];
+      if (!diagrams.length) return;
+      // Phase 1 (Read): inspect current dark state for all diagrams before mutating attributes.
+      const plan = diagrams.map((el) => ({
+        el,
+        canvas: el.querySelector(".diagram-canvas"),
+        needsLight:
+          el.dataset.diagramTheme === "dark" ||
+          isDarkColor(getComputedStyle(el).getPropertyValue("--diagram-bg")),
+      }));
+      // Phase 2 (Write): switch dark diagrams to light theme first.
+      for (const item of plan) {
+        if (item.needsLight) {
+          if (item.el.dataset.restoreDiagramTheme === undefined) {
+            item.el.dataset.restoreDiagramTheme =
+              item.el.dataset.diagramTheme ?? "__auto__";
           }
-          el.dataset.diagramTheme = "light";
+          item.el.dataset.diagramTheme = "light";
         }
+      }
+      // Phase 3 (Snapshot): share a single pass palette cache across all diagrams.
+      const docEl = document.documentElement;
+      const docThemeKey = `${docEl?.dataset?.theme ?? ""}\0${docEl?.dataset?.colorScheme ?? ""}`;
+      const passCache = new Map();
+      for (const item of plan) {
         // Synchronously swap to light SVG so window.print() / page.pdf()
         // captures light diagrams immediately before beforeprint returns.
-        if (canvas) syncDiagramSnapshot(el, canvas, true);
+        if (item.canvas) {
+          syncDiagramSnapshot(item.el, item.canvas, true, passCache, docThemeKey);
+        }
       }
       void queueDiagrams();
     };
 
     const exitPrintModeIfDone = () => {
       if (printing || printMedia?.matches) return;
-      for (const el of document.querySelectorAll(
-        ".diagram[data-restore-diagram-theme]",
-      )) {
+      const diagrams = [
+        ...document.querySelectorAll(".diagram[data-restore-diagram-theme]"),
+      ];
+      if (!diagrams.length) return;
+      for (const el of diagrams) {
         const previous = el.dataset.restoreDiagramTheme;
         if (previous === "__auto__") delete el.dataset.diagramTheme;
         else if (previous) el.dataset.diagramTheme = previous;
         delete el.dataset.restoreDiagramTheme;
+      }
+      const docEl = document.documentElement;
+      const docThemeKey = `${docEl?.dataset?.theme ?? ""}\0${docEl?.dataset?.colorScheme ?? ""}`;
+      const passCache = new Map();
+      for (const el of diagrams) {
         const canvas = el.querySelector(".diagram-canvas");
-        if (canvas) syncDiagramSnapshot(el, canvas, false);
+        if (canvas) {
+          syncDiagramSnapshot(el, canvas, false, passCache, docThemeKey);
+        }
       }
       void queueDiagrams();
     };
@@ -1145,6 +1277,8 @@ import { isSafeSvgImageHref } from "./diagram-renderer/image-href";
 
   if (typeof document !== "undefined") {
     ensureThemeObservers();
-    void queueDiagrams();
+    if (!globalThis.__jikuDeferInitialDiagramDraw) {
+      void queueDiagrams();
+    }
   }
 })();

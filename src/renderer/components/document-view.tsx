@@ -186,6 +186,13 @@ function ExtensionBlockView({ block }: { block: ExtensionBlock }) {
   );
 }
 
+function withScopedBlockId<T extends { id: string }>(
+  block: T,
+  itemBlockId: string,
+): T {
+  return itemBlockId === block.id ? block : { ...block, id: itemBlockId };
+}
+
 export function BlockContent({
   block: specBlock,
   resources,
@@ -205,7 +212,11 @@ export function BlockContent({
   fieldNumberingOverride?: FieldNumberingPlan | null;
   fieldsTargetBlockId?: string;
 }) {
-  const blockIssues = structuralIssues ?? specBlockStructuralIssues(specBlock);
+  const blockIssues =
+    structuralIssues ??
+    (validatedBlocksCache.has(specBlock)
+      ? EMPTY_STRUCTURAL_ISSUES
+      : specBlockStructuralIssues(specBlock));
   if (blockIssues.length > 0) {
     return <LegacyBlockFallback block={specBlock as Block} issues={blockIssues} />;
   }
@@ -229,7 +240,7 @@ export function BlockContent({
     case "job_flow":
       return (
         <DesignDiagramBlock
-          block={{ ...block, id: itemBlockId }}
+          block={withScopedBlockId(block, itemBlockId)}
           resolveLink={resources.linkTarget}
           resolveImage={resources.imageSource}
         />
@@ -237,12 +248,12 @@ export function BlockContent({
     case "data_flow":
       return block.mode === "pipeline" ? (
         <DataFlowBlock
-          block={{ ...block, id: itemBlockId }}
+          block={withScopedBlockId(block, itemBlockId)}
           resolveLink={resources.linkTarget}
         />
       ) : (
         <DesignRecordBlock
-          block={{ ...block, id: itemBlockId }}
+          block={withScopedBlockId(block, itemBlockId)}
           resolveLink={resources.linkTarget}
         />
       );
@@ -253,19 +264,19 @@ export function BlockContent({
     case "report_layout":
       return (
         <DesignRecordBlock
-          block={{ ...block, id: itemBlockId }}
+          block={withScopedBlockId(block, itemBlockId)}
           resolveLink={resources.linkTarget}
         />
       );
     case "data_model":
       return block.mode === "physical" ? (
         <DataModelBlock
-          block={{ ...block, id: itemBlockId }}
+          block={withScopedBlockId(block, itemBlockId)}
           resolveLink={resources.linkTarget}
         />
       ) : (
         <DesignDiagramBlock
-          block={{ ...block, id: itemBlockId }}
+          block={withScopedBlockId(block, itemBlockId)}
           resolveLink={resources.linkTarget}
           resolveImage={resources.imageSource}
         />
@@ -358,7 +369,7 @@ export function BlockContent({
           : undefined;
       return (
         <ScreenLayoutBlock
-          block={{ ...block, id: itemBlockId }}
+          block={withScopedBlockId(block, itemBlockId)}
           fieldsBlock={fieldsBlock}
           fieldNumbering={plan}
           fieldsTargetBlockId={fieldsTargetBlockId}
@@ -420,6 +431,11 @@ export function BlockContent({
                     resources={resources}
                     scope={leftScope}
                     allBlocks={allBlocks}
+                    structuralIssues={
+                      validatedBlocksCache.has(leftBlock)
+                        ? EMPTY_STRUCTURAL_ISSUES
+                        : undefined
+                    }
                     documentFieldNumbering={resolvedNumbering}
                     fieldNumberingOverride={paneFieldOverride(
                       leftBlock,
@@ -451,6 +467,11 @@ export function BlockContent({
                     resources={resources}
                     scope={rightScope}
                     allBlocks={allBlocks}
+                    structuralIssues={
+                      validatedBlocksCache.has(rightBlock)
+                        ? EMPTY_STRUCTURAL_ISSUES
+                        : undefined
+                    }
                     documentFieldNumbering={resolvedNumbering}
                     fieldNumberingOverride={paneFieldOverride(
                       rightBlock,
@@ -480,7 +501,7 @@ export function BlockContent({
     case "state_transitions":
       return (
         <StateTransitions
-          block={{ ...block, id: itemBlockId }}
+          block={withScopedBlockId(block, itemBlockId)}
           resolveLink={resources.linkTarget}
         />
       );
@@ -496,7 +517,7 @@ export function BlockContent({
     case "acceptance_criteria":
       return (
         <AcceptanceCriteriaBlock
-          block={{ ...block, id: itemBlockId }}
+          block={withScopedBlockId(block, itemBlockId)}
           resolveLink={resources.linkTarget}
         />
       );
@@ -507,7 +528,7 @@ export function BlockContent({
           : (fieldNumberingOverride ?? resolvedNumbering?.byFieldsId.get(block.id));
       return (
         <FieldDefinitionsBlock
-          block={{ ...block, id: itemBlockId }}
+          block={withScopedBlockId(block, itemBlockId)}
           resolveLink={resources.linkTarget}
           fieldNumbers={plan?.labels}
         />
@@ -644,6 +665,8 @@ type PartitionedSpecBlocks = {
   validSpec: SpecDocument;
 };
 
+const validatedBlocksCache = new WeakSet<object>();
+
 const specPartitionCache = new WeakMap<
   SpecDocument,
   { blocksRef: unknown; result: PartitionedSpecBlocks }
@@ -656,11 +679,17 @@ function partitionSpecBlocks(spec: SpecDocument): PartitionedSpecBlocks {
   }
   const allBlocks = Array.isArray(spec.blocks) ? spec.blocks : [];
   const issuesByIndex = allBlocks.map((block) =>
-    specBlockStructuralIssues(block),
+    block && typeof block === "object" && validatedBlocksCache.has(block)
+      ? EMPTY_STRUCTURAL_ISSUES
+      : specBlockStructuralIssues(block),
   );
-  const validBlocks = allBlocks.filter(
-    (_, index) => (issuesByIndex[index]?.length ?? 0) === 0,
-  );
+  const validBlocks = allBlocks.filter((block, index) => {
+    const valid = (issuesByIndex[index]?.length ?? 0) === 0;
+    if (valid && block && typeof block === "object") {
+      validatedBlocksCache.add(block);
+    }
+    return valid;
+  });
   const validSpec: SpecDocument =
     Array.isArray(spec.blocks) && validBlocks.length === allBlocks.length
       ? spec

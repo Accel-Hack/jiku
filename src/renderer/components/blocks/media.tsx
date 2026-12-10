@@ -51,34 +51,57 @@ export function ImageBlock({
             {image}
             {block.annotations.map((a) => {
               const resolved = resolveExtendedRef(a.ref, resolveLink);
-              if (resolved.kind === "code" || resolved.kind === "unsafe") {
+              if (
+                resolved.kind === "code" ||
+                resolved.kind === "unsafe" ||
+                resolved.kind === "ref-plain"
+              ) {
                 const suffix =
-                  resolved.kind === "code" ? ` (${resolved.formatted})` : "";
+                  resolved.kind === "code"
+                    ? ` (${resolved.formatted})`
+                    : resolved.kind === "ref-plain"
+                      ? ` (${a.ref})`
+                      : "";
                 return (
                   <span
                     key={a.number}
                     role="img"
-                    className="annotation-code"
+                    className={
+                      resolved.kind === "ref-plain"
+                        ? "annotation-code external-ref-plain"
+                        : "annotation-code"
+                    }
                     style={{ left: `${a.x}%`, top: `${a.y}%` }}
                     title={`${a.title}${suffix}`}
                     aria-label={`${a.number} ${a.title}${suffix}`}
                     data-annot-num={String(a.number)}
+                    data-external-ref={
+                      resolved.kind === "ref-plain" ? a.ref : undefined
+                    }
                   >
                     {a.number}
                   </span>
                 );
               }
               const external = resolved.kind === "http";
+              const isExternalRef = resolved.kind === "ref";
               const specRef =
-                !external && parseSpecReference(a.ref) ? a.ref : undefined;
+                !external && !isExternalRef && parseSpecReference(a.ref)
+                  ? a.ref
+                  : undefined;
               return (
                 <Link
                   key={a.number}
                   data-annot-num={String(a.number)}
                   data-spec-ref={specRef}
+                  data-external-ref={isExternalRef ? a.ref : undefined}
                   href={resolved.href}
                   style={{ left: `${a.x}%`, top: `${a.y}%` }}
-                  title={external ? `${a.title} (${a.ref})` : a.title}
+                  title={
+                    external || isExternalRef
+                      ? `${a.title} (${a.ref})`
+                      : a.title
+                  }
                   aria-label={`${a.number} ${a.title}`}
                   {...externalLinkProps(external)}
                 >

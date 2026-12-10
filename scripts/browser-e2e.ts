@@ -242,6 +242,38 @@ async function main() {
     } finally {
       await cdp.send("Target.closeTarget", { targetId });
     }
+    const wave3Fixture = await Bun.build({
+      entrypoints: [join(root, "test/renderer/wave3-runtime-browser.ts")],
+      target: "browser",
+    });
+    if (!wave3Fixture.success) throw new Error(wave3Fixture.logs.join("\n"));
+    const wave3Url =
+      "data:text/javascript;base64," +
+      Buffer.from(await wave3Fixture.outputs[0]!.text()).toString("base64");
+    const { targetId: wave3TargetId } = await cdp.send("Target.createTarget", {
+      url: "about:blank",
+    });
+    try {
+      const { sessionId } = await cdp.send("Target.attachToTarget", {
+        targetId: wave3TargetId,
+        flatten: true,
+      });
+      const { exceptionDetails } = await cdp.send(
+        "Runtime.evaluate",
+        {
+          expression: `import(${JSON.stringify(wave3Url)}).then(m => m.verifyWave3Runtime())`,
+          awaitPromise: true,
+        },
+        sessionId,
+      );
+      if (exceptionDetails)
+        throw new Error(
+          exceptionDetails.exception?.description ?? exceptionDetails.text,
+        );
+      console.log("ok   wave3-runtime-browser");
+    } finally {
+      await cdp.send("Target.closeTarget", { targetId: wave3TargetId });
+    }
     for (const page of pages) {
       for (const viewport of viewports) {
         const problems = await checkPage(cdp, page.html, page.ids, viewport, shots);

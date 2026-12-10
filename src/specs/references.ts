@@ -181,24 +181,39 @@ function blockLinks(
   }
 }
 
+const blockLinksCache = new WeakMap<
+  SpecDocument["blocks"][number],
+  readonly (string | undefined)[]
+>();
+
+function cachedBlockLinks(
+  block: SpecDocument["blocks"][number],
+): readonly (string | undefined)[] {
+  const cached = blockLinksCache.get(block);
+  if (cached) return cached;
+  const links = blockLinks(block);
+  blockLinksCache.set(block, links);
+  return links;
+}
+
 const specReferencesCache = new WeakMap<
   Pick<SpecDocument, "blocks">,
-  SpecReference[]
+  { blocksRef: unknown; result: SpecReference[] }
 >();
 
 export function collectSpecReferences(document: Pick<SpecDocument, "blocks">) {
   const cached = specReferencesCache.get(document);
-  if (cached) return [...cached];
+  if (cached && cached.blocksRef === document.blocks) return [...cached.result];
   const references = new Map<string, SpecReference>();
   for (const block of document.blocks) {
-    for (const href of blockLinks(block)) {
+    for (const href of cachedBlockLinks(block)) {
       if (!href) continue;
       const reference = parseSpecReference(href);
       if (reference) references.set(href, reference);
     }
   }
   const result = [...references.values()];
-  specReferencesCache.set(document, result);
+  specReferencesCache.set(document, { blocksRef: document.blocks, result });
   return [...result];
 }
 
@@ -209,7 +224,7 @@ export function collectSpecReferencesByBlock(
   const found: { blockId: string; reference: SpecReference }[] = [];
   for (const block of document.blocks) {
     const seen = new Set<string>();
-    for (const href of blockLinks(block)) {
+    for (const href of cachedBlockLinks(block)) {
       if (!href || seen.has(href)) continue;
       seen.add(href);
       const reference = parseSpecReference(href);
@@ -223,18 +238,27 @@ export function specReferences(document: Pick<SpecDocument, "blocks">) {
   return collectSpecReferences(document).map(({ href }) => href);
 }
 
+const externalReferencesCache = new WeakMap<
+  Pick<SpecDocument, "blocks">,
+  { blocksRef: unknown; result: ExternalReference[] }
+>();
+
 export function collectExternalReferences(
   document: Pick<SpecDocument, "blocks">,
 ): ExternalReference[] {
+  const cached = externalReferencesCache.get(document);
+  if (cached && cached.blocksRef === document.blocks) return [...cached.result];
   const references = new Map<string, ExternalReference>();
   for (const block of document.blocks) {
-    for (const href of blockLinks(block)) {
+    for (const href of cachedBlockLinks(block)) {
       if (!href) continue;
       const reference = parseExternalReference(href);
       if (reference) references.set(href, reference);
     }
   }
-  return [...references.values()];
+  const result = [...references.values()];
+  externalReferencesCache.set(document, { blocksRef: document.blocks, result });
+  return [...result];
 }
 
 /** Every `ref://` reference with the block it is written in (one entry per block and href). */
@@ -244,7 +268,7 @@ export function collectExternalReferencesByBlock(
   const found: { blockId: string; reference: ExternalReference }[] = [];
   for (const block of document.blocks) {
     const seen = new Set<string>();
-    for (const href of blockLinks(block)) {
+    for (const href of cachedBlockLinks(block)) {
       if (!href || seen.has(href)) continue;
       seen.add(href);
       const reference = parseExternalReference(href);

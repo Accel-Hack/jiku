@@ -37,16 +37,40 @@
     }
   }
 
+  const scopePeekIndexCache = new WeakMap();
+
   function readDocumentPeekIndex(root) {
     const scope = root?.closest?.(".spec-document") ?? document;
-    const merged = {};
-    for (const script of scope.querySelectorAll(
+    const scripts = scope.querySelectorAll(
       'script[type="application/json"][data-doc-peek-index]',
-    )) {
-      let parsed = script.__jikuPeekCache;
+    );
+    const cached = scopePeekIndexCache.get(scope);
+    if (cached && cached.scripts.length === scripts.length) {
+      let same = true;
+      for (let i = 0; i < scripts.length; i++) {
+        if (
+          cached.scripts[i] !== scripts[i] ||
+          cached.texts[i] !== scripts[i].textContent
+        ) {
+          same = false;
+          break;
+        }
+      }
+      if (same) return cached.merged;
+    }
+    const merged = {};
+    const scriptList = [];
+    const textList = [];
+    for (const script of scripts) {
+      const text = script.textContent || "";
+      scriptList.push(script);
+      textList.push(text);
+      let parsed =
+        script.__jikuPeekCacheText === text ? script.__jikuPeekCache : undefined;
       if (parsed === undefined) {
         parsed = parseJsonScript(script);
         script.__jikuPeekCache = parsed;
+        script.__jikuPeekCacheText = text;
       }
       if (parsed && typeof parsed === "object") {
         for (const [key, item] of Object.entries(parsed)) {
@@ -59,6 +83,11 @@
         }
       }
     }
+    scopePeekIndexCache.set(scope, {
+      scripts: scriptList,
+      texts: textList,
+      merged,
+    });
     return merged;
   }
 
@@ -221,8 +250,14 @@
     }
   }
 
+  let repositionRaf = 0;
+
   function hideHoverCard() {
     clearTimeout(hoverTimer);
+    if (repositionRaf) {
+      cancelAnimationFrame(repositionRaf);
+      repositionRaf = 0;
+    }
     if (hoverCard) hoverCard.hidden = true;
     restoreHoverTitle(activeHoverEl);
     activeHoverEl = null;
@@ -582,6 +617,39 @@
           navLink.addEventListener("click", () => closeDrawer());
           wrap.append(peekBtn, navLink);
           list.append(wrap);
+        } else if (link.actionType === "ref") {
+          const trimmedHref =
+            typeof link.href === "string" ? link.href.trim() : "";
+          const safeHref =
+            trimmedHref.length > 0 &&
+            !/[\u0000-\u001f\u007f]/.test(trimmedHref) &&
+            /^(?:https?:\/\/|\/(?![/\\])|\.\.?\/|#)/i.test(trimmedHref)
+              ? trimmedHref
+              : "";
+          if (safeHref) {
+            const a = document.createElement("a");
+            a.className = "spec-inspector-chip";
+            a.href = safeHref;
+            if (link.externalRef) {
+              a.setAttribute("data-external-ref", link.externalRef);
+            }
+            if (/^https?:\/\//i.test(safeHref)) {
+              a.target = "_blank";
+              a.rel = "noopener noreferrer";
+            } else {
+              a.addEventListener("click", () => closeDrawer());
+            }
+            a.textContent = `${link.label} ↗`;
+            list.append(a);
+          } else {
+            const span = document.createElement("span");
+            span.className = "spec-inspector-chip spec-inspector-chip-plain";
+            if (link.externalRef) {
+              span.setAttribute("data-external-ref", link.externalRef);
+            }
+            span.textContent = link.label;
+            list.append(span);
+          }
         } else {
           const a = document.createElement("a");
           a.className = "spec-inspector-chip";
@@ -688,6 +756,14 @@
     );
     if (node) {
       const svg = node.closest("svg.diagram-svg");
+      if (node === activeHoverEl && hoverCard && !hoverCard.hidden) {
+        clearTimeout(hoverTimer);
+        if (svg && activeDiagramSvg !== svg) {
+          const nodeId = node.getAttribute("data-diagram-node");
+          if (nodeId) applyNodeSpotlight(svg, nodeId);
+        }
+        return;
+      }
       const figure = node.closest(".diagram");
       if (svg && figure) {
         const nodeId = node.getAttribute("data-diagram-node");
@@ -702,6 +778,13 @@
     );
     if (edge) {
       const svg = edge.closest("svg.diagram-svg");
+      if (edge === activeHoverEl && hoverCard && !hoverCard.hidden) {
+        clearTimeout(hoverTimer);
+        if (svg && activeDiagramSvg !== svg) {
+          applyEdgeSpotlight(svg, edge);
+        }
+        return;
+      }
       const figure = edge.closest(".diagram");
       if (svg && figure) {
         applyEdgeSpotlight(svg, edge);
@@ -714,6 +797,10 @@
       ".spec-document a[data-spec-ref]:not([data-reader-hint])",
     );
     if (specLink) {
+      if (specLink === activeHoverEl && hoverCard && !hoverCard.hidden) {
+        clearTimeout(hoverTimer);
+        return;
+      }
       const specRef = specLink.getAttribute("data-spec-ref");
       if (!specRef) return;
       void resolveSpecPeekItem(specRef, specLink).then((item) => {
@@ -821,11 +908,20 @@
     positionHoverCard(rect);
   }
 
-  window.addEventListener("scroll", repositionOnScroll, {
+  function scheduleReposition() {
+    if (!activeHoverEl || !hoverCard || hoverCard.hidden) return;
+    if (repositionRaf) return;
+    repositionRaf = requestAnimationFrame(() => {
+      repositionRaf = 0;
+      repositionOnScroll();
+    });
+  }
+
+  window.addEventListener("scroll", scheduleReposition, {
     capture: true,
     passive: true,
   });
-  window.addEventListener("resize", repositionOnScroll);
+  window.addEventListener("resize", scheduleReposition);
 
   globalThis.__jikuClearPeekCache = clearPeekCache;
   globalThis.__jikuInspector = {

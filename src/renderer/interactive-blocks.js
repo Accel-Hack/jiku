@@ -571,6 +571,7 @@
   ) {
     window.__jikuBidirectionalHoverBound = true;
     let activeScope = null;
+    let activeSelector = "";
 
     function clearLinkedHover(scope) {
       const root = scope ?? activeScope;
@@ -578,7 +579,10 @@
       for (const el of root.querySelectorAll(".is-linked-hover")) {
         el.classList.remove("is-linked-hover");
       }
-      if (root === activeScope) activeScope = null;
+      if (root === activeScope) {
+        activeScope = null;
+        activeSelector = "";
+      }
     }
 
     function applyLinkedHover(target) {
@@ -609,9 +613,11 @@
         selector = `[data-field-id="${CSS.escape(fieldId)}"]`;
       }
       if (!selector) return;
+      if (activeScope === scope && activeSelector === selector) return;
 
       clearLinkedHover(activeScope);
       activeScope = scope;
+      activeSelector = selector;
       for (const match of scope.querySelectorAll(selector)) {
         match.classList.add("is-linked-hover");
       }
@@ -693,7 +699,10 @@
     }
     canvas.dataset.diagramSvgTemplate = svgTemplate;
     delete canvas.dataset.mermaidPaletteKey;
-    globalThis.__jikuDrawDiagrams?.();
+    const diagram = canvas.closest(".diagram") ?? host.querySelector(".diagram");
+    globalThis.__jikuDrawDiagrams?.(
+      diagram ? { elements: [diagram] } : undefined,
+    );
   }
 
   function applyDiagramZoom(frame, zoom, labelEl) {
@@ -761,6 +770,7 @@
       hideShared = false;
       zoom = 1;
       activeOverviewEdge = null;
+      resizeRaf = 0;
 
       connectedCallback() {
         const script = this.querySelector(
@@ -788,10 +798,14 @@
         this.addEventListener("change", this.handleChange);
         this.addEventListener("jiku:diagram-rendered", this.syncAfterRender);
         window.addEventListener("resize", this.handleResize);
-        requestAnimationFrame(this.handleResize);
+        this.handleResize();
       }
 
       disconnectedCallback() {
+        if (this.resizeRaf) {
+          cancelAnimationFrame(this.resizeRaf);
+          this.resizeRaf = 0;
+        }
         this.removeEventListener("click", this.handleCaptureClick, true);
         this.removeEventListener("click", this.handleClick);
         this.removeEventListener("input", this.handleInput);
@@ -804,7 +818,13 @@
       }
 
       handleResize = () => {
-        if (this.currentView === "overview") fitOverviewStage(this);
+        if (this.currentView !== "overview" || this.resizeRaf) return;
+        this.resizeRaf = requestAnimationFrame(() => {
+          this.resizeRaf = 0;
+          if (this.isConnected && this.currentView === "overview") {
+            fitOverviewStage(this);
+          }
+        });
       };
 
       syncAfterRender = () => {
@@ -1855,6 +1875,7 @@
       searchTerm = "";
       zoom = 1;
       activeOverviewEdge = null;
+      resizeRaf = 0;
 
       connectedCallback() {
         const script = this.querySelector(
@@ -1885,10 +1906,14 @@
         this.addEventListener("jiku:diagram-rendered", this.syncAfterRender);
         document.addEventListener("click", this.handleDocumentClick);
         window.addEventListener("resize", this.handleResize);
-        requestAnimationFrame(this.handleResize);
+        this.handleResize();
       }
 
       disconnectedCallback() {
+        if (this.resizeRaf) {
+          cancelAnimationFrame(this.resizeRaf);
+          this.resizeRaf = 0;
+        }
         this.removeEventListener("click", this.handleCaptureClick, true);
         this.removeEventListener("click", this.handleClick);
         this.removeEventListener("input", this.handleInput);
@@ -1902,7 +1927,13 @@
       }
 
       handleResize = () => {
-        if (this.currentView === "overview") fitOverviewStage(this);
+        if (this.currentView !== "overview" || this.resizeRaf) return;
+        this.resizeRaf = requestAnimationFrame(() => {
+          this.resizeRaf = 0;
+          if (this.isConnected && this.currentView === "overview") {
+            fitOverviewStage(this);
+          }
+        });
       };
 
       syncAfterRender = () => {
