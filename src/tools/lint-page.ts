@@ -10,7 +10,6 @@ import {
 } from "@jiku-lang/jiku/asset";
 import { blockAnchors } from "@jiku-lang/jiku/spec-link";
 import { collectSpecReferences } from "@jiku-lang/jiku/references";
-import { formatMissingFieldsWarning } from "@jiku-lang/jiku/missing-fields";
 import type { JikuDiagnostic } from "../core/types";
 
 /** One page-level finding, before the file name is attached. */
@@ -24,6 +23,7 @@ export type LintPageResult =
       ok: true;
       key: string;
       anchors: string[];
+      anchorSet?: ReadonlySet<string>;
       references: ReturnType<typeof collectSpecReferences>;
       warnings: LintPageDiagnostic[];
     }
@@ -46,9 +46,16 @@ export function inspectLintPageDiagnostics(source: string): LintPageResult {
     if (!(error instanceof JikuSpecError)) throw error;
     return { ok: false, errors: error.diagnostics, message: error.message };
   }
-  const { missingFields, lintWarnings } = collectSpecSoftWarnings(page);
+  const {
+    warnings: softMessages,
+    missingFields,
+    lintWarnings,
+  } = collectSpecSoftWarnings(page);
   const warnings: LintPageDiagnostic[] = [];
-  const missing = formatMissingFieldsWarning(missingFields, page.doc_status);
+  const missing =
+    missingFields.length > 0 && softMessages.length > lintWarnings.length
+      ? softMessages[0]
+      : undefined;
   if (missing)
     warnings.push({
       code: "JIKU_MISSING_FIELDS",
@@ -68,10 +75,12 @@ export function inspectLintPageDiagnostics(source: string): LintPageResult {
       severity: "warning",
       message: `画像が ${images} 点あります（推奨上限 ${recommendedMaxSpecImageAssets} 点）。`,
     });
+  const anchors = page.blocks.flatMap(blockAnchors);
   return {
     ok: true,
     key: page.spec_key,
-    anchors: page.blocks.flatMap(blockAnchors),
+    anchors,
+    anchorSet: new Set(anchors),
     references: collectSpecReferences(page),
     warnings,
   };

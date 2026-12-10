@@ -249,6 +249,22 @@ function hasValidFieldBindings(blocks: readonly SpecBlock[]): boolean {
   return true;
 }
 
+/**
+ * Returns whether a single block passes both its block schema and all
+ * page-level cross-block checks (`hasValidSplitViews`, `hasValidFieldBindings`)
+ * when placed alone in a document. Kept next to those checks as SSOT.
+ */
+export function isIndependentlyValidSpecBlock(block: SpecBlock): boolean {
+  if (
+    block.type === "split_view" ||
+    block.type === "screen_layout" ||
+    (block.type === "html" && block.fields !== undefined)
+  ) {
+    return false;
+  }
+  return specBlockIssues(block).length === 0;
+}
+
 const documentEntries = {
   ...pageMetadataSchemaEntries,
   blocks: v.pipe(

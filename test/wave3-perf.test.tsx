@@ -630,3 +630,526 @@ body = "第2ブロック"
     expect(lensesSrc).toContain('setAttribute("data-jiku-js", "1")');
   });
 });
+
+describe("jiku wave 3 PR-J3: core, specs, merge, patch, lint, and LSP performance", () => {
+  test("attachJikuComments matches exact semantics on overlapping/nested spans and unsorted inputs, and transferJikuComments guards commentless ASTs", async () => {
+    const { attachJikuComments, transferJikuComments } = await import("../src/core/comments");
+    const { parseJikuCore } = await import("../src/core/parser");
+    type DocAst = ReturnType<typeof parseJikuCore>["ast"];
+    const span = (startLine: number, endLine = startLine) => ({
+      start: { line: startLine, col: 1, offset: 0 },
+      end: { line: endLine, col: 10, offset: 10 },
+    });
+
+    const makeAst = (): DocAst => ({
+      header: { specKey: "OV-1", title: "重複スパン", span: span(1, 1) },
+      properties: [
+        {
+          kind: "property" as const,
+          key: ["version"],
+          value: { kind: "number" as const, value: 1 },
+          span: span(2, 2),
+        },
+      ],
+      blocks: [
+        {
+          type: "markdown",
+          id: "outer",
+          title: "外側",
+          span: span(4, 12),
+          statements: [
+            {
+              kind: "property" as const,
+              key: ["a"],
+              value: { kind: "string" as const, value: "1" },
+              span: span(5, 5),
+            },
+            {
+              kind: "property" as const,
+              key: ["b"],
+              value: { kind: "string" as const, value: "2" },
+              span: span(7, 9),
+            },
+          ],
+          sections: [],
+        },
+        {
+          type: "markdown",
+          id: "after",
+          title: "後続",
+          span: span(15, 15),
+          statements: [],
+          sections: [],
+        },
+      ],
+    });
+
+    const comments = [
+      { text: "same-line-header", span: span(1), ownLine: false },
+      { text: "same-line-inner", span: span(5), ownLine: false },
+      { text: "own-inside-outer", span: span(6), ownLine: true },
+      { text: "own-inside-multiline-stmt", span: span(8), ownLine: true },
+      { text: "own-before-after", span: span(13), ownLine: true },
+      { text: "eof-comment", span: span(20), ownLine: true },
+    ];
+
+    const sortedAst = makeAst();
+    attachJikuComments(sortedAst, comments);
+    expect(sortedAst.header?.comments?.trailing).toBe("same-line-header");
+    expect(sortedAst.blocks[0]!.statements[0]!.comments?.trailing).toBe("same-line-inner");
+    expect(sortedAst.blocks[0]!.comments?.leading).toEqual(["own-inside-outer"]);
+    expect(sortedAst.blocks[0]!.statements[1]!.comments?.leading).toEqual([
+      "own-inside-multiline-stmt",
+    ]);
+    expect(sortedAst.blocks[1]!.comments?.leading).toEqual(["own-before-after"]);
+    expect(sortedAst.trailingComments).toEqual(["eof-comment"]);
+
+    // Unsorted comments hit the fallback path and must yield the exact same attachment
+    const unsortedAst = makeAst();
+    attachJikuComments(unsortedAst, [...comments].reverse());
+    expect(unsortedAst.header?.comments?.trailing).toBe("same-line-header");
+    expect(unsortedAst.blocks[0]!.statements[0]!.comments?.trailing).toBe("same-line-inner");
+    expect(unsortedAst.blocks[0]!.comments?.leading).toEqual(["own-inside-outer"]);
+    expect(unsortedAst.blocks[0]!.statements[1]!.comments?.leading).toEqual([
+      "own-inside-multiline-stmt",
+    ]);
+    expect(unsortedAst.blocks[1]!.comments?.leading).toEqual(["own-before-after"]);
+    expect(unsortedAst.trailingComments).toEqual(["eof-comment"]);
+
+    // Commentless source triggers the fast-path return without modifying target
+    const plain = parseJikuCore(`[spec PLAIN-1] "コメントなし"
+version = 1
+
+[[markdown #m]] "本文"
+body = "hello"
+`).ast;
+    const target = structuredClone(plain);
+    transferJikuComments(plain, target);
+    expect(target.header?.comments).toBeUndefined();
+    expect(target.blocks[0]?.comments).toBeUndefined();
+
+    // Source comments are preserved across transferJikuComments
+    const commented = parseJikuCore(`// doc lead
+[spec COMM-1] "コメントあり"
+version = 1
+
+// block lead
+[[markdown #m]] "本文"
+// stmt lead
+body = "hello"
+`).ast;
+    const rebuilt = parseJikuCore(`[spec COMM-1] "コメントあり"
+version = 1
+
+[[markdown #m]] "本文"
+body = "hello"
+`).ast;
+    transferJikuComments(commented, rebuilt);
+    expect(rebuilt.header?.comments?.leading).toEqual([" doc lead"]);
+    expect(rebuilt.blocks[0]?.comments?.leading).toEqual([" block lead"]);
+    expect(rebuilt.blocks[0]?.statements[0]?.comments?.leading).toEqual([" stmt lead"]);
+
+    const commentsSrc = readFileSync(resolve(root, "src/core/comments.ts"), "utf8");
+    expect(commentsSrc).toContain("if (!hasAnyComments(source)) return;");
+    expect(commentsSrc).toContain("isSortedByStart(anchors) && isSortedByLine(comments)");
+  });
+
+  test("diffJikuAst resolves TBDs across dotted keys, lists, pipe rows, and detects new TBDs in other blocks", async () => {
+    const { parseJikuCore } = await import("../src/core/parser");
+    const { diffJikuAst } = await import("../src/core/diff");
+
+    const before = parseJikuCore(`[spec DIFF-1] "差分検証"
+version = 1
+owner = ? "未定"
+
+[[markdown #b1]] "ブロック1"
+meta.limit = ? "上限"
+items = [? "初回"]
+
+[[table #t1]] "表"
+| ? "セル" | "固定" |
+
+[[markdown #b2]] "ブロック2"
+body = "変更なし"
+`).ast;
+
+    const after = parseJikuCore(`[spec DIFF-1] "差分検証"
+version = 1
+owner = "team-a"
+
+[[markdown #b1]] "ブロック1"
+meta = { limit = 100 }
+items = ["done"]
+
+[[table #t1]] "表"
+| "決定" | "固定" |
+
+[[markdown #b2]] "ブロック2"
+body = ? "新規未決"
+`).ast;
+
+    const diff = diffJikuAst(before, after);
+    expect(diff.tbdChanges).toEqual([
+      {
+        path: "document.owner",
+        action: "resolved",
+        fromNote: "未定",
+        resolvedValue: '"team-a"',
+      },
+      {
+        path: "#b1.meta.limit",
+        action: "resolved",
+        fromNote: "上限",
+        resolvedValue: "100",
+      },
+      {
+        path: "#b1.items[0]",
+        action: "resolved",
+        fromNote: "初回",
+        resolvedValue: '"done"',
+      },
+      {
+        path: "#t1.pipe_row[0][0]",
+        action: "resolved",
+        fromNote: "セル",
+        resolvedValue: '"決定"',
+      },
+      {
+        path: "#b2.body",
+        action: "added",
+        toNote: "新規未決",
+      },
+    ]);
+
+    const diffSrc = readFileSync(resolve(root, "src/core/diff.ts"), "utf8");
+    expect(diffSrc).toContain(
+      "targetScopes: prevMeta.tbds.size > 0 ? prevMeta.scopes : undefined",
+    );
+  });
+
+  test("lexJiku normalizes BOM, CRLF, CR, and LF identically with CR guard", async () => {
+    const { lexJiku } = await import("../src/core/lexer");
+    const lf = '[spec LEX-1] "改行"\nversion = 1\n';
+    const crlf = `\ufeff${lf.replaceAll("\n", "\r\n")}`;
+    const cr = lf.replaceAll("\n", "\r");
+
+    expect(lexJiku(crlf)).toEqual(lexJiku(lf));
+    expect(lexJiku(cr)).toEqual(lexJiku(lf));
+
+    const lexerSrc = readFileSync(resolve(root, "src/core/lexer.ts"), "utf8");
+    expect(lexerSrc).toContain('if (!withoutBom.includes("\\r")) return withoutBom;');
+  });
+
+  test("importMarkdownToSpec skips top-level heading links and rewrites body links/anchors/images across sections in one pass", async () => {
+    const { importMarkdownToSpec } = await import("../src/specs/importers/markdown");
+    const md = [
+      "# タイトル [見出しリンク](./ignored.md)",
+      "",
+      "冒頭から [次章](#詳細) と [外部仕様](./other.md) と [参照リンク][ref1] を参照。",
+      "",
+      "## 詳細",
+      "",
+      "### サブ見出し",
+      "",
+      "サブ見出しへの [アンカー](#サブ見出し) と ![画面](imgs/screen.png)。",
+      "",
+      "## 補足 [H2リンク](./ignored2.md)",
+      "",
+      "重複する [詳細へ](#詳細) と [サブ見出しへ](#サブ見出し)。",
+      "",
+      "[ref1]: ./other.md",
+      "",
+    ].join("\n");
+
+    const imported = importMarkdownToSpec(md, {
+      specKey: "MD-IMP",
+      linkMap: { "other.md": "OTHER" },
+    });
+
+    expect(imported.document.title).toBe("タイトル 見出しリンク");
+    expect(imported.document.blocks).toHaveLength(3);
+    const [intro, detail, extra] = imported.document.blocks as BlockOf<"markdown">[];
+    expect(intro?.body).toContain("spec://MD-IMP#sec-1");
+    expect(intro?.body).toContain("spec://OTHER");
+    expect(detail?.body).toContain("spec://MD-IMP#sec-1");
+    expect(detail?.body).toContain("asset:screen.png");
+    expect(extra?.body).toContain("spec://MD-IMP#sec-1");
+    expect(extra?.body).not.toContain("[ref1]:");
+    // Links inside # and ## headings must not produce unresolved-link warnings
+    expect(imported.warnings.some((w) => w.includes("ignored.md"))).toBe(false);
+    expect(imported.warnings.some((w) => w.includes("ignored2.md"))).toBe(false);
+
+    const mdImporterSrc = readFileSync(
+      resolve(root, "src/specs/importers/markdown.ts"),
+      "utf8",
+    );
+    expect(mdImporterSrc).not.toContain("headingRanges.some(");
+  });
+
+  test("hasOutsideConflictEdits and availableMergeActions preserve independent-block locking on broken split_view/screen_layout repairs", async () => {
+    const { availableMergeActions, hasOutsideConflictEdits } = await import(
+      "../src/specs/merge/document-merge"
+    );
+    const mdSafe: BlockOf<"markdown"> = {
+      id: "safe",
+      type: "markdown",
+      title: "安全",
+      body: "そのまま",
+    };
+    const brokenSplit: BlockOf<"split_view"> = {
+      id: "pair",
+      type: "split_view",
+      title: "壊れた分割",
+      left: "safe",
+      right: "deleted_block",
+    };
+    const brokenResult: SpecDocument = {
+      version: 1,
+      spec_key: "REP-1",
+      title: "修復対象",
+      blocks: [mdSafe, brokenSplit],
+    };
+    const repairedDoc: SpecDocument = {
+      version: 1,
+      spec_key: "REP-1",
+      title: "修復対象",
+      blocks: [mdSafe],
+    };
+    const tamperedDoc: SpecDocument = {
+      version: 1,
+      spec_key: "REP-1",
+      title: "修復対象",
+      blocks: [{ ...mdSafe, body: "無断編集" }],
+    };
+
+    // Removing the broken split_view is allowed while keeping sibling valid markdown block locked
+    expect(
+      hasOutsideConflictEdits(
+        {
+          result: brokenResult,
+          conflicts: [],
+          validation_error: "invalid split_view",
+        },
+        repairedDoc,
+      ),
+    ).toBe(false);
+    expect(
+      hasOutsideConflictEdits(
+        {
+          result: brokenResult,
+          conflicts: [],
+          validation_error: "invalid split_view",
+        },
+        tamperedDoc,
+      ),
+    ).toBe(true);
+
+    // availableMergeActions handles identical proposal/current references and broken results accurately
+    expect(
+      availableMergeActions({
+        key: "REP-1",
+        proposal: repairedDoc,
+        current: repairedDoc,
+        result: brokenResult,
+        conflicts: [],
+      }),
+    ).toEqual(["keep_proposal", "keep_current"]);
+
+    const cleanActions = availableMergeActions({
+      key: "REP-1",
+      proposal: repairedDoc,
+      current: repairedDoc,
+      result: repairedDoc,
+      conflicts: [],
+    });
+    expect(cleanActions).toEqual(["use_result", "keep_proposal", "keep_current"]);
+  });
+
+  test("countBlockTextOccurrences and replace_text count occurrences read-only without cloning frozen blocks", async () => {
+    const { applySpecPatchWithChanges, countBlockTextOccurrences } = await import(
+      "../src/specs/patch"
+    );
+    const frozenBlock: BlockOf<"markdown"> = Object.freeze({
+      id: "needle",
+      type: "markdown",
+      title: "needle タイトル",
+      body: "本文の needle を 1 回だけ含む",
+    });
+
+    // Excludes id and block type, counts only editable string fields
+    expect(countBlockTextOccurrences(frozenBlock, "needle")).toBe(2);
+    expect(countBlockTextOccurrences(frozenBlock, "markdown")).toBe(0);
+
+    const doc: SpecDocument = {
+      version: 1,
+      spec_key: "PATCH-1",
+      title: "パッチ検証",
+      blocks: [
+        {
+          id: "b1",
+          type: "markdown",
+          title: "タイトル",
+          body: "置換前のテキスト",
+        },
+      ],
+    };
+    const { document: patched } = applySpecPatchWithChanges(doc, {
+      block_ops: [
+        { op: "replace_text", block_id: "b1", old: "置換前", new: "置換後" },
+      ],
+    });
+    expect((patched.blocks[0] as BlockOf<"markdown">).body).toBe(
+      "置換後のテキスト",
+    );
+
+    const patchSrc = readFileSync(resolve(root, "src/specs/patch.ts"), "utf8");
+    expect(patchSrc).toContain("visitBlockStrings(block,");
+    expect(patchSrc).toContain("const matches = countBlockTextOccurrences(blocks[idx], op.old);");
+  });
+
+  test("lintSources targetFiles and anchorSet scope diagnostics while preserving cross-file resolution and duplicate-key order", async () => {
+    const { lintSources } = await import("../src/tools/lint");
+    const { inspectLintPageDiagnostics } = await import("../src/tools/lint-page");
+
+    const pageA = `[spec PAGE-A] "A"
+version = 1
+
+[[markdown #ok]] "正常"
+body = "[valid](spec://PAGE-B#sec) [broken](spec://PAGE-B#missing)"
+`;
+    const pageB = `[spec PAGE-B] "B"
+version = 1
+
+[[markdown #sec]] "B本文"
+body = "[other-broken](spec://NOWHERE#x)"
+`;
+    const pageDup = `[spec PAGE-A] "重複A"
+version = 1
+
+[[markdown #dup]] "重複"
+body = "dup"
+`;
+
+    const inspectedB = inspectLintPageDiagnostics(pageB);
+    expect(inspectedB.ok).toBe(true);
+    if (inspectedB.ok) {
+      expect(inspectedB.anchorSet?.has("sec")).toBe(true);
+    }
+
+    // Only diagnostics for A.jiku are returned, even though B.jiku has a broken ref and DUP.jiku has a duplicate key
+    const onlyA = lintSources(
+      [
+        { file: "A.jiku", source: pageA },
+        { file: "B.jiku", source: pageB },
+        { file: "DUP.jiku", source: pageDup },
+      ],
+      { targetFiles: new Set(["A.jiku"]) },
+    );
+    expect(onlyA.diagnostics).toHaveLength(1);
+    expect(onlyA.diagnostics[0]).toMatchObject({
+      file: "A.jiku",
+      code: "JIKU_REF_NOT_FOUND",
+    });
+
+    // When DUP.jiku is targeted, PAGE-A from A.jiku is still indexed so DUP.jiku gets JIKU_DUPLICATE_SPEC_KEY
+    const onlyDup = lintSources(
+      [
+        { file: "A.jiku", source: pageA },
+        { file: "B.jiku", source: pageB },
+        { file: "DUP.jiku", source: pageDup },
+      ],
+      { targetFiles: new Set(["DUP.jiku"]) },
+    );
+    expect(onlyDup.diagnostics.map((d) => [d.file, d.code])).toEqual([
+      ["DUP.jiku", "JIKU_DUPLICATE_SPEC_KEY"],
+    ]);
+
+    const lintSrc = readFileSync(resolve(root, "src/tools/lint.ts"), "utf8");
+    expect(lintSrc).toContain("!target.anchorSet.has(ref.anchor)");
+  });
+
+  test("JikuLanguageServer caches saved neighbour parses across >512 open edits and coalesces didSave across multiple open files", async () => {
+    const { mkdtemp, rm, writeFile } = await import("node:fs/promises");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const { pathToFileURL } = await import("node:url");
+    const { JikuLanguageServer } = await import("../src/tools/lsp");
+    const typeOfPage = (key: string, blockId: string, body: string) =>
+      `[spec ${key}] "頁"\nversion = 1\n\n[[markdown #${blockId}]] "本文"\nbody = "${body}"\n`;
+
+    const dir = await mkdtemp(join(tmpdir(), "jiku-wave3-lsp-"));
+    try {
+      const fileA = join(dir, "A.jiku");
+      const fileB = join(dir, "B.jiku");
+      const fileC = join(dir, "C.jiku");
+      await writeFile(fileB, typeOfPage("B", "sec", "B側"));
+      await writeFile(fileC, typeOfPage("C", "sec", "[欠](spec://B#gone)"));
+      const uriA = pathToFileURL(fileA).href;
+      const uriC = pathToFileURL(fileC).href;
+      const sent: Array<{ method?: string; params?: any }> = [];
+      const lsp = new JikuLanguageServer((m) => sent.push(m), { debounceMs: 0 });
+      const latestFor = (uri: string) =>
+        sent
+          .filter((m) => m.method === "textDocument/publishDiagnostics" && m.params.uri === uri)
+          .at(-1)?.params.diagnostics;
+
+      lsp.handle({
+        jsonrpc: "2.0",
+        method: "textDocument/didOpen",
+        params: {
+          textDocument: {
+            uri: uriA,
+            text: typeOfPage("A", "a1", "[有](spec://B#sec) [欠](spec://B#gone)"),
+          },
+        },
+      });
+      lsp.handle({
+        jsonrpc: "2.0",
+        method: "textDocument/didOpen",
+        params: {
+          textDocument: {
+            uri: uriC,
+            text: typeOfPage("C", "sec", "[欠](spec://B#gone)"),
+          },
+        },
+      });
+      expect(latestFor(uriA)).toHaveLength(1);
+      expect(latestFor(uriC)).toHaveLength(1);
+
+      // 600 rapid edits in uriA must keep only 1 entry in openInspected and never break neighbour cache
+      for (let i = 0; i < 600; i += 1) {
+        lsp.handle({
+          jsonrpc: "2.0",
+          method: "textDocument/didChange",
+          params: {
+            textDocument: { uri: uriA },
+            contentChanges: [
+              { text: typeOfPage("A", "a1", `edit-${i} [有](spec://B#sec) [欠](spec://B#gone)`) },
+            ],
+          },
+        });
+      }
+      expect(latestFor(uriA)).toHaveLength(1);
+
+      // Saving B.jiku with #gone updates BOTH open files A.jiku and C.jiku
+      await writeFile(fileB, typeOfPage("B", "gone", "更新後"));
+      lsp.handle({
+        jsonrpc: "2.0",
+        method: "textDocument/didSave",
+        params: { textDocument: { uri: pathToFileURL(fileB).href } },
+      });
+      // A still misses #sec (now renamed to #gone), C now resolves #gone cleanly
+      expect(latestFor(uriA).map((d: any) => d.message)).toEqual([
+        "入力内に参照先が見つかりません（spec://B#sec）。",
+      ]);
+      expect(latestFor(uriC)).toEqual([]);
+
+      const lspSrc = readFileSync(resolve(root, "src/tools/lsp.ts"), "utf8");
+      expect(lspSrc).toContain("targetFiles: new Set([self])");
+      expect(lspSrc).toContain("this.preloadDirectory(dir)");
+      expect(lspSrc).not.toContain("results.size >= 512");
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});

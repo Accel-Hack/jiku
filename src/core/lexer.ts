@@ -72,6 +72,7 @@ function isHexDigit(ch: string): boolean {
 function normalizeJikuSource(source: string): string {
   // Strip optional leading UTF-8 BOM and normalize CRLF/CR -> LF so lexer offsets match parser slices.
   const withoutBom = source.startsWith("\ufeff") ? source.slice(1) : source;
+  if (!withoutBom.includes("\r")) return withoutBom;
   return withoutBom.replaceAll("\r\n", "\n").replaceAll("\r", "\n");
 }
 

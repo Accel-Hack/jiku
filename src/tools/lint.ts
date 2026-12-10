@@ -1,11 +1,11 @@
 import type { JikuToolDiagnostic } from "./diagnostics";
 import { listJikuInputs, readUtf8File } from "./inputs";
-import { inspectLintPageDiagnostics } from "./lint-page";
+import { inspectLintPageDiagnostics, type LintPageResult } from "./lint-page";
 
-type LintedPage = Extract<
-  ReturnType<typeof inspectLintPageDiagnostics>,
-  { ok: true }
-> & { file: string };
+type LintedPage = Extract<LintPageResult, { ok: true }> & {
+  file: string;
+  anchorSet: ReadonlySet<string>;
+};
 
 export type LintSpecsResult = {
   files: number;
@@ -27,13 +27,19 @@ export type LintOptions = {
    * reference to a page that is not in the input is not reported.
    */
   partial?: boolean;
+  /**
+   * When set, only diagnostics belonging to files in this set are collected and
+   * cross-file references are checked only for those files, while every source
+   * still contributes its `spec_key`, duplicate-key ordering, and anchors.
+   */
+  targetFiles?: ReadonlySet<string>;
 };
 
 /** One member of the input set: its text, or why it could not be read. */
 export type LintSource = { file: string; source: string } | { file: string; readError: unknown };
 
 /** Checks one page on its own; the language server passes a memoized one. */
-export type LintPageInspector = typeof inspectLintPageDiagnostics;
+export type LintPageInspector = (source: string, file?: string) => LintPageResult;
 
 export async function lintSpecs(
   paths: string | readonly string[],
@@ -64,37 +70,47 @@ export function lintSources(
   const warnings: string[] = [];
   const errorDiagnostics: JikuToolDiagnostic[] = [];
   const warningDiagnostics: JikuToolDiagnostic[] = [];
+  const targetFiles = options.targetFiles;
   for (const entry of sources) {
     const { file } = entry;
+    const isTarget = !targetFiles || targetFiles.has(file);
     if ("readError" in entry) {
-      const message = errorMessage(entry.readError);
-      errors.push(`${file}: ${message}`);
-      errorDiagnostics.push({ file, code: "JIKU_INPUT_READ", severity: "error", message });
+      if (isTarget) {
+        const message = errorMessage(entry.readError);
+        errors.push(`${file}: ${message}`);
+        errorDiagnostics.push({ file, code: "JIKU_INPUT_READ", severity: "error", message });
+      }
       continue;
     }
     const { source } = entry;
-    const page = inspect(source);
+    const page = inspect(source, file);
     if (!page.ok) {
-      errors.push(`${file}: ${page.message}`);
-      for (const d of page.errors) errorDiagnostics.push({ file, ...d, severity: "error" });
+      if (isTarget) {
+        errors.push(`${file}: ${page.message}`);
+        for (const d of page.errors) errorDiagnostics.push({ file, ...d, severity: "error" });
+      }
       continue;
     }
     const existing = documents.get(page.key);
     if (existing) {
-      const message = `仕様キー ${page.key} が ${existing.file} と重複しています。`;
-      errors.push(`${file}: ${message}`);
-      errorDiagnostics.push({
-        file,
-        code: "JIKU_DUPLICATE_SPEC_KEY",
-        severity: "error",
-        message,
-      });
+      if (isTarget) {
+        const message = `仕様キー ${page.key} が ${existing.file} と重複しています。`;
+        errors.push(`${file}: ${message}`);
+        errorDiagnostics.push({
+          file,
+          code: "JIKU_DUPLICATE_SPEC_KEY",
+          severity: "error",
+          message,
+        });
+      }
       continue;
     }
-    documents.set(page.key, { file, ...page });
+    const anchorSet = page.anchorSet ?? new Set(page.anchors);
+    documents.set(page.key, { file, ...page, anchorSet });
   }
   for (const page of documents.values()) {
     const { file } = page;
+    if (targetFiles && !targetFiles.has(file)) continue;
     for (const warning of page.warnings) {
       warnings.push(`${file}: ${warning.message}`);
       warningDiagnostics.push({ file, ...warning, severity: "warning" });
@@ -102,7 +118,7 @@ export function lintSources(
     for (const ref of page.references) {
       const target = documents.get(ref.key);
       if (!target && options.partial) continue;
-      if (!target || (ref.anchor && !target.anchors.includes(ref.anchor))) {
+      if (!target || (ref.anchor && !target.anchorSet.has(ref.anchor))) {
         const message = `入力内に参照先が見つかりません（${ref.href}）。`;
         const severity = ref.key === page.key ? "error" : "warning";
         (severity === "error" ? errors : warnings).push(`${file}: ${message}`);

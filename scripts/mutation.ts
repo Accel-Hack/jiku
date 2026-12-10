@@ -471,6 +471,48 @@ export const mutants: readonly Mutant[] = [
     from: 'html[data-jiku-js="1"] .spec-document .doc-lens-bar[hidden] {\n  display: grid;\n}',
     to: 'html[data-jiku-js="1"] .spec-document .doc-lens-bar[hidden] {\n  display: none;\n}',
   },
+  {
+    id: "wave3-comments-fast-path",
+    rule: "transferJikuComments skips AST matching and formatting when source has no comments.",
+    file: "src/core/comments.ts",
+    from: "  if (!hasAnyComments(source)) return;",
+    to: "  if (false) return;",
+  },
+  {
+    id: "wave3-comments-two-pointer",
+    rule: "attachJikuComments uses the O(C + A) active-stack scan on sorted anchors and comments.",
+    file: "src/core/comments.ts",
+    from: "  if (isSortedByStart(anchors) && isSortedByLine(comments)) {",
+    to: "  if (false) {",
+  },
+  {
+    id: "wave3-diff-tbd-scope",
+    rule: "diffJikuAst passes scoped TBD targets to collectAstTbdsAndValues instead of formatting unrelated values.",
+    file: "src/core/diff.ts",
+    from: "    targetScopes: prevMeta.tbds.size > 0 ? prevMeta.scopes : undefined,",
+    to: "    targetScopes: undefined,",
+  },
+  {
+    id: "wave3-patch-count-readonly",
+    rule: "countBlockTextOccurrences traverses strings read-only via visitBlockStrings without cloning.",
+    file: "src/specs/patch.ts",
+    from: "  visitBlockStrings(block, (value) => {\n    count += countOccurrences(value, text);\n  });",
+    to: "  mapBlockStrings(block, (value) => {\n    count += countOccurrences(value, text);\n    return value;\n  });",
+  },
+  {
+    id: "wave3-lint-target-files",
+    rule: "lintSources restricts diagnostics and reference checks to options.targetFiles when provided.",
+    file: "src/tools/lint.ts",
+    from: "    if (targetFiles && !targetFiles.has(file)) continue;",
+    to: "    if (false && targetFiles && !targetFiles.has(file)) continue;",
+  },
+  {
+    id: "wave3-lsp-target-files",
+    rule: "JikuLanguageServer passes targetFiles to lintSources so only the active file is checked.",
+    file: "src/tools/lsp.ts",
+    from: "    return lintSources(sources, { partial, targetFiles: new Set([self]) }, this.inspectFor(self, uri, text))",
+    to: "    return lintSources(sources, { partial }, this.inspectFor(self, uri, text))",
+  },
 ];
 
 const root = resolve(import.meta.dir, "..");

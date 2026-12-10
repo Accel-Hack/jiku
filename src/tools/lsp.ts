@@ -11,7 +11,7 @@ import { formatSpecJikuSource } from "@jiku-lang/jiku/spec-blocks";
 import type { JikuSpan } from "../core/types";
 import type { JikuToolDiagnostic } from "./diagnostics";
 import { type LintPageInspector, type LintSource, lintSources } from "./lint";
-import { inspectLintPageDiagnostics } from "./lint-page";
+import { inspectLintPageDiagnostics, type LintPageResult } from "./lint-page";
 
 type Position = { line: number; character: number };
 type Range = { start: Position; end: Position };
@@ -43,6 +43,7 @@ export type LspMessage = {
 
 const severities = { error: 1, warning: 2, info: 3 } as const;
 const startOfFile: Range = { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } };
+const utf8Decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 /**
  * Maps a tool diagnostic to an LSP diagnostic (tooling.md 7). Spans count
@@ -79,57 +80,95 @@ function wholeDocument(text: string): Range {
   };
 }
 
-type SavedFile = { mtimeMs: number; size: number; entry: LintSource };
+type SavedFile = {
+  mtimeMs: number;
+  size: number;
+  entry: LintSource;
+  inspected?: LintPageResult;
+};
+
+type PreloadedDirectory = {
+  dir: string;
+  inputs: readonly string[];
+  savedEntries: ReadonlyMap<string, LintSource>;
+};
 
 /**
- * Saved files, re-read only when their modification time or size changes, so
- * an edit does not read every page of the directory again.
+ * Saved files and their parsed lint metadata, scoped per directory and
+ * validated against `(mtimeMs, size)` so edits to an open buffer never evict
+ * saved neighbours and closing a directory releases its cached entries.
  */
 class SavedFiles {
-  private readonly cache = new Map<string, SavedFile>();
+  private readonly byDir = new Map<string, Map<string, SavedFile>>();
+
+  private dirMap(dir: string): Map<string, SavedFile> {
+    let entries = this.byDir.get(dir);
+    if (!entries) {
+      entries = new Map();
+      this.byDir.set(dir, entries);
+    }
+    return entries;
+  }
 
   read(file: string): LintSource {
+    const dir = dirname(file);
     let stat: { mtimeMs: number; size: number };
     try {
       stat = statSync(file);
     } catch {
-      this.cache.delete(file);
+      this.byDir.get(dir)?.delete(file);
       return { file, readError: new Error("ファイルを読み取れません。") };
     }
-    const cached = this.cache.get(file);
+    const entries = this.dirMap(dir);
+    const cached = entries.get(file);
     if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) return cached.entry;
     let entry: LintSource;
     try {
-      const text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(readFileSync(file));
+      const text = utf8Decoder.decode(readFileSync(file));
       entry = { file, source: text };
     } catch {
       entry = { file, readError: new Error("UTF-8 として読み取れません。") };
     }
-    this.cache.set(file, { mtimeMs: stat.mtimeMs, size: stat.size, entry });
+    entries.set(file, { mtimeMs: stat.mtimeMs, size: stat.size, entry });
     return entry;
+  }
+
+  inspect(file: string, source: string): LintPageResult {
+    const cached = this.byDir.get(dirname(file))?.get(file);
+    if (cached && "source" in cached.entry && cached.entry.source === source) {
+      if (!cached.inspected) {
+        cached.inspected = inspectLintPageDiagnostics(source);
+      }
+      return cached.inspected;
+    }
+    return inspectLintPageDiagnostics(source);
+  }
+
+  /** Removes entries for files that no longer exist in `dir`. */
+  pruneDirectory(dir: string, present: ReadonlySet<string>): void {
+    const entries = this.byDir.get(dir);
+    if (!entries) return;
+    for (const key of entries.keys()) {
+      if (!present.has(key)) {
+        entries.delete(key);
+      }
+    }
+    if (entries.size === 0) this.byDir.delete(dir);
+  }
+
+  /** Drops all cached files for a directory once no open documents remain in it. */
+  dropDirectory(dir: string): void {
+    this.byDir.delete(dir);
   }
 
   /** Drops a file after the editor saved it, even within one timestamp tick. */
   forget(file: string): void {
-    this.cache.delete(file);
+    const dir = dirname(file);
+    const entries = this.byDir.get(dir);
+    if (!entries) return;
+    entries.delete(file);
+    if (entries.size === 0) this.byDir.delete(dir);
   }
-}
-
-/**
- * Page checks remembered per file while the text is unchanged: an edit then
- * parses only the edited page, not its saved neighbours.
- */
-function memoizedInspector(): LintPageInspector {
-  const results = new Map<string, ReturnType<LintPageInspector>>();
-  return (source) => {
-    const hit = results.get(source);
-    if (hit) return hit;
-    const result = inspectLintPageDiagnostics(source);
-    // Keep the cache bounded: forget the oldest text once it grows large.
-    if (results.size >= 512) results.delete(results.keys().next().value!);
-    results.set(source, result);
-    return result;
-  };
 }
 
 /** Direct `.jiku` files of a directory in UTF-16 order (tooling.md 4.1). */
@@ -150,9 +189,9 @@ function filePath(uri: string): string | undefined {
 
 export class JikuLanguageServer {
   private readonly open = new Map<string, string>();
+  private readonly openInspected = new Map<string, { text: string; result: LintPageResult }>();
   private readonly pending = new Map<string, ReturnType<typeof setTimeout>>();
   private readonly saved = new SavedFiles();
-  private readonly inspect = memoizedInspector();
   private readonly debounceMs: number;
   private shutdownRequested = false;
 
@@ -220,21 +259,45 @@ export class JikuLanguageServer {
         // Other open pages read this file's saved content for reference checks.
         const savedPath = filePath(params.textDocument.uri);
         if (savedPath) this.saved.forget(savedPath);
-        const dir = dirname(savedPath ?? "");
+        const dir = savedPath ? dirname(savedPath) : undefined;
+        const targets: string[] = [];
         for (const uri of this.open.keys()) {
           const path = filePath(uri);
-          if (uri === params.textDocument.uri || (path && dirname(path) === dir)) this.publish(uri);
+          if (uri === params.textDocument.uri || (dir && path && dirname(path) === dir)) {
+            targets.push(uri);
+          }
+        }
+        if (targets.length === 0) return;
+        const preloaded = dir ? this.preloadDirectory(dir) : undefined;
+        for (const uri of targets) {
+          this.publish(uri, preloaded);
         }
         return;
       }
-      case "textDocument/didClose":
-        this.cancel(params.textDocument.uri);
-        this.open.delete(params.textDocument.uri);
+      case "textDocument/didClose": {
+        const closedUri = params.textDocument.uri;
+        this.cancel(closedUri);
+        this.open.delete(closedUri);
+        this.openInspected.delete(closedUri);
+        const closedPath = filePath(closedUri);
+        if (closedPath) {
+          const dir = dirname(closedPath);
+          let hasSiblingOpen = false;
+          for (const uri of this.open.keys()) {
+            const p = filePath(uri);
+            if (p && dirname(p) === dir) {
+              hasSiblingOpen = true;
+              break;
+            }
+          }
+          if (!hasSiblingOpen) this.saved.dropDirectory(dir);
+        }
         return this.send({
           jsonrpc: "2.0",
           method: "textDocument/publishDiagnostics",
-          params: { uri: params.textDocument.uri, diagnostics: [] },
+          params: { uri: closedUri, diagnostics: [] },
         });
+      }
       case "textDocument/formatting":
         return reply(this.format(params.textDocument.uri));
       default:
@@ -243,8 +306,36 @@ export class JikuLanguageServer {
     }
   }
 
+  private preloadDirectory(dir: string): PreloadedDirectory {
+    const inputs = directoryInputs(dir);
+    this.saved.pruneDirectory(dir, new Set(inputs));
+    const savedEntries = new Map<string, LintSource>();
+    for (const file of inputs) {
+      savedEntries.set(file, this.saved.read(file));
+    }
+    return { dir, inputs, savedEntries };
+  }
+
+  private inspectFor(self: string, uri: string, text: string): LintPageInspector {
+    return (source, file) => {
+      if (file === self && source === text) {
+        const cached = this.openInspected.get(uri);
+        if (cached && cached.text === source) return cached.result;
+        const result = inspectLintPageDiagnostics(source);
+        this.openInspected.set(uri, { text: source, result });
+        return result;
+      }
+      if (file) return this.saved.inspect(file, source);
+      return inspectLintPageDiagnostics(source);
+    };
+  }
+
   /** Diagnostics for an open document, using the unsaved text (tooling.md 7). */
   diagnostics(uri: string): LspDiagnostic[] {
+    return this.computeDiagnostics(uri);
+  }
+
+  private computeDiagnostics(uri: string, preloaded?: PreloadedDirectory): LspDiagnostic[] {
     const text = this.open.get(uri);
     if (text === undefined) return [];
     const path = filePath(uri);
@@ -252,9 +343,20 @@ export class JikuLanguageServer {
     let partial = false;
     if (path) {
       // The input set is the page's directory; other files are read as saved.
-      const inputs = directoryInputs(dirname(path));
-      if (!inputs.includes(path)) inputs.push(path);
-      sources = inputs.map((file) => (file === path ? { file, source: text } : this.saved.read(file)));
+      const dir = dirname(path);
+      if (preloaded && preloaded.dir === dir) {
+        const inputs = preloaded.inputs.includes(path)
+          ? preloaded.inputs
+          : [...preloaded.inputs, path];
+        sources = inputs.map((file) =>
+          file === path ? { file, source: text } : (preloaded.savedEntries.get(file) ?? this.saved.read(file)),
+        );
+      } else {
+        const inputs = directoryInputs(dir);
+        this.saved.pruneDirectory(dir, new Set(inputs));
+        if (!inputs.includes(path)) inputs.push(path);
+        sources = inputs.map((file) => (file === path ? { file, source: text } : this.saved.read(file)));
+      }
     } else {
       // An unsaved buffer has no project: check the page alone (references.md 7 rule 4).
       sources = [{ file: uri, source: text }];
@@ -262,9 +364,8 @@ export class JikuLanguageServer {
     }
     const self = path ?? uri;
     const bomInText = text.startsWith("﻿");
-    return lintSources(sources, { partial }, this.inspect)
-      .diagnostics.filter((d) => d.file === self)
-      .map((d) => toLspDiagnostic(d, { bomInText }));
+    return lintSources(sources, { partial, targetFiles: new Set([self]) }, this.inspectFor(self, uri, text))
+      .diagnostics.map((d) => toLspDiagnostic(d, { bomInText }));
   }
 
   /** Checks the document once the edits pause (debounceMs). */
@@ -290,12 +391,12 @@ export class JikuLanguageServer {
     for (const uri of [...this.pending.keys()]) this.cancel(uri);
   }
 
-  private publish(uri: string) {
+  private publish(uri: string, preloaded?: PreloadedDirectory) {
     this.cancel(uri);
     this.send({
       jsonrpc: "2.0",
       method: "textDocument/publishDiagnostics",
-      params: { uri, diagnostics: this.diagnostics(uri) },
+      params: { uri, diagnostics: this.computeDiagnostics(uri, preloaded) },
     });
   }
 

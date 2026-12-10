@@ -56,6 +56,39 @@ function addLeading(node: { comments?: JikuComments }, text: string) {
   };
 }
 
+function isSortedByStart(anchors: readonly Anchor[]): boolean {
+  for (let i = 1; i < anchors.length; i += 1) {
+    if (anchors[i]!.start < anchors[i - 1]!.start) return false;
+  }
+  return true;
+}
+
+function isSortedByLine(comments: readonly JikuComment[]): boolean {
+  for (let i = 1; i < comments.length; i += 1) {
+    if (comments[i]!.span.start.line < comments[i - 1]!.span.start.line) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function attachSameLineComment(
+  ast: JikuDocumentAst,
+  owner: Anchor | undefined,
+  text: string,
+): void {
+  if (!owner) {
+    ast.trailingComments = [...(ast.trailingComments ?? []), text];
+  } else if (
+    owner.start === owner.end &&
+    owner.node.comments?.trailing === undefined
+  ) {
+    owner.node.comments = { ...owner.node.comments, trailing: text };
+  } else {
+    addLeading(owner.node, text);
+  }
+}
+
 /**
  * Attaches `//` comments to AST nodes so the canonical formatter can keep them.
  *
@@ -71,20 +104,51 @@ export function attachJikuComments(
 ): void {
   if (comments.length === 0) return;
   const anchors = documentAnchors(ast);
+  if (isSortedByStart(anchors) && isSortedByLine(comments)) {
+    // Both anchors and comments are in ascending line order in parsed sources:
+    // track active enclosing anchors + next-start cursor in O(C + A).
+    const active: Anchor[] = [];
+    let cursor = 0;
+    for (const comment of comments) {
+      const line = comment.span.start.line;
+      while (cursor < anchors.length && anchors[cursor]!.start <= line) {
+        const candidate = anchors[cursor]!;
+        if (candidate.end >= line) active.push(candidate);
+        cursor += 1;
+      }
+      let write = 0;
+      for (let i = 0; i < active.length; i += 1) {
+        const item = active[i]!;
+        if (item.end >= line) {
+          active[write] = item;
+          write += 1;
+        }
+      }
+      active.length = write;
+
+      if (!comment.ownLine) {
+        attachSameLineComment(ast, active[active.length - 1], comment.text);
+        continue;
+      }
+      let enclosing: Anchor | undefined;
+      for (let i = active.length - 1; i >= 0; i -= 1) {
+        if (active[i]!.start < line) {
+          enclosing = active[i];
+          break;
+        }
+      }
+      const next = enclosing ?? anchors[cursor];
+      if (next) addLeading(next.node, comment.text);
+      else ast.trailingComments = [...(ast.trailingComments ?? []), comment.text];
+    }
+    return;
+  }
+
   for (const comment of comments) {
     const line = comment.span.start.line;
     if (!comment.ownLine) {
       const owner = findLastAnchor(anchors, (a) => a.start <= line && line <= a.end);
-      if (!owner) {
-        ast.trailingComments = [...(ast.trailingComments ?? []), comment.text];
-      } else if (
-        owner.start === owner.end &&
-        owner.node.comments?.trailing === undefined
-      ) {
-        owner.node.comments = { ...owner.node.comments, trailing: comment.text };
-      } else {
-        addLeading(owner.node, comment.text);
-      }
+      attachSameLineComment(ast, owner, comment.text);
       continue;
     }
     const enclosing = findLastAnchor(anchors, (a) => a.start < line && line <= a.end);
@@ -110,6 +174,32 @@ function prependLeading(node: Commented, texts: readonly string[]): void {
     ...node.comments,
     leading: [...texts, ...(node.comments?.leading ?? [])],
   };
+}
+
+function blockHasComments(block: JikuBlockNode): boolean {
+  if (block.comments) return true;
+  for (const stmt of block.statements) {
+    if (stmt.comments) return true;
+  }
+  for (const section of block.sections) {
+    if (section.comments) return true;
+    for (const stmt of section.statements) {
+      if (stmt.comments) return true;
+    }
+  }
+  return false;
+}
+
+function hasAnyComments(ast: JikuDocumentAst): boolean {
+  if (ast.header?.comments) return true;
+  if (ast.trailingComments && ast.trailingComments.length > 0) return true;
+  for (const prop of ast.properties) {
+    if (prop.comments) return true;
+  }
+  for (const block of ast.blocks) {
+    if (blockHasComments(block)) return true;
+  }
+  return false;
 }
 
 /** Queues source nodes by key so repeated keys match in source order. */
@@ -143,7 +233,9 @@ function transferStatements(
   source: readonly JikuStatement[],
   target: readonly JikuStatement[],
 ): string[] {
-  const queue = queueByKey(source.filter((s) => s.comments), statementKey);
+  const commented = source.filter((s) => s.comments);
+  if (commented.length === 0) return [];
+  const queue = queueByKey(commented, statementKey);
   for (const stmt of target) {
     const match = queue.take(statementKey(stmt));
     if (match?.comments) stmt.comments = { ...match.comments };
@@ -163,26 +255,29 @@ function blockComments(block: JikuBlockNode): string[] {
 }
 
 function transferBlock(source: JikuBlockNode, target: JikuBlockNode): void {
+  if (!blockHasComments(source)) return;
   if (source.comments) target.comments = { ...source.comments };
   const orphans = transferStatements(source.statements, target.statements);
-  const sourceSections = assignSectionKeys(source.sections);
-  const targetSections = assignSectionKeys(target.sections);
-  const byKey = new Map(sourceSections.map((s) => [s.key, s.section]));
-  for (const { key, section } of targetSections) {
-    const match = byKey.get(key);
-    if (!match) continue;
-    byKey.delete(key);
-    if (match.comments) section.comments = { ...match.comments };
-    prependLeading(
-      section,
-      transferStatements(match.statements, section.statements),
-    );
-  }
-  for (const section of byKey.values()) {
-    orphans.push(
-      ...commentTexts(section.comments),
-      ...section.statements.flatMap((s) => commentTexts(s.comments)),
-    );
+  if (source.sections.some((section) => section.comments || section.statements.some((s) => s.comments))) {
+    const sourceSections = assignSectionKeys(source.sections);
+    const targetSections = assignSectionKeys(target.sections);
+    const byKey = new Map(sourceSections.map((s) => [s.key, s.section]));
+    for (const { key, section } of targetSections) {
+      const match = byKey.get(key);
+      if (!match) continue;
+      byKey.delete(key);
+      if (match.comments) section.comments = { ...match.comments };
+      prependLeading(
+        section,
+        transferStatements(match.statements, section.statements),
+      );
+    }
+    for (const section of byKey.values()) {
+      orphans.push(
+        ...commentTexts(section.comments),
+        ...section.statements.flatMap((s) => commentTexts(s.comments)),
+      );
+    }
   }
   if (orphans.length > 0) {
     target.comments = {
@@ -205,27 +300,30 @@ export function transferJikuComments(
   source: JikuDocumentAst,
   target: JikuDocumentAst,
 ): void {
+  if (!hasAnyComments(source)) return;
   const orphans: string[] = [];
   if (source.header?.comments) {
     if (target.header) target.header.comments = { ...source.header.comments };
     else orphans.push(...commentTexts(source.header.comments));
   }
-  const properties = queueByKey(
-    source.properties.filter((p) => p.comments),
-    (p) => p.key.join("."),
-  );
-  for (const prop of target.properties) {
-    const match = properties.take(prop.key.join("."));
-    if (match?.comments) prop.comments = { ...match.comments };
+  const commentedProps = source.properties.filter((p) => p.comments);
+  if (commentedProps.length > 0) {
+    const properties = queueByKey(commentedProps, (p) => p.key.join("."));
+    for (const prop of target.properties) {
+      const match = properties.take(prop.key.join("."));
+      if (match?.comments) prop.comments = { ...match.comments };
+    }
+    orphans.push(...properties.rest().flatMap((p) => commentTexts(p.comments)));
   }
-  orphans.push(...properties.rest().flatMap((p) => commentTexts(p.comments)));
 
-  const blocks = queueByKey(source.blocks, (b) => `${b.type}#${b.id}`);
-  for (const block of target.blocks) {
-    const match = blocks.take(`${block.type}#${block.id}`);
-    if (match) transferBlock(match, block);
+  if (source.blocks.some(blockHasComments)) {
+    const blocks = queueByKey(source.blocks, (b) => `${b.type}#${b.id}`);
+    for (const block of target.blocks) {
+      const match = blocks.take(`${block.type}#${block.id}`);
+      if (match) transferBlock(match, block);
+    }
+    orphans.push(...blocks.rest().flatMap(blockComments));
   }
-  orphans.push(...blocks.rest().flatMap(blockComments));
 
   if (orphans.length > 0) {
     const first = target.header ?? target.properties[0] ?? target.blocks[0];
