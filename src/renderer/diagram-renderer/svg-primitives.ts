@@ -435,12 +435,12 @@ export function renderDecisionShape(options: {
   );
 }
 
-export function measurePillLabel(options: {
+function computePillLayout(options: {
   label: string;
   spec: StyleVisualSpec;
   tone?: EdgeTone;
   dashed?: boolean;
-}): { width: number; height: number } {
+}) {
   const { label, spec, tone = "neutral", dashed = false } = options;
   const style = resolveEdgeStyle(spec, tone, dashed);
   const fontSize = 12;
@@ -452,6 +452,16 @@ export function measurePillLabel(options: {
   const padX = hasDot ? 16 : 12;
   const width = Math.max(44, maxLineWidth + padX * 2 + (hasDot ? 8 : 0));
   const height = lines.length === 1 ? 24 : lines.length * 16 + 10;
+  return { lines, width, height, hasDot, style };
+}
+
+export function measurePillLabel(options: {
+  label: string;
+  spec: StyleVisualSpec;
+  tone?: EdgeTone;
+  dashed?: boolean;
+}): { width: number; height: number } {
+  const { width, height } = computePillLayout(options);
   return { width, height };
 }
 
@@ -464,16 +474,13 @@ export function renderPillLabel(options: {
   dashed?: boolean;
 }): { svg: string; width: number; height: number } {
   const { cx, cy, label, spec, tone = "neutral", dashed = false } = options;
-  const style = resolveEdgeStyle(spec, tone, dashed);
+  const { lines, width, height, hasDot, style } = computePillLayout({
+    label,
+    spec,
+    tone,
+    dashed,
+  });
   const fontSize = 12;
-  const lines = wrapLabel(label, 220, fontSize);
-  const maxLineWidth = Math.max(
-    ...lines.map((line) => measureTextWidth(line, fontSize)),
-  );
-  const hasDot = Boolean(style.dotColor) && lines.length === 1;
-  const padX = hasDot ? 16 : 12;
-  const width = Math.max(44, maxLineWidth + padX * 2 + (hasDot ? 8 : 0));
-  const height = lines.length === 1 ? 24 : lines.length * 16 + 10;
   const x = cx - width / 2;
   const y = cy - height / 2;
   const rx = spec.id === "blueprint" ? 3 : Math.min(height / 2, 13);

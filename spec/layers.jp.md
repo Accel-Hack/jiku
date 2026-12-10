@@ -84,7 +84,7 @@ Layer 2 は、どの領域のブロックを載せるかに関係なく、すべ
 - **L-8** ページレベルの 3-way マージ（メタデータ競合・ブロック順序解決・作成／削除／不正入力／不正結果の競合判定）は Layer 2 の規約として動作し、要素単位マージ対象外のブロックおよび `x-` 拡張ブロックは常にブロック単位の競合判定へフォールバックしなければなりません（**MUST**）。
 - **L-9** ページメタデータの一覧と正規出力順は単一の正本から導出し、変換・マージ・パッチ・仕様書（[lowering.md 第 3.1 節](./lowering.jp.md#31-ページメタデータspecdocument-トップレベル)）を一致させなければなりません（**MUST**）。
 
-参照実装: `src/specs/protocol.ts`・`src/specs/block-fields.ts`・`src/specs/spec-uri.ts`・`src/specs/spec-metadata.ts`・`src/specs/group-key.ts`・`src/specs/markdown-images.ts` が Layer 2 に属します。
+参照実装: `src/specs/protocol.ts`・`src/specs/block-fields.ts`・`src/specs/html-mock-policy.ts`・`src/specs/spec-uri.ts`・`src/specs/spec-metadata.ts`・`src/specs/group-key.ts`・`src/specs/markdown-images.ts` が Layer 2 に属します。
 
 ---
 
@@ -108,7 +108,7 @@ Layer 3 は、Layer 1 の 4 種の文と Layer 2 のページ封筒の上に構�
 - **L-12** 新しい標準ブロックを追加するときは Layer 1 の構文を変更せず、既存の 4 種の文プリミティブと `[section]`・ドットパスプロパティの組み合わせで表現しなければなりません（**MUST**）。
 - **L-13** 全標準ブロックのメタデータ（所属パック、Lowering 分類 `6 + 12 + 12 + 10 = 40`、判別子とバリアント一覧、使用する Layer 1 文種別、要素マージ対応 21 種）は単一のブロックマニフェストに集約し、JSON Schema・マージ実装・表示ラベル・作例・[blocks.md](./blocks.jp.md)・[lowering.md](./lowering.jp.md) と常に一致させなければなりません（**MUST**）。
 
-参照実装: 単一正本は `src/specs/block-manifest.ts`、各パックは `src/specs/base-blocks.ts`（`base`）・`src/specs/{catalog-blocks,contracts,design-blocks,flow-blocks,patterns}.ts`（`software`）・`src/specs/embedded/`（`embedded`）です。
+参照実装: 単一正本は `src/specs/block-manifest.ts`、各パックは `src/specs/{base-blocks,diagram-tones}.ts`（`base`）・`src/specs/{catalog-blocks,contracts,data-model-keys,design-blocks,flow-blocks,patterns,screen-layout-areas}.ts`（`software`）・`src/specs/embedded/`（`embedded`）です。
 
 ---
 

@@ -40,7 +40,7 @@ export const mutants: readonly Mutant[] = [
   {
     id: "screen-layout-area-rect",
     rule: "Each screen_layout region token in areas must form a contiguous rectangle (lowering.md 4.3).",
-    file: "src/specs/flow-blocks.ts",
+    file: "src/specs/screen-layout-areas.ts",
     from: "if (box.count !== expectedCount) return null;",
     to: "if (false) return null;",
   },
@@ -435,6 +435,41 @@ export const mutants: readonly Mutant[] = [
     file: "src/specs/references.ts",
     from: "  const cached = externalReferencesCache.get(document);\n  if (cached && cached.blocksRef === document.blocks) return [...cached.result];",
     to: "  const cached = externalReferencesCache.get(document);\n  if (false && cached && cached.blocksRef === document.blocks) return [...cached.result];",
+  },
+  {
+    id: "wave3-richtext-plain-fast-path",
+    rule: "RichText plain-paragraph fast path bypasses react-markdown only when no Markdown syntax or autolink characters exist.",
+    file: "src/renderer/components/blocks/content.tsx",
+    from: "function isPlainSingleParagraph(body: string): boolean {\n  return body.length > 0 && !plainRichTextUnsafePattern.test(body);\n}",
+    to: "function isPlainSingleParagraph(body: string): boolean {\n  return body.length > 0;\n}",
+  },
+  {
+    id: "wave3-inspector-payload-cache",
+    rule: "buildDiagramInspectorPayload reuses WeakMap-cached payload for identical block and resolvers.",
+    file: "src/renderer/inspector-model.ts",
+    from: "        entry.resolveLink === resolveLink &&\n        entry.resolveImage === resolveImage",
+    to: "        false",
+  },
+  {
+    id: "wave3-document-menu-memo",
+    rule: "DocumentMenu is wrapped with React.memo to skip redundant TOC renders.",
+    file: "src/renderer/components/document-menu.tsx",
+    from: "export const DocumentMenu = memo(function DocumentMenu({",
+    to: "export const DocumentMenu = (function DocumentMenu({",
+  },
+  {
+    id: "wave3-render-omit-unused-lenses",
+    rule: "renderFile omits document-lenses.js when the rendered document has no DocumentLensBar.",
+    file: "src/render.tsx",
+    from: "  const needsLensesRuntime = bodyHtml.includes('data-doc-lenses=\"\"');",
+    to: "  const needsLensesRuntime = true;",
+  },
+  {
+    id: "wave3-lens-bar-js-ready",
+    rule: "document.css renders .doc-lens-bar[hidden] without CLS under html[data-jiku-js=\"1\"] while preserving No-JS hidden exports.",
+    file: "src/renderer/document.css",
+    from: 'html[data-jiku-js="1"] .spec-document .doc-lens-bar[hidden] {\n  display: grid;\n}',
+    to: 'html[data-jiku-js="1"] .spec-document .doc-lens-bar[hidden] {\n  display: none;\n}',
   },
 ];
 

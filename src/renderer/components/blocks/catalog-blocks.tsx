@@ -1,7 +1,7 @@
 // biome-ignore-all lint/suspicious/noArrayIndexKey: Ordered read-only Jiku lists can contain repeated labels.
 import type { BlockOf } from "@jiku-lang/jiku/document";
 import { Button, Disclosure, Input, Link } from "@jiku-lang/jiku/ui";
-import { createElement } from "react";
+import { createElement, useMemo } from "react";
 import {
   extractRunbookVariables,
   parseSloErrorBudget,
@@ -89,7 +89,10 @@ export function EventContractBlock({
         />
       ),
     });
-  const topologySvg = buildEventTopologySvg(block, diagramStyle);
+  const topologySvg = useMemo(
+    () => buildEventTopologySvg(block, diagramStyle),
+    [block, diagramStyle],
+  );
   return (
     <div className="event-contract">
       <div className="contract-path">
@@ -129,13 +132,24 @@ export function JobDetailCard({
   resolveLink: ResolveLink;
 }) {
   const diagramStyle = useDiagramStyle();
-  const timelineSvg = buildBatchTimelineSvg(
-    {
-      title: job.title,
-      schedule: job.schedule ?? job.start_time ?? job.cron,
-      timezone: job.timezone,
-    },
-    diagramStyle,
+  const timelineSvg = useMemo(
+    () =>
+      buildBatchTimelineSvg(
+        {
+          title: job.title,
+          schedule: job.schedule ?? job.start_time ?? job.cron,
+          timezone: job.timezone,
+        },
+        diagramStyle,
+      ),
+    [
+      job.title,
+      job.schedule,
+      job.start_time,
+      job.cron,
+      job.timezone,
+      diagramStyle,
+    ],
   );
   const rows: { label: string; value: React.ReactNode }[] = [];
   if (job.inputs) rows.push({ label: "入力", value: job.inputs });

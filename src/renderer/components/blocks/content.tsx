@@ -1,5 +1,6 @@
 // biome-ignore-all lint/suspicious/noArrayIndexKey: Read-only ordered Jiku rows and cells can contain repeated text.
-import { type BlockOf, specReference } from "@jiku-lang/jiku/document";
+import type { BlockOf } from "@jiku-lang/jiku/document";
+import { specReference } from "@jiku-lang/jiku/spec-uri";
 import { parseMarkdownAssetUrl } from "@jiku-lang/jiku/markdown-images";
 import {
   findNonOverlappingTermMatches,
@@ -93,7 +94,7 @@ function safeInlineUrl(href: string): string {
 
 const defaultResolveLink: ResolveLink = (href) => href;
 
-export function InlineRichText({
+export const InlineRichText = memo(function InlineRichText({
   body,
   resolveLink = defaultResolveLink,
   allowLinks = true,
@@ -168,7 +169,7 @@ export function InlineRichText({
       {renderNodes(line)}
     </Fragment>
   ));
-}
+});
 
 const InsideLinkContext = createContext(false);
 
@@ -273,6 +274,13 @@ const markdownComponents: Options["components"] = {
   },
 };
 
+const plainRichTextUnsafePattern =
+  /[\0\r\n\t`*_[\]<>\\~#!|&:=+\-@]|^\s|\s$|^\d+[.)](?:\s|$)|www\.|[a-z0-9]\.[a-z]/i;
+
+function isPlainSingleParagraph(body: string): boolean {
+  return body.length > 0 && !plainRichTextUnsafePattern.test(body);
+}
+
 export const RichText = memo(function RichText({
   body,
   resolveLink,
@@ -287,6 +295,9 @@ export const RichText = memo(function RichText({
     () => ({ glossary, resolveLink, resolveImage }),
     [glossary, resolveLink, resolveImage],
   );
+  if (isPlainSingleParagraph(body)) {
+    return <p>{annotateText(body, glossary, resolveLink)}</p>;
+  }
   return (
     <RichTextRenderContext.Provider value={renderContextValue}>
       <Markdown

@@ -8,12 +8,12 @@ The reference implementation (`src/`) follows the **4-Layer + Registry architect
 | --- | --- | --- | --- | --- |
 | `core` | Layer 1 | `src/core/` | Lexing, parsing (4 generic statements), canonical form, semantic diff, comments | none |
 | `leaf` | Shared helpers | `src/text.ts`, `src/diagram-style.ts`, `src/specs/{block-outline,directed-graph,glossary-text,image-types,inline-markdown,markdown-parser}.ts` | Zero-dependency helpers shared across layers | none |
-| `protocol` | Layer 2 | `src/specs/{protocol,block-fields,group-key,markdown-images,spec-metadata,spec-uri}.ts` | Page envelope metadata, shared field primitives, URI rules, `x-` extension contract | `leaf` |
+| `protocol` | Layer 2 | `src/specs/{protocol,block-fields,group-key,html-mock-policy,markdown-images,spec-metadata,spec-uri}.ts` | Page envelope metadata, shared field primitives, URI rules, `x-` extension contract | `leaf` |
 | `registry` | Layer 3+ | `src/specs/cloud-services.ts` | External vocabulary registry (60 built-in cloud `service` IDs) | none |
-| `catalog-base` | Layer 3 (`base`) | `src/specs/base-blocks.ts` | 15 domain-neutral prose, table, and diagram blocks | `protocol`, `leaf` |
-| `catalog-software` | Layer 3 (`software`) | `src/specs/{catalog-blocks,contracts,design-blocks,flow-blocks,patterns}.ts` | 24 software design blocks | `protocol`, `registry`, `leaf` |
+| `catalog-base` | Layer 3 (`base`) | `src/specs/{base-blocks,diagram-tones}.ts` | 15 domain-neutral prose, table, and diagram blocks | `protocol`, `leaf` |
+| `catalog-software` | Layer 3 (`software`) | `src/specs/{catalog-blocks,contracts,data-model-keys,design-blocks,flow-blocks,patterns,screen-layout-areas}.ts` | 24 software design blocks | `protocol`, `registry`, `leaf` |
 | `catalog-embedded` | Layer 3 (`embedded`) | `src/specs/embedded/` | 1 embedded diagram block (5 modes) | `protocol`, `leaf` |
-| `catalog-index` | Layer 3 (index) | `src/specs/{document,block-manifest,block-labels,document-json-schema,asset,spec-link,references,field-numbering,lint,missing-fields,presentation,soft-warnings,patch}.ts`, `src/specs/merge/` | `SpecDocument` assembly, single-source-of-truth manifest, references, field numbering, lint, merge, patch | `catalog-base`, `catalog-software`, `catalog-embedded`, `protocol`, `registry`, `leaf` |
+| `catalog-index` | Layer 3 (index) | `src/specs/{document,block-manifest,block-labels,catalog-helpers,document-json-schema,asset,spec-link,references,field-numbering,lint,missing-fields,presentation,soft-warnings,patch}.ts`, `src/specs/merge/` | `SpecDocument` assembly, single-source-of-truth manifest, references, field numbering, lint, merge, patch | `catalog-base`, `catalog-software`, `catalog-embedded`, `protocol`, `registry`, `leaf` |
 | `adapter` | L3 ⇔ L1 / external | `src/specs/jiku/`, `src/specs/importers/`, `src/specs/importers.ts`, `src/specs/markdown.ts` | Conversion between the model and external formats (`.jiku`, Markdown, OpenAPI, SQL DDL) | `catalog-index`, `catalog-software`, `protocol`, `core`, `leaf` |
 | `tools` | Layer 4 | `src/tools/` | Formatting, checking, conversion, and LSP ([spec/tooling.en.md](spec/tooling.en.md)) | `adapter`, `catalog-index`, `protocol`, `core`, `leaf` |
 | `ui` | Layer 4 | `src/ui/` | Generic UI components | none |

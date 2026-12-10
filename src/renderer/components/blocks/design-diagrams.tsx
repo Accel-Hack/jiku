@@ -271,6 +271,17 @@ function ArchitectureLogicalBlock({
     ),
     ...unzonedRoots.flatMap(renderComponent),
   ];
+  const archSvgTemplate = useMemo(
+    () =>
+      renderSystemStructureToSvgTemplate(block, diagramStyle, {
+        resolveImage,
+      }),
+    [block, diagramStyle, resolveImage],
+  );
+  const archInspector = useMemo(
+    () => buildDiagramInspectorPayload(block, resolveLink, resolveImage),
+    [block, resolveLink, resolveImage],
+  );
   return createElement(
     "jiku-system-structure",
     { className: "system-structure-explorer" },
@@ -405,14 +416,8 @@ function ArchitectureLogicalBlock({
       <div className="diagram-zoom-frame" data-sys-zoom-frame="">
         <GeneratedDiagram
           block={block}
-          svgTemplate={renderSystemStructureToSvgTemplate(block, diagramStyle, {
-            resolveImage,
-          })}
-          inspector={buildDiagramInspectorPayload(
-            block,
-            resolveLink,
-            resolveImage,
-          )}
+          svgTemplate={archSvgTemplate}
+          inspector={archInspector}
           lines={[
             "flowchart LR",
             ...groupedRoots,
@@ -492,6 +497,8 @@ function ArchitectureLogicalBlock({
   );
 }
 
+const identityResolveLink: ResolveLink = (href) => href;
+
 function SwimlaneBlock({ block }: { block: BlockOf<"swimlane"> }) {
   const diagramStyle = useDiagramStyle();
   const actors = [...new Set(block.steps.map((s) => s.actor))];
@@ -499,6 +506,14 @@ function SwimlaneBlock({ block }: { block: BlockOf<"swimlane"> }) {
     block.steps.map((s) => [s.id, `${s.actor} / ${s.title}`]),
   );
   const showToolbar = actors.length > 1 || block.handoffs.length > 0;
+  const swimlaneSvgTemplate = useMemo(
+    () => renderSwimlaneToSvgTemplate(block, diagramStyle),
+    [block, diagramStyle],
+  );
+  const swimlaneInspector = useMemo(
+    () => buildDiagramInspectorPayload(block, identityResolveLink),
+    [block],
+  );
   return createElement(
     "jiku-swimlane",
     { className: "swimlane-explorer" },
@@ -573,8 +588,8 @@ function SwimlaneBlock({ block }: { block: BlockOf<"swimlane"> }) {
       )}
       <GeneratedDiagram
         block={block}
-        svgTemplate={renderSwimlaneToSvgTemplate(block, diagramStyle)}
-        inspector={buildDiagramInspectorPayload(block, (href) => href)}
+        svgTemplate={swimlaneSvgTemplate}
+        inspector={swimlaneInspector}
         lines={[
           "flowchart LR",
           ...grouped(
@@ -623,6 +638,14 @@ function LogicalErBlock({
   const names = new Map(block.entities.map((e) => [e.id, e.title]));
   const hasDesc = block.entities.some((e) => e.description !== undefined);
   const hasAttrs = block.entities.some((e) => e.attributes?.length);
+  const logicalErSvgTemplate = useMemo(
+    () => renderLogicalErToSvgTemplate(block, diagramStyle),
+    [block, diagramStyle],
+  );
+  const logicalErInspector = useMemo(
+    () => buildDiagramInspectorPayload(block, resolveLink),
+    [block, resolveLink],
+  );
   return createElement(
     "jiku-logical-er",
     { className: "logical-er-explorer" },
@@ -650,8 +673,8 @@ function LogicalErBlock({
       </div>
       <GeneratedDiagram
         block={block}
-        svgTemplate={renderLogicalErToSvgTemplate(block, diagramStyle)}
-        inspector={buildDiagramInspectorPayload(block, resolveLink)}
+        svgTemplate={logicalErSvgTemplate}
+        inspector={logicalErInspector}
         lines={[
           "erDiagram",
           ...block.entities.map((e) => node(e.id, e.title)),
@@ -807,6 +830,13 @@ function JobFlowBlock({
     }
     return { fullSvgTemplate: full, svgTemplatesByGroup: byGroup };
   }, [block, diagramStyle, groupModel]);
+  const jobFlowInspector = useMemo(
+    () =>
+      isSingleDetailCard || !groupModel
+        ? undefined
+        : buildDiagramInspectorPayload(block, resolveLink),
+    [block, resolveLink, isSingleDetailCard, groupModel],
+  );
 
   if (isSingleDetailCard || !groupModel) {
     return <JobDetailCard job={block.jobs[0]!} resolveLink={resolveLink} />;
@@ -1556,7 +1586,7 @@ function JobFlowBlock({
                 ? (svgTemplatesByGroup[initialGroup] ?? fullSvgTemplate)
                 : fullSvgTemplate
             }
-            inspector={buildDiagramInspectorPayload(block, resolveLink)}
+            inspector={jobFlowInspector}
             lines={[
               "flowchart LR",
               ...block.jobs.map((j) => node(j.id, j.title)),
@@ -1834,14 +1864,33 @@ function ArchitectureEnvironmentsBlock({
   const showZoom = maxNodes >= 8;
   const showToolbar = hasMultipleEnvs || hasTransport || showSearch || showZoom;
   const baseEnv = block.environments[0];
-  const diffsByEnv =
-    hasMultipleEnvs && baseEnv
-      ? Object.fromEntries(
-          block.environments
-            .slice(1)
-            .map((env) => [env.title, computeDeploymentDiff(baseEnv, env)]),
-        )
-      : {};
+  const diffsByEnv = useMemo(
+    () =>
+      hasMultipleEnvs && baseEnv
+        ? Object.fromEntries(
+            block.environments
+              .slice(1)
+              .map((env) => [env.title, computeDeploymentDiff(baseEnv, env)]),
+          )
+        : {},
+    [block.environments, hasMultipleEnvs, baseEnv],
+  );
+  const envDiagrams = useMemo(
+    () =>
+      block.environments.map((env) => ({
+        svgTemplate: renderDeploymentEnvToSvgTemplate(env, diagramStyle, {
+          resolveImage,
+        }),
+        inspector: buildDeploymentEnvPayload(
+          block.id,
+          block.title,
+          env,
+          resolveLink,
+          resolveImage,
+        ),
+      })),
+    [block.id, block.title, block.environments, diagramStyle, resolveLink, resolveImage],
+  );
 
   return createElement(
     "jiku-deployment",
@@ -2000,18 +2049,8 @@ function ArchitectureEnvironmentsBlock({
             <div className="diagram-zoom-frame" data-deploy-zoom-frame="">
               <GeneratedDiagram
                 block={block}
-                svgTemplate={renderDeploymentEnvToSvgTemplate(
-                  env,
-                  diagramStyle,
-                  { resolveImage },
-                )}
-                inspector={buildDeploymentEnvPayload(
-                  block.id,
-                  block.title,
-                  env,
-                  resolveLink,
-                  resolveImage,
-                )}
+                svgTemplate={envDiagrams[idx]?.svgTemplate}
+                inspector={envDiagrams[idx]?.inspector}
                 lines={[
                   "flowchart LR",
                   ...renderDeploymentNodes(env.nodes),

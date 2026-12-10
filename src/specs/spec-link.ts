@@ -1,4 +1,5 @@
-import { isExtensionBlock, type SpecBlock, type SpecDocument } from "./document";
+import type { SpecBlock, SpecDocument } from "./document";
+import { isExtensionBlock } from "./protocol";
 import {
   type CodeReference,
   type ExternalReference,

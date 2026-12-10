@@ -63,7 +63,7 @@ describe("renderer performance optimizations", () => {
       <Probe body="段落テキストと [リンク](spec://A-1)" resolveLink={(href) => href} />,
     );
     renderToStaticMarkup(
-      <Probe body="別の段落" resolveLink={(href) => `/x/${href}`} />,
+      <Probe body="別の **段落**" resolveLink={(href) => `/x/${href}`} />,
     );
 
     expect(captured).toHaveLength(2);

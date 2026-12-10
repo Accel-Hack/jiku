@@ -8308,3 +8308,8 @@
   outline-offset: 2px;
   border-radius: 3px;
 }
+/* Progressive enhancement: keep lens bar visible without CLS when JS runtime is active,
+   while preserving No-JS hidden fallback in static/offline HTML exports. */
+html[data-jiku-js="1"] .spec-document .doc-lens-bar[hidden] {
+  display: grid;
+}

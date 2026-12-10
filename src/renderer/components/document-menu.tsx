@@ -1,8 +1,9 @@
-import { Disclosure, Link } from "@jiku-lang/jiku/ui";
-import { groupMenuBlocks } from "../document-navigation";
 import type { SpecDocument } from "@jiku-lang/jiku/document";
+import { Disclosure, Link } from "@jiku-lang/jiku/ui";
+import { memo, useMemo } from "react";
+import { groupMenuBlocks } from "../document-navigation";
 
-export function DocumentMenu({
+export const DocumentMenu = memo(function DocumentMenu({
   spec,
   onNavigate,
   pageUrl = "",
@@ -13,7 +14,7 @@ export function DocumentMenu({
   currentHash?: string;
   onNavigate?: () => void;
 }) {
-  const groups = groupMenuBlocks(spec.blocks);
+  const groups = useMemo(() => groupMenuBlocks(spec.blocks), [spec.blocks]);
   return (
     <nav className="document-menu" aria-label="ページ内の目次">
       <h2>このページの目次</h2>
@@ -45,4 +46,4 @@ export function DocumentMenu({
       })}
     </nav>
   );
-}
+});

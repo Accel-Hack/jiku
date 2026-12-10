@@ -21,7 +21,8 @@ export const markdownBody = v.pipe(
   ),
 );
 
-export const disallowedHtmlMockTagSource = "(?:meta|base)";
+import { disallowedHtmlMockTagSource } from "./html-mock-policy";
+export { disallowedHtmlMockTagSource };
 const disallowedHtmlMockTagCheckPattern = new RegExp(
   `<\\s*${disallowedHtmlMockTagSource}\\b`,
   "i",

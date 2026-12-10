@@ -84,7 +84,7 @@ Layer 2 defines the page envelope, referencing, unresolved-value, and extension 
 - **L-8** Page-level three-way merge (metadata conflicts, block ordering, creation/removal/invalid-source/invalid-result conflicts) MUST operate as a Layer 2 rule, falling back to whole-block conflict reporting for blocks without element-level merge strategies and for `x-` extension blocks (**MUST**).
 - **L-9** The page metadata field list and canonical output order MUST be derived from a single source of truth shared across conversion, merge, patch, and [lowering section 3.1](lowering.en.md#3-page-metadata-and-shared-constraints) (**MUST**).
 
-Reference implementation: `src/specs/protocol.ts`, `src/specs/block-fields.ts`, `src/specs/spec-uri.ts`, `src/specs/spec-metadata.ts`, `src/specs/group-key.ts`, and `src/specs/markdown-images.ts` belong to Layer 2.
+Reference implementation: `src/specs/protocol.ts`, `src/specs/block-fields.ts`, `src/specs/html-mock-policy.ts`, `src/specs/spec-uri.ts`, `src/specs/spec-metadata.ts`, `src/specs/group-key.ts`, and `src/specs/markdown-images.ts` belong to Layer 2.
 
 ---
 
@@ -108,7 +108,7 @@ Layer 3 provides the 40 standard block vocabularies built on top of Layer 1's 4 
 - **L-12** Adding a new standard block MUST NOT alter Layer 1 syntax; it MUST be expressed using the existing 4 statement primitives, `[section]` headers, and dotted property paths (**MUST**).
 - **L-13** Metadata for all standard blocks (pack, lowering category `6 + 12 + 12 + 10 = 40`, discriminator and variant literals, Layer 1 statement kinds used, and the 21 element-merge blocks) MUST live in a single block manifest kept in sync with the JSON Schema, merge strategies, labels, examples, [blocks.en.md](blocks.en.md), and [lowering.en.md](lowering.en.md) (**MUST**).
 
-Reference implementation: the manifest is `src/specs/block-manifest.ts`; packs live in `src/specs/base-blocks.ts` (`base`), `src/specs/{catalog-blocks,contracts,design-blocks,flow-blocks,patterns}.ts` (`software`), and `src/specs/embedded/` (`embedded`).
+Reference implementation: the manifest is `src/specs/block-manifest.ts`; packs live in `src/specs/{base-blocks,diagram-tones}.ts` (`base`), `src/specs/{catalog-blocks,contracts,data-model-keys,design-blocks,flow-blocks,patterns,screen-layout-areas}.ts` (`software`), and `src/specs/embedded/` (`embedded`).
 
 ---
 

@@ -2,7 +2,7 @@
 import type { BlockOf } from "@jiku-lang/jiku/document";
 import { dataFlowStageKindLabels } from "@jiku-lang/jiku/presentation";
 import { Button, Input } from "@jiku-lang/jiku/ui";
-import { createElement } from "react";
+import { createElement, useMemo } from "react";
 import {
   buildDataFlowSteps,
   buildDataFlowSvg,
@@ -91,17 +91,30 @@ export function DataFlowBlock({
 }) {
   const diagramStyle = useDiagramStyle();
   const defaultView = block.display?.view ?? "diagram";
-  const svg = buildDataFlowSvg(block, diagramStyle);
-  const steps = buildDataFlowSteps(block);
-  const inspector = buildDiagramInspectorPayload(block, resolveLink);
+  const svg = useMemo(
+    () => buildDataFlowSvg(block, diagramStyle),
+    [block, diagramStyle],
+  );
+  const steps = useMemo(() => buildDataFlowSteps(block), [block]);
+  const inspector = useMemo(
+    () => buildDiagramInspectorPayload(block, resolveLink),
+    [block, resolveLink],
+  );
   const hasSecurityTags = block.stages.some((s) => s.pii || s.encrypted);
-  const stageNames = new Map(block.stages.map((s) => [s.id, s.title]));
+  const stageNames = useMemo(
+    () => new Map(block.stages.map((s) => [s.id, s.title])),
+    [block.stages],
+  );
   const firstStep = steps[0];
 
-  const resolvedSteps = steps.map((step) => ({
-    ...step,
-    resolvedRefHref: step.ref ? resolveLink(step.ref) : undefined,
-  }));
+  const resolvedSteps = useMemo(
+    () =>
+      steps.map((step) => ({
+        ...step,
+        resolvedRefHref: step.ref ? resolveLink(step.ref) : undefined,
+      })),
+    [steps, resolveLink],
+  );
 
   return createElement(
     "jiku-data-flow",

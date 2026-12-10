@@ -1,4 +1,5 @@
-import { isExtensionBlock, type SpecDocument } from "./document";
+import type { SpecDocument } from "./document";
+import { isExtensionBlock } from "./protocol";
 import { rasterImageContentType } from "./image-types";
 import { extractMarkdownImageAssets, specAssetFilenamePattern, specAssetMaxFilenameLength } from "./markdown-images";
 

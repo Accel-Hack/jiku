@@ -163,7 +163,10 @@ export async function verifyWave3Runtime() {
   }
   inspector.close();
 
-  // 3. document-lenses.js: presentation mode exits cleanly when lens bar or docRoot is detached.
+  // 3. document-lenses.js: marks data-jiku-js="1" and exits presentation mode cleanly when lens bar or docRoot is detached.
+  if (document.documentElement.getAttribute("data-jiku-js") !== "1") {
+    throw new Error("document-lenses.js did not set data-jiku-js=1 on documentElement");
+  }
   document.body.innerHTML = `<main class="spec-document" id="spa-doc">
     <div data-doc-lenses="" id="spa-bar" hidden>
       <script type="application/json" data-doc-lens-meta="">{"roles":[],"totals":{"screensWithProgress":0,"todoTotal":0}}</script>

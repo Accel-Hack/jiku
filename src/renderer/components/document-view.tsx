@@ -1,12 +1,12 @@
 import {
-  docStatusLabels,
-  isExtensionBlock,
   specBlockStructuralIssues,
   type Block,
   type ExtensionBlock,
   type SpecBlock,
   type SpecDocument,
 } from "@jiku-lang/jiku/document";
+import { isExtensionBlock } from "@jiku-lang/jiku/protocol";
+import { docStatusLabels } from "@jiku-lang/jiku/spec-metadata";
 import {
   type DocumentFieldNumbering,
   type FieldNumberingPlan,

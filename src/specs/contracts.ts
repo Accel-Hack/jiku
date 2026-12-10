@@ -98,21 +98,8 @@ const table = v.strictObject({
 type DataModelTable = v.InferOutput<typeof table>;
 type DataModelForeignKey = NonNullable<DataModelTable["foreign_keys"]>[number];
 
-export function unconditionalUniqueKeys(tableDef: {
-  primary_key: readonly string[];
-  indexes?: readonly {
-    unique?: boolean;
-    where?: string;
-    columns?: readonly string[];
-  }[];
-}): readonly (readonly string[])[] {
-  return [
-    tableDef.primary_key,
-    ...(tableDef.indexes ?? []).flatMap((ix) =>
-      ix.unique && !ix.where && ix.columns ? [ix.columns] : [],
-    ),
-  ];
-}
+import { unconditionalUniqueKeys } from "./data-model-keys";
+export { unconditionalUniqueKeys };
 
 export function foreignKeySignature(fk: {
   columns: readonly string[];

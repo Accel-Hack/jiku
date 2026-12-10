@@ -1,4 +1,4 @@
-import { disallowedHtmlMockTagSource } from "@jiku-lang/jiku/document";
+import { disallowedHtmlMockTagSource } from "@jiku-lang/jiku/html-mock-policy";
 import { extractHtmlFieldIdOccurrences } from "@jiku-lang/jiku/field-numbering";
 
 const disallowedHtmlMockTagStripPattern = new RegExp(

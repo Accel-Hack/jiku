@@ -1,4 +1,5 @@
-import { type Block, isExtensionBlock, type SpecDocument } from "./document";
+import type { Block, SpecDocument } from "./document";
+import { isExtensionBlock } from "./protocol";
 import { errorDefinitionFieldLabels } from "./presentation";
 import type { DocStatus } from "./spec-metadata";
 

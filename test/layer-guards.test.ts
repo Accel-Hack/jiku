@@ -42,6 +42,7 @@ import {
 import { DocumentView } from "@jiku-lang/jiku/renderer";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { layerOf } from "./layer-map";
 
 const root = resolve(import.meta.dir, "..");
 const read = (rel: string) => readFileSync(resolve(root, rel), "utf8");
@@ -205,19 +206,50 @@ mode = preview
 });
 
 describe("Layer 2 (Protocol) and Layer 3+ (Registry) isolation guards", () => {
-  test("L2 protocol modules reference zero standard block types or cloud service IDs", () => {
+  test("L2 protocol and leaf modules reference zero standard block types or cloud service IDs", () => {
     const compoundBlockNames = specBlockTypes.filter((t) => t.includes("_"));
-    const blockPattern = new RegExp(`\\b(${compoundBlockNames.join("|")})\\b`, "g");
-    for (const file of [
-      "src/specs/protocol.ts",
-      "src/specs/block-fields.ts",
-      "src/specs/spec-uri.ts",
-      "src/specs/spec-metadata.ts",
-      "src/specs/group-key.ts",
-    ]) {
+    const pascalNames = compoundBlockNames.map((t) =>
+      t
+        .split("_")
+        .map((part) => part[0]!.toUpperCase() + part.slice(1))
+        .join(""),
+    );
+    const camelNames = pascalNames.map((p) => p[0]!.toLowerCase() + p.slice(1));
+    const snakePattern = new RegExp(`\\b(${compoundBlockNames.join("|")})\\b`, "g");
+    const identifierPattern = new RegExp(
+      `(?:${pascalNames.join("|")}|(?<![A-Za-z0-9_])(?:${camelNames.join("|")}))`,
+      "g",
+    );
+    const cloudIdPattern = /\b(?:aws|gcp|generic)\.[a-z0-9_]+/g;
+
+    const guardedFiles = [...new Bun.Glob("src/**/*.{ts,tsx}").scanSync(root)]
+      .sort()
+      .filter((file) => {
+        const layer = layerOf(file);
+        return layer === "leaf" || layer === "protocol";
+      });
+    expect(guardedFiles).toContain("src/text.ts");
+    expect(guardedFiles).toContain("src/diagram-style.ts");
+    expect(guardedFiles).toContain("src/specs/block-outline.ts");
+    expect(guardedFiles).toContain("src/specs/protocol.ts");
+    expect(guardedFiles).toContain("src/specs/block-fields.ts");
+    expect(guardedFiles).toContain("src/specs/html-mock-policy.ts");
+    for (const file of guardedFiles) {
       const text = read(file);
-      expect([...text.matchAll(blockPattern)].map((m) => m[0])).toEqual([]);
-      expect(text).not.toContain("cloud-services");
+      expect(
+        [
+          ...[...text.matchAll(snakePattern)].map((m) => m[0]),
+          ...[...text.matchAll(identifierPattern)].map((m) => m[0]),
+        ],
+        `${file} must not reference L3 standard block types`,
+      ).toEqual([]);
+      expect(text, `${file} must not reference cloud-services registry`).not.toContain(
+        "cloud-services",
+      );
+      expect(
+        [...text.matchAll(cloudIdPattern)].map((m) => m[0]),
+        `${file} must not hardcode cloud service IDs`,
+      ).toEqual([]);
     }
   });
 

@@ -383,3 +383,250 @@ right = "fields"
     expect(docCss).toContain(".flow-graph polyline.flow-journey-active");
   });
 });
+
+describe("jiku wave 3 PR-J2: lightweight imports, memoization, diagram engine, and render caching", () => {
+  test("lightweight spec and renderer modules have zero runtime imports of document.ts and split helpers are Valibot-free", () => {
+    for (const rel of [
+      "src/specs/html-mock-policy.ts",
+      "src/specs/diagram-tones.ts",
+      "src/specs/screen-layout-areas.ts",
+      "src/specs/data-model-keys.ts",
+      "src/specs/catalog-helpers.ts",
+    ]) {
+      const src = readFileSync(resolve(root, rel), "utf8");
+      expect(src).not.toContain('"valibot"');
+    }
+
+    const filesWithoutDocumentRuntimeImport = [
+      "src/specs/references.ts",
+      "src/specs/spec-link.ts",
+      "src/specs/asset.ts",
+      "src/specs/missing-fields.ts",
+      "src/specs/field-numbering.ts",
+      "src/renderer/inspector-model.ts",
+      "src/renderer/components/reader-links.tsx",
+      "src/renderer/components/blocks/content.tsx",
+      "src/renderer/html-mock.ts",
+      "src/renderer/diagram-renderer/structured-renderers.ts",
+      "src/renderer/components/blocks/media.tsx",
+      "src/renderer/components/blocks/contracts.tsx",
+      "src/renderer/components/blocks/screen-layout.tsx",
+    ];
+    for (const rel of filesWithoutDocumentRuntimeImport) {
+      const src = readFileSync(resolve(root, rel), "utf8");
+      const withoutTypeImports = src.replace(/^import\s+type\b[\s\S]*?;$/gm, "");
+      expect(withoutTypeImports).not.toMatch(
+        /from\s+["'](?:\.\/document|@jiku-lang\/jiku\/document)["']/,
+      );
+    }
+  });
+
+  test("RichText plain single-paragraph fast path skips react-markdown while preserving glossary annotations and Markdown fallback", async () => {
+    const { RichText, InlineRichText } = await import(
+      "../src/renderer/components/blocks/content"
+    );
+    const { DocumentMenu } = await import(
+      "../src/renderer/components/document-menu"
+    );
+    const memoSymbol = Symbol.for("react.memo");
+    expect((InlineRichText as unknown as { $$typeof?: symbol }).$$typeof).toBe(
+      memoSymbol,
+    );
+    expect((DocumentMenu as unknown as { $$typeof?: symbol }).$$typeof).toBe(
+      memoSymbol,
+    );
+
+    const richTextRender = RichText as unknown as {
+      type: (props: {
+        body: string;
+        resolveLink: (href: string) => string;
+      }) => { type: unknown };
+    };
+    let capturedPlainType: unknown;
+    let capturedMdType: unknown;
+    function PlainProbe() {
+      const el = richTextRender.type({
+        body: "受注番号を確認して確定します。",
+        resolveLink: defaultResources.linkTarget,
+      });
+      capturedPlainType = el.type;
+      return el as unknown as React.ReactElement;
+    }
+    function MdProbe() {
+      const el = richTextRender.type({
+        body: "**重要** `order_id` と example.com",
+        resolveLink: defaultResources.linkTarget,
+      });
+      capturedMdType = el.type;
+      return el as unknown as React.ReactElement;
+    }
+
+    const glossary = [
+      {
+        term: "受注番号",
+        termId: "order-no",
+        definition: "受注を一意に識別する番号",
+        specKey: "GLOSSARY",
+        blockId: "terms",
+      },
+    ] as const;
+
+    const plainHtml = renderToStaticMarkup(
+      <GlossaryContext.Provider value={glossary}>
+        <PlainProbe />
+      </GlossaryContext.Provider>,
+    );
+    expect(capturedPlainType).toBe("p");
+    expect(plainHtml).toContain("<p>");
+    expect(plainHtml).toContain("glossary-term");
+    expect(plainHtml).toContain("受注を一意に識別する番号");
+
+    const mdHtml = renderToStaticMarkup(<MdProbe />);
+    expect(capturedMdType).not.toBe("p");
+    expect(mdHtml).toContain("<strong>重要</strong>");
+    expect(mdHtml).toContain("<code>order_id</code>");
+    expect(mdHtml).toContain("example.com");
+
+    // HTML entity, numbered list, bare EOF list marker, and NUL must bypass plain fast path
+    const entityHtml = renderToStaticMarkup(
+      <RichText body="A &amp; B" resolveLink={defaultResources.linkTarget} />,
+    );
+    expect(entityHtml).toBe("<p>A &amp; B</p>");
+    const listHtml = renderToStaticMarkup(
+      <RichText body="1. 手順一" resolveLink={defaultResources.linkTarget} />,
+    );
+    expect(listHtml).toContain("<ol>");
+    const bareListHtml = renderToStaticMarkup(
+      <RichText body="1." resolveLink={defaultResources.linkTarget} />,
+    );
+    expect(bareListHtml).toContain("<ol>");
+    const nulHtml = renderToStaticMarkup(
+      <RichText body={"a\0b"} resolveLink={defaultResources.linkTarget} />,
+    );
+    expect(nulHtml).toContain("\uFFFD");
+  });
+
+  test("buildDiagramInspectorPayload WeakMap memoizes per (block, resolveLink, resolveImage)", () => {
+    const diagram: BlockOf<"diagram"> = {
+      id: "memo-flow",
+      type: "diagram",
+      title: "キャッシュ検証フロー",
+      source: "flowchart TD\n  A --> B",
+      nodes: { A: { summary: "ノードA", ref: "ref://ok/guide" } },
+    };
+    const resolverA = (href: string) => `/a/${href}`;
+    const resolverB = (href: string) => `/b/${href}`;
+
+    const p1 = buildDiagramInspectorPayload(diagram, resolverA);
+    const p2 = buildDiagramInspectorPayload(diagram, resolverA);
+    const p3 = buildDiagramInspectorPayload(diagram, resolverB);
+
+    expect(p1).toBe(p2);
+    expect(p3).not.toBe(p1);
+  });
+
+  test("measurePillLabel agrees with renderPillLabel and flowchart-renderer avoids double pill rendering", async () => {
+    const { STYLE_SPECS } = await import(
+      "../src/renderer/diagram-renderer/tokens"
+    );
+    const { measurePillLabel, renderPillLabel } = await import(
+      "../src/renderer/diagram-renderer/svg-primitives"
+    );
+    const flowchartSrc = readFileSync(
+      resolve(root, "src/renderer/diagram-renderer/flowchart-renderer.ts"),
+      "utf8",
+    );
+    expect(flowchartSrc).toContain("measurePillLabel({");
+    expect(flowchartSrc).toContain("const nodesByGroup = new Map");
+
+    for (const style of ["editorial", "blueprint", "soft", "warm_note"] as const) {
+      const spec = STYLE_SPECS[style];
+      for (const label of ["承認", "在庫引当に失敗した場合のリトライ処理"]) {
+        const measured = measurePillLabel({ label, spec, tone: "warn", dashed: true });
+        const rendered = renderPillLabel({
+          cx: 100,
+          cy: 100,
+          label,
+          spec,
+          tone: "warn",
+          dashed: true,
+        });
+        expect(measured).toEqual({
+          width: rendered.width,
+          height: rendered.height,
+        });
+      }
+    }
+  });
+
+  test("renderFile minifies and caches runtime scripts and omits document-lenses.js when lens bar is absent", async () => {
+    const { mkdtemp, readFile, rm, writeFile } = await import("node:fs/promises");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const { renderFile } = await import("../src/render");
+
+    const dir = await mkdtemp(join(tmpdir(), "jiku-wave3-render-"));
+    try {
+      const simpleInput = join(dir, "simple.jiku");
+      const simpleOut = join(dir, "simple.html");
+      await writeFile(
+        simpleInput,
+        `[spec SIMPLE-1] "単一ブロック仕様"
+version = 1
+
+[[markdown #ov]] "概要"
+body = "最小構成の仕様書です。属性名 data-doc-lenses の説明文のみを含みます。"
+`,
+        "utf8",
+      );
+      await renderFile(simpleInput, simpleOut);
+      const simpleHtml = await readFile(simpleOut, "utf8");
+      expect(simpleHtml).not.toContain('data-doc-lenses=""');
+      expect(simpleHtml).not.toContain("__jikuDocumentLensesBound");
+
+      const multiInput = join(dir, "multi.jiku");
+      const multiOut = join(dir, "multi.html");
+      await writeFile(
+        multiInput,
+        `[spec MULTI-1] "複数ブロック仕様"
+version = 1
+
+[[markdown #ov]] "概要"
+body = "第1ブロック"
+
+[[markdown #detail]] "詳細"
+body = "第2ブロック"
+`,
+        "utf8",
+      );
+      await renderFile(multiInput, multiOut);
+      const multiHtml = await readFile(multiOut, "utf8");
+      expect(multiHtml).toContain('data-doc-lenses=""');
+      expect(multiHtml).toContain("__jikuDocumentLensesBound");
+      // DocumentLensBar still emits hidden in SSR HTML for No-JS safety
+      expect(multiHtml).toMatch(/data-doc-lenses=""[^>]*hidden/);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("DocumentLensBar preserves unconditional hidden attribute for No-JS exports while CSS unhides under data-jiku-js", () => {
+    const lensBarSrc = readFileSync(
+      resolve(root, "src/renderer/components/document-lens-bar.tsx"),
+      "utf8",
+    );
+    const lensesSrc = readFileSync(
+      resolve(root, "src/renderer/document-lenses.js"),
+      "utf8",
+    );
+    const docCss = readFileSync(
+      resolve(root, "src/renderer/document.css"),
+      "utf8",
+    );
+    expect(lensBarSrc).toContain('<div className="doc-lens-bar" data-doc-lenses="" hidden>');
+    expect(docCss).toContain(
+      'html[data-jiku-js="1"] .spec-document .doc-lens-bar[hidden] {\n  display: grid;\n}',
+    );
+    expect(lensesSrc).toContain('setAttribute("data-jiku-js", "1")');
+  });
+});
