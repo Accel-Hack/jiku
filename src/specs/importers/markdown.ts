@@ -253,10 +253,24 @@ export function importMarkdownToSpec(
     );
   }
 
-  const sectionAt = (offset: number) =>
-    sections.find(
-      (section) => offset >= section.bodyStart && offset < section.bodyEnd,
-    ) ?? null;
+  const sectionByBodyStart = new Map(
+    sections.map((section) => [section.bodyStart, section]),
+  );
+  let anchorSectionIndex = 0;
+  const sectionAtMonotonic = (offset: number) => {
+    while (
+      anchorSectionIndex + 1 < sections.length &&
+      sections[anchorSectionIndex]!.bodyEnd <= offset
+    ) {
+      anchorSectionIndex += 1;
+    }
+    const candidate = sections[anchorSectionIndex];
+    return candidate &&
+      offset >= candidate.bodyStart &&
+      offset < candidate.bodyEnd
+      ? candidate
+      : null;
+  };
 
   // --- Heading anchors ----------------------------------------------------
   // GitHub de-duplicates repeated anchors with -1, -2 … in document order.
@@ -274,8 +288,8 @@ export function importMarkdownToSpec(
     if (node !== titleNode) {
       const owner =
         node.depth === 2
-          ? sections.find((section) => section.bodyStart === range.end)
-          : sectionAt(range.start);
+          ? (sectionByBodyStart.get(range.end) ?? null)
+          : sectionAtMonotonic(range.start);
       if (owner) target = `spec://${options.specKey}#${owner.id}`;
     }
     if (!anchorTargets.has(anchor)) anchorTargets.set(anchor, target);
@@ -384,21 +398,14 @@ export function importMarkdownToSpec(
   };
 
   // Headings that become the page title or a block title lose their markup,
-  // so links inside them are neither rewritten nor reported.
-  const headingRanges = [titleNode, ...h2Nodes].flatMap((node) => {
-    const range = node ? offsets(node) : null;
-    return range ? [range] : [];
-  });
-  walk(top, (node, insideLink, insideCell) => {
+  // so skip descending into those top-level heading nodes directly instead of
+  // checking every AST descendant against all heading ranges.
+  const skippedHeadings = new Set<AnyNode>(h2Nodes);
+  if (titleNode) skippedHeadings.add(titleNode);
+  const bodyNodes = top.filter((node) => !skippedHeadings.has(node));
+  walk(bodyNodes, (node, insideLink, insideCell) => {
     const range = offsets(node);
     if (!range) return;
-    if (
-      headingRanges.some(
-        (heading) => range.start >= heading.start && range.end <= heading.end,
-      )
-    ) {
-      return;
-    }
     const replace = (start: number, markup: string) => {
       edits.push({
         start,
@@ -472,6 +479,7 @@ export function importMarkdownToSpec(
         edit.start >= titleRange.end,
     )
     .sort((a, b) => a.start - b.start);
+  let editIndex = 0;
   const render = (start: number, end: number, skip: typeof titleRange) => {
     let out = "";
     let cursor = start;
@@ -484,8 +492,14 @@ export function importMarkdownToSpec(
       }
       cursor = to;
     };
-    for (const edit of pending) {
-      if (edit.start < start || edit.end > end) continue;
+    while (editIndex < pending.length && pending[editIndex]!.start < start) {
+      editIndex += 1;
+    }
+    while (editIndex < pending.length) {
+      const edit = pending[editIndex]!;
+      if (edit.start > end || (edit.start === end && edit.end > end)) break;
+      editIndex += 1;
+      if (edit.end > end) continue;
       emit(edit.start);
       out += edit.text;
       cursor = edit.end;

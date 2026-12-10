@@ -2,6 +2,7 @@ import {
   type DefaultedPageMetadataKey,
   hasPageMetadataDefault,
   isExtensionBlock,
+  isIndependentlyValidSpecBlock,
   type PageMetadataKey,
   pageMetadataFields,
   pageMetadataKeys,
@@ -263,12 +264,7 @@ export function hasPageLevelConflict(
   );
 }
 
-/**
- * Checks whether a conflict resolution document modifies metadata, block order,
- * or non-conflicting blocks outside the scope of reported merge conflicts,
- * explicitly declared adjustment blocks, or validation repairs.
- */
-export function hasOutsideConflictEdits(
+function checkOutsideConflictEdits(
   page: {
     result: SpecDocument;
     conflicts: readonly SpecMergeConflict[];
@@ -276,9 +272,14 @@ export function hasOutsideConflictEdits(
   },
   doc: SpecDocument,
   options?: { allowedBlockIds?: readonly string[] },
+  precomputedResultIssues?: ReturnType<typeof specDocumentIssues>,
 ): boolean {
-  const needsRepair = page.validation_error || page.conflicts.some((c) => c.kind === "invalid-result");
-  const issues = needsRepair ? specDocumentIssues(page.result) : [];
+  const needsRepair =
+    page.validation_error ||
+    page.conflicts.some((c) => c.kind === "invalid-result");
+  const issues = needsRepair
+    ? (precomputedResultIssues ?? specDocumentIssues(page.result))
+    : [];
   const invalid = (field: string) =>
     issues.some((i) => i.path === field || i.path.startsWith(`${field}.`));
   const fields = new Set(page.conflicts.map((c) => c.kind));
@@ -310,8 +311,7 @@ export function hasOutsideConflictEdits(
       block?.id &&
       !free.has(block.id) &&
       (!repairingBlocks ||
-        (counts.get(block.id) === 1 &&
-          !specDocumentIssues({ ...doc, blocks: [block] }).length)),
+        (counts.get(block.id) === 1 && isIndependentlyValidSpecBlock(block))),
   );
   const locked = new Set(before.map((b) => b.id));
   const after = doc.blocks.filter((b) =>
@@ -339,6 +339,23 @@ export function hasOutsideConflictEdits(
 }
 
 /**
+ * Checks whether a conflict resolution document modifies metadata, block order,
+ * or non-conflicting blocks outside the scope of reported merge conflicts,
+ * explicitly declared adjustment blocks, or validation repairs.
+ */
+export function hasOutsideConflictEdits(
+  page: {
+    result: SpecDocument;
+    conflicts: readonly SpecMergeConflict[];
+    validation_error?: string;
+  },
+  doc: SpecDocument,
+  options?: { allowedBlockIds?: readonly string[] },
+): boolean {
+  return checkOutsideConflictEdits(page, doc, options);
+}
+
+/**
  * Returns the subset of merge resolution actions (`use_result`, `keep_proposal`,
  * `keep_current`) that are valid for the given page without violating schema or
  * outside-conflict edit constraints. Shared by API, Web UI, and public consumers as SSOT.
@@ -362,22 +379,48 @@ export function availableMergeActions(
   if (resultIssues.length === 0 && page.result.spec_key === page.key) {
     actions.push("use_result");
   }
+  const proposalIssues =
+    page.proposal === null
+      ? null
+      : page.proposal === page.result
+        ? resultIssues
+        : specDocumentIssues(page.proposal);
   if (
     page.proposal !== null &&
     page.proposal.spec_key === page.key &&
-    specDocumentIssues(page.proposal).length === 0 &&
-    (pageLevel || !hasOutsideConflictEdits(pageWithValidation, page.proposal))
+    proposalIssues!.length === 0 &&
+    (pageLevel ||
+      !checkOutsideConflictEdits(
+        pageWithValidation,
+        page.proposal,
+        undefined,
+        resultIssues,
+      ))
   ) {
     actions.push("keep_proposal");
   }
   if (page.current === null) {
     actions.push("keep_current");
-  } else if (
-    page.current.spec_key === page.key &&
-    specDocumentIssues(page.current).length === 0 &&
-    (pageLevel || !hasOutsideConflictEdits(pageWithValidation, page.current))
-  ) {
-    actions.push("keep_current");
+  } else {
+    const currentIssues =
+      page.current === page.result
+        ? resultIssues
+        : page.current === page.proposal
+          ? proposalIssues!
+          : specDocumentIssues(page.current);
+    if (
+      page.current.spec_key === page.key &&
+      currentIssues.length === 0 &&
+      (pageLevel ||
+        !checkOutsideConflictEdits(
+          pageWithValidation,
+          page.current,
+          undefined,
+          resultIssues,
+        ))
+    ) {
+      actions.push("keep_current");
+    }
   }
   return actions;
 }

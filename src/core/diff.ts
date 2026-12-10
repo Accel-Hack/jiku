@@ -95,55 +95,86 @@ export function assignSectionKeys(
   });
 }
 
+type TbdScopeTarget = {
+  hasRoot: boolean;
+  firstKeys: Set<string | number>;
+  ids: Set<string>;
+};
+
 function collectAstTbdsAndValues(
   ast: JikuDocumentAst,
-  formatValuesForIds?: ReadonlySet<string>,
+  options: {
+    collectScopes?: boolean;
+    targetScopes?: ReadonlyMap<string, TbdScopeTarget>;
+  } = {},
 ) {
   const tbds = new Map<string, { path: string; note?: string }>();
   const values = new Map<string, string>();
-  const wantValues = Boolean(formatValuesForIds && formatValuesForIds.size > 0);
+  const scopes = new Map<string, TbdScopeTarget>();
+  const collectScopes = options.collectScopes === true;
+  const targetScopes = options.targetScopes;
+  const segments: (string | number)[] = [];
 
-  function visitValue(
-    value: JikuValue,
-    scope: string,
-    segments: readonly (string | number)[] = [],
-  ) {
+  function visitValue(value: JikuValue, scope: string) {
     if (value.kind === "tbd") {
       // Keep object keys, sequence indices and the containing syntax node distinct.
       const identity = JSON.stringify([scope, ...segments]);
-      const path =
-        scope +
-        segments
-          .map((s) =>
-            typeof s === "number" ? `[${s}]` : `.${formatKeySegment(s)}`,
-          )
-          .join("");
+      let path = scope;
+      for (const s of segments) {
+        path += typeof s === "number" ? `[${s}]` : `.${formatKeySegment(s)}`;
+      }
       tbds.set(identity, { path, note: value.note });
-      if (wantValues && formatValuesForIds!.has(identity)) {
+      if (collectScopes) {
+        let entry = scopes.get(scope);
+        if (!entry) {
+          entry = { hasRoot: false, firstKeys: new Set(), ids: new Set() };
+          scopes.set(scope, entry);
+        }
+        entry.ids.add(identity);
+        if (segments.length === 0) entry.hasRoot = true;
+        else entry.firstKeys.add(segments[0]!);
+      }
+      const target = targetScopes?.get(scope);
+      if (target?.ids.has(identity)) {
         values.set(identity, formatJikuValue(value, { inline: true }));
       }
       return;
     }
-    if (wantValues) {
+    const target = targetScopes?.get(scope);
+    if (
+      target &&
+      (segments.length === 0
+        ? target.hasRoot
+        : target.firstKeys.has(segments[0]!))
+    ) {
       const identity = JSON.stringify([scope, ...segments]);
-      if (formatValuesForIds!.has(identity)) {
+      if (target.ids.has(identity)) {
         values.set(identity, formatJikuValue(value, { inline: true }));
       }
     }
     if (value.kind === "list" || value.kind === "tuple") {
-      for (const [i, item] of value.items.entries()) {
-        visitValue(item, scope, [...segments, i]);
+      const prevLen = segments.length;
+      for (let i = 0; i < value.items.length; i += 1) {
+        segments.push(i);
+        visitValue(value.items[i]!, scope);
+        segments.length = prevLen;
       }
     } else if (value.kind === "object") {
+      const prevLen = segments.length;
       for (const entry of value.entries) {
-        visitValue(entry.value, scope, [...segments, ...entry.key]);
+        for (const k of entry.key) segments.push(k);
+        visitValue(entry.value, scope);
+        segments.length = prevLen;
       }
     }
   }
 
   const visitStmt = (stmt: JikuStatement, prefix: string, stmtIdx: number) => {
     if (stmt.kind === "property") {
-      visitValue(stmt.value, prefix, stmt.key);
+      const prevLen = segments.length;
+      for (const k of stmt.key) segments.push(k);
+      visitValue(stmt.value, prefix);
+      segments.length = prevLen;
       return;
     }
     const stmtPrefix = `${prefix}.${stmt.kind}[${stmtIdx}]`;
@@ -188,7 +219,7 @@ function collectAstTbdsAndValues(
       }
     }
   }
-  return { tbds, values };
+  return { tbds, values, scopes };
 }
 
 function collectRefsInValue(val: JikuValue, refs: Set<string>): void {
@@ -586,11 +617,10 @@ export function diffJikuAst(
     for (const r of collectBlockRefs(next.block)) impactedRefSet.add(r);
   }
 
-  const prevMeta = collectAstTbdsAndValues(before);
-  const nextMeta = collectAstTbdsAndValues(
-    after,
-    prevMeta.tbds.size > 0 ? new Set(prevMeta.tbds.keys()) : undefined,
-  );
+  const prevMeta = collectAstTbdsAndValues(before, { collectScopes: true });
+  const nextMeta = collectAstTbdsAndValues(after, {
+    targetScopes: prevMeta.tbds.size > 0 ? prevMeta.scopes : undefined,
+  });
   const tbdChanges: JikuTbdChange[] = [];
 
   for (const identity of new Set([

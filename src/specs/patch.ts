@@ -201,6 +201,29 @@ function mapBlockStrings(
   return value;
 }
 
+function visitBlockStrings(
+  value: unknown,
+  visit: (text: string) => void,
+  top = true,
+): void {
+  if (typeof value === "string") {
+    visit(value);
+    return;
+  }
+  if (Array.isArray(value)) {
+    for (let i = 0; i < value.length; i += 1) {
+      visitBlockStrings(value[i], visit, false);
+    }
+    return;
+  }
+  if (value !== null && typeof value === "object") {
+    for (const [key, item] of Object.entries(value)) {
+      if (key === "id" || (top && key === "type")) continue;
+      visitBlockStrings(item, visit, false);
+    }
+  }
+}
+
 /**
  * How many times `text` occurs in the string values replace_text can edit
  * (everything except ids and the block's own type), compared exactly.
@@ -208,9 +231,8 @@ function mapBlockStrings(
 export function countBlockTextOccurrences(block: unknown, text: string) {
   if (!text) return 0;
   let count = 0;
-  mapBlockStrings(block, (value) => {
+  visitBlockStrings(block, (value) => {
     count += countOccurrences(value, text);
-    return value;
   });
   return count;
 }
@@ -649,11 +671,7 @@ export function applySpecPatchWithChanges(
             `${current.spec_key}: 置換対象のブロック "${op.block_id}" が見つかりません。${availableBlocksHint(blocks)}`,
           );
         }
-        let matches = 0;
-        mapBlockStrings(blocks[idx], (text) => {
-          matches += countOccurrences(text, op.old);
-          return text;
-        });
+        const matches = countBlockTextOccurrences(blocks[idx], op.old);
         if (matches === 0) {
           throw new SpecPatchError(
             `${label}: old に一致する文字列がブロック内に見つかりません。get_branch で現在の本文を確認し、空白・改行を含めて完全に一致する文字列を指定してください（Jiku のエスケープ表記ではなく、取得した JSON の文字列値と照合します。id・ブロックの type・オブジェクトのキーは対象外のため、それらの変更には upsert を使用してください）。`,
