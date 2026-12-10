@@ -200,5 +200,5 @@
   });
   document.addEventListener("click", hide);
   window.addEventListener("resize", position);
-  window.addEventListener("scroll", position, true);
+  window.addEventListener("scroll", position, { capture: true, passive: true });
 })();
