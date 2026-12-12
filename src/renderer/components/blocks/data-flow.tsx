@@ -248,6 +248,89 @@ export function DataFlowBlock({
           />
         )}
       </div>
+      {steps.length > 0 && (
+        <div
+          className="jiku-print-expansion"
+          data-print-expansion="data-flow-stages"
+        >
+          <div className="jiku-print-expansion-head">
+            <span className="jiku-print-expansion-badge">
+              全ステージ詳細・ペイロード差分展開
+            </span>
+            <strong>
+              ステージ別の変換ルールとサンプル値（全 {steps.length} 段階）
+            </strong>
+          </div>
+          <div className="jiku-print-df-list">
+            {steps.map((step, idx) => (
+              <div
+                key={step.stageId}
+                className="jiku-print-df-stage"
+                data-print-stage-id={step.stageId}
+              >
+                <div className="jiku-print-df-head">
+                  <span className="jiku-print-step-num">{idx + 1}</span>
+                  <span className="spec-badge">{step.stageKindLabel}</span>
+                  <strong>{step.stageLabel}</strong>
+                  {step.format && (
+                    <code className="df-detail-format">{step.format}</code>
+                  )}
+                  {step.pii && (
+                    <span className="spec-badge warning">PII を含む</span>
+                  )}
+                  {step.encrypted && (
+                    <span className="spec-badge subtle">暗号化・保護</span>
+                  )}
+                </div>
+                {step.summary && (
+                  <p className="jiku-print-df-summary">{step.summary}</p>
+                )}
+                {step.transforms.length > 0 && (
+                  <div className="jiku-print-df-section">
+                    <span className="jiku-print-df-label">変換・加工:</span>
+                    <ul className="compact-list">
+                      {step.transforms.map((t, tIdx) => (
+                        <li key={tIdx}>{t}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {step.sampleDiffs.length > 0 && (
+                  <div className="jiku-print-df-section">
+                    <span className="jiku-print-df-label">
+                      ペイロード差分:
+                    </span>
+                    <ul className="df-diff-list">
+                      {step.sampleDiffs.map((entry) => (
+                        <li
+                          key={entry.key}
+                          className={`df-diff-row is-${entry.status}`}
+                        >
+                          <span className="df-diff-mark" aria-hidden="true">
+                            {entry.status === "added"
+                              ? "+"
+                              : entry.status === "removed"
+                                ? "−"
+                                : entry.status === "modified"
+                                  ? "~"
+                                  : "·"}
+                          </span>
+                          <code className="df-diff-key">{entry.key}</code>
+                          <code className="df-diff-val">
+                            {entry.status === "modified"
+                              ? `${entry.before} → ${entry.after}`
+                              : (entry.after ?? entry.before ?? "")}
+                          </code>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </>,
   );
 }

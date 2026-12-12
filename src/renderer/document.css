@@ -8313,3 +8313,214 @@
 html[data-jiku-js="1"] .spec-document .doc-lens-bar[hidden] {
   display: grid;
 }
+
+.delivery-badge {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: var(--text-caption, 0.78rem);
+  font-weight: 600;
+  white-space: nowrap;
+  background: color-mix(in srgb, var(--accent, #206347) 12%, transparent);
+  color: var(--accent, #206347);
+}
+.delivery-badge[data-delivery="async"] {
+  background: #fce7f3;
+  color: #be185d;
+}
+.delivery-badge[data-delivery="event"] {
+  background: #ede9fe;
+  color: #6d28d9;
+}
+.delivery-badge[data-delivery="dlq"] {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.jiku-print-expansion {
+  display: none;
+}
+
+@media print {
+  .spec-document th {
+    word-break: keep-all;
+  }
+  .spec-document .delivery-legend {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+  .spec-document
+    section[data-block-type="architecture"]
+    + section[data-block-type="architecture"] {
+    break-before: page;
+    page-break-before: always;
+  }
+  jiku-data-flow .df-diagram-panel .df-detail-card {
+    display: none !important;
+  }
+  jiku-system-structure[data-all-connections-ordered="true"]
+    [data-arch-connections-table="true"] {
+    display: none !important;
+  }
+  jiku-screen-flow[data-has-areas="true"][data-print-compact-flow="true"]
+    .flow-viewport:not([hidden]) {
+    display: block !important;
+  }
+  .delivery-badge {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .jiku-print-expansion {
+    display: block !important;
+    margin-top: 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--line, #cbd6e2);
+    border-radius: 6px;
+    background: #fafcfe;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .jiku-print-expansion-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+    margin-bottom: 8px;
+    font-size: 0.85rem;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+  .jiku-print-expansion-badge {
+    display: inline-block;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: #e6f2ec;
+    color: #164e36;
+    font-size: 0.72rem;
+    font-weight: 700;
+  }
+  .jiku-print-journey-list,
+  .jiku-print-df-list {
+    display: grid;
+    gap: 8px;
+  }
+  .jiku-print-journey-card,
+  .jiku-print-df-stage {
+    padding: 8px 10px;
+    border: 1px solid var(--line, #d6e0ea);
+    border-radius: 5px;
+    background: #ffffff;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .jiku-print-journey-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 8px;
+    margin-bottom: 6px;
+    font-size: 0.85rem;
+    font-weight: 700;
+  }
+  .jiku-print-journey-desc {
+    font-weight: 400;
+    font-size: 0.78rem;
+    color: var(--quiet, #5a6a7b);
+  }
+  .jiku-print-journey-steps {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px 4px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .jiku-print-journey-step-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .jiku-print-journey-node {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 7px;
+    border: 1px solid var(--line, #c8d5e2);
+    border-radius: 4px;
+    background: #f5f9fc;
+    font-size: 0.78rem;
+  }
+  .jiku-print-step-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: #1d3a5c;
+    color: #ffffff;
+    font-size: 0.72rem;
+    font-weight: 700;
+  }
+  .jiku-print-journey-node-text {
+    display: inline-flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+  .jiku-print-journey-node-text code {
+    font-size: 0.7rem;
+    color: var(--quiet, #5a6a7b);
+  }
+  .jiku-print-journey-arrow {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 0 2px;
+    font-size: 0.72rem;
+    color: #4b617a;
+  }
+  .jiku-print-journey-arrow.is-error {
+    color: #b91c1c;
+  }
+  .jiku-print-step-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.8rem;
+  }
+  .jiku-print-step-table th,
+  .jiku-print-step-table td {
+    padding: 4px 6px;
+    border: 1px solid var(--line, #cbd6e2);
+    text-align: left;
+    vertical-align: top;
+  }
+  .jiku-print-num-cell {
+    text-align: center;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .jiku-print-df-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 4px;
+    font-size: 0.82rem;
+  }
+  .jiku-print-df-summary {
+    margin: 2px 0 6px;
+    font-size: 0.78rem;
+    color: var(--quiet, #4b5c6e);
+  }
+  .jiku-print-df-section {
+    margin-top: 5px;
+    font-size: 0.78rem;
+  }
+  .jiku-print-df-label {
+    display: block;
+    font-weight: 700;
+    margin-bottom: 2px;
+  }
+}
