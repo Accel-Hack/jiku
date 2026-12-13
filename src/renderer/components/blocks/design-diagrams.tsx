@@ -256,6 +256,7 @@ function ArchitectureLogicalBlock({
   const hasOrder = orderedSteps.length > 0;
   const allConnectionsOrdered =
     hasOrder && orderedSteps.length === block.connections.length;
+  const hasStepRef = orderedSteps.some((step) => step.ref !== undefined);
   const showToolbar =
     hasStatus || hasOrder || hasTransport || showSearch || showZoom;
   function renderComponent(c: (typeof components)[number]): string[] {
@@ -492,7 +493,7 @@ function ArchitectureLogicalBlock({
           rowDataAttrs={block.connections.map((c) => ({
             "data-delivery": c.transport ?? "sync",
           }))}
-          rows={block.connections.map((c) => [
+          rows={block.connections.map((c, idx) => [
             ...(hasOrder
               ? [c.order !== undefined ? String(c.order) : "—"]
               : []),
@@ -501,7 +502,7 @@ function ArchitectureLogicalBlock({
             ...(hasTransport
               ? [
                   <span
-                    key={`deliv-${c.from}-${c.to}`}
+                    key={`deliv-${idx}-${c.from}-${c.to}`}
                     className="delivery-badge"
                     data-delivery={c.transport ?? "sync"}
                   >
@@ -537,6 +538,7 @@ function ArchitectureLogicalBlock({
                 {hasProtocol && <th>プロトコル</th>}
                 {hasPort && <th>ポート</th>}
                 <th>処理内容</th>
+                {hasStepRef && <th>関連仕様</th>}
               </tr>
             </thead>
             <tbody>
@@ -560,6 +562,13 @@ function ArchitectureLogicalBlock({
                   {hasProtocol && <td>{step.protocol ?? "—"}</td>}
                   {hasPort && <td>{step.port ?? "—"}</td>}
                   <td>{step.purpose}</td>
+                  {hasStepRef && (
+                    <td>
+                      {step.ref
+                        ? renderSpecTargetLink(resolveLink, step.ref)
+                        : "—"}
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

@@ -535,6 +535,13 @@ export const mutants: readonly Mutant[] = [
     to: "  const allConnectionsOrdered = hasOrder;",
   },
   {
+    id: "print-arch-sequence-ref-column",
+    rule: "architecture print sequence table preserves ref links when ordered connections carry ref targets.",
+    file: "src/renderer/components/blocks/design-diagrams.tsx",
+    from: "  const hasStepRef = orderedSteps.some((step) => step.ref !== undefined);",
+    to: "  const hasStepRef = false;",
+  },
+  {
     id: "print-data-flow-all-stages",
     rule: "data_flow renders all pipeline stages in the print-only static expansion.",
     file: "src/renderer/components/blocks/data-flow.tsx",
