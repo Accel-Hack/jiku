@@ -513,6 +513,34 @@ export const mutants: readonly Mutant[] = [
     from: "    return lintSources(sources, { partial, targetFiles: new Set([self]) }, this.inspectFor(self, uri, text))",
     to: "    return lintSources(sources, { partial }, this.inspectFor(self, uri, text))",
   },
+  {
+    id: "print-compact-flow-threshold",
+    rule: "screen_flow marks flows with <= 12 screens as compact for print map visibility.",
+    file: "src/renderer/components/blocks/screen-flow.tsx",
+    from: "const PRINT_COMPACT_FLOW_MAX_SCREENS = 12;",
+    to: "const PRINT_COMPACT_FLOW_MAX_SCREENS = 2;",
+  },
+  {
+    id: "print-screen-flow-journeys-render",
+    rule: "screen_flow renders print-only journey storyboard expansion when journeys exist.",
+    file: "src/renderer/components/blocks/screen-flow.tsx",
+    from: '      {journeys.length > 0 && (\n        <div\n          className="jiku-print-expansion"',
+    to: '      {false && journeys.length > 0 && (\n        <div\n          className="jiku-print-expansion"',
+  },
+  {
+    id: "print-arch-all-ordered-guard",
+    rule: "architecture only hides the raw connections table in print when every connection has an order.",
+    file: "src/renderer/components/blocks/design-diagrams.tsx",
+    from: "  const allConnectionsOrdered =\n    hasOrder && orderedSteps.length === block.connections.length;",
+    to: "  const allConnectionsOrdered = hasOrder;",
+  },
+  {
+    id: "print-data-flow-all-stages",
+    rule: "data_flow renders all pipeline stages in the print-only static expansion.",
+    file: "src/renderer/components/blocks/data-flow.tsx",
+    from: '      {steps.length > 0 && (\n        <div\n          className="jiku-print-expansion"',
+    to: '      {false && steps.length > 0 && (\n        <div\n          className="jiku-print-expansion"',
+  },
 ];
 
 const root = resolve(import.meta.dir, "..");

@@ -243,6 +243,10 @@ function ArchitectureLogicalBlock({
       order: c.order,
       from: c.from,
       to: c.to,
+      transport: c.transport,
+      protocol: c.protocol,
+      port: c.port,
+      ref: c.ref,
       purpose: c.title,
       fromLabel: names.get(c.from) ?? c.from,
       toLabel: names.get(c.to) ?? c.to,
@@ -250,6 +254,8 @@ function ArchitectureLogicalBlock({
     .filter((c) => c.order !== undefined)
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
   const hasOrder = orderedSteps.length > 0;
+  const allConnectionsOrdered =
+    hasOrder && orderedSteps.length === block.connections.length;
   const showToolbar =
     hasStatus || hasOrder || hasTransport || showSearch || showZoom;
   function renderComponent(c: (typeof components)[number]): string[] {
@@ -284,7 +290,12 @@ function ArchitectureLogicalBlock({
   );
   return createElement(
     "jiku-system-structure",
-    { className: "system-structure-explorer" },
+    {
+      className: "system-structure-explorer",
+      "data-all-connections-ordered": allConnectionsOrdered
+        ? "true"
+        : undefined,
+    },
     <>
       {hasOrder && (
         <script
@@ -465,34 +476,96 @@ function ArchitectureLogicalBlock({
             : []),
         ])}
       />
-      <DesignTable
-        title="インターフェース"
-        columns={[
-          ...(hasOrder ? ["順序"] : []),
-          "呼び出し元",
-          "接続先",
-          ...(hasTransport ? ["通信種別"] : []),
-          ...(hasProtocol ? ["プロトコル"] : []),
-          ...(hasPort ? ["ポート"] : []),
-          "目的",
-          "関連仕様",
-        ]}
-        rowDataAttrs={block.connections.map((c) => ({
-          "data-delivery": c.transport ?? "sync",
-        }))}
-        rows={block.connections.map((c) => [
-          ...(hasOrder ? [c.order !== undefined ? String(c.order) : "—"] : []),
-          names.get(c.from),
-          names.get(c.to),
-          ...(hasTransport
-            ? [c.transport ? connectionTransportLabels[c.transport] : "同期"]
-            : []),
-          ...(hasProtocol ? [c.protocol ?? "—"] : []),
-          ...(hasPort ? [c.port ?? "—"] : []),
-          c.title,
-          renderSpecTargetLink(resolveLink, c.ref),
-        ])}
-      />
+      <div data-arch-connections-table="true">
+        <DesignTable
+          title="インターフェース"
+          columns={[
+            ...(hasOrder ? ["順序"] : []),
+            "呼び出し元",
+            "接続先",
+            ...(hasTransport ? ["通信種別"] : []),
+            ...(hasProtocol ? ["プロトコル"] : []),
+            ...(hasPort ? ["ポート"] : []),
+            "目的",
+            "関連仕様",
+          ]}
+          rowDataAttrs={block.connections.map((c) => ({
+            "data-delivery": c.transport ?? "sync",
+          }))}
+          rows={block.connections.map((c) => [
+            ...(hasOrder
+              ? [c.order !== undefined ? String(c.order) : "—"]
+              : []),
+            names.get(c.from),
+            names.get(c.to),
+            ...(hasTransport
+              ? [
+                  <span
+                    key={`deliv-${c.from}-${c.to}`}
+                    className="delivery-badge"
+                    data-delivery={c.transport ?? "sync"}
+                  >
+                    {c.transport
+                      ? connectionTransportLabels[c.transport]
+                      : "同期"}
+                  </span>,
+                ]
+              : []),
+            ...(hasProtocol ? [c.protocol ?? "—"] : []),
+            ...(hasPort ? [c.port ?? "—"] : []),
+            c.title,
+            renderSpecTargetLink(resolveLink, c.ref),
+          ])}
+        />
+      </div>
+      {hasOrder && (
+        <div
+          className="jiku-print-expansion"
+          data-print-expansion="architecture-sequence"
+        >
+          <div className="jiku-print-expansion-head">
+            <span className="jiku-print-expansion-badge">処理順序展開</span>
+            <strong>処理シーケンス（全 {orderedSteps.length} ステップ）</strong>
+          </div>
+          <table className="jiku-print-step-table">
+            <thead>
+              <tr>
+                <th>順</th>
+                {hasTransport && <th>通信種別</th>}
+                <th>呼び出し元</th>
+                <th>接続先</th>
+                {hasProtocol && <th>プロトコル</th>}
+                {hasPort && <th>ポート</th>}
+                <th>処理内容</th>
+              </tr>
+            </thead>
+            <tbody>
+              {orderedSteps.map((step) => (
+                <tr key={step.idx} data-delivery={step.transport ?? "sync"}>
+                  <td className="jiku-print-num-cell">{step.order}</td>
+                  {hasTransport && (
+                    <td>
+                      <span
+                        className="delivery-badge"
+                        data-delivery={step.transport ?? "sync"}
+                      >
+                        {step.transport
+                          ? connectionTransportLabels[step.transport]
+                          : "同期"}
+                      </span>
+                    </td>
+                  )}
+                  <td>{step.fromLabel}</td>
+                  <td>{step.toLabel}</td>
+                  {hasProtocol && <td>{step.protocol ?? "—"}</td>}
+                  {hasPort && <td>{step.port ?? "—"}</td>}
+                  <td>{step.purpose}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </>,
   );
 }

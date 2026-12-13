@@ -44,6 +44,7 @@ type Flow = BlockOf<"screen_flow">;
 
 const SCREEN_FLOW_MIN_WIDTH_RATIO = 0.7;
 const SCREEN_FLOW_ARROW_SIZE = 6;
+const PRINT_COMPACT_FLOW_MAX_SCREENS = 12;
 
 function ScreenFlowFlatCanvas({
   block,
@@ -1744,6 +1745,10 @@ export function ScreenFlowBlock({
       "data-view": defaultView,
       "data-has-areas": hasMultiArea ? "true" : "false",
       "data-initial-area": hasMultiArea ? initialAreaId : "",
+      "data-print-compact-flow":
+        block.screens.length <= PRINT_COMPACT_FLOW_MAX_SCREENS
+          ? "true"
+          : "false",
     },
     <>
       <script
@@ -1986,6 +1991,87 @@ export function ScreenFlowBlock({
         resolveImage={resolveImage}
         hidden={defaultView !== "matrix"}
       />
+      {journeys.length > 0 && (
+        <div
+          className="jiku-print-expansion"
+          data-print-expansion="screen-flow-journeys"
+        >
+          <div className="jiku-print-expansion-head">
+            <span className="jiku-print-expansion-badge">
+              代表ジャーニー展開
+            </span>
+            <strong>
+              主要ユースケースの画面遷移ステップ（全 {journeys.length} 経路）
+            </strong>
+          </div>
+          <div className="jiku-print-journey-list">
+            {journeys.map((journey) => {
+              const sourceJourney = block.journeys?.find(
+                (j) => j.id === journey.id,
+              );
+              const screenById = new Map(block.screens.map((s) => [s.id, s]));
+              return (
+                <div
+                  key={journey.id}
+                  className="jiku-print-journey-card"
+                  data-print-journey-id={journey.id}
+                >
+                  <div className="jiku-print-journey-title">
+                    <span>{journey.title}</span>
+                    {sourceJourney?.description && (
+                      <span className="jiku-print-journey-desc">
+                        {sourceJourney.description}
+                      </span>
+                    )}
+                  </div>
+                  <ol className="jiku-print-journey-steps">
+                    {journey.steps.map((step, idx) => {
+                      const screen = screenById.get(step.screenId);
+                      const nextStep = journey.steps[idx + 1];
+                      const tr =
+                        nextStep?.edgeIndex !== null &&
+                        nextStep?.edgeIndex !== undefined
+                          ? block.transitions[nextStep.edgeIndex]
+                          : undefined;
+                      const triggerLabel = tr?.trigger
+                        ? screenTransitionTriggerLabels[tr.trigger]
+                        : undefined;
+                      const arrowLabel = tr
+                        ? tr.action || tr.condition || triggerLabel || ""
+                        : "";
+                      const isError = tr?.tone === "error";
+                      return (
+                        <li
+                          key={`${journey.id}-${idx}`}
+                          className="jiku-print-journey-step-wrap"
+                        >
+                          <div className="jiku-print-journey-node">
+                            <span className="jiku-print-step-num">
+                              {idx + 1}
+                            </span>
+                            <div className="jiku-print-journey-node-text">
+                              <strong>{step.screenTitle}</strong>
+                              {screen?.path && <code>{screen.path}</code>}
+                            </div>
+                          </div>
+                          {nextStep && (
+                            <div
+                              className={`jiku-print-journey-arrow${isError ? " is-error" : ""}`}
+                            >
+                              <span aria-hidden="true">→</span>
+                              {arrowLabel && <span>{arrowLabel}</span>}
+                            </div>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ol>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </>,
   );
 }
