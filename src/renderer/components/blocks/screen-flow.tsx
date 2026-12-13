@@ -1734,6 +1734,15 @@ export function ScreenFlowBlock({
         Object.values(multiLayouts.byArea)[0])
       : undefined;
 
+  const printScreenById = useMemo(
+    () => new Map(block.screens.map((s) => [s.id, s])),
+    [block.screens],
+  );
+  const printJourneyById = useMemo(
+    () => new Map((block.journeys ?? []).map((j) => [j.id, j])),
+    [block.journeys],
+  );
+
   return createElement(
     "jiku-screen-flow",
     {
@@ -2006,10 +2015,7 @@ export function ScreenFlowBlock({
           </div>
           <div className="jiku-print-journey-list">
             {journeys.map((journey) => {
-              const sourceJourney = block.journeys?.find(
-                (j) => j.id === journey.id,
-              );
-              const screenById = new Map(block.screens.map((s) => [s.id, s]));
+              const sourceJourney = printJourneyById.get(journey.id);
               return (
                 <div
                   key={journey.id}
@@ -2026,7 +2032,7 @@ export function ScreenFlowBlock({
                   </div>
                   <ol className="jiku-print-journey-steps">
                     {journey.steps.map((step, idx) => {
-                      const screen = screenById.get(step.screenId);
+                      const screen = printScreenById.get(step.screenId);
                       const nextStep = journey.steps[idx + 1];
                       const tr =
                         nextStep?.edgeIndex !== null &&
