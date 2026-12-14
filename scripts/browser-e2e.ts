@@ -369,6 +369,84 @@ async function main() {
         await cdp.send("Target.closeTarget", { targetId: dtTargetId });
       }
     }
+    // Verify multi-value decision table cells, condition_domains, and declared state invariants in Chrome
+    const pr1FixturePath = join(out, "PR1-E2E.jiku");
+    const pr1HtmlPath = join(out, "PR1-E2E.html");
+    writeFileSync(
+      pr1FixturePath,
+      `[spec PR1-E2E] "宣言的ロジック拡張 E2E"
+version = 1
+
+[[decision_table #shipping]] "送料判定"
+hit_policy = unique
+condition_domains."会員" = ["ゴールド", "シルバー", "一般"]
+condition_domains."金額" = ["5000円以上", "5000円未満"]
+| "会員" | "金額" => "送料" |
+| --- | --- => --- |
+| ["ゴールド", "シルバー"] | "*" => "無料" |
+| "一般" | "5000円以上" => "無料" |
+| "一般" | "5000円未満" => "550円" |
+
+[[state_transitions #order]] "注文と決済"
+mode = multi
+
+[axis #order] "注文"
+initial = draft
+terminal = [completed]
+draft -> completed : "完了" { requires.axes.payment = [paid] }
+
+[axis #payment] "決済"
+initial = unpaid
+terminal = [paid]
+unpaid -> paid : "決済"
+
+[invariant #no-unpaid-complete] "未決済のまま注文完了になってはならない"
+forbid.axes.order = [completed]
+forbid.axes.payment = [unpaid]
+`,
+    );
+    await renderFile(pr1FixturePath, pr1HtmlPath);
+    {
+      const { targetId: pr1TargetId } = await cdp.send("Target.createTarget", { url: "about:blank" });
+      try {
+        const { sessionId } = await cdp.send("Target.attachToTarget", { targetId: pr1TargetId, flatten: true });
+        let loaded!: () => void;
+        const load = new Promise<void>((ok) => (loaded = ok));
+        const off = cdp.on((m) => {
+          if (m.sessionId === sessionId && m.method === "Page.loadEventFired") loaded();
+        });
+        try {
+          for (const domain of ["Page", "Runtime"]) await cdp.send(`${domain}.enable`, {}, sessionId);
+          await cdp.send("Page.navigate", { url: pathToFileURL(pr1HtmlPath).href }, sessionId);
+          await Promise.race([load, Bun.sleep(30_000).then(() => Promise.reject(new Error("PR1-E2E did not load")))]);
+          const { exceptionDetails } = await cdp.send("Runtime.evaluate", {
+            expression: `(async () => {
+              await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+              const dtSection = document.getElementById("shipping");
+              if (!dtSection) throw new Error("missing #shipping decision_table");
+              const silverBtn = [...dtSection.querySelectorAll('button[data-dt-cond="0"]')].find((b) => b.dataset.dtVal === "シルバー");
+              const lowBtn = [...dtSection.querySelectorAll('button[data-dt-cond="1"]')].find((b) => b.dataset.dtVal === "5000円未満");
+              if (!silverBtn || !lowBtn) throw new Error("missing multi-value/domain condition buttons");
+              silverBtn.click();
+              lowBtn.click();
+              const verdict = dtSection.querySelector("[data-dt-verdict]");
+              if (!verdict || !verdict.textContent?.includes("無料")) throw new Error("multi-value cell did not match シルバー -> 無料: " + verdict?.textContent);
+              const stSection = document.getElementById("order");
+              if (!stSection) throw new Error("missing #order state_transitions");
+              if (!stSection.textContent?.includes("no-unpaid-complete")) throw new Error("declared invariant id missing from rendered state_transitions");
+              if (!stSection.textContent?.includes("未決済のまま注文完了になってはならない")) throw new Error("declared invariant description missing");
+            })()`,
+            awaitPromise: true,
+          }, sessionId);
+          if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
+          console.log("ok   pr1-multivalue-and-invariants-e2e");
+        } finally {
+          off();
+        }
+      } finally {
+        await cdp.send("Target.closeTarget", { targetId: pr1TargetId });
+      }
+    }
     for (const page of pages) {
       for (const viewport of viewports) {
         const problems = await checkPage(cdp, page.html, page.ids, viewport, shots);

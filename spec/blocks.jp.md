@@ -181,8 +181,8 @@ bun run render:spec examples/invitations.jiku INV-001.html --show-source
 
 | type | スキーマ構造 | 表示と操作 |
 | --- | --- | --- |
-| `decision_table` | `conditions` に条件の見出し、`rules` の各行に見出しと同数の文字列 `values` と結論配列 `outcomes`（`outcome_columns` 指定時は同数、省略時は 1 件のみ）。任意でブロックの `description`・`hit_policy`（`first`・`unique`・`any`・`collect`）と各行の `reason` | 条件の組み合わせと結果（複数結論列・理由・適用ルール対応）を行ごとに比較する。 |
-| `state_transitions` | `mode: single`（単一軸）: `transitions`（`from`・`event`・`to`、任意の `guard`・`requires`・`ref`）と任意の `initial`・`terminal`・`states`・`creation_transitions`。`mode: multi`（複数軸）: 2〜8 件の `axes`（各軸に一意な `id`・`title`、任意の `description` と上記各項目）。どちらも任意の `flags`（1〜50 件の単発フラグ）と `display.view`（`simulator`・`diagram`・`table`）を併記可 | 軸ごとに自動生成する状態遷移図・ライブ状態機械シミュレーター・前提バッジ付きの遷移表を排他切替でき、フラグ定義があれば一覧表を併記する。 |
+| `decision_table` | `conditions` に条件の見出し、`rules` の各行に見出しと同数の条件セル `values`（単一文字列・`"*"`・2 件以上の重複なし文字列配列）と結論配列 `outcomes`（`outcome_columns` 指定時は同数、省略時は 1 件のみ）。任意でブロックの `description`・`hit_policy`（`first`・`unique`・`any`・`collect`）・`condition_domains`（条件列ごとの有限値ドメイン）と各行の `reason` | 条件の組み合わせと結果（複数結論列・理由・適用ルール・宣言ドメイン対応）を行ごとに比較する。 |
+| `state_transitions` | `mode: single`（単一軸）: `transitions`（`from`・`event`・`to`、任意の `guard`・`requires`・`ref`）と任意の `initial`・`terminal`・`states`・`creation_transitions`。`mode: multi`（複数軸）: 2〜8 件の `axes`（各軸に一意な `id`・`title`、任意の `description` と上記各項目）。どちらも任意の `flags`（1〜50 件の単発フラグ）・`invariants`（1〜50 件の宣言的禁止状態不変条件 `[invariant #id]`）と `display.view`（`simulator`・`diagram`・`table`）を併記可 | 軸ごとに自動生成する状態遷移図・ライブ状態機械シミュレーター・前提バッジ付きの遷移表を排他切替でき、フラグ定義や不変条件があれば一覧表を併記する。 |
 | `disclosure` | 1 件以上の `items`（各項目に `title`・Markdown の `body`、任意の真偽値 `open`） | 1 件は単体の折りたたみ補足、2 件以上は同一ブロック内で 1 項目ずつ排他開閉する FAQ アコーディオン。開閉はクリック・タップ・Enter・Space に対応し、開閉状態はその閲覧中のみ保持する。 |
 
 ### 画面遷移マップ
@@ -515,7 +515,7 @@ Layer 1 の字句解析エラー（`JIKU_LEX_*`）および構文解析エラー
 
 ### 不可視文字の lint（invisible_character）
 
-設計品質 lint は全 15 ルールの非ブロッキング警告を検査します（一覧は [Layer 2 変換仕様の第 6 節](./lowering.jp.md#6-設計品質-lint-ルール全-15-種)）。そのうち `invisible_character` の対象文字は以下のとおりです。
+設計品質 lint は全 19 ルールの非ブロッキング警告を検査します（一覧は [Layer 2 変換仕様の第 6 節](./lowering.jp.md#6-設計品質-lint-ルール全-19-種)）。そのうち `invisible_character` の対象文字は以下のとおりです。
 
 | 対象の文字 | コードポイント |
 | --- | --- |

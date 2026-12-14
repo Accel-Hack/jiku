@@ -102,6 +102,10 @@ pub struct Page {
     pub anchors: HashSet<String>,
     pub references: Vec<Reference>,
     pub warnings: Vec<Diagnostic>,
+    #[serde(default)]
+    pub cross_page_json: String,
+    #[serde(default)]
+    pub has_cross_page_rules: bool,
 }
 
 /// Why a file produced no page: the errors to report and their text form.
@@ -134,11 +138,19 @@ impl<'js> FromJs<'js> for Inspected {
     fn from_js(ctx: &Ctx<'js>, value: Value<'js>) -> rquickjs::Result<Self> {
         let object = Object::from_js(ctx, value)?;
         if object.get("ok")? {
+            let cross_page: Object = object.get("crossPage")?;
+            let glossary_avoids: Array = cross_page.get("glossaryAvoids")?;
+            let acceptance_blocks: Array = cross_page.get("acceptanceBlocks")?;
+            let has_cross_page_rules = !glossary_avoids.is_empty() || !acceptance_blocks.is_empty();
+            let stringify: Function = ctx.eval("v => JSON.stringify(v)")?;
+            let cross_page_json = utf8_text(stringify.call((cross_page,))?)?;
             Ok(Self::Page(Page {
                 key: object.get("key")?,
                 anchors: text_items(&object, "anchors")?,
                 references: object.get("references")?,
                 warnings: object.get("warnings")?,
+                cross_page_json,
+                has_cross_page_rules,
             }))
         } else {
             Ok(Self::Invalid(Failure {
@@ -158,7 +170,7 @@ fn message(error: CaughtError<'_>) -> String {
     error.to_string()
 }
 
-fn inspector<'js>(ctx: &Ctx<'js>) -> rquickjs::Result<Function<'js>> {
+fn load_inspectors<'js>(ctx: &Ctx<'js>) -> rquickjs::Result<(Function<'js>, Function<'js>)> {
     // The shared schema uses the WHATWG URL.canParse API for HTTP references.
     let url = Object::new(ctx.clone())?;
     url.set(
@@ -178,7 +190,10 @@ fn inspector<'js>(ctx: &Ctx<'js>) -> rquickjs::Result<Function<'js>> {
     };
     let (module, ready) = module.eval()?;
     ready.finish::<()>()?;
-    module.get("inspectLintPageDiagnostics")
+    Ok((
+        module.get("inspectLintPageDiagnostics")?,
+        module.get("inspectCrossPageLintDiagnostics")?,
+    ))
 }
 
 fn open_context() -> Result<Context, String> {
@@ -188,13 +203,43 @@ fn open_context() -> Result<Context, String> {
     runtime.set_gc_threshold(16 * 1024 * 1024);
     let context = Context::full(&runtime).map_err(|error| error.to_string())?;
     context.with(|ctx| {
-        let inspect = inspector(&ctx).catch(&ctx).map_err(message)?;
+        let (inspect, inspect_cross) = load_inspectors(&ctx).catch(&ctx).map_err(message)?;
         ctx.globals()
             .set("inspectLintPageDiagnostics", inspect)
+            .catch(&ctx)
+            .map_err(message)?;
+        ctx.globals()
+            .set("inspectCrossPageLintDiagnostics", inspect_cross)
             .catch(&ctx)
             .map_err(message)
     })?;
     Ok(context)
+}
+
+pub fn inspect_cross_page(
+    pages: &[&Page],
+) -> Result<std::collections::HashMap<String, Vec<Diagnostic>>, String> {
+    if pages.len() <= 1 || !pages.iter().any(|p| p.has_cross_page_rules) {
+        return Ok(std::collections::HashMap::new());
+    }
+    let mut json_array = String::from("[");
+    for (idx, page) in pages.iter().enumerate() {
+        if idx > 0 {
+            json_array.push(',');
+        }
+        json_array.push_str(&page.cross_page_json);
+    }
+    json_array.push(']');
+    let context = open_context()?;
+    let out_json: String = context.with(|ctx| {
+        let runner: Function = ctx
+            .eval("raw => JSON.stringify(inspectCrossPageLintDiagnostics(JSON.parse(raw)))")
+            .catch(&ctx)
+            .map_err(message)?;
+        let res: rquickjs::String = runner.call((json_array,)).catch(&ctx).map_err(message)?;
+        utf8_text(res).catch(&ctx).map_err(message)
+    })?;
+    serde_json::from_str(&out_json).map_err(|error| error.to_string())
 }
 
 /// A file's outcome. An `Err` from a batch is an internal failure that stops the run.

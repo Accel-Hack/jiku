@@ -1,6 +1,10 @@
 import type { JikuToolDiagnostic } from "./diagnostics";
 import { listJikuInputs, readUtf8File } from "./inputs";
-import { inspectLintPageDiagnostics, type LintPageResult } from "./lint-page";
+import {
+  inspectCrossPageLintDiagnostics,
+  inspectLintPageDiagnostics,
+  type LintPageResult,
+} from "./lint-page";
 
 type LintedPage = Extract<LintPageResult, { ok: true }> & {
   file: string;
@@ -108,10 +112,25 @@ export function lintSources(
     const anchorSet = page.anchorSet ?? new Set(page.anchors);
     documents.set(page.key, { file, ...page, anchorSet });
   }
-  for (const page of documents.values()) {
+  const pageList = [...documents.values()];
+  const crossPageWarnings =
+    pageList.length > 1 &&
+    pageList.some(
+      (p) =>
+        p.crossPage &&
+        (p.crossPage.glossaryAvoids.length > 0 ||
+          p.crossPage.acceptanceBlocks.length > 0),
+    )
+      ? inspectCrossPageLintDiagnostics(pageList.map((p) => p.crossPage))
+      : {};
+  for (const page of pageList) {
     const { file } = page;
     if (targetFiles && !targetFiles.has(file)) continue;
     for (const warning of page.warnings) {
+      warnings.push(`${file}: ${warning.message}`);
+      warningDiagnostics.push({ file, ...warning, severity: "warning" });
+    }
+    for (const warning of crossPageWarnings[page.key] ?? []) {
       warnings.push(`${file}: ${warning.message}`);
       warningDiagnostics.push({ file, ...warning, severity: "warning" });
     }

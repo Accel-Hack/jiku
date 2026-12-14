@@ -2,12 +2,16 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { BlockOf } from "@jiku-lang/jiku/document";
-import { collectSpecLintWarnings } from "@jiku-lang/jiku/lint";
+import {
+  collectProjectLintWarnings,
+  collectSpecLintWarnings,
+} from "@jiku-lang/jiku/lint";
 import {
   analyzeStateMachine,
   applyStateTransition,
   buildStateMachineModel,
   collectConditionChoices,
+  declaredStateMachineInvariants,
   detectDecisionTableConflicts,
   detectDecisionTableGaps,
   diffDecisionTableBehavior,
@@ -23,6 +27,7 @@ import {
   verifyAcceptanceAgainstDecisionTables,
 } from "@jiku-lang/jiku/logic";
 import { parseSpecJiku } from "@jiku-lang/jiku/spec-blocks";
+import { validateJsonSchemaExample } from "../../src/specs/json-schema-check";
 
 const EXAMPLES_DIR = resolve(import.meta.dir, "../../examples");
 
@@ -786,6 +791,262 @@ expected = "許可"
       stateMachines: [],
       permissionMatrices: [],
     });
+  });
+});
+
+describe("Layer 3 declarative logic extensions: invariants, domains, multi-value cells, and quality lints", () => {
+  test("declaredStateMachineInvariants extracts single- and multi-axis invariants and checks reachability", () => {
+    const multiDoc = parseSpecJiku(`[spec INV-M] "多軸不変条件"
+version = 1
+
+[[state_transitions #order]] "注文と決済"
+mode = multi
+
+[flag #manual_override] "手動承認"
+default = false
+
+[axis #order] "注文"
+initial = draft
+terminal = [completed]
+draft -> completed : "完了"
+
+[axis #payment] "決済"
+initial = unpaid
+terminal = [paid]
+unpaid -> paid : "決済"
+
+[invariant #no-unpaid-complete] "未決済で完了してはならない"
+forbid.axes.order = [completed]
+forbid.axes.payment = [unpaid]
+
+[invariant #no-override-complete] "手動承認フラグONのまま完了不可"
+forbid.axes.order = [completed]
+forbid.flags.manual_override = true
+`);
+    const st = multiDoc.blocks[0] as BlockOf<"state_transitions">;
+    expect(declaredStateMachineInvariants(st).map((i) => i.id)).toEqual([
+      "no-unpaid-complete",
+      "no-override-complete",
+    ]);
+    // Without fixedFlags, flag-constrained invariant does not fire; state-only invariant fires
+    const analysis = analyzeStateMachine(st);
+    expect(analysis.invariantViolations.map((v) => v.invariantId)).toEqual([
+      "no-unpaid-complete",
+    ]);
+    // With fixedFlags matching the flag invariant, both invariants fire
+    const flagged = analyzeStateMachine(st, {
+      fixedFlags: { manual_override: true },
+    });
+    expect(flagged.invariantViolations.map((v) => v.invariantId)).toEqual([
+      "no-unpaid-complete",
+      "no-override-complete",
+    ]);
+
+    const lintWarnings = collectSpecLintWarnings(multiDoc);
+    expect(
+      lintWarnings.filter((w) => w.rule === "state_invariant_violation"),
+    ).toHaveLength(1);
+    expect(lintWarnings[0]?.targetId).toBe("no-unpaid-complete");
+
+    // Single-axis declared invariant
+    const singleDoc = parseSpecJiku(`[spec INV-S] "単軸不変条件"
+version = 1
+
+[[state_transitions #job]] "ジョブ"
+initial = queued
+terminal = [failed, succeeded]
+queued -> failed : "失敗"
+queued -> succeeded : "成功"
+
+[invariant #never-fail] "失敗状態へ到達してはならない"
+forbid.states = [failed]
+`);
+    const singleSt = singleDoc.blocks[0] as BlockOf<"state_transitions">;
+    expect(declaredStateMachineInvariants(singleSt)).toEqual([
+      {
+        id: "never-fail",
+        description: "失敗状態へ到達してはならない",
+        forbid: { axes: { main: ["failed"] } },
+      },
+    ]);
+    const singleWarnings = collectSpecLintWarnings(singleDoc);
+    expect(
+      singleWarnings.map((w) => [w.rule, w.targetId]),
+    ).toContainEqual(["state_invariant_violation", "never-fail"]);
+  });
+
+  test("decision_table supports condition_domains, multi-value list cells, conflict/gap detection, and oracle export", () => {
+    const doc = parseSpecJiku(`[spec DT-EXT] "会員別送料"
+version = 1
+
+[[decision_table #shipping]] "送料判定"
+hit_policy = unique
+condition_domains."会員" = ["ゴールド", "シルバー", "一般"]
+condition_domains."金額" = ["5000円以上", "5000円未満"]
+| "会員" | "金額" => "送料" |
+| --- | --- => --- |
+| ["ゴールド", "シルバー"] | "*" => "無料" |
+| "一般" | "5000円以上" => "無料" |
+`);
+    const dt = doc.blocks[0] as BlockOf<"decision_table">;
+    expect(collectConditionChoices(dt).map((c) => c.choices)).toEqual([
+      ["ゴールド", "シルバー", "一般"],
+      ["5000円以上", "5000円未満"],
+    ]);
+    expect(evaluateDecisionTable(dt, ["シルバー", "5000円未満"]).outcomes).toEqual([
+      ["無料"],
+    ]);
+    expect(evaluateDecisionTable(dt, ["一般", "5000円未満"]).matchedIndices).toEqual([]);
+    expect(detectDecisionTableConflicts(dt)).toEqual([]);
+    expect(detectDecisionTableGaps(dt).sampleUncovered).toEqual([
+      ["一般", "5000円未満"],
+    ]);
+
+    const warnings = collectSpecLintWarnings(doc);
+    expect(warnings.map((w) => [w.rule, w.targetId])).toContainEqual([
+      "decision_table_gap",
+      "gap",
+    ]);
+
+    // Multi-value overlap triggers decision_table_conflict
+    const conflictDoc = parseSpecJiku(`[spec DT-CONF] "競合"
+version = 1
+
+[[decision_table #conf]] "競合表"
+hit_policy = unique
+| "会員" => "割引" |
+| --- => --- |
+| ["ゴールド", "シルバー"] => "20%" |
+| ["シルバー", "ブロンズ"] => "10%" |
+`);
+    const conflictWarnings = collectSpecLintWarnings(conflictDoc);
+    expect(conflictWarnings.map((w) => [w.rule, w.targetId])).toContainEqual([
+      "decision_table_conflict",
+      "1-2",
+    ]);
+
+    // Oracle export includes declared condition_domains and multi-value rules
+    const oracle = extractSpecTestOracle(doc);
+    expect(oracle.decisionTables[0]?.conditionDomains).toEqual({
+      会員: ["ゴールド", "シルバー", "一般"],
+      金額: ["5000円以上", "5000円未満"],
+    });
+    expect(oracle.decisionTables[0]?.rules[0]?.values).toEqual([
+      ["ゴールド", "シルバー"],
+      "*",
+    ]);
+  });
+
+  test("validateJsonSchemaExample checks JSON Schema constraints and lints api_operation & event_contract", () => {
+    expect(
+      validateJsonSchemaExample(
+        {
+          type: "object",
+          required: ["id", "count", "tags", "mode"],
+          additionalProperties: false,
+          properties: {
+            id: { type: "string", minLength: 2, maxLength: 10 },
+            count: { type: "integer", minimum: 1, maximum: 5 },
+            ratio: { type: ["number", "null"], exclusiveMinimum: 0, exclusiveMaximum: 1 },
+            tags: { type: "array", minItems: 1, maxItems: 3, uniqueItems: true, items: { type: "string" } },
+            mode: { enum: ["fast", "safe"] },
+            ver: { const: 1 },
+          },
+        },
+        { id: "ok", count: 3, ratio: null, tags: ["a", "b"], mode: "fast", ver: 1 },
+      ),
+    ).toEqual([]);
+
+    const issues = validateJsonSchemaExample(
+      {
+        type: "object",
+        required: ["id"],
+        additionalProperties: false,
+        properties: {
+          id: { type: "string", minLength: 5 },
+          count: { type: "integer", minimum: 1 },
+          tags: { type: "array", uniqueItems: true, items: { type: "string" } },
+        },
+      },
+      { id: "ab", count: 1.5, tags: ["x", "x"], extra: true },
+    );
+    expect(issues.length).toBeGreaterThanOrEqual(4);
+
+    // Combinators: allOf, anyOf, oneOf
+    expect(
+      validateJsonSchemaExample(
+        { oneOf: [{ type: "string" }, { type: "number" }] },
+        "hi",
+      ),
+    ).toEqual([]);
+    expect(
+      validateJsonSchemaExample(
+        { anyOf: [{ type: "string" }, { type: "number" }] },
+        true,
+      ).length,
+    ).toBeGreaterThan(0);
+
+    const apiAndEventDoc = parseSpecJiku(`[spec API-EVT] "API とイベント"
+version = 1
+
+[[api_operation #create_order]] "注文作成"
+method = POST
+path = "/orders"
+[request_body] "注文リクエスト"
+content."application/json".schema = { type = "object", required = ["amount"], properties = { amount = { type = "integer", minimum = 1 } } }
+content."application/json".example = { amount = 0 }
+[response "201"] "作成成功"
+content."application/json".schema = { type = "object", required = ["order_id"], properties = { order_id = { type = "string" } } }
+content."application/json".example = { order_id = 999 }
+
+[[event_contract #order_created]] "注文作成イベント"
+event_name = "order.created"
+producer = "order-service"
+consumer = "billing-service"
+payload.schema = { type = "object", required = ["id"], properties = { id = { type = "string" } } }
+payload.example = {}
+`);
+    const lintWarnings = collectSpecLintWarnings(apiAndEventDoc).filter(
+      (w) => w.rule === "api_example_invalid",
+    );
+    expect(lintWarnings.map((w) => [w.blockId, w.targetId])).toEqual([
+      ["create_order", "request_body:application/json"],
+      ["create_order", "response:201:application/json"],
+      ["order_created", "payload"],
+    ]);
+  });
+
+  test("glossary_avoid_term respects code stripping and ASCII word boundaries across pages", () => {
+    const glossaryDoc = parseSpecJiku(`[spec G-1] "用語集"
+version = 1
+
+[[glossary_items #g]] "用語"
+[term #member] "会員"
+definition = "登録済み利用者"
+avoid = ["顧客", "user"]
+`);
+    const proseDoc = parseSpecJiku(`[spec P-1] "仕様"
+version = 1
+
+[[markdown #ok]] "コード除外"
+body = """markdown
+\`\`\`ts
+const user = "顧客";
+\`\`\`
+インラインの \`顧客\` と \`user\` と userId は許容。
+"""
+
+[[callout #ng]] "警告"
+tone = info
+body = "顧客向けの user 設定"
+`);
+    const cross = collectProjectLintWarnings([glossaryDoc, proseDoc]);
+    expect(cross.get("G-1")).toBeUndefined();
+    const pWarnings = cross.get("P-1") ?? [];
+    expect(pWarnings.map((w) => [w.blockId, w.rule, w.targetId])).toEqual([
+      ["ng", "glossary_avoid_term", "顧客"],
+      ["ng", "glossary_avoid_term", "user"],
+    ]);
   });
 });
 

@@ -144,6 +144,7 @@ function allStatesReachableFromStarts(
 
 const maxStateAxes = 8;
 const maxStateFlags = 50;
+const maxStateInvariants = 50;
 
 const safeStateId = v.pipe(
   id,
@@ -185,6 +186,51 @@ const multiTransitionRequires = v.pipe(
     anyOf: [{ required: ["axes"] }, { required: ["flags"] }],
   }),
 );
+
+const singleInvariantForbid = v.pipe(
+  v.strictObject({
+    states: v.optional(uniqueRequireStates),
+    flags: v.optional(flagRecord),
+  }),
+  v.check(
+    (f) => f.states !== undefined || f.flags !== undefined,
+    "forbid には states または flags の少なくとも一方を指定してください。",
+  ),
+  v.metadata({
+    anyOf: [{ required: ["states"] }, { required: ["flags"] }],
+  }),
+);
+
+const singleStateInvariant = v.strictObject({
+  id: safeStateId,
+  description: v.optional(text),
+  forbid: singleInvariantForbid,
+});
+
+const multiInvariantForbid = v.pipe(
+  v.strictObject({
+    axes: v.optional(
+      v.intersect([
+        v.pipe(v.record(safeStateId, uniqueRequireStates), v.minEntries(1)),
+        noReservedRecordKeys,
+      ]),
+    ),
+    flags: v.optional(flagRecord),
+  }),
+  v.check(
+    (f) => f.axes !== undefined || f.flags !== undefined,
+    "forbid には axes または flags の少なくとも一方を指定してください。",
+  ),
+  v.metadata({
+    anyOf: [{ required: ["axes"] }, { required: ["flags"] }],
+  }),
+);
+
+const multiStateInvariant = v.strictObject({
+  id: safeStateId,
+  description: v.optional(text),
+  forbid: multiInvariantForbid,
+});
 
 const stateDefinitionEntry = v.strictObject({
   name: text,
@@ -335,6 +381,64 @@ function hasValidTransitionRequires(block: {
   );
 }
 
+function hasValidStateInvariants(block: {
+  creation_transitions?: readonly { to: string }[];
+  transitions?: readonly { from: string; to: string }[];
+  axes?: readonly {
+    id: string;
+    creation_transitions?: readonly { to: string }[];
+    transitions: readonly { from: string; to: string }[];
+  }[];
+  flags?: readonly { id: string }[];
+  invariants?: readonly {
+    forbid: {
+      states?: readonly string[];
+      axes?: Record<string, readonly string[]>;
+      flags?: Record<string, boolean>;
+    };
+  }[];
+}): boolean {
+  if (!block.invariants?.length) return true;
+  const flagIds = new Set((block.flags ?? []).map((flag) => flag.id));
+  if (block.axes) {
+    const axisStates = new Map<string, Set<string>>();
+    for (const axis of block.axes) {
+      axisStates.set(axis.id, knownStatesOf(axis));
+    }
+    return block.invariants.every((inv) => {
+      if (inv.forbid.flags) {
+        for (const flagId of Object.keys(inv.forbid.flags)) {
+          if (!flagIds.has(flagId)) return false;
+        }
+      }
+      if (inv.forbid.axes) {
+        for (const [axisId, states] of Object.entries(inv.forbid.axes)) {
+          const known = axisStates.get(axisId);
+          if (!known || !states.every((state) => known.has(state))) {
+            return false;
+          }
+        }
+      }
+      return true;
+    });
+  }
+  const known = knownStatesOf({
+    creation_transitions: block.creation_transitions,
+    transitions: block.transitions ?? [],
+  });
+  return block.invariants.every((inv) => {
+    if (inv.forbid.flags) {
+      for (const flagId of Object.keys(inv.forbid.flags)) {
+        if (!flagIds.has(flagId)) return false;
+      }
+    }
+    if (inv.forbid.states) {
+      if (!inv.forbid.states.every((state) => known.has(state))) return false;
+    }
+    return true;
+  });
+}
+
 const stateGraphMetaFields = {
   initial: v.optional(text),
   terminal: v.optional(
@@ -411,6 +515,13 @@ const stateTransitionsSingle = v.pipe(
       ),
     ),
     flags: stateFlagsField,
+    invariants: v.optional(
+      v.pipe(
+        entries(singleStateInvariant, maxStateInvariants),
+        v.check((invs) => distinctIds(invs), "不変条件 ID が重複しています。"),
+        v.description("到達を禁止する状態・フラグ組み合わせの不変条件一覧。"),
+      ),
+    ),
   }),
   v.description(
     "単一軸の状態遷移図・シミュレーター（初期/終端状態・作成遷移・補助フラグ）。",
@@ -432,6 +543,10 @@ const stateTransitionsSingle = v.pipe(
     (b) => hasValidTransitionRequires(b),
     "遷移の requires に指定したフラグ ID がブロック内の定義と一致しません。",
   ),
+  v.check(
+    (b) => hasValidStateInvariants(b),
+    "不変条件の forbid に指定した状態名またはフラグ ID がブロック内の定義と一致しません。",
+  ),
 );
 
 const stateTransitionsMulti = v.pipe(
@@ -450,6 +565,13 @@ const stateTransitionsMulti = v.pipe(
       v.check((axes) => distinctIds(axes), "状態軸 ID が重複しています。"),
     ),
     flags: stateFlagsField,
+    invariants: v.optional(
+      v.pipe(
+        entries(multiStateInvariant, maxStateInvariants),
+        v.check((invs) => distinctIds(invs), "不変条件 ID が重複しています。"),
+        v.description("到達を禁止する軸・フラグ組み合わせの不変条件一覧。"),
+      ),
+    ),
   }),
   v.description(
     "複数軸の状態遷移図・シミュレーター（軸間の前提条件 requires・補助フラグ対応）。",
@@ -463,6 +585,10 @@ const stateTransitionsMulti = v.pipe(
   v.check(
     (b) => hasValidTransitionRequires(b),
     "遷移の requires に指定した軸 ID・状態名・フラグ ID がブロック内の定義と一致しません（自軸参照や未定義参照はできません）。",
+  ),
+  v.check(
+    (b) => hasValidStateInvariants(b),
+    "不変条件の forbid に指定した軸 ID・状態名・フラグ ID がブロック内の定義と一致しません。",
   ),
 );
 

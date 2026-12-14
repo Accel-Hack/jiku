@@ -2,7 +2,7 @@
 
 [English](lowering.en.md) · [日本語](lowering.jp.md)
 
-[値変換と衝突](#1-値変換とキー衝突規則) · [未決 `?` と `&` 参照](#2-未決リテラルと型付き参照の評価規則) · [メタデータと共通制約](#3-ページメタデータと共通制約) · [全40ブロック写像](#4-全-40-種ブロックの-jiku--specdocument-写像) · [組み込み service ID](#5-組み込み-service-id-一覧全-60-種) · [設計品質 lint](#6-設計品質-lint-ルール全-15-種) · [入力ファイルと埋め込み言語](#7-入力ファイルと埋め込み言語サブセット) · [参照と名前解決](./references.jp.md) · [適合性・運用仕様](./governance.jp.md)
+[値変換と衝突](#1-値変換とキー衝突規則) · [未決 `?` と `&` 参照](#2-未決リテラルと型付き参照の評価規則) · [メタデータと共通制約](#3-ページメタデータと共通制約) · [全40ブロック写像](#4-全-40-種ブロックの-jiku--specdocument-写像) · [組み込み service ID](#5-組み込み-service-id-一覧全-60-種) · [設計品質 lint](#6-設計品質-lint-ルール全-19-種) · [入力ファイルと埋め込み言語](#7-入力ファイルと埋め込み言語サブセット) · [参照と名前解決](./references.jp.md) · [適合性・運用仕様](./governance.jp.md)
 
 本書は、Core Layer 1 の AST（[spec/grammar.md](./grammar.jp.md)）と `SpecDocument` JSON（静的 JSON Schema: [spec/document.schema.json](./document.schema.json)）の間の変換規則・境界制約・lint ルール・マルチファイル解決を定めます。執筆ガイドは [spec/blocks.md](./blocks.jp.md) を参照してください。
 
@@ -143,8 +143,8 @@ Layer 2 変換（`validateSpecJiku` / `parseSpecJiku`）は、次の手順で実
 
 | `type` | `mode` 省略時推論 | 許可セクション・ステートメントと写像 | 保護キー（`JIKU_CONFLICTING_ATTR`） |
 | --- | --- | --- | --- |
-| `decision_table` | — | 直下に `pipe_row` / `pipe_sep` のみ（セクション不可）。`conditions`・`outcome_columns`・`rules` をプロパティで書くと `JIKU_DECISION_PROPERTY`。見出し `\| c1 \| c2 => \|` は `outcome_columns` 未指定、`\| c1 \| c2 => o1 \|` は `outcome_columns = ["o1"]`。ルール行の `=>` の左を `values`、右を `outcomes` に写す。正規出力はパイプ表 | `pipe_row`: `values`, `outcomes` |
-| `state_transitions` | `[axis]` が 1 件以上なら `multi`、それ以外は `single` | `[flag #id] "<title>"` → `flags[]`、`[axis #id] "<title>"` → `axes[]`（`edge` 可）、`[state #name \| "name"] "<description>"` → `single` では `states[]`、`multi` では直前 `[axis]` の `states[]`（親なしは `JIKU_ORPHAN_STATE`）、`[transitions]`（`single` 用、`edge` のみ）。`single` ではブロック直下にも `edge` 可。`* -> to : "ev"` → `creation_transitions[]`、`from -> to : "ev"` → `transitions[]`。ラベル（`event`）必須（欠落は `JIKU_STATE_EDGE_EVENT`）。モード不整合は `JIKU_MODE_MISMATCH` | `creation`: `to`, `event` / `transition`: `from`, `to`, `event` |
+| `decision_table` | — | 直下に `pipe_row` / `pipe_sep` のみ（セクション不可）。`conditions`・`outcome_columns`・`rules` をプロパティで書くと `JIKU_DECISION_PROPERTY`。任意の `condition_domains.<列名> = [...]` で条件列ごとの有限値ドメインを宣言可能（定義された列ではドメイン外の値と `"*"` 以外を拒否）。見出し `\| c1 \| c2 => \|` は `outcome_columns` 未指定、`\| c1 \| c2 => o1 \|` は `outcome_columns = ["o1"]`。ルール行の `=>` の左を `values`（単一文字列・`"*"`・または 2 件以上の重複・`"*"` なし文字列リスト）、右を `outcomes` に写す。正規出力はパイプ表 | `pipe_row`: `values`, `outcomes` |
+| `state_transitions` | `[axis]` が 1 件以上なら `multi`、それ以外は `single` | `[flag #id] "<title>"` → `flags[]`、`[axis #id] "<title>"` → `axes[]`（`edge` 可）、`[state #name \| "name"] "<description>"` → `single` では `states[]`、`multi` では直前 `[axis]` の `states[]`（親なしは `JIKU_ORPHAN_STATE`）、`[invariant #id] "<description>"` → `invariants[]`（`single` は `forbid.states` / `forbid.flags`、`multi` は `forbid.axes.<axis>` / `forbid.flags` の少なくとも一方を指定）、`[transitions]`（`single` 用、`edge` のみ）。`single` ではブロック直下にも `edge` 可。`* -> to : "ev"` → `creation_transitions[]`、`from -> to : "ev"` → `transitions[]`。ラベル（`event`）必須（欠落は `JIKU_STATE_EDGE_EVENT`）。モード不整合は `JIKU_MODE_MISMATCH` | `creation`: `to`, `event` / `transition`: `from`, `to`, `event` |
 | `screen_flow` | — | `[group #id] "<title>"`、`[screen #id] "<title>"`（内部に `edge` 可）、`[mock_action]`（直前 `[screen]` へ付与、親なしは `JIKU_ORPHAN_MOCK_ACTION`）、`[transitions]`（`edge` のみ）、`[journey #id] "<title>"` → `journeys[]`（`steps`・任意 `description`。正規出力では `description` なし・8 ステップ以下ならインライン属性、それ以外は本文プロパティ）、直下 `edge`。`from -> to : "cond"`（`to` が `node` → `to`、`ref` → `to_ref`）。`hotspot` タプルは 2 要素 `(x, y)`・4 要素 `(x, y, width, height)`・5 要素 `(x, y, width, height, title)` を展開（それ以外の長さは `JIKU_HOTSPOT_TUPLE`） | `edge`: `from`, `to`, `to_ref`, `condition` |
 | `data_model` | `entities` または `relations` が 1 件以上かつ `tables`/`groups` が 0 件なら `logical`、それ以外は `physical` | 物理: `[group #id] "<title>"`、`[table #name \| "name"] "<description>"`（`primary_key` 必須、カラムは `\| "name" \| "type" \| "nullable" \| "description" \|` ＋ `\| --- \| --- \| --- \| --- \|` のパイプ表で記述し `description` 省略時は `null`。末尾 `{ default, check, enum }` 可。`columns` プロパティは `JIKU_DATA_MODEL_COLUMNS_PROPERTY`、見出し／区切り行／列数不備や `=>` は `JIKU_DATA_MODEL_COLUMNS_TABLE`）。`[index #name \| "name"]`・`[fk]` は直前 `[table]` へ付与（`[fk]` に ID・キー・タイトルを書くと `JIKU_UNEXPECTED_SECTION`、親なし（間に `[group]` など別のセクションを挟む場合を含む）は `JIKU_ORPHAN_INDEX` / `JIKU_ORPHAN_FK`、非配列への追加は `JIKU_INVALID_TYPE`）。索引の見出しは `description` に写し、属性や本文との二重指定は `JIKU_DUPLICATE_KEY`。正規形は `description` 属性で出力する。空配列を明示した `indexes = []`・`foreign_keys = []` は保持。論理: `[entity #id] "<title>"`（無向 `edge` 可）、`[relations]`、直下無向 `edge`（`from -- to : "関連名" { from_count = "1", to_count = "0..*" }`。`->` は `JIKU_UNEXPECTED_STATEMENT`、端点・ラベル欠落は `JIKU_DATA_MODEL_RELATION_EDGE`）。モード不整合は `JIKU_MODE_MISMATCH` | `pipe_row`: `name`, `type`, `nullable`, `description` / `edge`: `from`, `to`, `title` |
 | `job_flow` | — | `[group #id] "<title>"`、`[job #id] "<title>"`（`edge` 可）、`[step #job_id.step_id \| #step_id] "<title>"`（ドット付きは宣言済みの親から `job_id` を検索、ドットなしは直前 `[job]` へ付与。親なしは `JIKU_ORPHAN_JOB_STEP`）、`[triggers]`、直下 `edge`。`a & b -> c` は `match: "all"`、`a \| b -> c` は `match: "any"`、複数の先行条件に明示した `match` が演算子と矛盾すると `JIKU_CONFLICTING_ATTR`。同じ値は受理する。単一の先行条件は `match` 省略時に `"all"`、明示時は `"all"` または `"any"`、`:exit` 省略時は `"success"` | `trigger`: `target`, `match`, `after` |
@@ -156,15 +156,15 @@ Layer 2 変換（`validateSpecJiku` / `parseSpecJiku`）は、次の手順で実
 
 > 計 `6 + 12 + 12 + 10 = 40` 種（[document.schema.json](./document.schema.json) の `blocks` 要素の定義と一致）。
 
-判定表を評価するときは、各条件セルと入力値の前後の空白を取り除きます（第 3.2 節の `text` と同じ空白集合）。条件セル `"*"` はすべての入力値に一致します。ほかの値は大文字・小文字を区別し、文字列が完全に一致したときだけ一致します。全列が一致した行を原稿順に集めます。シミュレーターで未選択の列は絞り込みに使いません。
+判定表を評価するときは、各条件セルと入力値の前後の空白を取り除きます（第 3.2 節の `text` と同じ空白集合）。条件セル `"*"` はすべての入力値に一致します。条件セルが 2 件以上の文字列リストである場合は、いずれかの要素が大文字・小文字を区別して完全一致したとき一致します。単一文字列セルは大文字・小文字を区別し、文字列が完全に一致したときだけ一致します。全列が一致した行を原稿順に集めます。シミュレーターで未選択の列は絞り込みに使いません。`condition_domains` が宣言された列の候補集合は、宣言されたドメインを先頭に含みます。
 
 - `first`（省略時の既定値）は先頭の一致行を採用します。
 - `unique` は一致行が複数あると違反です。`any` は一致行の結果配列が列順も含めてすべて等しい場合に重複を許します。違反時は該当行を示します。
 - `collect` は一致行の結果を原稿順で返し、同じ結果も保持します。
 - どの方針でも、一致が 0 件なら結果は未定義です。
 
-判定表に加え、`state_transitions`（単軸・多軸および `flags` / `requires`）、`permission_matrix`、`acceptance_criteria` は式言語を導入せずに宣言的データとして決定論的に評価できます（[rationale.md 第 2.3 節](./rationale.jp.md#23-式条件分岐繰り返し)）。
-- **状態機械の軽量モデル検査**: 初期状態（各軸の `initial` または生成遷移を持つ軸の未作成 `null`）から `requires.axes` を満たす遷移を幅優先探索（BFS）し、到達可能な複合状態・発火不能遷移・複合デッドロック・禁止状態不変条件に対する最短反例トレースを決定論的に算出します。
+判定表に加え、`state_transitions`（単軸・多軸および `flags` / `requires` / `invariants`）、`permission_matrix`、`acceptance_criteria` は式言語を導入せずに宣言的データとして決定論的に評価できます（[rationale.md 第 2.3 節](./rationale.jp.md#23-式条件分岐繰り返し)）。
+- **状態機械の軽量モデル検査**: 初期状態（各軸の `initial` または生成遷移を持つ軸の未作成 `null`）から `requires.axes` を満たす遷移を幅優先探索（BFS）し、到達可能な複合状態・発火不能遷移・複合デッドロック・宣言済みまたは外部指定の禁止状態不変条件に対する最短反例トレースを決定論的に算出します。
 - **仕様内クロス実行**: `acceptance_criteria` のシナリオまたはケースの `ref` / `requirement_ref` が `decision_table` を指す場合、ケースの `inputs` が全条件列を備えていれば対象判定表を評価し、未カバー・衝突・`expected` との不一致を検出します。
 - **行動差分（Behavioral Diff）**: 2 つの仕様ページ間で不変ブロック `#id` ごとに `decision_table`（出力が変化した入力組み合わせ・新規カバー／未カバー・衝突増減）・`state_transitions`（到達可能状態・発火可能遷移・デッドロック増減）・`permission_matrix`（ロール × アクションの権限変化）の差分を算出します。
 - **テストオラクル出力**: `decision_table` のルール表、`state_transitions` の状態／遷移網羅トレースと拒否ケース、`acceptance_criteria` の構造化ケース、`permission_matrix` の権限セルを、実装テストランナーがそのまま利用できる JSON 形式で抽出します。
@@ -196,11 +196,11 @@ Layer 2 変換（`validateSpecJiku` / `parseSpecJiku`）は、次の手順で実
 
 ---
 
-## 6. 設計品質 lint ルール（全 15 種）
+## 6. 設計品質 lint ルール（全 19 種）
 
-設計品質 lint は、スキーマ検証を通過した `SpecDocument` に対して非ブロッキングのソフト警告を報告します。各警告は `{ rule, blockId, blockTitle, blockType, targetId?, message }` を持ち、`invisible_character` だけは `codePoint`, `path`, `index`, `count` も持ちます。
+設計品質 lint は、スキーマ検証を通過した `SpecDocument` に対して非ブロッキングのソフト警告を報告します。各警告は `{ rule, blockId, blockTitle, blockType, targetId?, message }` を持ち、`invisible_character` だけは `codePoint`, `path`, `index`, `count` も持ちます。複数ページをまとめて検査するツールでは、同一ページ内の検査に加えてページ横断の `acceptance_case_mismatch` と `glossary_avoid_term` も報告します。
 
-- `targetId` は、発火の原因になった要素の ID です。グループ・画面・ノード・ジョブ・ステージ・手順はその `id`、`state_deadlock` は状態名、`undefined_field_id`・`unplaced_field_id` は対象の `field_id`、`decision_table_conflict` は 1 始まり行番号ペア `"<rowA>-<rowB>"`、`state_unreachable_transition` は `"<axisId>:<from>-><to>:<event>"`（生成遷移は `from` を `"*"`）、`acceptance_case_mismatch` はケースの `id` です。`state_cycle_without_terminal` は循環する状態名を UTF-16 コード単位の昇順に並べた先頭の 1 つで、循環 1 つにつき警告は 1 件です。`invisible_character` と `oversized_markdown` には `targetId` がありません。
+- `targetId` は、発火の原因になった要素の ID です。グループ・画面・ノード・ジョブ・ステージ・手順はその `id`、`state_deadlock` は状態名、`undefined_field_id`・`unplaced_field_id` は対象の `field_id`、`decision_table_conflict` は 1 始まり行番号ペア `"<rowA>-<rowB>"`、`decision_table_gap` は `"gap"`、`state_unreachable_transition` は `"<axisId>:<from>-><to>:<event>"`（生成遷移は `from` を `"*"`）、`state_invariant_violation` は不変条件の `id`、`acceptance_case_mismatch` はケースの `id`、`api_example_invalid` は `"request_body:<media>"`・`"response:<code>:<media>"`・`"payload"`、`glossary_avoid_term` は検出された禁止表記文字列です。`state_cycle_without_terminal` は循環する状態名を UTF-16 コード単位の昇順に並べた先頭の 1 つで、循環 1 つにつき警告は 1 件です。`invisible_character` と `oversized_markdown` には `targetId` がありません。
 - `message` は人が読むための文面であり、規範ではありません。実装は文面と言語を自由に選べます。
 - 警告の順序は規定しません。
 
@@ -215,8 +215,12 @@ Layer 2 変換（`validateSpecJiku` / `parseSpecJiku`）は、次の手順で実
 | `state_deadlock` | `state_transitions`（`single` / 各軸） | 到達対象（`initial`・`creation_transitions[].to`・`transitions[].to`）のうち、出口遷移がなく `terminal` にも含まれない状態がある |
 | `state_cycle_without_terminal` | `state_transitions`（`single` / 各軸） | `terminal` が 1 件以上あるとき、自己ループを含む強連結成分で、どの `terminal` 状態にも到達できない循環がある |
 | `state_unreachable_transition` | `state_transitions`（`multi`） | 各軸の初期状態・生成遷移から `requires.axes` 制約を満たしつつ遷移をたどっても一度も発火できない生成遷移または通常遷移がある |
-| `decision_table_conflict` | `decision_table` | `hit_policy = unique` で同時一致し得る 2 行（ワイルドカード `"*"` を考慮）がある、または `hit_policy = any` で同時一致し得るが `outcomes` が異なる 2 行がある |
-| `acceptance_case_mismatch` | `acceptance_criteria` | シナリオまたはケースの `ref` / `requirement_ref` が同一ページ内の `decision_table` を指し、ケースの `inputs` が対象判定表の全条件列を備えるとき、一致ルール 0 件・`unique`/`any` 衝突・または `expected` と矛盾する評価結果となる |
+| `state_invariant_violation` | `state_transitions`（`single` / `multi`） | ブロック内に宣言された `[invariant #id]` の禁止状態組み合わせに初期状態から到達可能である |
+| `decision_table_conflict` | `decision_table` | `hit_policy = unique` で同時一致し得る 2 行（ワイルドカード `"*"` および複数値リストセルを考慮）がある、または `hit_policy = any` で同時一致し得るが `outcomes` が異なる 2 行がある |
+| `decision_table_gap` | `decision_table` | 全条件列に `condition_domains` が宣言されており、宣言ドメインの直積（64 通り以下）にどのルールにも一致しない組み合わせが存在する |
+| `acceptance_case_mismatch` | `acceptance_criteria` | シナリオまたはケースの `ref` / `requirement_ref` が同一ページ内（複数ページ検査時は他ページも含む）の `decision_table` を指し、ケースの `inputs` が対象判定表の全条件列を備えるとき、一致ルール 0 件・`unique`/`any` 衝突・または `expected` と矛盾する評価結果となる |
+| `api_example_invalid` | `api_operation`, `event_contract` | `request_body.content.*`・`responses.*.content.*`・`payload` で `example` が同じ項目の JSON Schema（`schema`）の制約に適合しない |
+| `glossary_avoid_term` | 本文系ブロック（`markdown`, `callout`, `disclosure`, `compare`, `requirements`, `use_case`, `decision_record`） | 同一ページ（複数ページ検査時は他ページも含む）の `glossary_items` で定義された禁止表記（`avoid`）が、コードブロック・インラインコードを除く本文に出現している |
 | `undefined_field_id` | `html`（`fields` 指定時または `split_view` で `field_definitions` と対になり `data-field-id` を含むとき）, `screen_layout` | `html` 内の `data-field-id` または `screen_layout` の `kind = custom` 領域 `source` 内 `data-field-id`（基本実体参照および 10 進・16 進数値文字参照をデコードして照合。コメントおよび `style` / `script` / `textarea` / `title` / `xmp` / `iframe` / `noembed` / `noframes` / `plaintext` 本文内は除外）、または `screen_layout` の `items[].field` が参照先 `field_definitions` の `id` に定義されていない |
 | `unplaced_field_id` | `html`（同上）, `screen_layout` | 参照先 `field_definitions` の `id` 付き項目が `html` の `data-field-id`、または `screen_layout` の `items[].field`・`kind = custom` 領域の `data-field-id` に 1 度も配置されていない |
 | `invisible_character` | 全ブロック | ブロック内の任意の文字列値に文中 BOM（`U+FEFF`）・ゼロ幅スペース（`U+200B`）・ワードジョイナー（`U+2060`）・ソフトハイフン（`U+00AD`）・双方向制御文字（`U+202A`–`U+202E`, `U+2066`–`U+2069`）が含まれる（`U+200C`/`U+200D` は除外）。同一項目・同一コードポイントは 1 件に集約 |

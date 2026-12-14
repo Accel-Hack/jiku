@@ -786,6 +786,51 @@
       "expectedCodes": [
         "JIKU_SCHEMA_INVALID"
       ]
+    },
+    {
+      "id": "l2-decision-table-single-element-list-cell",
+      "description": "decision_table rejects 1-element list condition cells (single notation rule)",
+      "allowTbd": false,
+      "input": "[spec A] \"A\"\n[[decision_table #d]] \"D\"\n| \"C\" => \"R\" |\n| --- => --- |\n| [\"only\"] => \"ok\" |\n",
+      "expectedCodes": [
+        "JIKU_SCHEMA_INVALID"
+      ]
+    },
+    {
+      "id": "l2-decision-table-wildcard-in-list-cell",
+      "description": "decision_table rejects wildcard inside multi-value list condition cells",
+      "allowTbd": false,
+      "input": "[spec A] \"A\"\n[[decision_table #d]] \"D\"\n| \"C\" => \"R\" |\n| --- => --- |\n| [\"a\", \"*\"] => \"ok\" |\n",
+      "expectedCodes": [
+        "JIKU_SCHEMA_INVALID"
+      ]
+    },
+    {
+      "id": "l2-decision-table-out-of-domain-value",
+      "description": "decision_table rejects rule condition values outside declared condition_domains",
+      "allowTbd": false,
+      "input": "[spec A] \"A\"\n[[decision_table #d]] \"D\"\ncondition_domains.\"C\" = [\"a\", \"b\"]\n| \"C\" => \"R\" |\n| --- => --- |\n| \"c\" => \"ok\" |\n",
+      "expectedCodes": [
+        "JIKU_SCHEMA_INVALID"
+      ]
+    },
+    {
+      "id": "l2-decision-table-unknown-domain-column",
+      "description": "decision_table rejects condition_domains keys not present in conditions",
+      "allowTbd": false,
+      "input": "[spec A] \"A\"\n[[decision_table #d]] \"D\"\ncondition_domains.\"Unknown\" = [\"a\", \"b\"]\n| \"C\" => \"R\" |\n| --- => --- |\n| \"a\" => \"ok\" |\n",
+      "expectedCodes": [
+        "JIKU_SCHEMA_INVALID"
+      ]
+    },
+    {
+      "id": "l2-state-transitions-invariant-unknown-axis",
+      "description": "state_transitions rejects [invariant] referencing unknown axis",
+      "allowTbd": false,
+      "input": "[spec A] \"A\"\n[[state_transitions #s]] \"S\"\nmode = multi\n[axis #a] \"A\"\ninitial = open\nopen -> closed : \"close\"\n[axis #b] \"B\"\ninitial = x\nx -> y : \"go\"\n[invariant #bad] \"Bad\"\nforbid.axes.ghost = [open]\n",
+      "expectedCodes": [
+        "JIKU_SCHEMA_INVALID"
+      ]
     }
   ]
 }

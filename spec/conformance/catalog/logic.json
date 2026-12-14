@@ -150,6 +150,45 @@
         "acceptanceCaseIds": ["c1"],
         "permissionCheckCount": 1
       }
+    },
+    {
+      "id": "state-analysis-declared-invariant-violation",
+      "kind": "state_analysis",
+      "description": "Automatically checks [invariant #id] declared inside state_transitions without external options.",
+      "input": "[spec LG-006] \"logic\"\nversion = 1\n\n[[state_transitions #order]] \"注文\"\nmode = multi\n\n[axis #order] \"注文\"\ninitial = draft\nterminal = [completed]\ndraft -> completed : \"完了\"\n\n[axis #payment] \"決済\"\ninitial = unpaid\nterminal = [paid]\nunpaid -> paid : \"決済\"\n\n[invariant #no-unpaid-complete] \"未決済完了禁止\"\nforbid.axes.order = [completed]\nforbid.axes.payment = [unpaid]\n",
+      "blockId": "order",
+      "expected": {
+        "reachableStateCount": 4,
+        "truncated": false,
+        "reachableByAxis": {
+          "order": ["draft", "completed"],
+          "payment": ["unpaid", "paid"]
+        },
+        "unreachableByAxis": {
+          "order": [],
+          "payment": []
+        },
+        "unreachableTransitionKeys": [],
+        "deadlockSnapshots": [],
+        "invariantViolations": [
+          {
+            "invariantId": "no-unpaid-complete",
+            "snapshot": {
+              "order": "completed",
+              "payment": "unpaid"
+            },
+            "trace": [
+              {
+                "axisId": "order",
+                "kind": "transition",
+                "from": "draft",
+                "to": "completed",
+                "event": "完了"
+              }
+            ]
+          }
+        ]
+      }
     }
   ]
 }

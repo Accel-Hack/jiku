@@ -2,7 +2,13 @@ import {
   JikuSpecError,
   parseSpecJiku,
 } from "@jiku-lang/jiku/spec-blocks";
-import type { SpecDocument } from "@jiku-lang/jiku/document";
+import type { BlockOf, SpecDocument } from "@jiku-lang/jiku/document";
+import {
+  collectCrossPageLintWarningsFromSummaries,
+  extractGlossaryAvoidEntries,
+  extractProseBlocks,
+  type ProjectLintPageInput,
+} from "@jiku-lang/jiku/lint";
 import { collectSpecSoftWarnings } from "@jiku-lang/jiku/soft-warnings";
 import {
   collectSpecImageAssets,
@@ -26,6 +32,7 @@ export type LintPageResult =
       anchorSet?: ReadonlySet<string>;
       references: ReturnType<typeof collectSpecReferences>;
       warnings: LintPageDiagnostic[];
+      crossPage: ProjectLintPageInput;
     }
   | { ok: false; errors: LintPageDiagnostic[]; message: string };
 
@@ -76,6 +83,18 @@ export function inspectLintPageDiagnostics(source: string): LintPageResult {
       message: `画像が ${images} 点あります（推奨上限 ${recommendedMaxSpecImageAssets} 点）。`,
     });
   const anchors = page.blocks.flatMap(blockAnchors);
+  const crossPage: ProjectLintPageInput = {
+    spec_key: page.spec_key,
+    decisionTables: page.blocks.filter(
+      (b): b is BlockOf<"decision_table"> => b.type === "decision_table",
+    ),
+    acceptanceBlocks: page.blocks.filter(
+      (b): b is BlockOf<"acceptance_criteria"> =>
+        b.type === "acceptance_criteria",
+    ),
+    glossaryAvoids: extractGlossaryAvoidEntries(page.blocks),
+    proseBlocks: extractProseBlocks(page.blocks),
+  };
   return {
     ok: true,
     key: page.spec_key,
@@ -83,5 +102,26 @@ export function inspectLintPageDiagnostics(source: string): LintPageResult {
     anchorSet: new Set(anchors),
     references: collectSpecReferences(page),
     warnings,
+    crossPage,
   };
+}
+
+/**
+ * Project-wide cross-page lint diagnostics (cross-page acceptance checks and
+ * glossary forbidden terms), shared identically by JS `lintSpecs`, LSP, and
+ * native `jiku-lint`.
+ */
+export function inspectCrossPageLintDiagnostics(
+  pages: readonly ProjectLintPageInput[],
+): Record<string, LintPageDiagnostic[]> {
+  const byKey = collectCrossPageLintWarningsFromSummaries(pages);
+  const out: Record<string, LintPageDiagnostic[]> = {};
+  for (const [specKey, list] of byKey.entries()) {
+    out[specKey] = list.map((warning) => ({
+      code: lintRuleCode(warning.rule),
+      severity: "warning",
+      message: warning.message,
+    }));
+  }
+  return out;
 }

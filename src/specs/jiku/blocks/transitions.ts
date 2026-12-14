@@ -278,6 +278,7 @@ export function jikuToStateTransitions(
   const transitions = readRecordList(obj, "transitions", ctx, basePath);
   const axes = readRecordList(obj, "axes", ctx, basePath);
   const flags = readRecordList(obj, "flags", ctx, basePath);
+  const invariants = readRecordList(obj, "invariants", ctx, basePath);
 
   const singleModeItems: Array<{ label: string; span?: JikuSpan }> = [];
   const multiModeItems: Array<{ label: string; span?: JikuSpan }> = [];
@@ -306,6 +307,16 @@ export function jikuToStateTransitions(
       const flag = lowerSectionHeader(sec, idAndTitleFields, ctx, flagPath);
       applyEntriesAndProperties(flag, sec.attrs, sec.statements, ctx, flagPath);
       flags.push(flag);
+    } else if (kind === "invariant") {
+      const invPath = `${basePath}.invariants.${invariants.length}`;
+      const inv = lowerSectionHeader(
+        sec,
+        { id: "id", title: "description" },
+        ctx,
+        invPath,
+      );
+      applyEntriesAndProperties(inv, sec.attrs, sec.statements, ctx, invPath);
+      invariants.push(inv);
     } else if (kind === "axis") {
       multiModeItems.push({ label: "[axis]", span: sec.span });
       const axisPath = `${basePath}.axes.${axes.length}`;
@@ -445,6 +456,7 @@ export function jikuToStateTransitions(
     obj.transitions = transitions;
   }
   if (flags.length > 0) obj.flags = flags;
+  if (invariants.length > 0) obj.invariants = invariants;
 
   return obj;
 }
@@ -501,6 +513,46 @@ export function stateTransitionsToJiku(
         statements: axisStmts,
       });
       formatStateSections(axis.states, sections);
+    }
+  }
+
+  if (block.invariants) {
+    for (const inv of block.invariants) {
+      const stmts: JikuStatement[] = [];
+      if ("states" in inv.forbid && inv.forbid.states) {
+        stmts.push(
+          prop(["forbid", "states"], {
+            kind: "list",
+            items: inv.forbid.states.map(encodeSymbolOrString),
+          }),
+        );
+      }
+      if ("axes" in inv.forbid && inv.forbid.axes) {
+        for (const [axisId, axisStates] of Object.entries(inv.forbid.axes)) {
+          stmts.push(
+            prop(["forbid", "axes", axisId], {
+              kind: "list",
+              items: axisStates.map(encodeSymbolOrString),
+            }),
+          );
+        }
+      }
+      if (inv.forbid.flags) {
+        for (const [flagId, flagVal] of Object.entries(inv.forbid.flags)) {
+          stmts.push(
+            prop(["forbid", "flags", flagId], {
+              kind: "boolean",
+              value: flagVal,
+            }),
+          );
+        }
+      }
+      sections.push({
+        kind: "invariant",
+        id: inv.id,
+        ...(inv.description !== undefined ? { title: inv.description } : {}),
+        statements: stmts,
+      });
     }
   }
 

@@ -152,6 +152,25 @@
         ]
       ],
       "warning": false
+    },
+    {
+      "id": "multi-value-list-cell",
+      "input": "[spec A] \"Rules\"\n[[decision_table #rules]] \"Rules\"\ncondition_domains.\"会員\" = [\"ゴールド\", \"シルバー\", \"一般\"]\n| \"会員\" => \"送料\" |\n| --- => --- |\n| [\"ゴールド\", \"シルバー\"] => \"無料\" |\n| \"一般\" => \"550円\" |\n",
+      "selection": [
+        " シルバー "
+      ],
+      "matched": [
+        0
+      ],
+      "active": [
+        0
+      ],
+      "outcomes": [
+        [
+          "無料"
+        ]
+      ],
+      "warning": false
     }
   ]
 }

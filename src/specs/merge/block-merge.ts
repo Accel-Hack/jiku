@@ -680,6 +680,7 @@ function blockFieldStrategies(
         return {
           flags: { kind: "keyed-array", keyOf: byId, optional: true },
           states: { kind: "keyed-array", keyOf: byName, optional: true },
+          invariants: { kind: "keyed-array", keyOf: byId, optional: true },
         };
       }
       return {
@@ -691,6 +692,7 @@ function blockFieldStrategies(
             states: { kind: "keyed-array", keyOf: byName, optional: true },
           },
         },
+        invariants: { kind: "keyed-array", keyOf: byId, optional: true },
       };
     case "swimlane":
       return {

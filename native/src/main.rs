@@ -193,6 +193,8 @@ fn lint(
             }
         }
     }
+    let page_refs: Vec<&schema::Page> = documents.iter().map(|(_, page)| *page).collect();
+    let cross_page = schema::inspect_cross_page(&page_refs)?;
     for (file, page) in &documents {
         for warning in &page.warnings {
             found
@@ -201,6 +203,16 @@ fn lint(
             found
                 .warnings
                 .push(ToolDiagnostic::new(file, "warning", warning));
+        }
+        if let Some(extra_warnings) = cross_page.get(&page.key) {
+            for warning in extra_warnings {
+                found
+                    .warning_lines
+                    .push(format!("{}: {}", file.display(), warning.message));
+                found
+                    .warnings
+                    .push(ToolDiagnostic::new(file, "warning", warning));
+            }
         }
         for reference in &page.references {
             if partial && !by_key.contains_key(reference.key.as_str()) {

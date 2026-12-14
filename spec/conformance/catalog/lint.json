@@ -279,6 +279,58 @@
           "targetId": "c-uncovered"
         }
       ]
+    },
+    {
+      "id": "state-invariant-violation",
+      "description": "A declared [invariant #id] whose forbidden axis combination is reachable reports state_invariant_violation.",
+      "input": "[spec L-020] \"lint\"\nversion = 1\n\n[[state_transitions #st]] \"注文と決済\"\nmode = multi\n\n[axis #order] \"注文\"\ninitial = draft\nterminal = [completed]\ndraft -> completed : \"完了\"\n\n[axis #payment] \"決済\"\ninitial = unpaid\nterminal = [paid]\nunpaid -> paid : \"決済\"\n\n[invariant #no-unpaid-complete] \"未決済で完了不可\"\nforbid.axes.order = [completed]\nforbid.axes.payment = [unpaid]\n",
+      "expectedWarnings": [
+        {
+          "rule": "state_invariant_violation",
+          "blockId": "st",
+          "blockType": "state_transitions",
+          "targetId": "no-unpaid-complete"
+        }
+      ]
+    },
+    {
+      "id": "decision-table-gap",
+      "description": "A decision_table with condition_domains for every column warns when a declared combination is not matched by any rule.",
+      "input": "[spec L-021] \"lint\"\nversion = 1\n\n[[decision_table #dt]] \"状態別操作\"\nhit_policy = unique\ncondition_domains.\"状態\" = [\"下書き\", \"申請中\", \"差し戻し\", \"承認済み\"]\ncondition_domains.\"ロール\" = [\"申請者\", \"承認者\"]\n| \"状態\" | \"ロール\" => \"可否\" |\n| --- | --- => --- |\n| [\"下書き\", \"差し戻し\"] | \"申請者\" => \"編集可\" |\n| \"申請中\" | \"承認者\" => \"承認可\" |\n| \"承認済み\" | \"*\" => \"参照のみ\" |\n",
+      "expectedWarnings": [
+        {
+          "rule": "decision_table_gap",
+          "blockId": "dt",
+          "blockType": "decision_table",
+          "targetId": "gap"
+        }
+      ]
+    },
+    {
+      "id": "api-example-invalid",
+      "description": "An api_operation or event_contract whose example violates its paired JSON Schema reports api_example_invalid.",
+      "input": "[spec L-022] \"lint\"\nversion = 1\n\n[[api_operation #op]] \"申請作成\"\nmethod = POST\npath = \"/expenses\"\n\n[request_body] \"申請本体\"\nrequired = true\ncontent.\"application/json\".schema = {\n  type = \"object\",\n  required = [\"amount\"],\n  properties = {\n    amount = {\n      type = \"integer\",\n      minimum = 1,\n    },\n  },\n}\ncontent.\"application/json\".example = {\n  amount = 0,\n}\n\n[response \"200\"] \"成功\"\ncontent.\"application/json\".schema = {\n  type = \"object\",\n  required = [\"id\"],\n  properties = {\n    id = {\n      type = \"string\",\n    },\n  },\n}\ncontent.\"application/json\".example = {\n  id = \"exp-1\",\n}\n",
+      "expectedWarnings": [
+        {
+          "rule": "api_example_invalid",
+          "blockId": "op",
+          "blockType": "api_operation",
+          "targetId": "request_body:application/json"
+        }
+      ]
+    },
+    {
+      "id": "glossary-avoid-term",
+      "description": "A prose block using a forbidden avoid term defined in glossary_items reports glossary_avoid_term while ignoring inline code spans.",
+      "input": "[spec L-023] \"lint\"\nversion = 1\n\n[[glossary_items #terms]] \"用語集\"\n[term] \"下書き\"\ndefinition = \"提出前の申請\"\navoid = [\"仮承認\"]\n\n[[markdown #body]] \"手順\"\nbody = \"この段階は仮承認として扱います。コード上の `仮承認` は除外されます。\"\n",
+      "expectedWarnings": [
+        {
+          "rule": "glossary_avoid_term",
+          "blockId": "body",
+          "blockType": "markdown",
+          "targetId": "仮承認"
+        }
+      ]
     }
   ]
 }

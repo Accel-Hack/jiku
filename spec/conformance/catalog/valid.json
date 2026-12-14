@@ -913,6 +913,115 @@
           }
         ]
       }
+    },
+    {
+      "id": "l2-decision-table-domains-and-multivalue",
+      "description": "decision_table accepts condition_domains and multi-value list cells and round-trips canonically",
+      "allowTbd": false,
+      "input": "[spec DT-DOM-1] \"送料判定\"\nversion = 1\n\n[[decision_table #shipping]] \"送料\"\nhit_policy = unique\ncondition_domains.\"会員\" = [\"ゴールド\", \"シルバー\", \"一般\"]\ncondition_domains.\"金額\" = [\"5000円以上\", \"5000円未満\"]\n| \"会員\" | \"金額\" => \"送料\" |\n| --- | --- => --- |\n| [\"ゴールド\", \"シルバー\"] | \"*\" => \"無料\" |\n| \"一般\" | \"5000円以上\" => \"無料\" |\n| \"一般\" | \"5000円未満\" => \"550円\" |\n",
+      "expectedDocument": {
+        "version": 1,
+        "spec_key": "DT-DOM-1",
+        "title": "送料判定",
+        "blocks": [
+          {
+            "id": "shipping",
+            "title": "送料",
+            "type": "decision_table",
+            "hit_policy": "unique",
+            "condition_domains": {
+              "会員": ["ゴールド", "シルバー", "一般"],
+              "金額": ["5000円以上", "5000円未満"]
+            },
+            "conditions": ["会員", "金額"],
+            "outcome_columns": ["送料"],
+            "rules": [
+              {
+                "values": [["ゴールド", "シルバー"], "*"],
+                "outcomes": ["無料"]
+              },
+              {
+                "values": ["一般", "5000円以上"],
+                "outcomes": ["無料"]
+              },
+              {
+                "values": ["一般", "5000円未満"],
+                "outcomes": ["550円"]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "l2-state-transitions-declared-invariants",
+      "description": "state_transitions lowers [invariant #id] in multi mode and round-trips canonically",
+      "allowTbd": false,
+      "input": "[spec ST-INV-1] \"注文不変条件\"\nversion = 1\n\n[[state_transitions #order]] \"注文と決済\"\nmode = multi\n\n[flag #vip] \"VIP顧客\"\n\n[axis #order] \"注文\"\ninitial = draft\nterminal = [completed]\ndraft -> completed : \"完了\" { requires.axes.payment = [paid] }\n\n[axis #payment] \"決済\"\ninitial = unpaid\nterminal = [paid]\nunpaid -> paid : \"決済\"\n\n[invariant #no-unpaid-complete] \"未決済で完了してはならない\"\nforbid.axes.order = [completed]\nforbid.axes.payment = [unpaid]\n",
+      "expectedDocument": {
+        "version": 1,
+        "spec_key": "ST-INV-1",
+        "title": "注文不変条件",
+        "blocks": [
+          {
+            "id": "order",
+            "title": "注文と決済",
+            "type": "state_transitions",
+            "mode": "multi",
+            "flags": [
+              {
+                "id": "vip",
+                "title": "VIP顧客"
+              }
+            ],
+            "axes": [
+              {
+                "id": "order",
+                "title": "注文",
+                "initial": "draft",
+                "terminal": ["completed"],
+                "transitions": [
+                  {
+                    "from": "draft",
+                    "to": "completed",
+                    "event": "完了",
+                    "requires": {
+                      "axes": {
+                        "payment": ["paid"]
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "payment",
+                "title": "決済",
+                "initial": "unpaid",
+                "terminal": ["paid"],
+                "transitions": [
+                  {
+                    "from": "unpaid",
+                    "to": "paid",
+                    "event": "決済"
+                  }
+                ]
+              }
+            ],
+            "invariants": [
+              {
+                "id": "no-unpaid-complete",
+                "description": "未決済で完了してはならない",
+                "forbid": {
+                  "axes": {
+                    "order": ["completed"],
+                    "payment": ["unpaid"]
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
     }
   ]
 }

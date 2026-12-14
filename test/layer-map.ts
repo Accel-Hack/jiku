@@ -67,6 +67,7 @@ export const specFileLayers: Record<string, Layer> = {
   "src/specs/glossary-text.ts": "leaf",
   "src/specs/image-types.ts": "leaf",
   "src/specs/inline-markdown.ts": "leaf",
+  "src/specs/json-schema-check.ts": "leaf",
   "src/specs/markdown-parser.ts": "leaf",
   // L2 protocol
   "src/specs/block-fields.ts": "protocol",
