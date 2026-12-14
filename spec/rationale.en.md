@@ -20,6 +20,7 @@ The starting point is the six principles in [grammar section 1](grammar.en.md#1-
 | User-defined schemas | A schema language would split the meaning of validation per project | Propose a standard block, or use an unvalidated `x-` extension block |
 | Embedding runtime values (dates, environment variables) | The same file would no longer give the same result every time | Write fixed values in metadata such as `source_commit` |
 | Free-form drawing | Coordinates and colors mean little in a diff review | Write relationships in syntax and leave layout to display tools |
+| Full application code generation (MDA / no-code) | Packing every implementation detail into diagrams or specs makes specifications harder to read and diff than code | Write only the domain skeleton and contracts (states, decision tables, permissions, data models, acceptance cases) as declarative data, and verify code against them via lightweight model checking, behavioral diffs, and test oracles |
 
 ## 2. Features not adopted
 
@@ -37,9 +38,13 @@ The starting point is the six principles in [grammar section 1](grammar.en.md#1-
 
 ### 2.3 Expressions, conditionals, and loops
 
-- **Not done:** arithmetic, `if`, loops, and function calls.
-- **Why:** they need rules for evaluation order and type conversion, and matching results across implementations in other languages becomes costly. A specification should state either the result of a calculation or the rule itself.
-- **Instead:** write rules as data: business conditions in `decision_table`, state changes in `state_transitions`.
+- **Not done:** arithmetic, `if`, loops, function calls, and embedded executable code.
+- **Why:** they require evaluation-order, type-conversion, and floating-point rules that raise cross-language parity cost and harm diff readability. A specification should state contractual rules and representative input/output cases rather than implementation code.
+- **Instead:** write **rules as finite, declarative data**: business conditions in `decision_table`, state changes in `state_transitions`, access rules in `permission_matrix`, and concrete input/output cases in `acceptance_criteria`. On top of this declarative data—without adding an expression language—Jiku provides four layers of executable-logic verification ([lowering section 4](lowering.en.md#diagrams-matrices-and-decision-tables), [section 6](lowering.en.md#6-design-lint-rules)):
+  1. **Lightweight model checking:** detect decision-table conflicts (`unique`/`any` violations) and gaps, and explore multi-axis state spaces for unreachable transitions, composite deadlocks, and counterexample traces for forbidden-state invariants.
+  2. **Intra-spec cross-execution:** evaluate `acceptance_criteria` cases against referenced `decision_table` blocks to catch mismatches inside the specification itself.
+  3. **Behavioral diff:** compare two revisions of a specification to compute inputs whose outcomes changed, newly added/removed reachable transitions, and permission changes deterministically.
+  4. **Test-oracle export:** emit decision-table rules, covering state-machine traces, acceptance cases, and permission matrices as JSON fixtures so implementation test suites can verify code directly against the spec.
 
 ### 2.4 Alternative notations for the same meaning
 
@@ -84,6 +89,7 @@ The starting point is the six principles in [grammar section 1](grammar.en.md#1-
 | Position unit | UTF-16 code units | Matches the reference implementation and the LSP default. Implementations using another unit state it ([conformance profiles](governance.en.md#conformance-profiles)) |
 | Four layers + registry | Separate L1 core syntax, L2 document protocol, isolated L3 block packs (`base`, `software`, `embedded`), L3+ external vocabulary registry, and L4 tooling/renderer ([layers](layers.en.md)) | A single layer could not reuse the parser; a coarse two-layer split still couples protocol, domain packs, and cloud IDs |
 | Layer 1 statement primitives | Fix L1 to 4 generic primitives (`property`, `edge` with `->`/`--`, `pipe_row`, `pipe_sep`), reusing every non-`property` kind across >= 2 standard blocks | Single-block directives (`perm`, `crud`, `state`, `journey`, `col`, `index`, `fk`, `relation`) with soft keywords bloat every parser; untyped positional directives hurt readability and canonical clarity |
+| Executable-logic verification and testing | Keep expressions and code out of Jiku; equip standard blocks' declarative data with pure evaluation semantics, lightweight model checking, intra-spec cross-execution, behavioral diffs, and test-oracle exports | Embedded expression languages hurt cross-language parity and diff clarity; full MDA code generation makes specs heavier than the code |
 | Authoritative language of the specification | Japanese | The main language of the intended users and authors. The English edition is informative ([i18n section 1](i18n.en.md#1-language-of-the-specification)) |
 
 ## 4. When to revisit a decision

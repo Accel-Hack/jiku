@@ -2,7 +2,7 @@
 
 [English](lowering.en.md) · [日本語](lowering.jp.md)
 
-[値変換と衝突](#1-値変換とキー衝突規則) · [未決 `?` と `&` 参照](#2-未決リテラルと型付き参照の評価規則) · [メタデータと共通制約](#3-ページメタデータと共通制約) · [全40ブロック写像](#4-全-40-種ブロックの-jiku--specdocument-写像) · [組み込み service ID](#5-組み込み-service-id-一覧全-60-種) · [設計品質 lint](#6-設計品質-lint-ルール全-12-種) · [入力ファイルと埋め込み言語](#7-入力ファイルと埋め込み言語サブセット) · [参照と名前解決](./references.jp.md) · [適合性・運用仕様](./governance.jp.md)
+[値変換と衝突](#1-値変換とキー衝突規則) · [未決 `?` と `&` 参照](#2-未決リテラルと型付き参照の評価規則) · [メタデータと共通制約](#3-ページメタデータと共通制約) · [全40ブロック写像](#4-全-40-種ブロックの-jiku--specdocument-写像) · [組み込み service ID](#5-組み込み-service-id-一覧全-60-種) · [設計品質 lint](#6-設計品質-lint-ルール全-15-種) · [入力ファイルと埋め込み言語](#7-入力ファイルと埋め込み言語サブセット) · [参照と名前解決](./references.jp.md) · [適合性・運用仕様](./governance.jp.md)
 
 本書は、Core Layer 1 の AST（[spec/grammar.md](./grammar.jp.md)）と `SpecDocument` JSON（静的 JSON Schema: [spec/document.schema.json](./document.schema.json)）の間の変換規則・境界制約・lint ルール・マルチファイル解決を定めます。執筆ガイドは [spec/blocks.md](./blocks.jp.md) を参照してください。
 
@@ -163,6 +163,12 @@ Layer 2 変換（`validateSpecJiku` / `parseSpecJiku`）は、次の手順で実
 - `collect` は一致行の結果を原稿順で返し、同じ結果も保持します。
 - どの方針でも、一致が 0 件なら結果は未定義です。
 
+判定表に加え、`state_transitions`（単軸・多軸および `flags` / `requires`）、`permission_matrix`、`acceptance_criteria` は式言語を導入せずに宣言的データとして決定論的に評価できます（[rationale.md 第 2.3 節](./rationale.jp.md#23-式条件分岐繰り返し)）。
+- **状態機械の軽量モデル検査**: 初期状態（各軸の `initial` または生成遷移を持つ軸の未作成 `null`）から `requires.axes` を満たす遷移を幅優先探索（BFS）し、到達可能な複合状態・発火不能遷移・複合デッドロック・禁止状態不変条件に対する最短反例トレースを決定論的に算出します。
+- **仕様内クロス実行**: `acceptance_criteria` のシナリオまたはケースの `ref` / `requirement_ref` が `decision_table` を指す場合、ケースの `inputs` が全条件列を備えていれば対象判定表を評価し、未カバー・衝突・`expected` との不一致を検出します。
+- **行動差分（Behavioral Diff）**: 2 つの仕様ページ間で不変ブロック `#id` ごとに `decision_table`（出力が変化した入力組み合わせ・新規カバー／未カバー・衝突増減）・`state_transitions`（到達可能状態・発火可能遷移・デッドロック増減）・`permission_matrix`（ロール × アクションの権限変化）の差分を算出します。
+- **テストオラクル出力**: `decision_table` のルール表、`state_transitions` の状態／遷移網羅トレースと拒否ケース、`acceptance_criteria` の構造化ケース、`permission_matrix` の権限セルを、実装テストランナーがそのまま利用できる JSON 形式で抽出します。
+
 ### 4.5 拡張ブロック（`x-`）
 
 種別名が `x-` で始まるブロック（[governance.md 第 2.3 節](./governance.jp.md#23-拡張性カスタムブロック未知属性)）は、次の規則で写します。
@@ -190,11 +196,11 @@ Layer 2 変換（`validateSpecJiku` / `parseSpecJiku`）は、次の手順で実
 
 ---
 
-## 6. 設計品質 lint ルール（全 12 種）
+## 6. 設計品質 lint ルール（全 15 種）
 
 設計品質 lint は、スキーマ検証を通過した `SpecDocument` に対して非ブロッキングのソフト警告を報告します。各警告は `{ rule, blockId, blockTitle, blockType, targetId?, message }` を持ち、`invisible_character` だけは `codePoint`, `path`, `index`, `count` も持ちます。
 
-- `targetId` は、発火の原因になった要素の ID です。グループ・画面・ノード・ジョブ・ステージ・手順はその `id`、`state_deadlock` は状態名、`undefined_field_id`・`unplaced_field_id` は対象の `field_id` です。`state_cycle_without_terminal` は循環する状態名を UTF-16 コード単位の昇順に並べた先頭の 1 つで、循環 1 つにつき警告は 1 件です。`invisible_character` と `oversized_markdown` には `targetId` がありません。
+- `targetId` は、発火の原因になった要素の ID です。グループ・画面・ノード・ジョブ・ステージ・手順はその `id`、`state_deadlock` は状態名、`undefined_field_id`・`unplaced_field_id` は対象の `field_id`、`decision_table_conflict` は 1 始まり行番号ペア `"<rowA>-<rowB>"`、`state_unreachable_transition` は `"<axisId>:<from>-><to>:<event>"`（生成遷移は `from` を `"*"`）、`acceptance_case_mismatch` はケースの `id` です。`state_cycle_without_terminal` は循環する状態名を UTF-16 コード単位の昇順に並べた先頭の 1 つで、循環 1 つにつき警告は 1 件です。`invisible_character` と `oversized_markdown` には `targetId` がありません。
 - `message` は人が読むための文面であり、規範ではありません。実装は文面と言語を自由に選べます。
 - 警告の順序は規定しません。
 
@@ -208,6 +214,9 @@ Layer 2 変換（`validateSpecJiku` / `parseSpecJiku`）は、次の手順で実
 | `isolated_step` | `swimlane` | `handoffs` 1 件以上のとき、どの引き渡しにも接続されない手順がある |
 | `state_deadlock` | `state_transitions`（`single` / 各軸） | 到達対象（`initial`・`creation_transitions[].to`・`transitions[].to`）のうち、出口遷移がなく `terminal` にも含まれない状態がある |
 | `state_cycle_without_terminal` | `state_transitions`（`single` / 各軸） | `terminal` が 1 件以上あるとき、自己ループを含む強連結成分で、どの `terminal` 状態にも到達できない循環がある |
+| `state_unreachable_transition` | `state_transitions`（`multi`） | 各軸の初期状態・生成遷移から `requires.axes` 制約を満たしつつ遷移をたどっても一度も発火できない生成遷移または通常遷移がある |
+| `decision_table_conflict` | `decision_table` | `hit_policy = unique` で同時一致し得る 2 行（ワイルドカード `"*"` を考慮）がある、または `hit_policy = any` で同時一致し得るが `outcomes` が異なる 2 行がある |
+| `acceptance_case_mismatch` | `acceptance_criteria` | シナリオまたはケースの `ref` / `requirement_ref` が同一ページ内の `decision_table` を指し、ケースの `inputs` が対象判定表の全条件列を備えるとき、一致ルール 0 件・`unique`/`any` 衝突・または `expected` と矛盾する評価結果となる |
 | `undefined_field_id` | `html`（`fields` 指定時または `split_view` で `field_definitions` と対になり `data-field-id` を含むとき）, `screen_layout` | `html` 内の `data-field-id` または `screen_layout` の `kind = custom` 領域 `source` 内 `data-field-id`（基本実体参照および 10 進・16 進数値文字参照をデコードして照合。コメントおよび `style` / `script` / `textarea` / `title` / `xmp` / `iframe` / `noembed` / `noframes` / `plaintext` 本文内は除外）、または `screen_layout` の `items[].field` が参照先 `field_definitions` の `id` に定義されていない |
 | `unplaced_field_id` | `html`（同上）, `screen_layout` | 参照先 `field_definitions` の `id` 付き項目が `html` の `data-field-id`、または `screen_layout` の `items[].field`・`kind = custom` 領域の `data-field-id` に 1 度も配置されていない |
 | `invisible_character` | 全ブロック | ブロック内の任意の文字列値に文中 BOM（`U+FEFF`）・ゼロ幅スペース（`U+200B`）・ワードジョイナー（`U+2060`）・ソフトハイフン（`U+00AD`）・双方向制御文字（`U+202A`–`U+202E`, `U+2066`–`U+2069`）が含まれる（`U+200C`/`U+200D` は除外）。同一項目・同一コードポイントは 1 件に集約 |

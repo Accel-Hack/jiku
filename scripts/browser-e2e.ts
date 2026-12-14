@@ -274,6 +274,101 @@ async function main() {
     } finally {
       await cdp.send("Target.closeTarget", { targetId: wave3TargetId });
     }
+    const showcasePage = pages.find((p) => basename(p.html) === "jiku-showcase.html");
+    if (showcasePage) {
+      const { targetId: simTargetId } = await cdp.send("Target.createTarget", { url: "about:blank" });
+      try {
+        const { sessionId } = await cdp.send("Target.attachToTarget", { targetId: simTargetId, flatten: true });
+        let loaded!: () => void;
+        const load = new Promise<void>((ok) => (loaded = ok));
+        const off = cdp.on((m) => {
+          if (m.sessionId === sessionId && m.method === "Page.loadEventFired") loaded();
+        });
+        try {
+          for (const domain of ["Page", "Runtime"]) await cdp.send(`${domain}.enable`, {}, sessionId);
+          await cdp.send("Page.navigate", { url: pathToFileURL(showcasePage.html).href }, sessionId);
+          await Promise.race([load, Bun.sleep(30_000).then(() => Promise.reject(new Error("showcase did not load")))]);
+          const { exceptionDetails } = await cdp.send("Runtime.evaluate", {
+            expression: `(async () => {
+              await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+              const section = document.getElementById("order_states");
+              if (!section) throw new Error("missing #order_states");
+              const simBtn = section.querySelector('[data-state-view-btn="simulator"]');
+              if (!simBtn) throw new Error("missing simulator view button");
+              simBtn.click();
+              const panel = section.querySelector("[data-state-sim-panel]");
+              if (!panel || panel.hidden) throw new Error("state simulator panel did not open");
+              const findFire = (ev) => [...section.querySelectorAll("[data-state-fire]")].find((b) => b.textContent?.includes(ev));
+              const blockedList = section.querySelector(".state-sim-blocked-list");
+              if (findFire("注文確定") || !blockedList?.textContent?.includes("注文確定")) throw new Error("注文確定 should be blocked before fraud_checked is ON");
+              const flagBtn = section.querySelector("[data-state-flag-toggle]");
+              if (!flagBtn) throw new Error("missing flag toggle button");
+              flagBtn.click();
+              const confirmAfter = findFire("注文確定");
+              if (!confirmAfter) throw new Error("注文確定 should unlock after enabling fraud_checked");
+              confirmAfter.click();
+              const history = section.querySelector("[data-state-history]");
+              if (!history || history.hidden || !history.textContent?.includes("confirmed")) throw new Error("state transition history did not record confirmed");
+              section.querySelector("[data-state-reset]")?.click();
+              const axesBar = section.querySelector("[data-state-axes-bar]");
+              if (!axesBar?.textContent?.includes("draft")) throw new Error("state simulator reset did not restore draft");
+            })()`,
+            awaitPromise: true,
+          }, sessionId);
+          if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
+          console.log("ok   state-simulator-e2e");
+        } finally {
+          off();
+        }
+      } finally {
+        await cdp.send("Target.closeTarget", { targetId: simTargetId });
+      }
+    }
+    const uiPage = pages.find((p) => basename(p.html) === "catalog-UI-001.html");
+    if (uiPage) {
+      const { targetId: dtTargetId } = await cdp.send("Target.createTarget", { url: "about:blank" });
+      try {
+        const { sessionId } = await cdp.send("Target.attachToTarget", { targetId: dtTargetId, flatten: true });
+        let loaded!: () => void;
+        const load = new Promise<void>((ok) => (loaded = ok));
+        const off = cdp.on((m) => {
+          if (m.sessionId === sessionId && m.method === "Page.loadEventFired") loaded();
+        });
+        try {
+          for (const domain of ["Page", "Runtime"]) await cdp.send(`${domain}.enable`, {}, sessionId);
+          await cdp.send("Page.navigate", { url: pathToFileURL(uiPage.html).href }, sessionId);
+          await Promise.race([load, Bun.sleep(30_000).then(() => Promise.reject(new Error("UI-001 did not load")))]);
+          const { exceptionDetails } = await cdp.send("Runtime.evaluate", {
+            expression: `(async () => {
+              await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+              const section = document.getElementById("actions");
+              if (!section) throw new Error("missing #actions decision_table");
+              const toolbar = section.querySelector("[data-dt-toolbar]");
+              if (!toolbar || toolbar.hidden) throw new Error("decision table simulator toolbar did not appear");
+              const gapBtn = section.querySelector("[data-dt-load-gap]");
+              if (!gapBtn) throw new Error("expected gap loader button on UI-001#actions");
+              gapBtn.click();
+              const verdict = section.querySelector("[data-dt-verdict]");
+              if (!verdict || !verdict.textContent?.includes("一致するルールがありません")) throw new Error("gap selection did not report uncovered verdict");
+              section.querySelector("[data-dt-reset]")?.click();
+              const cond0 = [...section.querySelectorAll('button[data-dt-cond="0"]')].find((b) => b.dataset.dtVal);
+              const cond1 = [...section.querySelectorAll('button[data-dt-cond="1"]')].find((b) => b.dataset.dtVal);
+              if (!cond0 || !cond1) throw new Error("missing decision table condition buttons");
+              cond0.click();
+              cond1.click();
+              if (!verdict.textContent?.trim()) throw new Error("decision table evaluation produced empty verdict");
+            })()`,
+            awaitPromise: true,
+          }, sessionId);
+          if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
+          console.log("ok   decision-table-simulator-e2e");
+        } finally {
+          off();
+        }
+      } finally {
+        await cdp.send("Target.closeTarget", { targetId: dtTargetId });
+      }
+    }
     for (const page of pages) {
       for (const viewport of viewports) {
         const problems = await checkPage(cdp, page.html, page.ids, viewport, shots);

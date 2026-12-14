@@ -10,6 +10,7 @@ import {
 import { join, resolve } from "node:path";
 import invalidSyntax from "../../spec/conformance/core/invalid.json";
 import invalidPages from "../../spec/conformance/catalog/invalid.json";
+import lintPages from "../../spec/conformance/catalog/lint.json";
 import { formatToolReportJson } from "../../src/tools/diagnostics";
 import { lintSpecs } from "../../src/tools/lint";
 
@@ -66,6 +67,12 @@ try {
     writeFileSync(join(invalidDir, `${fixture.id}.jiku`), fixture.input);
   }
   await compare([invalidDir]);
+  const lintDir = join(dir, "lint");
+  mkdirSync(lintDir);
+  for (const fixture of lintPages.cases) {
+    writeFileSync(join(lintDir, `${fixture.id}.jiku`), fixture.input);
+  }
+  await compare([lintDir]);
   const a = join(dir, "A.jiku");
   const b = join(dir, "B.jiku");
   writeFileSync(

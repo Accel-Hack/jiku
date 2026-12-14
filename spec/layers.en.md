@@ -131,7 +131,7 @@ Conformance fixtures are partitioned by layer so independent implementations can
 | --- | --- | --- | --- |
 | `spec/conformance/core/` | `"L1-core"` | `valid.json`, `invalid.json`, `diff.json` | Layer 1 lexing, parsing, canonical form, AST semantic diff |
 | `spec/conformance/protocol/` | `"L2-protocol"` | `merge.json` | Layer 2 page envelope, ordering, three-way merge |
-| `spec/conformance/catalog/` | `"L3-catalog"` | `valid.json`, `invalid.json`, `lint.json`, `decision.json` | Layer 3 lowering, validation, design lint, decision-table evaluation |
+| `spec/conformance/catalog/` | `"L3-catalog"` | `valid.json`, `invalid.json`, `lint.json`, `decision.json`, `logic.json` | Layer 3 lowering, validation, design lint, decision-table evaluation, declarative logic verification (model checking, cross-execution, behavioral diff, test oracle) |
 
 - **L-16** Every JSON fixture under `spec/conformance/` MUST declare a `layer` field (`"L1-core"`, `"L2-protocol"`, or `"L3-catalog"`) matching its directory in addition to `specVersion` (**MUST**). Fixtures under `core/` MUST NOT rely on standard block schema validation (**MUST NOT**).
 
