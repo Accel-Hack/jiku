@@ -52,6 +52,7 @@ export type JikuValidationResult = {
   diagnostics: JikuDiagnostic[];
   tbdItems: JikuTbdItem[];
   references: JikuRefItem[];
+  spanMap?: ReadonlyMap<string, JikuSpan>;
 };
 
 function lookupNearestSpan(
@@ -142,6 +143,7 @@ export function validateSpecJiku(
       diagnostics: ctx.diagnostics,
       tbdItems: ctx.tbdItems,
       references: ctx.references,
+      spanMap: ctx.spanMap,
     };
   }
 
@@ -174,6 +176,7 @@ export function validateSpecJiku(
       diagnostics: ctx.diagnostics,
       tbdItems: ctx.tbdItems,
       references: ctx.references,
+      spanMap: ctx.spanMap,
     };
   }
 
@@ -184,6 +187,7 @@ export function validateSpecJiku(
     diagnostics: ctx.diagnostics,
     tbdItems: ctx.tbdItems,
     references: ctx.references,
+    spanMap: ctx.spanMap,
   };
 }
 

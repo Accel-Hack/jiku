@@ -174,3 +174,49 @@ expected = "550円"
   expect(direct.TEST).toHaveLength(1);
   expect(direct.TEST?.[0]?.code).toBe("JIKU_LINT_GLOSSARY_AVOID_TERM");
 });
+
+test("diagnostics carry accurate source spans across refs, duplicate keys, missing fields, and lint rules", async () => {
+  const a = join(dir, "A.jiku");
+  const dup = join(dir, "DUP.jiku");
+  await writeFile(
+    a,
+    `[spec A] "検証"
+version = 1
+
+[[markdown #m]] "本文"
+body = "リンク [欠落](spec://A#missing) を確認"
+
+[[api_operation #api]] "API"
+method = GET
+path = "/items"
+[response "200"] "成功"
+
+[[state_transitions #st]] "状態"
+initial = open
+terminal = [closed]
+open -> closed : "閉じる"
+
+[invariant #no-close] "禁止"
+forbid.states = [closed]
+`,
+  );
+  await writeFile(
+    dup,
+    '[spec A] "重複"\nversion = 1\n\n[[markdown #dup]] "重複本文"\nbody = "x"\n',
+  );
+  const res = await lintSpecs([a, dup]);
+
+  const refErr = res.diagnostics.find((d) => d.code === "JIKU_REF_NOT_FOUND");
+  expect(refErr?.span?.start.line).toBe(5);
+
+  const dupErr = res.diagnostics.find((d) => d.code === "JIKU_DUPLICATE_SPEC_KEY");
+  expect(dupErr?.span?.start.line).toBe(1);
+
+  const missingWarn = res.diagnostics.find((d) => d.code === "JIKU_MISSING_FIELDS");
+  expect(missingWarn?.span?.start.line).toBe(7);
+
+  const invWarn = res.diagnostics.find(
+    (d) => d.code === "JIKU_LINT_STATE_INVARIANT_VIOLATION",
+  );
+  expect(invWarn?.span?.start.line).toBe(17);
+});

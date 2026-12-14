@@ -28,6 +28,8 @@ pub struct Reference {
     pub href: String,
     pub key: String,
     pub anchor: Option<String>,
+    #[serde(default)]
+    pub span: Option<Span>,
 }
 
 impl<'js> FromJs<'js> for Reference {
@@ -37,6 +39,7 @@ impl<'js> FromJs<'js> for Reference {
             href: object.get("href")?,
             key: object.get("key")?,
             anchor: object.get("anchor")?,
+            span: object.get("span")?,
         })
     }
 }
@@ -99,6 +102,8 @@ impl<'js> FromJs<'js> for Diagnostic {
 #[derive(Serialize, Deserialize)]
 pub struct Page {
     pub key: String,
+    #[serde(default)]
+    pub header_span: Option<Span>,
     pub anchors: HashSet<String>,
     pub references: Vec<Reference>,
     pub warnings: Vec<Diagnostic>,
@@ -146,6 +151,7 @@ impl<'js> FromJs<'js> for Inspected {
             let cross_page_json = utf8_text(stringify.call((cross_page,))?)?;
             Ok(Self::Page(Page {
                 key: object.get("key")?,
+                header_span: object.get("headerSpan")?,
                 anchors: text_items(&object, "anchors")?,
                 references: object.get("references")?,
                 warnings: object.get("warnings")?,

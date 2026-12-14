@@ -667,6 +667,41 @@ export const mutants: readonly Mutant[] = [
     from: '        ? value.replace(loneSurrogate, "\\uFFFD")',
     to: "        ? value",
   },
+  {
+    id: "lsp-span-ref-not-found",
+    rule: "lintSources attaches source spans to JIKU_REF_NOT_FOUND diagnostics.",
+    file: "src/tools/lint.ts",
+    from: "          ...(ref.span ? { span: ref.span } : {}),",
+    to: "          ...(false && ref.span ? { span: ref.span } : {}),",
+  },
+  {
+    id: "lsp-span-duplicate-key",
+    rule: "lintSources attaches header spans to JIKU_DUPLICATE_SPEC_KEY diagnostics.",
+    file: "src/tools/lint.ts",
+    from: "          ...(page.headerSpan ? { span: page.headerSpan } : {}),",
+    to: "          ...(false && page.headerSpan ? { span: page.headerSpan } : {}),",
+  },
+  {
+    id: "lsp-config-reject-glob",
+    rule: "jiku.json rejects glob patterns in inputs to preserve explicit non-recursive input lists (rationale.md §2.7).",
+    file: "src/tools/config.ts",
+    from: '    if (item.includes("*") || item.includes("?")) {',
+    to: "    if (false) {",
+  },
+  {
+    id: "lsp-rename-validate-id",
+    rule: "LSP rename rejects invalid Jiku identifiers before producing workspace edits.",
+    file: "src/tools/lsp-intelligence.ts",
+    from: "  if (isSpecKey ? !VALID_SPEC_KEY_RE.test(newName) : !VALID_ID_RE.test(newName)) {",
+    to: "  if (false) {",
+  },
+  {
+    id: "lsp-definition-resolve",
+    rule: "LSP definition resolves cross-page references to their declared anchor location.",
+    file: "src/tools/lsp-intelligence.ts",
+    from: "  return { uri: def.uri, range: def.nameRange };",
+    to: "  return null;",
+  },
 ];
 
 const root = resolve(import.meta.dir, "..");

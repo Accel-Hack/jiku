@@ -105,6 +105,7 @@ export function lintSources(
           code: "JIKU_DUPLICATE_SPEC_KEY",
           severity: "error",
           message,
+          ...(page.headerSpan ? { span: page.headerSpan } : {}),
         });
       }
       continue;
@@ -146,6 +147,7 @@ export function lintSources(
           code: "JIKU_REF_NOT_FOUND",
           severity,
           message,
+          ...(ref.span ? { span: ref.span } : {}),
         });
       }
     }

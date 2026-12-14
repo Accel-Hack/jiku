@@ -4,14 +4,26 @@
  *
  *   bun src/tools/lsp.ts      # speaks LSP over stdin/stdout
  */
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { formatSpecJikuSource } from "@jiku-lang/jiku/spec-blocks";
 import type { JikuSpan } from "../core/types";
+import { resolveProjectInputPaths } from "./config";
 import type { JikuToolDiagnostic } from "./diagnostics";
 import { type LintPageInspector, type LintSource, lintSources } from "./lint";
 import { inspectLintPageDiagnostics, type LintPageResult } from "./lint-page";
+import {
+  buildWorkspaceIndex,
+  lspCompletions,
+  lspDefinition,
+  lspDocumentSymbols,
+  lspHover,
+  lspPrepareRename,
+  lspReferences,
+  lspRename,
+  type WorkspaceSourceEntry,
+} from "./lsp-intelligence";
 
 type Position = { line: number; character: number };
 type Range = { start: Position; end: Position };
@@ -183,6 +195,37 @@ function directoryInputs(dir: string): string[] {
   }
 }
 
+/** Expands explicit project roots (directories non-recursively + direct files) with deduplication. */
+function expandProjectRoots(roots: readonly string[]): string[] {
+  const files: string[] = [];
+  const seen = new Set<string>();
+  const add = (file: string) => {
+    let real = file;
+    try {
+      real = realpathSync(file);
+    } catch {
+      // Keep original path if unsaved or unavailable.
+    }
+    if (!seen.has(real)) {
+      seen.add(real);
+      files.push(file);
+    }
+  };
+  for (const root of roots) {
+    try {
+      const st = statSync(root);
+      if (st.isDirectory()) {
+        for (const f of directoryInputs(root)) add(f);
+      } else if (st.isFile()) {
+        add(root);
+      }
+    } catch {
+      // Missing root ignored gracefully in LSP context.
+    }
+  }
+  return files;
+}
+
 function filePath(uri: string): string | undefined {
   return uri.startsWith("file:") ? fileURLToPath(uri) : undefined;
 }
@@ -236,6 +279,14 @@ export class JikuLanguageServer {
             positionEncoding: "utf-16",
             textDocumentSync: { openClose: true, change: 1, save: { includeText: false } },
             documentFormattingProvider: true,
+            completionProvider: {
+              triggerCharacters: ["[", "#", "&", ".", ":", '"', "/"],
+            },
+            hoverProvider: true,
+            definitionProvider: true,
+            referencesProvider: true,
+            renameProvider: { prepareProvider: true },
+            documentSymbolProvider: true,
           },
           serverInfo: { name: "jiku" },
         });
@@ -259,16 +310,30 @@ export class JikuLanguageServer {
         // Other open pages read this file's saved content for reference checks.
         const savedPath = filePath(params.textDocument.uri);
         if (savedPath) this.saved.forget(savedPath);
+        const savedProject = savedPath ? resolveProjectInputPaths(savedPath) : undefined;
         const dir = savedPath ? dirname(savedPath) : undefined;
         const targets: string[] = [];
         for (const uri of this.open.keys()) {
           const path = filePath(uri);
-          if (uri === params.textDocument.uri || (dir && path && dirname(path) === dir)) {
+          if (uri === params.textDocument.uri) {
+            targets.push(uri);
+            continue;
+          }
+          if (!path) continue;
+          if (savedProject?.configPath) {
+            const otherProject = resolveProjectInputPaths(path);
+            if (otherProject.configPath === savedProject.configPath) {
+              targets.push(uri);
+              continue;
+            }
+          }
+          if (dir && dirname(path) === dir) {
             targets.push(uri);
           }
         }
         if (targets.length === 0) return;
-        const preloaded = dir ? this.preloadDirectory(dir) : undefined;
+        const preloaded =
+          dir && !savedProject?.configPath ? this.preloadDirectory(dir) : undefined;
         for (const uri of targets) {
           this.publish(uri, preloaded);
         }
@@ -300,10 +365,88 @@ export class JikuLanguageServer {
       }
       case "textDocument/formatting":
         return reply(this.format(params.textDocument.uri));
+      case "textDocument/completion": {
+        const uri = params?.textDocument?.uri;
+        const pos = params?.position;
+        if (typeof uri !== "string" || !pos) throw new Error("textDocument.uri and position are required");
+        const index = this.workspaceIndexFor(uri);
+        return reply(lspCompletions(index, uri, pos));
+      }
+      case "textDocument/hover": {
+        const uri = params?.textDocument?.uri;
+        const pos = params?.position;
+        if (typeof uri !== "string" || !pos) throw new Error("textDocument.uri and position are required");
+        const index = this.workspaceIndexFor(uri);
+        return reply(lspHover(index, uri, pos));
+      }
+      case "textDocument/definition": {
+        const uri = params?.textDocument?.uri;
+        const pos = params?.position;
+        if (typeof uri !== "string" || !pos) throw new Error("textDocument.uri and position are required");
+        const index = this.workspaceIndexFor(uri);
+        return reply(lspDefinition(index, uri, pos));
+      }
+      case "textDocument/references": {
+        const uri = params?.textDocument?.uri;
+        const pos = params?.position;
+        if (typeof uri !== "string" || !pos) throw new Error("textDocument.uri and position are required");
+        const index = this.workspaceIndexFor(uri);
+        const includeDeclaration = params?.context?.includeDeclaration !== false;
+        return reply(lspReferences(index, uri, pos, includeDeclaration));
+      }
+      case "textDocument/prepareRename": {
+        const uri = params?.textDocument?.uri;
+        const pos = params?.position;
+        if (typeof uri !== "string" || !pos) throw new Error("textDocument.uri and position are required");
+        const index = this.workspaceIndexFor(uri);
+        return reply(lspPrepareRename(index, uri, pos));
+      }
+      case "textDocument/rename": {
+        const uri = params?.textDocument?.uri;
+        const pos = params?.position;
+        const newName = params?.newName;
+        if (typeof uri !== "string" || !pos || typeof newName !== "string") {
+          throw new Error("textDocument.uri, position, and newName are required");
+        }
+        const index = this.workspaceIndexFor(uri);
+        return reply(lspRename(index, uri, pos, newName));
+      }
+      case "textDocument/documentSymbol": {
+        const uri = params?.textDocument?.uri;
+        if (typeof uri !== "string") throw new Error("textDocument.uri is required");
+        const index = this.workspaceIndexFor(uri);
+        return reply(lspDocumentSymbols(index, uri));
+      }
       default:
         if (id !== undefined)
           this.send({ jsonrpc: "2.0", id, error: { code: -32601, message: `unsupported method ${method}` } });
     }
+  }
+
+  private workspaceIndexFor(uri: string) {
+    const text = this.open.get(uri);
+    const path = filePath(uri);
+    const entries: WorkspaceSourceEntry[] = [];
+    if (path) {
+      const project = resolveProjectInputPaths(path);
+      const inputs = expandProjectRoots(project.inputRoots);
+      if (!inputs.includes(path)) inputs.push(path);
+      for (const file of inputs) {
+        const fileUri = file === path ? uri : pathToFileURL(file).href;
+        const openText = this.open.get(fileUri);
+        if (openText !== undefined) {
+          entries.push({ uri: fileUri, path: file, text: openText });
+          continue;
+        }
+        const saved = this.saved.read(file);
+        if ("source" in saved) {
+          entries.push({ uri: fileUri, path: file, text: saved.source });
+        }
+      }
+    } else if (text !== undefined) {
+      entries.push({ uri, path: uri, text });
+    }
+    return buildWorkspaceIndex(entries);
   }
 
   private preloadDirectory(dir: string): PreloadedDirectory {
@@ -342,18 +485,23 @@ export class JikuLanguageServer {
     let sources: LintSource[];
     let partial = false;
     if (path) {
-      // The input set is the page's directory; other files are read as saved.
+      // Resolve jiku.json manifest if it covers this file; otherwise use its directory.
+      const project = resolveProjectInputPaths(path);
       const dir = dirname(path);
-      if (preloaded && preloaded.dir === dir) {
+      if (!project.configPath && preloaded && preloaded.dir === dir) {
         const inputs = preloaded.inputs.includes(path)
           ? preloaded.inputs
           : [...preloaded.inputs, path];
         sources = inputs.map((file) =>
           file === path ? { file, source: text } : (preloaded.savedEntries.get(file) ?? this.saved.read(file)),
         );
-      } else {
+      } else if (!project.configPath) {
         const inputs = directoryInputs(dir);
         this.saved.pruneDirectory(dir, new Set(inputs));
+        if (!inputs.includes(path)) inputs.push(path);
+        sources = inputs.map((file) => (file === path ? { file, source: text } : this.saved.read(file)));
+      } else {
+        const inputs = expandProjectRoots(project.inputRoots);
         if (!inputs.includes(path)) inputs.push(path);
         sources = inputs.map((file) => (file === path ? { file, source: text } : this.saved.read(file)));
       }
