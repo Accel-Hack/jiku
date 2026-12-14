@@ -86,3 +86,91 @@ test("partial input skips absent pages but still checks anchors on present pages
   expect(errors).toEqual([]);
   expect(warnings).toEqual([`${a}: 入力内に参照先が見つかりません（spec://B#missing）。`]);
 });
+
+test("lintSpecs checks cross-page acceptance_case_mismatch and glossary_avoid_term", async () => {
+  const glossaryFile = join(dir, "GLOSS.jiku");
+  const rulesFile = join(dir, "RULES.jiku");
+  const testFile = join(dir, "TEST.jiku");
+  await writeFile(
+    glossaryFile,
+    `[spec GLOSS] "用語"
+version = 1
+
+[[glossary_items #terms]] "用語集"
+[term #member] "会員"
+definition = "登録済み利用者"
+avoid = ["顧客", "user"]
+`,
+  );
+  await writeFile(
+    rulesFile,
+    `[spec RULES] "ルール"
+version = 1
+
+[[decision_table #fee]] "送料"
+hit_policy = unique
+condition_domains."会員" = ["有料", "無料"]
+| "会員" => "送料" |
+| --- => --- |
+| "有料" => "無料" |
+`,
+  );
+  await writeFile(
+    testFile,
+    `[spec TEST] "検証"
+version = 1
+
+[[markdown #note]] "補足"
+body = """markdown
+顧客には無料配送する。\`user\` や userId は除外、user は検出。
+"""
+
+[[acceptance_criteria #ac]] "受け入れ"
+[scenario] "別ページ参照"
+given = "有料会員"
+when = "送料確認"
+then = "誤期待"
+ref = &RULES#fee
+
+[case #c1]
+input."会員" = "有料"
+expected = "550円"
+`,
+  );
+  const res = await lintSpecs([glossaryFile, rulesFile, testFile]);
+  expect(res.errors).toEqual([]);
+  const codes = res.diagnostics.map((d) => [d.file, d.code]);
+  expect(codes).toContainEqual([rulesFile, "JIKU_LINT_DECISION_TABLE_GAP"]);
+  expect(codes).toContainEqual([testFile, "JIKU_LINT_ACCEPTANCE_CASE_MISMATCH"]);
+  expect(codes).toContainEqual([testFile, "JIKU_LINT_GLOSSARY_AVOID_TERM"]);
+  const glossaryWarnings = res.diagnostics.filter(
+    (d) => d.file === testFile && d.code === "JIKU_LINT_GLOSSARY_AVOID_TERM",
+  );
+  // Detects "顧客" and standalone "user", ignoring inline code `user` and substring "userId"
+  expect(glossaryWarnings).toHaveLength(2);
+
+  // Target-file filtering omits diagnostics from non-target files
+  const { inspectCrossPageLintDiagnostics } = await import(
+    "@jiku-lang/jiku/tools/lint-page"
+  );
+  const direct = inspectCrossPageLintDiagnostics([
+    {
+      spec_key: "GLOSS",
+      decisionTables: [],
+      acceptanceBlocks: [],
+      glossaryAvoids: [{ term: "会員", avoid: "顧客" }],
+      proseBlocks: [],
+    },
+    {
+      spec_key: "TEST",
+      decisionTables: [],
+      acceptanceBlocks: [],
+      glossaryAvoids: [],
+      proseBlocks: [
+        { id: "note", title: "補足", type: "markdown", text: "顧客へ通知" },
+      ],
+    },
+  ]);
+  expect(direct.TEST).toHaveLength(1);
+  expect(direct.TEST?.[0]?.code).toBe("JIKU_LINT_GLOSSARY_AVOID_TERM");
+});

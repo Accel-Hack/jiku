@@ -73,6 +73,22 @@ try {
     writeFileSync(join(lintDir, `${fixture.id}.jiku`), fixture.input);
   }
   await compare([lintDir]);
+  const crossDir = join(dir, "cross");
+  mkdirSync(crossDir);
+  writeFileSync(
+    join(crossDir, "G.jiku"),
+    '[spec G] "用語"\n[[glossary_items #g]] "用語集"\n[term #member] "会員"\ndefinition = "利用者"\navoid = ["顧客"]\n',
+  );
+  writeFileSync(
+    join(crossDir, "R.jiku"),
+    '[spec R] "判定"\n[[decision_table #fee]] "送料"\nhit_policy = unique\ncondition_domains."会員" = ["有料", "無料"]\n| "会員" => "送料" |\n| --- => --- |\n| "有料" => "無料" |\n',
+  );
+  writeFileSync(
+    join(crossDir, "T.jiku"),
+    '[spec T] "検証"\n[[markdown #m]] "本文"\nbody = "顧客に適用"\n[[acceptance_criteria #ac]] "受入"\n[scenario] "確認"\ngiven = "有料"\nwhen = "計算"\nthen = "結果"\nref = &R#fee\n[case #c1]\ninput."会員" = "有料"\nexpected = "550円"\n',
+  );
+  await compare([crossDir]); // cold cache cross-page lint parity
+  await compare([crossDir]); // warm cache cross-page lint parity
   const a = join(dir, "A.jiku");
   const b = join(dir, "B.jiku");
   writeFileSync(

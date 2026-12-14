@@ -871,6 +871,18 @@ export function decisionTableToJiku(block: DecisionTableBlock): JikuBlockNode {
   if (block.hit_policy !== undefined) {
     stmts.push(prop("hit_policy", encodeSymbolOrString(block.hit_policy)));
   }
+  if (block.condition_domains) {
+    for (const col of block.conditions) {
+      const domain = block.condition_domains[col];
+      if (!domain) continue;
+      stmts.push(
+        prop(["condition_domains", col], {
+          kind: "list",
+          items: domain.map((v) => encodeString(v)),
+        }),
+      );
+    }
+  }
   stmts.push({
     kind: "pipe_row",
     cells: block.conditions.map((c) => encodeString(c)),
@@ -891,7 +903,11 @@ export function decisionTableToJiku(block: DecisionTableBlock): JikuBlockNode {
     );
     stmts.push({
       kind: "pipe_row",
-      cells: rule.values.map((v) => encodeString(v)),
+      cells: rule.values.map((v) =>
+        Array.isArray(v)
+          ? { kind: "list", items: v.map((item) => encodeString(item)) }
+          : encodeString(v),
+      ),
       outcomes: rule.outcomes.map((o) => encodeString(o)),
       ...(attrs ? { attrs } : {}),
     });

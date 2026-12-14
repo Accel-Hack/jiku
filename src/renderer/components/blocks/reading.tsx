@@ -381,7 +381,11 @@ export function DecisionTable({ block }: { block: BlockOf<"decision_table"> }) {
         hitPolicy: block.hit_policy ?? "first",
         rules: block.rules.map((rule) => ({
           values: rule.values.map((cell) =>
-            isDecisionWildcard(cell) ? null : cell.trim(),
+            isDecisionWildcard(cell)
+              ? null
+              : Array.isArray(cell)
+                ? cell.map((item) => item.trim())
+                : cell.trim(),
           ),
           outcomes: rule.outcomes,
           reason: rule.reason ?? "",
@@ -493,7 +497,9 @@ export function DecisionTable({ block }: { block: BlockOf<"decision_table"> }) {
             {block.rules.map((rule, i) => (
               <tr key={i}>
                 {rule.values.map((value, j) => (
-                  <td key={j}>{value}</td>
+                  <td key={j}>
+                    {Array.isArray(value) ? value.join(" / ") : value}
+                  </td>
                 ))}
                 {rule.outcomes.map((outcome, j) => (
                   <td key={`out-${j}`}>
@@ -507,6 +513,66 @@ export function DecisionTable({ block }: { block: BlockOf<"decision_table"> }) {
         </table>
       </div>
     </>,
+  );
+}
+
+function StateInvariantsTable({
+  blockId,
+  title,
+  invariants,
+  axisTitles,
+  flagLabels,
+}: {
+  blockId: string;
+  title: string;
+  invariants: NonNullable<StateTransitionBlock["invariants"]>;
+  axisTitles: ReadonlyMap<string, string>;
+  flagLabels: ReadonlyMap<string, string>;
+}) {
+  return (
+    <div className="state-invariants" data-state-table-part="">
+      <h3 className="state-axis-heading">禁止状態（不変条件）</h3>
+      <div className="scroll">
+        <table aria-label={`${title}（不変条件一覧）`}>
+          <thead>
+            <tr>
+              <th scope="col">ID</th>
+              <th scope="col">禁止する組み合わせ</th>
+              <th scope="col">説明</th>
+            </tr>
+          </thead>
+          <tbody>
+            {invariants.map((inv) => {
+              const parts: string[] = [];
+              if ("states" in inv.forbid && inv.forbid.states) {
+                parts.push(`状態: ${inv.forbid.states.join(" / ")}`);
+              }
+              if ("axes" in inv.forbid && inv.forbid.axes) {
+                for (const [axisId, states] of Object.entries(inv.forbid.axes)) {
+                  const axisLabel = axisTitles.get(axisId) ?? axisId;
+                  parts.push(`${axisLabel} = ${states.join(" / ")}`);
+                }
+              }
+              if (inv.forbid.flags) {
+                for (const [flagId, flagVal] of Object.entries(inv.forbid.flags)) {
+                  const flagLabel = flagLabels.get(flagId) ?? flagId;
+                  parts.push(`${flagLabel} = ${flagVal ? "ON" : "OFF"}`);
+                }
+              }
+              return (
+                <tr key={inv.id} id={`${blockId}.${inv.id}`}>
+                  <th scope="row" className="row-key">
+                    <code>{inv.id}</code>
+                  </th>
+                  <td>{parts.join(" かつ ")}</td>
+                  <td>{inv.description ?? "—"}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
   );
 }
 
@@ -665,6 +731,15 @@ export function StateTransitions({
           blockId={block.id}
           title={block.title}
           flags={block.flags}
+        />
+      ) : null}
+      {block.invariants?.length ? (
+        <StateInvariantsTable
+          blockId={block.id}
+          title={block.title}
+          invariants={block.invariants}
+          axisTitles={axisTitles}
+          flagLabels={flagLabels}
         />
       ) : null}
     </>,

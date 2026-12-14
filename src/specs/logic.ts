@@ -474,6 +474,43 @@ function matchesForbiddenInvariant(
   return true;
 }
 
+export function declaredStateMachineInvariants(
+  block: StateTransitionsBlock,
+): StateMachineInvariant[] {
+  if (!block.invariants?.length) return [];
+  return block.invariants.map((inv) => {
+    const axes: Record<string, string[]> = {};
+    if ("axes" in inv.forbid && inv.forbid.axes) {
+      for (const [axisId, states] of Object.entries(inv.forbid.axes)) {
+        axes[axisId] = [...states];
+      }
+    }
+    if ("states" in inv.forbid && inv.forbid.states) {
+      axes.main = [...inv.forbid.states];
+    }
+    return {
+      id: inv.id,
+      ...(inv.description ? { description: inv.description } : {}),
+      forbid: {
+        ...(Object.keys(axes).length > 0 ? { axes } : {}),
+        ...(inv.forbid.flags ? { flags: { ...inv.forbid.flags } } : {}),
+      },
+    };
+  });
+}
+
+function mergeInvariants(
+  declared: readonly StateMachineInvariant[],
+  supplied: readonly StateMachineInvariant[] | undefined,
+): StateMachineInvariant[] {
+  if (!supplied?.length) return [...declared];
+  if (!declared.length) return [...supplied];
+  const byId = new Map<string, StateMachineInvariant>();
+  for (const inv of declared) byId.set(inv.id, inv);
+  for (const inv of supplied) byId.set(inv.id, inv);
+  return [...byId.values()];
+}
+
 type ExploredStateMachine = {
   analysis: StateMachineAnalysis;
   initialSnapshot: StateMachineSnapshot;
@@ -491,7 +528,10 @@ function exploreStateMachine(
     Math.floor(options.maxStates ?? DEFAULT_MAX_STATE_EXPLORATION),
   );
   const fixedFlags = options.fixedFlags;
-  const invariants = options.invariants ?? [];
+  const invariants = mergeInvariants(
+    declaredStateMachineInvariants(block),
+    options.invariants,
+  );
   const axisTitleById = new Map(model.axes.map((a) => [a.id, a.title]));
   const flagLabelById = new Map(model.flags.map((f) => [f.id, f.label]));
 
@@ -739,9 +779,20 @@ export function analyzeStateMachine(
 // ============================================================================
 
 type DecisionTableBlock = BlockOf<"decision_table">;
+export type DecisionConditionCell = string | string[];
 
-export function isDecisionWildcard(value: string): boolean {
-  return value.trim() === "*";
+export function isDecisionWildcard(value: DecisionConditionCell): boolean {
+  return typeof value === "string" && value.trim() === "*";
+}
+
+function normalizeDecisionCell(cell: DecisionConditionCell | undefined): string[] | "*" {
+  if (cell === undefined) return [];
+  if (Array.isArray(cell)) {
+    return cell.map((v) => v.trim()).filter((v) => v.length > 0);
+  }
+  const trimmed = cell.trim();
+  if (trimmed === "*") return "*";
+  return trimmed ? [trimmed] : [];
 }
 
 export type DecisionConditionChoice = {
@@ -756,11 +807,24 @@ export function collectConditionChoices(
   return block.conditions.map((label, index) => {
     const seen = new Set<string>();
     const choices: string[] = [];
+    const add = (raw: string) => {
+      const trimmed = raw.trim();
+      if (!trimmed || trimmed === "*" || seen.has(trimmed)) return;
+      seen.add(trimmed);
+      choices.push(trimmed);
+    };
+    const declared = block.condition_domains?.[label];
+    if (declared) {
+      for (const value of declared) add(value);
+    }
     for (const rule of block.rules) {
-      const raw = (rule.values[index] ?? "").trim();
-      if (!raw || isDecisionWildcard(raw) || seen.has(raw)) continue;
-      seen.add(raw);
-      choices.push(raw);
+      const cell = rule.values[index];
+      if (cell === undefined) continue;
+      if (Array.isArray(cell)) {
+        for (const item of cell) add(item);
+      } else {
+        add(cell);
+      }
     }
     return { index, label, choices };
   });
@@ -777,15 +841,15 @@ export type DecisionTableEvaluation = {
 };
 
 function ruleMatchesSelection(
-  ruleValues: readonly string[],
+  ruleValues: readonly DecisionConditionCell[],
   selectedValues: readonly (string | null | undefined)[],
 ): boolean {
   for (let i = 0; i < ruleValues.length; i += 1) {
     const selected = selectedValues[i]?.trim();
     if (!selected) continue;
-    const cell = (ruleValues[i] ?? "").trim();
-    if (isDecisionWildcard(cell)) continue;
-    if (cell !== selected) return false;
+    const normalized = normalizeDecisionCell(ruleValues[i]);
+    if (normalized === "*") continue;
+    if (!normalized.includes(selected)) return false;
   }
   return true;
 }
@@ -936,22 +1000,22 @@ export type DecisionTableConflict = {
 };
 
 function intersectRuleRows(
-  valuesA: readonly string[],
-  valuesB: readonly string[],
+  valuesA: readonly DecisionConditionCell[],
+  valuesB: readonly DecisionConditionCell[],
 ): string[] | null {
   if (valuesA.length !== valuesB.length) return null;
   const witness: string[] = new Array(valuesA.length);
   for (let i = 0; i < valuesA.length; i += 1) {
-    const a = (valuesA[i] ?? "").trim();
-    const b = (valuesB[i] ?? "").trim();
-    if (isDecisionWildcard(a)) {
-      witness[i] = isDecisionWildcard(b) ? "*" : b;
-    } else if (isDecisionWildcard(b)) {
-      witness[i] = a;
-    } else if (a === b) {
-      witness[i] = a;
+    const a = normalizeDecisionCell(valuesA[i]);
+    const b = normalizeDecisionCell(valuesB[i]);
+    if (a === "*") {
+      witness[i] = b === "*" ? "*" : (b[0] ?? "");
+    } else if (b === "*") {
+      witness[i] = a[0] ?? "";
     } else {
-      return null;
+      const common = a.find((val) => b.includes(val));
+      if (common === undefined) return null;
+      witness[i] = common;
     }
   }
   return witness;
@@ -1690,10 +1754,11 @@ export type DecisionTableOracle = {
   title: string;
   hitPolicy: NonNullable<DecisionTableBlock["hit_policy"]>;
   conditions: string[];
+  conditionDomains?: Record<string, string[]>;
   outcomeColumns?: string[];
   rules: {
     index: number;
-    values: string[];
+    values: DecisionConditionCell[];
     outcomes: string[];
     reason?: string;
   }[];
@@ -1775,12 +1840,24 @@ export function extractSpecTestOracle(
         title: block.title,
         hitPolicy: block.hit_policy ?? "first",
         conditions: [...block.conditions],
+        ...(block.condition_domains
+          ? {
+              conditionDomains: Object.fromEntries(
+                Object.entries(block.condition_domains).map(([k, vals]) => [
+                  k,
+                  [...vals],
+                ]),
+              ),
+            }
+          : {}),
         ...(block.outcome_columns
           ? { outcomeColumns: [...block.outcome_columns] }
           : {}),
         rules: block.rules.map((rule, index) => ({
           index,
-          values: [...rule.values],
+          values: rule.values.map((cell) =>
+            Array.isArray(cell) ? [...cell] : cell,
+          ),
           outcomes: [...rule.outcomes],
           ...(rule.reason ? { reason: rule.reason } : {}),
         })),

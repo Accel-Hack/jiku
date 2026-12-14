@@ -2014,6 +2014,29 @@
                 "type": "string",
                 "description": "評価ポリシー（first / unique / any / collect）。"
               },
+              "condition_domains": {
+                "allOf": [
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "additionalProperties": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "minItems": 1,
+                      "uniqueItems": true
+                    },
+                    "minProperties": 1,
+                    "description": "条件列ごとの取り得る有限値ドメイン定義。"
+                  },
+                  {}
+                ]
+              },
               "conditions": {
                 "type": "array",
                 "items": {
@@ -2040,10 +2063,24 @@
                     "values": {
                       "type": "array",
                       "items": {
-                        "type": "string",
-                        "minLength": 1
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "minItems": 2,
+                            "uniqueItems": true
+                          }
+                        ]
                       },
-                      "minItems": 1
+                      "minItems": 1,
+                      "description": "各条件列の一致値（単一文字列・\"*\"・または 2 件以上の列挙配列）。"
                     },
                     "outcomes": {
                       "type": "array",
@@ -4213,6 +4250,77 @@
                     },
                     "minItems": 1,
                     "maxItems": 50
+                  },
+                  "invariants": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "英字始まりの識別子（半角英数字・ハイフン・下線）。",
+                          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+                        },
+                        "description": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "forbid": {
+                          "type": "object",
+                          "properties": {
+                            "states": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "minItems": 1
+                            },
+                            "flags": {
+                              "allOf": [
+                                {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "description": "英字始まりの識別子（半角英数字・ハイフン・下線）。",
+                                    "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+                                  },
+                                  "additionalProperties": {
+                                    "type": "boolean"
+                                  },
+                                  "minProperties": 1
+                                },
+                                {}
+                              ]
+                            }
+                          },
+                          "required": [],
+                          "additionalProperties": false,
+                          "anyOf": [
+                            {
+                              "required": [
+                                "states"
+                              ]
+                            },
+                            {
+                              "required": [
+                                "flags"
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "forbid"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "description": "到達を禁止する状態・フラグ組み合わせの不変条件一覧。"
                   }
                 },
                 "required": [
@@ -4572,6 +4680,92 @@
                     },
                     "minItems": 1,
                     "maxItems": 50
+                  },
+                  "invariants": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "英字始まりの識別子（半角英数字・ハイフン・下線）。",
+                          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+                        },
+                        "description": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "forbid": {
+                          "type": "object",
+                          "properties": {
+                            "axes": {
+                              "allOf": [
+                                {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "description": "英字始まりの識別子（半角英数字・ハイフン・下線）。",
+                                    "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+                                  },
+                                  "additionalProperties": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "minItems": 1
+                                  },
+                                  "minProperties": 1
+                                },
+                                {}
+                              ]
+                            },
+                            "flags": {
+                              "allOf": [
+                                {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "description": "英字始まりの識別子（半角英数字・ハイフン・下線）。",
+                                    "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+                                  },
+                                  "additionalProperties": {
+                                    "type": "boolean"
+                                  },
+                                  "minProperties": 1
+                                },
+                                {}
+                              ]
+                            }
+                          },
+                          "required": [],
+                          "additionalProperties": false,
+                          "anyOf": [
+                            {
+                              "required": [
+                                "axes"
+                              ]
+                            },
+                            {
+                              "required": [
+                                "flags"
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "forbid"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "description": "到達を禁止する軸・フラグ組み合わせの不変条件一覧。"
                   }
                 },
                 "required": [

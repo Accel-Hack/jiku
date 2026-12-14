@@ -262,7 +262,13 @@ expected = "無料"
     expect(shippingOracle.gaps.uncoveredCount).toBe(0);
     for (const rule of shippingOracle.rules) {
       const sampleInputs = rule.values.map((v, idx) =>
-        v === "*" ? (idx === 1 ? "5000円未満" : "有料会員") : v,
+        v === "*"
+          ? idx === 1
+            ? "5000円未満"
+            : "有料会員"
+          : Array.isArray(v)
+            ? v[0]!
+            : v,
       );
       expect(implShippingFee(sampleInputs[0]!, sampleInputs[1]!)).toBe(
         rule.outcomes[0]!,
@@ -331,5 +337,124 @@ expected = "無料"
         verifyAcceptanceAgainstDecisionTables(roundTripped[i]!, roundTripped),
       ).toEqual(verifyAcceptanceAgainstDecisionTables(docs[i]!, docs));
     }
+  });
+});
+
+describe("Scenario 2: multi-page spec quality lifecycle (invariants, closed domains, API schemas, glossary)", () => {
+  const glossaryPage = `[spec S2-GLOSS] "決済用語集"
+version = 1
+
+[[glossary_items #terms]] "基本用語"
+[term #subscriber] "契約者"
+definition = "有料プランを契約している組織"
+avoid = ["クライアント"]
+`;
+
+  const brokenStateAndApi = `[spec S2-CORE] "契約ライフサイクルとAPI"
+version = 1
+
+[[state_transitions #sub]] "契約と請求"
+mode = multi
+
+[axis #plan] "契約"
+initial = trial
+terminal = [active, cancelled]
+trial -> active : "本契約"
+trial -> cancelled : "解約"
+
+[axis #billing] "請求"
+initial = unverified
+terminal = [verified]
+unverified -> verified : "カード認証"
+
+[invariant #no-unverified-active] "カード未認証で本契約になってはならない"
+forbid.axes.plan = [active]
+forbid.axes.billing = [unverified]
+
+[[api_operation #activate]] "本契約API"
+method = POST
+path = "/subscriptions/activate"
+authentication = "Bearer JWT"
+[request_body] "リクエスト"
+content."application/json".schema = { type = "object", required = ["plan_code"], properties = { plan_code = { enum = ["pro", "enterprise"] } } }
+content."application/json".example = { plan_code = "free" }
+[response "200"] "成功"
+content."application/json".schema = { type = "object", required = ["status"], properties = { status = { type = "string" } } }
+content."application/json".example = { status = "active" }
+`;
+
+  const brokenDecisionAndAc = `[spec S2-RULES] "割引判定と受け入れ"
+version = 1
+
+[[markdown #overview]] "概要"
+body = "クライアントの契約種別に応じて割引率を決める。"
+
+[[decision_table #discount]] "割引表"
+hit_policy = unique
+condition_domains."プラン" = ["pro", "enterprise", "starter"]
+| "プラン" => "割引" |
+| --- => --- |
+| ["pro", "enterprise"] => "20%" |
+
+[[acceptance_criteria #ac]] "受け入れ条件"
+[scenario] "法人プラン割引"
+given = "pro契約者"
+when = "請求計算"
+then = "20%割引"
+ref = &S2-RULES#discount
+
+[case #c1]
+input."プラン" = "pro"
+expected = "10%"
+`;
+
+  test("lintSources catches all 5 quality defects in v1 and passes cleanly after v2 fixes", async () => {
+    const { lintSources } = await import("@jiku-lang/jiku/tools/lint");
+    const v1 = lintSources([
+      { file: "S2-GLOSS.jiku", source: glossaryPage },
+      { file: "S2-CORE.jiku", source: brokenStateAndApi },
+      { file: "S2-RULES.jiku", source: brokenDecisionAndAc },
+    ]);
+    expect(v1.errors).toEqual([]);
+    const v1Codes = new Set(v1.diagnostics.map((d) => d.code));
+    expect(v1Codes.has("JIKU_LINT_STATE_INVARIANT_VIOLATION")).toBe(true);
+    expect(v1Codes.has("JIKU_LINT_API_EXAMPLE_INVALID")).toBe(true);
+    expect(v1Codes.has("JIKU_LINT_DECISION_TABLE_GAP")).toBe(true);
+    expect(v1Codes.has("JIKU_LINT_GLOSSARY_AVOID_TERM")).toBe(true);
+    expect(v1Codes.has("JIKU_LINT_ACCEPTANCE_CASE_MISMATCH")).toBe(true);
+
+    // Fix all 5 defects in v2
+    const fixedStateAndApi = brokenStateAndApi
+      .replace(
+        'trial -> active : "本契約"',
+        'trial -> active : "本契約" { requires.axes.billing = [verified] }',
+      )
+      .replace('example = { plan_code = "free" }', 'example = { plan_code = "pro" }');
+    const fixedDecisionAndAc = brokenDecisionAndAc
+      .replace("クライアントの契約種別", "契約者の契約種別")
+      .replace(
+        '| ["pro", "enterprise"] => "20%" |',
+        '| ["pro", "enterprise"] => "20%" |\n| "starter" => "0%" |',
+      )
+      .replace('expected = "10%"', 'expected = "20%"');
+
+    const v2 = lintSources([
+      { file: "S2-GLOSS.jiku", source: glossaryPage },
+      { file: "S2-CORE.jiku", source: fixedStateAndApi },
+      { file: "S2-RULES.jiku", source: fixedDecisionAndAc },
+    ]);
+    expect(v2.errors).toEqual([]);
+    expect(v2.warnings).toEqual([]);
+
+    // Canonical formatting round-trip preserves zero warnings
+    const roundTripped = [glossaryPage, fixedStateAndApi, fixedDecisionAndAc].map(
+      (src, idx) => ({
+        file: `RT-${idx}.jiku`,
+        source: formatSpecJiku(parseSpecJiku(src)),
+      }),
+    );
+    const rtLint = lintSources(roundTripped);
+    expect(rtLint.errors).toEqual([]);
+    expect(rtLint.warnings).toEqual([]);
   });
 });

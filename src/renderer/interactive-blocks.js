@@ -3737,7 +3737,8 @@
         (this.model.rules ?? []).forEach((rule, idx) => {
           const ok = (rule.values ?? []).every((cell, i) => {
             const want = selected[i];
-            return !want || cell === null || cell === want;
+            if (!want || cell === null) return true;
+            return Array.isArray(cell) ? cell.includes(want) : cell === want;
           });
           if (ok) matched.push(idx);
         });

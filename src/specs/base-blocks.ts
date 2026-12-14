@@ -313,8 +313,41 @@ export const glossary = v.pipe(
   ),
 );
 
+const decisionConditionCell = v.union([
+  text,
+  v.pipe(
+    v.array(text),
+    v.minLength(
+      2,
+      "複数値セルには 2 件以上の値を指定してください（単一値は文字列で記述してください）。",
+    ),
+    v.check(unique, "複数値セル内で値が重複しています。"),
+    v.check(
+      (items) => items.every((item) => item !== "*"),
+      '複数値セルには "*" を含められません（全件一致は "*" 単独で記述してください）。',
+    ),
+    v.metadata({ uniqueItems: true }),
+  ),
+]);
+
+const decisionDomainValues = v.pipe(
+  nonemptyStrings,
+  v.check(unique, "条件ドメイン内で値が重複しています。"),
+  v.check(
+    (items) => items.every((item) => item !== "*"),
+    '条件ドメインに "*" は指定できません。',
+  ),
+  v.metadata({ uniqueItems: true }),
+);
+
 const decisionRule = v.strictObject({
-  values: nonemptyStrings,
+  values: v.pipe(
+    v.array(decisionConditionCell),
+    v.minLength(1),
+    v.description(
+      "各条件列の一致値（単一文字列・\"*\"・または 2 件以上の列挙配列）。",
+    ),
+  ),
   outcomes: nonemptyStrings,
   reason: v.optional(text),
 });
@@ -337,6 +370,16 @@ export const decisionTable = v.pipe(
         v.picklist(decisionHitPolicies),
         v.description("評価ポリシー（first / unique / any / collect）。"),
       ),
+    ),
+    condition_domains: v.optional(
+      v.intersect([
+        v.pipe(
+          v.record(text, decisionDomainValues),
+          v.minEntries(1),
+          v.description("条件列ごとの取り得る有限値ドメイン定義。"),
+        ),
+        noReservedRecordKeys,
+      ]),
     ),
     conditions: v.pipe(
       nonemptyStrings,
@@ -365,6 +408,29 @@ export const decisionTable = v.pipe(
     const expectedOutcomes = b.outcome_columns?.length ?? 1;
     return b.rules.every((rule) => rule.outcomes.length === expectedOutcomes);
   }, "判定表の結果列数（省略時は 1）と各ルールの outcomes の数を合わせてください。"),
+  v.check((b) => {
+    if (!b.condition_domains) return true;
+    const condSet = new Set(b.conditions);
+    return Object.keys(b.condition_domains).every((col) => condSet.has(col));
+  }, "condition_domains のキーには判定表の条件列名を指定してください。"),
+  v.check((b) => {
+    if (!b.condition_domains) return true;
+    for (let i = 0; i < b.conditions.length; i += 1) {
+      const domain = b.condition_domains[b.conditions[i]!];
+      if (!domain) continue;
+      const allowed = new Set(domain);
+      for (const rule of b.rules) {
+        const cell = rule.values[i];
+        if (cell === undefined) continue;
+        if (Array.isArray(cell)) {
+          if (!cell.every((item) => allowed.has(item))) return false;
+        } else if (cell !== "*" && !allowed.has(cell)) {
+          return false;
+        }
+      }
+    }
+    return true;
+  }, "condition_domains が定義された列には、ドメイン内の値または \"*\" のみを指定してください。"),
 );
 
 export const splitView = v.pipe(

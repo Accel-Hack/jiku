@@ -1860,3 +1860,66 @@ test("the same change on both sides is not a conflict", () => {
     conflicts: [],
   });
 });
+
+test("3-way merge combines independent state_transitions invariants and flags conflicting edits by id", () => {
+  const baseBlock: SpecDocument["blocks"][number] = {
+    id: "st",
+    title: "注文",
+    type: "state_transitions",
+    mode: "single",
+    initial: "draft",
+    terminal: ["done"],
+    transitions: [{ from: "draft", to: "done", event: "finish" }],
+    invariants: [
+      { id: "inv-a", description: "基本不変条件", forbid: { states: ["done"] } },
+    ],
+  };
+  const proposalBlock: SpecDocument["blocks"][number] = {
+    ...baseBlock,
+    invariants: [
+      ...baseBlock.invariants!,
+      { id: "inv-p", description: "提案追加", forbid: { states: ["draft"] } },
+    ],
+  };
+  const currentBlock: SpecDocument["blocks"][number] = {
+    ...baseBlock,
+    invariants: [
+      ...baseBlock.invariants!,
+      { id: "inv-c", description: "現在追加", forbid: { states: ["done"] } },
+    ],
+  };
+  const merged = mergeSpecDocuments(
+    docOf(baseBlock),
+    docOf(proposalBlock),
+    docOf(currentBlock),
+  );
+  expect(merged.conflicts).toEqual([]);
+  const mergedBlock = merged.result.blocks[0];
+  expect(mergedBlock?.type).toBe("state_transitions");
+  if (mergedBlock?.type === "state_transitions") {
+    expect(mergedBlock.invariants?.map((inv) => inv.id)).toEqual([
+      "inv-a",
+      "inv-p",
+      "inv-c",
+    ]);
+  }
+
+  const conflictProposal: SpecDocument["blocks"][number] = {
+    ...baseBlock,
+    invariants: [
+      { id: "inv-a", description: "提案変更", forbid: { states: ["done"] } },
+    ],
+  };
+  const conflictCurrent: SpecDocument["blocks"][number] = {
+    ...baseBlock,
+    invariants: [
+      { id: "inv-a", description: "現在変更", forbid: { states: ["draft"] } },
+    ],
+  };
+  const conflicted = mergeSpecDocuments(
+    docOf(baseBlock),
+    docOf(conflictProposal),
+    docOf(conflictCurrent),
+  );
+  expect(conflicted.conflicts.length).toBeGreaterThan(0);
+});

@@ -429,7 +429,7 @@ function renderDecisionTable(block: BlockOf<"decision_table">): string {
     ...(hasReason ? ["理由"] : []),
   ];
   const rows = block.rules.map((r) => [
-    ...r.values,
+    ...r.values.map((cell) => (Array.isArray(cell) ? cell.join(" / ") : cell)),
     ...r.outcomes,
     ...(hasReason ? [r.reason ?? ""] : []),
   ]);
@@ -437,6 +437,17 @@ function renderDecisionTable(block: BlockOf<"decision_table">): string {
   if (block.description) parts.push(block.description);
   if (block.hit_policy) {
     parts.push(`- 適用ルール: ${decisionHitPolicyLabels[block.hit_policy]}`);
+  }
+  if (block.condition_domains) {
+    const entries = block.conditions
+      .filter((col) => block.condition_domains?.[col])
+      .map(
+        (col) =>
+          `${col}: ${block.condition_domains![col]!.map((v) => inlineCodeSpan(v)).join(" / ")}`,
+      );
+    if (entries.length > 0) {
+      parts.push(`- 条件ドメイン: ${entries.join("；")}`);
+    }
   }
   parts.push(markdownTable(headers, rows));
   return parts.join("\n\n");
