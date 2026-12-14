@@ -1,0 +1,426 @@
+import { execFileSync } from "node:child_process";
+import { stat } from "node:fs/promises";
+import { basename, relative, resolve } from "node:path";
+import type { SpecDocument } from "@jiku-lang/jiku/document";
+import { diffSpecBehavior, type SpecBehaviorDiff } from "@jiku-lang/jiku/logic";
+import { collectSpecReferences } from "@jiku-lang/jiku/references";
+import {
+  diffSpecJiku,
+  validateSpecJiku,
+} from "@jiku-lang/jiku/spec-blocks";
+import type { JikuSemanticDiff } from "../core/diff";
+import { listJikuInputs, readUtf8File } from "./inputs";
+
+export type DiffSourceEntry = {
+  file: string;
+  source: string;
+};
+
+export type PageDiffEntry = {
+  specKey: string;
+  action: "added" | "removed" | "modified";
+  beforeFile?: string;
+  afterFile?: string;
+  beforeTitle?: string;
+  afterTitle?: string;
+  semantic?: JikuSemanticDiff;
+  behavior?: SpecBehaviorDiff;
+};
+
+export type ImpactedReferenceEntry = {
+  fromFile: string;
+  fromSpecKey: string;
+  href: string;
+  targetSpecKey: string;
+  targetAnchor?: string;
+};
+
+export type SpecProjectDiffResult = {
+  version: 1;
+  hasChanges: boolean;
+  pages: PageDiffEntry[];
+  impactedReferences: ImpactedReferenceEntry[];
+};
+
+const loneSurrogate =
+  /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+
+function hasSemanticChanges(diff: JikuSemanticDiff): boolean {
+  return (
+    diff.headerChanged ||
+    diff.blockOrderChanged ||
+    diff.blockChanges.length > 0 ||
+    diff.tbdChanges.length > 0
+  );
+}
+
+function hasBehaviorChanges(diff: SpecBehaviorDiff): boolean {
+  return (
+    diff.decisionTables.length > 0 ||
+    diff.stateMachines.length > 0 ||
+    diff.permissionMatrices.length > 0
+  );
+}
+
+function parseEntry(entry: DiffSourceEntry): {
+  file: string;
+  source: string;
+  specKey: string;
+  title?: string;
+  document?: SpecDocument;
+} {
+  const res = validateSpecJiku(entry.source, { allowTbd: true });
+  const specKey =
+    res.ast.header?.specKey ??
+    res.document?.spec_key ??
+    basename(entry.file, ".jiku");
+  return {
+    file: entry.file,
+    source: entry.source,
+    specKey,
+    title: res.ast.header?.title ?? res.document?.title,
+    document: res.document,
+  };
+}
+
+/**
+ * Compares two sets of `.jiku` pages by `spec_key`, producing semantic AST
+ * diffs (ignoring comments & formatting), Layer 3 behavioral diffs
+ * (`decision_table`, `state_transitions`, `permission_matrix`), TBD deltas,
+ * and cross-page impacted references.
+ */
+export function diffSpecSources(
+  beforeSources: readonly DiffSourceEntry[],
+  afterSources: readonly DiffSourceEntry[],
+): SpecProjectDiffResult {
+  const beforeMap = new Map<string, ReturnType<typeof parseEntry>>();
+  const afterMap = new Map<string, ReturnType<typeof parseEntry>>();
+  for (const s of beforeSources) {
+    const parsed = parseEntry(s);
+    if (!beforeMap.has(parsed.specKey)) beforeMap.set(parsed.specKey, parsed);
+  }
+  for (const s of afterSources) {
+    const parsed = parseEntry(s);
+    if (!afterMap.has(parsed.specKey)) afterMap.set(parsed.specKey, parsed);
+  }
+
+  const keys = [...new Set([...beforeMap.keys(), ...afterMap.keys()])].sort();
+  const pages: PageDiffEntry[] = [];
+  const changedSpecKeys = new Set<string>();
+  const changedAnchors = new Set<string>();
+
+  for (const specKey of keys) {
+    const before = beforeMap.get(specKey);
+    const after = afterMap.get(specKey);
+    if (!before && after) {
+      pages.push({
+        specKey,
+        action: "added",
+        afterFile: after.file,
+        ...(after.title ? { afterTitle: after.title } : {}),
+      });
+      changedSpecKeys.add(specKey);
+      continue;
+    }
+    if (before && !after) {
+      pages.push({
+        specKey,
+        action: "removed",
+        beforeFile: before.file,
+        ...(before.title ? { beforeTitle: before.title } : {}),
+      });
+      changedSpecKeys.add(specKey);
+      continue;
+    }
+    if (!before || !after) continue;
+
+    const semantic = diffSpecJiku(before.source, after.source);
+    let behavior: SpecBehaviorDiff | undefined;
+    if (before.document && after.document) {
+      const b = diffSpecBehavior(before.document, after.document);
+      if (hasBehaviorChanges(b)) behavior = b;
+    }
+
+    if (hasSemanticChanges(semantic) || behavior) {
+      pages.push({
+        specKey,
+        action: "modified",
+        beforeFile: before.file,
+        afterFile: after.file,
+        ...(before.title ? { beforeTitle: before.title } : {}),
+        ...(after.title ? { afterTitle: after.title } : {}),
+        semantic,
+        ...(behavior ? { behavior } : {}),
+      });
+      changedSpecKeys.add(specKey);
+      for (const blk of semantic.blockChanges) {
+        changedAnchors.add(`${specKey}#${blk.id}`);
+      }
+    }
+  }
+
+  // Find cross-page references in `afterSources` pointing to any modified or removed target.
+  const impactedReferences: ImpactedReferenceEntry[] = [];
+  const seenImpact = new Set<string>();
+  for (const entry of afterMap.values()) {
+    if (!entry.document) continue;
+    for (const ref of collectSpecReferences(entry.document)) {
+      if (ref.key === entry.specKey) continue;
+      const targetPageRemovedOrChanged = changedSpecKeys.has(ref.key);
+      if (!targetPageRemovedOrChanged) continue;
+      const targetAction = pages.find((p) => p.specKey === ref.key)?.action;
+      const anchorRoot = ref.anchor?.split(".")[0];
+      const hit =
+        targetAction === "removed" ||
+        !ref.anchor ||
+        (anchorRoot ? changedAnchors.has(`${ref.key}#${anchorRoot}`) : false);
+      if (!hit) continue;
+      const dedupeKey = `${entry.file}\0${ref.href}`;
+      if (seenImpact.has(dedupeKey)) continue;
+      seenImpact.add(dedupeKey);
+      impactedReferences.push({
+        fromFile: entry.file,
+        fromSpecKey: entry.specKey,
+        href: ref.href,
+        targetSpecKey: ref.key,
+        ...(ref.anchor ? { targetAnchor: ref.anchor } : {}),
+      });
+    }
+  }
+
+  return {
+    version: 1,
+    hasChanges: pages.length > 0,
+    pages,
+    impactedReferences,
+  };
+}
+
+async function readPathSources(targetPath: string): Promise<DiffSourceEntry[]> {
+  const st = await stat(targetPath);
+  const files = st.isDirectory() ? await listJikuInputs(targetPath) : [targetPath];
+  return Promise.all(
+    files.map(async (file) => ({
+      file,
+      source: await readUtf8File(file),
+    })),
+  );
+}
+
+/** Compares two `.jiku` files or two non-recursive directories of `.jiku` files. */
+export async function diffSpecPaths(
+  beforePath: string,
+  afterPath: string,
+): Promise<SpecProjectDiffResult> {
+  const [before, after] = await Promise.all([
+    readPathSources(beforePath),
+    readPathSources(afterPath),
+  ]);
+  return diffSpecSources(before, after);
+}
+
+function listGitJikuAtRev(
+  rev: string,
+  inputRoots: readonly string[],
+  cwd: string,
+): DiffSourceEntry[] {
+  const relRoots = inputRoots.map((root) => {
+    const rel = relative(cwd, resolve(cwd, root)).replaceAll("\\", "/");
+    return rel || ".";
+  });
+  // List blobs non-recursively inside each specified root (rationale.md §2.7).
+  const files = new Set<string>();
+  for (const relRoot of relRoots) {
+    const target = relRoot === "." ? rev : `${rev}:${relRoot}`;
+    try {
+      const out = execFileSync("git", ["ls-tree", "--name-only", target], {
+        cwd,
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+      for (const name of out.split("\n").map((s) => s.trim()).filter(Boolean)) {
+        if (!name.endsWith(".jiku")) continue;
+        const fullRel = relRoot === "." ? name : `${relRoot.replace(/\/$/, "")}/${name}`;
+        files.add(fullRel);
+      }
+    } catch {
+      // Root may be a single .jiku file or may not exist at this revision.
+      if (relRoot.endsWith(".jiku")) {
+        try {
+          execFileSync("git", ["cat-file", "-e", `${rev}:${relRoot}`], {
+            cwd,
+            stdio: "ignore",
+          });
+          files.add(relRoot);
+        } catch {
+          // File did not exist at this revision.
+        }
+      }
+    }
+  }
+  const sorted = [...files].sort();
+  const entries: DiffSourceEntry[] = [];
+  for (const file of sorted) {
+    try {
+      const source = execFileSync("git", ["show", `${rev}:${file}`], {
+        cwd,
+        encoding: "utf8",
+        maxBuffer: 32 * 1024 * 1024,
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+      entries.push({ file, source });
+    } catch {
+      // Skip unreadable blob.
+    }
+  }
+  return entries;
+}
+
+/**
+ * Compares `.jiku` files across a git revision range `<base>..<head>` (or
+ * `<base>...<head>`). Only files explicitly under `inputRoots` (non-recursive)
+ * are inspected.
+ */
+export function diffGitRevisionRange(
+  rangeSpec: string,
+  inputRoots: readonly string[],
+  cwd: string = process.cwd(),
+): SpecProjectDiffResult {
+  const sep = rangeSpec.includes("...") ? "..." : "..";
+  const parts = rangeSpec.split(sep);
+  if (parts.length !== 2 || !parts[0] || !parts[1]) {
+    throw new Error(
+      `--git の範囲指定が不正です（例: main..HEAD）: ${rangeSpec}`,
+    );
+  }
+  const [baseRef, headRef] = parts;
+  const resolvedBase =
+    sep === "..."
+      ? execFileSync("git", ["merge-base", baseRef, headRef], {
+          cwd,
+          encoding: "utf8",
+          stdio: ["ignore", "pipe", "pipe"],
+        }).trim()
+      : baseRef;
+  const before = listGitJikuAtRev(resolvedBase, inputRoots, cwd);
+  const after = listGitJikuAtRev(headRef, inputRoots, cwd);
+  return diffSpecSources(before, after);
+}
+
+/** Formats a semantic + behavioral diff as readable plain text. */
+export function formatSpecDiffText(diff: SpecProjectDiffResult): string {
+  if (!diff.hasChanges) return "仕様に意味的な変更はありません。\n";
+  const lines: string[] = [];
+  for (const page of diff.pages) {
+    if (page.action === "added") {
+      lines.push(`+ [${page.specKey}] ${page.afterTitle ?? ""} (追加: ${page.afterFile})`);
+      continue;
+    }
+    if (page.action === "removed") {
+      lines.push(`- [${page.specKey}] ${page.beforeTitle ?? ""} (削除: ${page.beforeFile})`);
+      continue;
+    }
+    lines.push(`~ [${page.specKey}] ${page.afterTitle ?? page.beforeTitle ?? ""}`);
+    if (page.semantic?.headerChanged) {
+      lines.push(`  ヘッダ変更: ${page.semantic.headerChanges.join("; ") || "更新"}`);
+    }
+    for (const blk of page.semantic?.blockChanges ?? []) {
+      lines.push(`  ブロック #${blk.id} (${blk.type}): ${blk.action}`);
+    }
+    for (const tbd of page.semantic?.tbdChanges ?? []) {
+      lines.push(`  TBD ${tbd.action}: ${tbd.path}`);
+    }
+    if (page.behavior) {
+      for (const dt of page.behavior.decisionTables) {
+        lines.push(
+          `  [行動差分] decision_table #${dt.blockId}: 結果変更 ${dt.changedOutcomes.length} 件 / 新規カバー ${dt.newlyCovered.length} 件 / 未カバー化 ${dt.newlyUncovered.length} 件`,
+        );
+      }
+      for (const st of page.behavior.stateMachines) {
+        lines.push(
+          `  [行動差分] state_transitions #${st.blockId}: 遷移追加 ${st.addedTransitions.length} / 削除 ${st.removedTransitions.length} / 新規デッドロック ${st.newlyDeadlocked.length} / 解消 ${st.resolvedDeadlocks.length}`,
+        );
+      }
+      for (const pm of page.behavior.permissionMatrices) {
+        lines.push(
+          `  [行動差分] permission_matrix #${pm.blockId}: 権限変更 ${pm.changes.length} 件`,
+        );
+      }
+    }
+  }
+  if (diff.impactedReferences.length > 0) {
+    lines.push("影響を受ける他ページからの参照:");
+    for (const imp of diff.impactedReferences) {
+      lines.push(`  - ${imp.fromSpecKey} (${imp.fromFile}) -> ${imp.href}`);
+    }
+  }
+  return `${lines.join("\n")}\n`;
+}
+
+/** Formats a semantic + behavioral diff as PR-ready GitHub Flavored Markdown. */
+export function formatSpecDiffMarkdown(diff: SpecProjectDiffResult): string {
+  if (!diff.hasChanges) {
+    return "## Jiku 仕様差分\n\n意味的な変更はありません（コメント・フォーマット変更のみ）。\n";
+  }
+  const lines: string[] = [
+    "## Jiku 仕様差分サマリー",
+    "",
+    "| ページ | 変更種別 | ブロック変更 | 行動差分 | TBD 増減 |",
+    "| --- | --- | --- | --- | --- |",
+  ];
+  for (const page of diff.pages) {
+    const blkCount = page.semantic?.blockChanges.length ?? 0;
+    const behCount = page.behavior
+      ? page.behavior.decisionTables.length +
+        page.behavior.stateMachines.length +
+        page.behavior.permissionMatrices.length
+      : 0;
+    const tbdAdded =
+      page.semantic?.tbdChanges.filter((t) => t.action === "added").length ?? 0;
+    const tbdResolved =
+      page.semantic?.tbdChanges.filter((t) => t.action === "resolved").length ?? 0;
+    const tbdSummary =
+      tbdAdded || tbdResolved ? `+${tbdAdded} / -${tbdResolved}` : "—";
+    lines.push(
+      `| \`${page.specKey}\` ${page.afterTitle ?? page.beforeTitle ?? ""} | ${page.action} | ${blkCount} | ${behCount} | ${tbdSummary} |`,
+    );
+  }
+
+  const behaviorSections: string[] = [];
+  for (const page of diff.pages) {
+    if (!page.behavior) continue;
+    for (const dt of page.behavior.decisionTables) {
+      behaviorSections.push(
+        `- **\`${page.specKey}#${dt.blockId}\`** (判定表): 結果変更 ${dt.changedOutcomes.length} 件、新規カバー ${dt.newlyCovered.length} 件、未カバー化 ${dt.newlyUncovered.length} 件`,
+      );
+    }
+    for (const st of page.behavior.stateMachines) {
+      behaviorSections.push(
+        `- **\`${page.specKey}#${st.blockId}\`** (状態遷移): 遷移 +${st.addedTransitions.length}/-${st.removedTransitions.length}、デッドロック +${st.newlyDeadlocked.length}/-${st.resolvedDeadlocks.length}`,
+      );
+    }
+    for (const pm of page.behavior.permissionMatrices) {
+      behaviorSections.push(
+        `- **\`${page.specKey}#${pm.blockId}\`** (権限表): 権限セル変更 ${pm.changes.length} 件`,
+      );
+    }
+  }
+  if (behaviorSections.length > 0) {
+    lines.push("", "### 行動差分（Behavioral Diff）", "", ...behaviorSections);
+  }
+
+  if (diff.impactedReferences.length > 0) {
+    lines.push("", "### 影響を受ける参照元ページ", "");
+    for (const imp of diff.impactedReferences) {
+      lines.push(`- \`${imp.fromSpecKey}\` (\`${imp.fromFile}\`) → \`${imp.href}\``);
+    }
+  }
+  return `${lines.join("\n")}\n`;
+}
+
+/** Formats a diff report as one-line well-formed Unicode JSON (tooling.md T-11). */
+export function formatSpecDiffJson(diff: SpecProjectDiffResult): string {
+  return JSON.stringify(diff, (_k, value) =>
+    typeof value === "string" ? value.replace(loneSurrogate, "\uFFFD") : value,
+  );
+}

@@ -716,6 +716,34 @@ export const mutants: readonly Mutant[] = [
     from: "        entry.panel.webview.html = previewErrorHtml(error instanceof Error ? error.message : String(error));",
     to: '        entry.panel.webview.html = "";',
   },
+  {
+    id: "cli-usage-exit-2",
+    rule: "Unknown CLI subcommands exit with status 2 and write nothing to stdout (tooling.md T-2, T-3).",
+    file: "src/cli.ts",
+    from: "      default:\n        io.stderr(`未知のコマンドです: ${command}\\n`);\n        return 2;",
+    to: "      default:\n        io.stderr(`未知のコマンドです: ${command}\\n`);\n        return 1;",
+  },
+  {
+    id: "cli-tbd-strict-exit-1",
+    rule: "jiku tbd --strict fails with exit code 1 when unresolved TBDs or open questions exist.",
+    file: "src/cli.ts",
+    from: "        return strict && report.totalCount > 0 ? 1 : 0;",
+    to: "        return 0;",
+  },
+  {
+    id: "cli-diff-has-changes",
+    rule: "diffSpecSources omits pages with formatting/comment-only differences.",
+    file: "src/tools/diff.ts",
+    from: "    if (hasSemanticChanges(semantic) || behavior) {",
+    to: "    if (true) {",
+  },
+  {
+    id: "cli-site-escape-script-json",
+    rule: "buildSpecSite escapes '<' in embedded JSON script tags so '</script>' cannot break out of the CSP-protected index.",
+    file: "src/site.tsx",
+    from: '  return JSON.stringify(value).replaceAll("<", "\\\\u003c");',
+    to: "  return JSON.stringify(value);",
+  },
 ];
 
 const root = resolve(import.meta.dir, "..");
