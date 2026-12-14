@@ -1,0 +1,61 @@
+==================
+Document and block headers with properties, edges, and pipe rows
+==================
+
+// Sample Jiku page
+[spec ORDER-001] "Order Spec"
+version = 1
+
+[[flow #lifecycle]] "Lifecycle"
+[axis #order] "Order"
+initial = draft
+draft -> confirmed : "confirm" { guard = "valid" }
+
+[[matrix #rules]] "Rules"
+| "Tier" => "Fee" |
+| --- => --- |
+| ["gold", "silver"] => "free" |
+
+---
+
+(source_file
+  (comment)
+  (document_header
+    key: (identifier)
+    title: (string))
+  (property_statement
+    key: (key_path (identifier))
+    value: (number))
+  (block
+    (block_header
+      type: (identifier)
+      id: (anchor_id)
+      title: (string))
+    (section
+      (section_header
+        kind: (identifier)
+        id: (anchor_id)
+        title: (string))
+      (property_statement
+        key: (key_path (identifier))
+        value: (symbol))
+      (edge_statement
+        from: (edge_endpoint (symbol))
+        to: (edge_endpoint (symbol))
+        label: (string)
+        attrs: (object
+          (property_entry
+            key: (key_path (identifier))
+            value: (string))))))
+  (block
+    (block_header
+      type: (identifier)
+      id: (anchor_id)
+      title: (string))
+    (pipe_row
+      (string)
+      (string))
+    (pipe_separator)
+    (pipe_row
+      (list (string) (string))
+      (string))))

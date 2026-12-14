@@ -51,11 +51,12 @@ function M.setup(opts)
         end
         cmd = { opts.runtime or "bun", script }
       end
+      local manifest = vim.fs.find("jiku.json", { path = path, upward = true })[1]
       vim.lsp.start({
         name = "jiku",
         cmd = cmd,
-        -- The server reads the pages next to the edited one (tooling.md 7).
-        root_dir = vim.fs.dirname(path),
+        -- Prefer ancestor jiku.json if present; else the edited file's directory (tooling.md 7).
+        root_dir = manifest and vim.fs.dirname(manifest) or vim.fs.dirname(path),
       }, { bufnr = args.buf })
     end,
   })

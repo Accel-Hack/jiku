@@ -1,0 +1,245 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Jiku",
+  "scopeName": "source.jiku",
+  "fileTypes": ["jiku"],
+  "patterns": [
+    { "include": "#comment" },
+    { "include": "#spec-header" },
+    { "include": "#block-header" },
+    { "include": "#section-header" },
+    { "include": "#fenced-strings" },
+    { "include": "#pipe-separator" },
+    { "include": "#pipe-row" },
+    { "include": "#edge-statement" },
+    { "include": "#property-assignment" },
+    { "include": "#values" }
+  ],
+  "repository": {
+    "comment": {
+      "match": "//.*$",
+      "name": "comment.line.double-slash.jiku"
+    },
+    "spec-header": {
+      "match": "^\\s*(\\[)(spec)\\s+([A-Za-z][A-Za-z0-9_-]{0,63})(\\])(?:\\s+(\"([^\"\\\\]|\\\\.)*\"))?",
+      "captures": {
+        "1": { "name": "punctuation.definition.header.begin.jiku" },
+        "2": { "name": "keyword.control.spec.jiku" },
+        "3": { "name": "entity.name.namespace.spec-key.jiku" },
+        "4": { "name": "punctuation.definition.header.end.jiku" },
+        "5": { "name": "string.quoted.double.title.jiku" }
+      }
+    },
+    "block-header": {
+      "match": "^\\s*(\\[\\[)([A-Za-z][A-Za-z0-9_-]*)(?:\\s+(#[A-Za-z_][A-Za-z0-9_-]*))?(\\]\\])(?:\\s+(\"([^\"\\\\]|\\\\.)*\"))?",
+      "captures": {
+        "1": { "name": "punctuation.definition.block.begin.jiku" },
+        "2": { "name": "entity.name.type.block.jiku" },
+        "3": { "name": "entity.name.tag.id.jiku" },
+        "4": { "name": "punctuation.definition.block.end.jiku" },
+        "5": { "name": "string.quoted.double.title.jiku" }
+      }
+    },
+    "section-header": {
+      "match": "^\\s*(\\[)([A-Za-z][A-Za-z0-9_-]*)(?:\\s+(#[A-Za-z_][A-Za-z0-9_.-]*|\"(?:[^\"\\\\]|\\\\.)*\"))?(\\])(?:\\s+(\"([^\"\\\\]|\\\\.)*\"))?",
+      "captures": {
+        "1": { "name": "punctuation.definition.section.begin.jiku" },
+        "2": { "name": "entity.name.section.jiku" },
+        "3": { "name": "entity.name.tag.id.jiku" },
+        "4": { "name": "punctuation.definition.section.end.jiku" },
+        "5": { "name": "string.quoted.double.title.jiku" }
+      }
+    },
+    "fenced-strings": {
+      "patterns": [
+        {
+          "name": "meta.embedded.block.markdown.jiku",
+          "begin": "(\"\"\")(markdown)\\b.*$",
+          "beginCaptures": {
+            "1": { "name": "punctuation.definition.string.begin.jiku" },
+            "2": { "name": "entity.name.tag.fence-lang.jiku" }
+          },
+          "end": "^\\s*(\"\"\")",
+          "endCaptures": {
+            "1": { "name": "punctuation.definition.string.end.jiku" }
+          },
+          "contentName": "text.html.markdown",
+          "patterns": [{ "include": "text.html.markdown" }]
+        },
+        {
+          "name": "meta.embedded.block.html.jiku",
+          "begin": "(\"\"\")(html)\\b.*$",
+          "beginCaptures": {
+            "1": { "name": "punctuation.definition.string.begin.jiku" },
+            "2": { "name": "entity.name.tag.fence-lang.jiku" }
+          },
+          "end": "^\\s*(\"\"\")",
+          "endCaptures": {
+            "1": { "name": "punctuation.definition.string.end.jiku" }
+          },
+          "contentName": "text.html.basic",
+          "patterns": [{ "include": "text.html.basic" }]
+        },
+        {
+          "name": "meta.embedded.block.mermaid.jiku",
+          "begin": "(\"\"\")(mermaid)\\b.*$",
+          "beginCaptures": {
+            "1": { "name": "punctuation.definition.string.begin.jiku" },
+            "2": { "name": "entity.name.tag.fence-lang.jiku" }
+          },
+          "end": "^\\s*(\"\"\")",
+          "endCaptures": {
+            "1": { "name": "punctuation.definition.string.end.jiku" }
+          },
+          "contentName": "source.mermaid"
+        },
+        {
+          "name": "meta.embedded.block.sql.jiku",
+          "begin": "(\"\"\")(sql)\\b.*$",
+          "beginCaptures": {
+            "1": { "name": "punctuation.definition.string.begin.jiku" },
+            "2": { "name": "entity.name.tag.fence-lang.jiku" }
+          },
+          "end": "^\\s*(\"\"\")",
+          "endCaptures": {
+            "1": { "name": "punctuation.definition.string.end.jiku" }
+          },
+          "contentName": "source.sql",
+          "patterns": [{ "include": "source.sql" }]
+        },
+        {
+          "name": "meta.embedded.block.json.jiku",
+          "begin": "(\"\"\")(json)\\b.*$",
+          "beginCaptures": {
+            "1": { "name": "punctuation.definition.string.begin.jiku" },
+            "2": { "name": "entity.name.tag.fence-lang.jiku" }
+          },
+          "end": "^\\s*(\"\"\")",
+          "endCaptures": {
+            "1": { "name": "punctuation.definition.string.end.jiku" }
+          },
+          "contentName": "source.json",
+          "patterns": [{ "include": "source.json" }]
+        },
+        {
+          "name": "meta.embedded.block.ts.jiku",
+          "begin": "(\"\"\")(ts|typescript)\\b.*$",
+          "beginCaptures": {
+            "1": { "name": "punctuation.definition.string.begin.jiku" },
+            "2": { "name": "entity.name.tag.fence-lang.jiku" }
+          },
+          "end": "^\\s*(\"\"\")",
+          "endCaptures": {
+            "1": { "name": "punctuation.definition.string.end.jiku" }
+          },
+          "contentName": "source.ts",
+          "patterns": [{ "include": "source.ts" }]
+        },
+        {
+          "name": "meta.embedded.block.shell.jiku",
+          "begin": "(\"\"\")(bash|sh|shell)\\b.*$",
+          "beginCaptures": {
+            "1": { "name": "punctuation.definition.string.begin.jiku" },
+            "2": { "name": "entity.name.tag.fence-lang.jiku" }
+          },
+          "end": "^\\s*(\"\"\")",
+          "endCaptures": {
+            "1": { "name": "punctuation.definition.string.end.jiku" }
+          },
+          "contentName": "source.shell",
+          "patterns": [{ "include": "source.shell" }]
+        },
+        {
+          "name": "string.quoted.triple.jiku",
+          "begin": "(\"\"\")([A-Za-z0-9_+-]*)",
+          "beginCaptures": {
+            "1": { "name": "punctuation.definition.string.begin.jiku" },
+            "2": { "name": "entity.name.tag.fence-lang.jiku" }
+          },
+          "end": "^\\s*(\"\"\")",
+          "endCaptures": {
+            "1": { "name": "punctuation.definition.string.end.jiku" }
+          }
+        }
+      ]
+    },
+    "pipe-separator": {
+      "match": "^\\s*\\|(?:\\s*---+\\s*(?:\\||=>))*\\s*\\|\\s*$",
+      "name": "punctuation.separator.table.jiku"
+    },
+    "pipe-row": {
+      "begin": "^\\s*(\\|)",
+      "beginCaptures": {
+        "1": { "name": "punctuation.separator.pipe.jiku" }
+      },
+      "end": "$",
+      "patterns": [
+        { "include": "#comment" },
+        { "match": "=>", "name": "keyword.operator.outcome.jiku" },
+        { "match": "\\|", "name": "punctuation.separator.pipe.jiku" },
+        { "include": "#values" }
+      ]
+    },
+    "edge-statement": {
+      "match": "(->|--)",
+      "name": "keyword.operator.edge.jiku"
+    },
+    "property-assignment": {
+      "match": "(?:^|[\\{,]\\s*)((?:[A-Za-z_][A-Za-z0-9_-]*|\"(?:[^\"\\\\]|\\\\.)*\")(?:\\.(?:[A-Za-z_][A-Za-z0-9_-]*|\"(?:[^\"\\\\]|\\\\.)*\"))*)\\s*(=)",
+      "captures": {
+        "1": { "name": "variable.other.property.jiku" },
+        "2": { "name": "keyword.operator.assignment.jiku" }
+      }
+    },
+    "values": {
+      "patterns": [
+        { "include": "#string" },
+        { "include": "#reference" },
+        { "include": "#tbd" },
+        { "include": "#boolean" },
+        { "include": "#null" },
+        { "include": "#number" },
+        { "include": "#operator" }
+      ]
+    },
+    "string": {
+      "name": "string.quoted.double.jiku",
+      "begin": "\"",
+      "end": "\"",
+      "patterns": [
+        {
+          "name": "constant.character.escape.jiku",
+          "match": "\\\\(?:[\"\\\\/bfnrt]|u[0-9A-Fa-f]{4})"
+        },
+        {
+          "name": "markup.underline.link.jiku",
+          "match": "(?:spec|code|asset|ref)://[^\\s\"\\)\\]]+"
+        }
+      ]
+    },
+    "reference": {
+      "match": "&[A-Za-z_][^\\s,\\]\\}\\)\\{\\|\"=]*",
+      "name": "variable.other.constant.reference.jiku"
+    },
+    "tbd": {
+      "match": "\\?(?:\\s+\"(?:[^\"\\\\]|\\\\.)*\")?",
+      "name": "keyword.other.tbd.jiku"
+    },
+    "boolean": {
+      "match": "\\b(true|false)\\b",
+      "name": "constant.language.boolean.jiku"
+    },
+    "null": {
+      "match": "\\bnull\\b",
+      "name": "constant.language.null.jiku"
+    },
+    "number": {
+      "match": "(?<![A-Za-z0-9_])-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?\\b",
+      "name": "constant.numeric.jiku"
+    },
+    "operator": {
+      "match": "(->|--|=>|[&|\\*])",
+      "name": "keyword.operator.jiku"
+    }
+  }
+}

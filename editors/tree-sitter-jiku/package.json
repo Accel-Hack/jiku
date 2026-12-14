@@ -1,0 +1,17 @@
+{
+  "name": "tree-sitter-jiku",
+  "version": "0.1.0",
+  "description": "Pure Layer 1 Tree-sitter grammar for the Jiku specification language",
+  "license": "MIT",
+  "private": true,
+  "main": "grammar.js",
+  "tree-sitter": [
+    {
+      "scope": "source.jiku",
+      "file-types": ["jiku"],
+      "highlights": "queries/highlights.scm",
+      "injections": "queries/injections.scm",
+      "outline": "queries/outline.scm"
+    }
+  ]
+}
