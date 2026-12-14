@@ -190,6 +190,6 @@ vim.cmd("qa!")
   const out = JSON.parse(readFileSync(result, "utf8"));
   expect(out.error).toBeUndefined();
   expect(out.filetype).toBe("jiku");
-  expect(out.diagnostics).toEqual([{ lnum: 0, severity: 1, code: "JIKU_REF_NOT_FOUND", source: "jiku" }]);
+  expect(out.diagnostics).toEqual([{ lnum: 4, severity: 1, code: "JIKU_REF_NOT_FOUND", source: "jiku" }]);
   expect(out.formatted.slice(0, 2)).toEqual(['[spec A] "頁"', "version = 1"]);
 }, 60_000);

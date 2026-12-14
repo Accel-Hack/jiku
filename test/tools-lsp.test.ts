@@ -1,9 +1,15 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { spawn } from "node:child_process";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import {
+  findJikuConfig,
+  JIKU_CONFIG_FILENAME,
+  loadJikuConfig,
+  resolveProjectInputPaths,
+} from "@jiku-lang/jiku/tools/config";
 import {
   JikuLanguageServer,
   type LspMessage,
@@ -289,5 +295,236 @@ expected = "拒否"
     params: { textDocument: { uri }, contentChanges: [{ text: fixed }] },
   });
   expect(diagnosticsFor(uri)).toEqual([]);
+});
+
+test("jiku.json validates explicit non-recursive inputs and rejects globs/unknown keys", async () => {
+  const coreDir = join(dir, "core");
+  const rulesDir = join(dir, "rules");
+  await mkdir(coreDir, { recursive: true });
+  await mkdir(rulesDir, { recursive: true });
+  const cfgPath = join(dir, JIKU_CONFIG_FILENAME);
+  await writeFile(
+    cfgPath,
+    JSON.stringify({ inputs: ["./core", "./rules"], outDir: "./dist" }),
+  );
+  const sampleFile = join(coreDir, "GLOSS.jiku");
+  await writeFile(sampleFile, page("GLOSS", "用語"));
+
+  expect(findJikuConfig(coreDir)).toBe(cfgPath);
+  const loaded = loadJikuConfig(cfgPath);
+  expect(loaded.resolvedInputs).toEqual([coreDir, rulesDir]);
+  expect(loaded.resolvedOutDir).toBe(join(dir, "dist"));
+
+  const resolved = resolveProjectInputPaths(sampleFile);
+  expect(resolved.configPath).toBe(cfgPath);
+  expect(resolved.inputRoots).toEqual([coreDir, rulesDir]);
+
+  // Glob patterns and unknown keys are rejected (rationale.md §2.7).
+  const badGlob = join(dir, "bad-glob.json");
+  await writeFile(badGlob, JSON.stringify({ inputs: ["specs/**/*.jiku"] }));
+  expect(() => loadJikuConfig(badGlob)).toThrow(/グロブ/);
+
+  const badKey = join(dir, "bad-key.json");
+  await writeFile(badKey, JSON.stringify({ inputs: ["./core"], recursive: true }));
+  expect(() => loadJikuConfig(badKey)).toThrow(/未知のキー/);
+});
+
+test("LSP scenario: multi-directory jiku.json project with completion, hover, definition, references, rename, and documentSymbol", async () => {
+  const coreDir = join(dir, "core");
+  const rulesDir = join(dir, "rules");
+  await mkdir(coreDir, { recursive: true });
+  await mkdir(rulesDir, { recursive: true });
+  await writeFile(
+    join(dir, JIKU_CONFIG_FILENAME),
+    JSON.stringify({ inputs: ["./core", "./rules"] }),
+  );
+
+  const reqPath = join(coreDir, "REQ.jiku");
+  const rulesPath = join(rulesDir, "RULES.jiku");
+  const reqUri = pathToFileURL(reqPath).href;
+  const rulesUri = pathToFileURL(rulesPath).href;
+
+  const reqSrc = `[spec REQ] "送料要件と用語"
+version = 1
+
+[[requirements #reqs]] "機能要件"
+[req #R1]
+goal = "有料会員の送料を無料にする"
+rationale = "継続率向上のため"
+
+[[glossary_items #terms]] "基本用語"
+[term #member] "会員"
+definition = "登録済みの正規利用者"
+avoid = ["顧客"]
+`;
+  const rulesSrc = `[spec RULES] "送料ルール"
+version = 1
+
+[[decision_table #fee]] "送料判定"
+hit_policy = unique
+| "会員" => "送料" |
+| --- => --- |
+| "有料" => "無料" |
+
+[[acceptance_criteria #ac]] "受け入れ"
+[scenario] "会員送料"
+given = "有料会員"
+when = "計算"
+then = "無料"
+ref = &RULES#fee
+
+[case #c1]
+input."会員" = "有料"
+expected = "無料"
+requirement_ref = &REQ#reqs.R1
+
+[[markdown #note]] "補足"
+body = "詳細は [要件](spec://REQ#reqs.R1) と [用語集](spec://REQ#terms) と [送料](spec://RULES#fee) を参照。"
+`;
+
+  await writeFile(reqPath, reqSrc);
+  await writeFile(rulesPath, rulesSrc);
+
+  const { lsp, sent, diagnosticsFor } = server();
+  const request = (id: number, method: string, params: unknown) => {
+    lsp.handle({ jsonrpc: "2.0", id, method, params });
+    return sent.find((m) => m.id === id);
+  };
+
+  const init = request(1, "initialize", {});
+  expect((init?.result as any).capabilities).toMatchObject({
+    completionProvider: { triggerCharacters: expect.arrayContaining(["[", "&", "#"]) },
+    hoverProvider: true,
+    definitionProvider: true,
+    referencesProvider: true,
+    renameProvider: { prepareProvider: true },
+    documentSymbolProvider: true,
+  });
+
+  lsp.handle({
+    jsonrpc: "2.0",
+    method: "textDocument/didOpen",
+    params: { textDocument: { uri: rulesUri, text: rulesSrc } },
+  });
+  // Cross-directory reference &REQ#reqs.R1 resolves via jiku.json with 0 diagnostics!
+  expect(diagnosticsFor(rulesUri)).toEqual([]);
+
+  // 1. Document outline symbols
+  const symRes = request(2, "textDocument/documentSymbol", {
+    textDocument: { uri: rulesUri },
+  });
+  const docSym = (symRes?.result as any[])[0];
+  expect(docSym.name).toContain("RULES");
+  expect(docSym.children.map((c: any) => c.name)).toEqual([
+    "送料判定",
+    "受け入れ",
+    "補足",
+  ]);
+
+  // 2. Hover on cross-directory requirement reference &REQ#reqs.R1 (line 19)
+  const hoverRes = request(3, "textDocument/hover", {
+    textDocument: { uri: rulesUri },
+    position: { line: 19, character: 25 },
+  });
+  expect((hoverRes?.result as any).contents.value).toContain("有料会員の送料を無料にする");
+  expect((hoverRes?.result as any).contents.value).toContain("継続率向上のため");
+
+  // 3. Hover on block type [[decision_table #fee]] (line 3)
+  const blockHover = request(4, "textDocument/hover", {
+    textDocument: { uri: rulesUri },
+    position: { line: 3, character: 5 },
+  });
+  expect((blockHover?.result as any).contents.value).toContain("decision_table");
+
+  // 4. Go to definition from &REQ#reqs.R1 -> REQ.jiku line 4
+  const defRes = request(5, "textDocument/definition", {
+    textDocument: { uri: rulesUri },
+    position: { line: 19, character: 25 },
+  });
+  expect(defRes?.result).toMatchObject({
+    uri: reqUri,
+    range: { start: { line: 4 } },
+  });
+
+  // 5. Find all references for #fee (decl + &RULES#fee + spec://RULES#fee = 3)
+  const refsRes = request(6, "textDocument/references", {
+    textDocument: { uri: rulesUri },
+    position: { line: 3, character: 18 },
+    context: { includeDeclaration: true },
+  });
+  expect((refsRes?.result as any[]).length).toBe(3);
+
+  // 6. Prepare rename & cross-file rename of #fee -> #shipping_fee
+  const prepRes = request(7, "textDocument/prepareRename", {
+    textDocument: { uri: rulesUri },
+    position: { line: 3, character: 18 },
+  });
+  expect((prepRes?.result as any).placeholder).toBe("fee");
+
+  const renameRes = request(8, "textDocument/rename", {
+    textDocument: { uri: rulesUri },
+    position: { line: 3, character: 18 },
+    newName: "shipping_fee",
+  });
+  const edits = (renameRes?.result as any).changes[rulesUri] as Array<{
+    range: { start: { line: number; character: number }; end: { line: number; character: number } };
+    newText: string;
+  }>;
+  expect(edits).toHaveLength(3);
+  expect(edits.every((e) => e.newText === "shipping_fee")).toBe(true);
+
+  // Invalid rename identifier is rejected cleanly with JSON-RPC error
+  const badRename = request(9, "textDocument/rename", {
+    textDocument: { uri: rulesUri },
+    position: { line: 3, character: 18 },
+    newName: "123-bad",
+  });
+  expect(badRename?.error?.code).toBe(-32602);
+
+  // 7. Completions: block types, sections, &spec_key#, and cloud service IDs
+  const compText = `${rulesSrc}
+[[dec
+[[state_transitions #st]] "状態"
+[inv
+[[architecture #arch]] "構成"
+[node #web] "Web"
+service = aws.c
+[[markdown #ref_test]] "補完"
+body = "&REQ#reqs."
+`;
+  lsp.handle({
+    jsonrpc: "2.0",
+    method: "textDocument/didChange",
+    params: { textDocument: { uri: rulesUri }, contentChanges: [{ text: compText }] },
+  });
+  const lines = compText.split("\n");
+  const blockLine = lines.findIndex((l) => l === "[[dec");
+  const secLine = lines.findIndex((l) => l === "[inv");
+  const svcLine = lines.findIndex((l) => l === "service = aws.c");
+  const refLine = lines.findIndex((l) => l === 'body = "&REQ#reqs."');
+
+  const blockComp = request(10, "textDocument/completion", {
+    textDocument: { uri: rulesUri },
+    position: { line: blockLine, character: 5 },
+  });
+  expect((blockComp?.result as any[]).map((i) => i.label)).toContain("decision_table");
+
+  const secComp = request(11, "textDocument/completion", {
+    textDocument: { uri: rulesUri },
+    position: { line: secLine, character: 4 },
+  });
+  expect((secComp?.result as any[]).map((i) => i.label)).toContain("invariant");
+
+  const svcComp = request(12, "textDocument/completion", {
+    textDocument: { uri: rulesUri },
+    position: { line: svcLine, character: "service = aws.c".length },
+  });
+  expect((svcComp?.result as any[]).map((i) => i.label)).toContain("aws.cloudfront");
+
+  const refComp = request(13, "textDocument/completion", {
+    textDocument: { uri: rulesUri },
+    position: { line: refLine, character: 'body = "&REQ#reqs.'.length },
+  });
+  expect((refComp?.result as any[]).map((i) => i.label)).toContain("reqs.R1");
 });
 
