@@ -101,13 +101,19 @@ impl ToolDiagnostic {
         }
     }
 
-    fn plain(file: &Path, severity: &'static str, code: &str, message: String) -> Self {
+    fn plain(
+        file: &Path,
+        severity: &'static str,
+        code: &str,
+        message: String,
+        span: Option<schema::Span>,
+    ) -> Self {
         Self {
             file: file.display().to_string(),
             code: code.to_owned(),
             severity,
             message,
-            span: None,
+            span,
             path: None,
         }
     }
@@ -138,18 +144,18 @@ struct Findings {
 }
 
 impl Findings {
-    fn error(&mut self, file: &Path, code: &str, message: String) {
+    fn error(&mut self, file: &Path, code: &str, message: String, span: Option<schema::Span>) {
         self.error_lines
             .push(format!("{}: {message}", file.display()));
         self.errors
-            .push(ToolDiagnostic::plain(file, "error", code, message));
+            .push(ToolDiagnostic::plain(file, "error", code, message, span));
     }
 
-    fn warning(&mut self, file: &Path, code: &str, message: String) {
+    fn warning(&mut self, file: &Path, code: &str, message: String, span: Option<schema::Span>) {
         self.warning_lines
             .push(format!("{}: {message}", file.display()));
         self.warnings
-            .push(ToolDiagnostic::plain(file, "warning", code, message));
+            .push(ToolDiagnostic::plain(file, "warning", code, message, span));
     }
 }
 
@@ -185,7 +191,12 @@ fn lint(
                         page.key,
                         documents[index].0.display()
                     );
-                    found.error(file, "JIKU_DUPLICATE_SPEC_KEY", message);
+                    found.error(
+                        file,
+                        "JIKU_DUPLICATE_SPEC_KEY",
+                        message,
+                        page.header_span.clone(),
+                    );
                 } else {
                     by_key.insert(&page.key, documents.len());
                     documents.push((file, page));
@@ -227,9 +238,19 @@ fn lint(
             if !exists {
                 let message = format!("入力内に参照先が見つかりません（{}）。", reference.href);
                 if reference.key == page.key {
-                    found.error(file, "JIKU_REF_NOT_FOUND", message);
+                    found.error(
+                        file,
+                        "JIKU_REF_NOT_FOUND",
+                        message,
+                        reference.span.clone(),
+                    );
                 } else {
-                    found.warning(file, "JIKU_REF_NOT_FOUND", message);
+                    found.warning(
+                        file,
+                        "JIKU_REF_NOT_FOUND",
+                        message,
+                        reference.span.clone(),
+                    );
                 }
             }
         }
