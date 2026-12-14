@@ -114,7 +114,9 @@ export function layerOf(file: string): Layer {
   if (
     file.startsWith("src/specs/jiku/") ||
     file.startsWith("src/specs/importers/") ||
+    file.startsWith("src/specs/exporters/") ||
     file === "src/specs/importers.ts" ||
+    file === "src/specs/exporters.ts" ||
     file === "src/specs/markdown.ts"
   )
     return "adapter";
