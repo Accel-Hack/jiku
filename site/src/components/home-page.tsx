@@ -1,0 +1,635 @@
+import { blockSearchTypeLabels } from "@jiku-lang/jiku/block-labels";
+import { blockManifest } from "@jiku-lang/jiku/block-manifest";
+import { DocumentSections } from "@jiku-lang/jiku/renderer";
+import { parseSpecJiku } from "@jiku-lang/jiku/spec-blocks";
+import { EXAMPLE_ENTRIES } from "../examples-catalog";
+import {
+  BLOCK_EN_LABELS,
+  GITHUB_REPO_URL,
+  localePath,
+  SITE_COPY,
+  type Locale,
+} from "../i18n";
+import { JikuCodeBlock } from "../jiku-highlight";
+import { HERO_SHOWCASE_TABS } from "../playground-presets";
+import {
+  ArrowRightIcon,
+  CopyIcon,
+  ExternalLinkIcon,
+  GitHubIcon,
+  PlayIcon,
+} from "./icons";
+import { SiteLayout, type AssetManifest } from "./layout";
+
+function encodeBase64Url(text: string): string {
+  return Buffer.from(text, "utf8")
+    .toString("base64")
+    .replaceAll("+", "-")
+    .replaceAll("/", "_")
+    .replaceAll("=", "");
+}
+
+const PREVIEW_RESOURCES = {
+  imageSource: (asset: string) => asset,
+  linkTarget: (href: string) => (href.startsWith("#") ? href : "#"),
+};
+
+function RenderedJikuPreview({ source }: { source: string }) {
+  const doc = parseSpecJiku(source);
+  return (
+    <div className="spec-document jiku-embed-surface">
+      <DocumentSections spec={doc} resources={PREVIEW_RESOURCES} />
+    </div>
+  );
+}
+
+export function HomePage({
+  locale,
+  assets,
+}: {
+  locale: Locale;
+  assets: AssetManifest;
+}) {
+  const copy = SITE_COPY[locale];
+  const featured = EXAMPLE_ENTRIES.filter((e) => e.featured);
+
+  const installSnippet =
+    locale === "ja"
+      ? `bun add github:Accel-Hack/jiku\n\n# 作例からオフライン HTML を生成\ngit clone https://github.com/Accel-Hack/jiku.git\ncd jiku && bun install --frozen-lockfile\nbun run render:spec examples/hello-jiku.jiku hello-jiku.html --show-source`
+      : `bun add github:Accel-Hack/jiku\n\n# Render a standalone offline HTML spec\ngit clone https://github.com/Accel-Hack/jiku.git\ncd jiku && bun install --frozen-lockfile\nbun run render:spec examples/hello-jiku.en.jiku hello-jiku.html --show-source`;
+
+  const tsSnippet =
+    locale === "ja"
+      ? `import { validateSpecJiku } from "@jiku-lang/jiku/spec-blocks";\nimport { collectSpecLintWarnings } from "@jiku-lang/jiku/lint";\n\nconst source = await Bun.file("examples/spec-catalog/WF-001.jiku").text();\nconst result = validateSpecJiku(source, { allowTbd: true });\nif (result.valid && result.document) {\n  const warnings = collectSpecLintWarnings(result.document);\n  console.log(result.document.spec_key, result.document.blocks.length, warnings.length);\n}`
+      : `import { validateSpecJiku } from "@jiku-lang/jiku/spec-blocks";\nimport { collectSpecLintWarnings } from "@jiku-lang/jiku/lint";\n\nconst source = await Bun.file("examples/spec-catalog/WF-001.jiku").text();\nconst result = validateSpecJiku(source, { allowTbd: true });\nif (result.valid && result.document) {\n  const warnings = collectSpecLintWarnings(result.document);\n  console.log(result.document.spec_key, result.document.blocks.length, warnings.length);\n}`;
+
+  const diffStoryLine =
+    locale === "ja"
+      ? '+ "差し戻し" -> "申請中" : "申請者が修正して再提出"'
+      : '+ "Returned" -> "Pending" : "Employee edits and resubmits"';
+
+  const diffStoryBefore =
+    locale === "ja"
+      ? '  "下書き" -> "申請中" : "申請者が提出"\n  "申請中" -> "承認済み" : "担当者が承認" { guard = "割当担当者かつ本人以外", ref = &RULE-001#approval }\n  "申請中" -> "差し戻し" : "担当者が理由を付けて差し戻す"'
+      : '  "Draft" -> "Pending" : "Employee submits"\n  "Pending" -> "Approved" : "Approver approves" { guard = "Assigned & not applicant", ref = &RULE-001#approval }\n  "Pending" -> "Returned" : "Approver returns with reason"';
+
+  return (
+    <SiteLayout
+      locale={locale}
+      pagePath="/"
+      title={copy.siteName}
+      description={copy.metaDescription}
+      activeNav="home"
+      assets={assets}
+      includePreviewCss
+    >
+      {/* 1. Hero + Live Rendered Showcase */}
+      <section className="hero-section">
+        <div className="container">
+          <div className="hero-top">
+            <h1 className="hero-headline">{copy.hero.headline}</h1>
+            <p className="hero-lead">{copy.hero.lead}</p>
+            <div className="hero-cta-row">
+              <a
+                className="btn btn-primary btn-lg"
+                href={localePath(locale, "/playground/")}
+              >
+                <PlayIcon size={15} />
+                <span>{copy.hero.ctaPrimary}</span>
+              </a>
+              <a
+                className="btn btn-secondary btn-lg"
+                href={localePath(locale, "/examples/")}
+              >
+                <span>{copy.hero.ctaSecondary}</span>
+                <ArrowRightIcon size={16} />
+              </a>
+              <a
+                className="btn btn-ghost btn-lg"
+                href={localePath(locale, "/docs/grammar/")}
+              >
+                <span>{copy.hero.ctaDocs}</span>
+              </a>
+            </div>
+            <dl className="hero-stats">
+              {copy.hero.stats.map((stat) => (
+                <div className="hero-stat-item" key={stat.label}>
+                  <dt>{stat.label}</dt>
+                  <dd>{stat.value}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+
+          {/* Interactive Split Showcase powered by real @jiku-lang/jiku/renderer */}
+          <div className="showcase-frame" data-hero-showcase="">
+            <div className="showcase-bar">
+              <div
+                className="showcase-tabs"
+                role="tablist"
+                aria-label={copy.hero.previewTitle}
+              >
+                {HERO_SHOWCASE_TABS.map((tab, idx) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    id={`showcase-tab-${tab.id}`}
+                    aria-selected={idx === 0 ? "true" : "false"}
+                    aria-controls={`showcase-panel-${tab.id}`}
+                    className={
+                      idx === 0 ? "showcase-tab is-active" : "showcase-tab"
+                    }
+                    data-showcase-tab={tab.id}
+                  >
+                    {tab.label[locale]}
+                  </button>
+                ))}
+              </div>
+              <div className="showcase-bar-meta">
+                <span className="showcase-live-caption">
+                  {copy.hero.previewTitle}
+                </span>
+              </div>
+            </div>
+
+            {HERO_SHOWCASE_TABS.map((tab, idx) => {
+              const source = tab.source[locale];
+              const altSource = tab.altSource?.[locale];
+              const playgroundHref = `${localePath(locale, "/playground/")}#code=${encodeBase64Url(source)}`;
+              const addedSet = tab.addedLines
+                ? new Set(tab.addedLines)
+                : undefined;
+
+              return (
+                <div
+                  key={tab.id}
+                  role="tabpanel"
+                  id={`showcase-panel-${tab.id}`}
+                  aria-labelledby={`showcase-tab-${tab.id}`}
+                  className="showcase-panel"
+                  data-showcase-panel={tab.id}
+                  hidden={idx !== 0}
+                >
+                  <div className="showcase-split">
+                    {/* Left: Jiku Source */}
+                    <div className="showcase-source-col">
+                      <div className="pane-header pane-header-dark">
+                        <span className="pane-file">{tab.filename}</span>
+                        <div className="pane-controls">
+                          {altSource && (
+                            <label className="diff-toggle">
+                              <input
+                                type="checkbox"
+                                defaultChecked
+                                data-diff-toggle={tab.id}
+                              />
+                              <span>{copy.hero.previewDiffLabel}</span>
+                            </label>
+                          )}
+                        </div>
+                      </div>
+                      <div className="showcase-code-scroll">
+                        <pre
+                          className="jk-pre"
+                          data-diff-variant="after"
+                          tabIndex={0}
+                        >
+                          <JikuCodeBlock
+                            source={source}
+                            highlightAddedLines={addedSet}
+                          />
+                        </pre>
+                        {altSource && (
+                          <pre
+                            className="jk-pre"
+                            data-diff-variant="before"
+                            hidden
+                            tabIndex={0}
+                          >
+                            <JikuCodeBlock source={altSource} />
+                          </pre>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Right: Real Jiku Renderer Output */}
+                    <div className="showcase-preview-col">
+                      <div className="pane-header pane-header-light">
+                        <span className="pane-label">
+                          {copy.hero.previewRenderedLabel}
+                        </span>
+                        <a
+                          className="pane-action-link"
+                          href={playgroundHref}
+                        >
+                          <span>{copy.hero.previewOpenPlayground}</span>
+                          <ArrowRightIcon size={14} />
+                        </a>
+                      </div>
+                      <div className="showcase-render-body">
+                        <div data-diff-variant="after">
+                          <RenderedJikuPreview source={source} />
+                        </div>
+                        {altSource && (
+                          <div data-diff-variant="before" hidden>
+                            <RenderedJikuPreview source={altSource} />
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* 2. Why Jiku: 1-Line Diff Story & 4 Architectural Pillars */}
+      <section className="section section-tinted" id="why-jiku">
+        <div className="container">
+          <div className="section-head">
+            <p className="section-kicker">{copy.story.kicker}</p>
+            <h2>{copy.story.title}</h2>
+            <p className="section-lead">{copy.story.lead}</p>
+          </div>
+
+          <figure className="diff-callout">
+            <figcaption className="diff-callout-bar">
+              <span className="diff-callout-file">{copy.story.diffCaption}</span>
+              <a
+                className="diff-callout-link"
+                href="/examples/spec-catalog/WF-001.html"
+              >
+                <span>{copy.story.viewExample}</span>
+                <ArrowRightIcon size={14} />
+              </a>
+            </figcaption>
+            <pre className="diff-callout-pre" tabIndex={0}>
+              <code>
+                <span className="diff-ctx">{diffStoryBefore}</span>
+                {"\n"}
+                <span className="diff-add">{diffStoryLine}</span>
+              </code>
+            </pre>
+            <div className="diff-callout-foot">
+              <span>{copy.story.afterNote}</span>
+            </div>
+          </figure>
+
+          <div className="pillars-grid">
+            {copy.story.pillars.map((pillar, i) => (
+              <article className="pillar-card" key={pillar.tag}>
+                <div className="pillar-meta">
+                  <span className="pillar-index">0{i + 1}</span>
+                  <span className="pillar-tag">{pillar.tag}</span>
+                </div>
+                <h3>{pillar.title}</h3>
+                <p>{pillar.body}</p>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 3. Format Comparison */}
+      <section className="section" id="comparison">
+        <div className="container">
+          <div className="section-head">
+            <p className="section-kicker">{copy.formats.kicker}</p>
+            <h2>{copy.formats.title}</h2>
+            <p className="section-lead">{copy.formats.lead}</p>
+          </div>
+
+          <div className="format-grid">
+            {copy.formats.items.map((item) => {
+              const isExternal = item.specHref.startsWith("http");
+              return (
+                <article
+                  key={item.id}
+                  className={
+                    item.highlight
+                      ? "format-card format-card-featured"
+                      : "format-card"
+                  }
+                >
+                  <div className="format-card-head">
+                    <div>
+                      <h3>{item.name}</h3>
+                      <p className="format-usecase">{item.useCase}</p>
+                    </div>
+                    <a
+                      className="format-spec-link"
+                      href={item.specHref}
+                      target={isExternal ? "_blank" : undefined}
+                      rel={isExternal ? "noopener noreferrer" : undefined}
+                    >
+                      <span>{item.specLabel}</span>
+                      {isExternal && <ExternalLinkIcon size={12} />}
+                    </a>
+                  </div>
+                  <pre className="format-snippet" tabIndex={0}>
+                    {item.lang === "jiku" ? (
+                      <JikuCodeBlock
+                        source={item.snippet}
+                        showLineNumbers={false}
+                      />
+                    ) : (
+                      <code>{item.snippet}</code>
+                    )}
+                  </pre>
+                  <p className="format-summary">{item.summary}</p>
+                </article>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* 4. 4-Layer Architecture & 40-Block Manifest Explorer */}
+      <section className="section section-tinted" id="architecture">
+        <div className="container">
+          <div className="section-head">
+            <p className="section-kicker">{copy.architecture.kicker}</p>
+            <h2>{copy.architecture.title}</h2>
+            <p className="section-lead">{copy.architecture.lead}</p>
+          </div>
+
+          <div className="layers-grid">
+            {copy.architecture.layers.map((layer) => (
+              <a
+                key={layer.number}
+                href={localePath(locale, `/docs/${layer.docSlug}/`)}
+                className="layer-card"
+              >
+                <div className="layer-card-top">
+                  <span className="layer-badge-num">{layer.number}</span>
+                  <span className="layer-badge-sub">{layer.badge}</span>
+                </div>
+                <h3>{layer.name}</h3>
+                <p>{layer.summary}</p>
+                <ul className="layer-chips">
+                  {layer.details.map((d) => (
+                    <li key={d}>{d}</li>
+                  ))}
+                </ul>
+              </a>
+            ))}
+          </div>
+
+          {/* 40-Block Explorer driven straight from blockManifest */}
+          <div className="catalog-explorer" data-block-explorer="">
+            <div className="catalog-explorer-head">
+              <div>
+                <h3>{copy.architecture.catalogTitle}</h3>
+                <p>{copy.architecture.catalogLead}</p>
+              </div>
+              <a
+                className="btn btn-secondary"
+                href="/examples/authoring-catalog.html"
+              >
+                <span>{copy.architecture.viewCatalogLink}</span>
+                <ArrowRightIcon size={15} />
+              </a>
+            </div>
+
+            <div className="catalog-controls">
+              <div
+                className="filter-group"
+                role="group"
+                aria-label="Filter by pack"
+              >
+                <button
+                  type="button"
+                  className="filter-btn is-active"
+                  data-pack-filter="all"
+                >
+                  {copy.architecture.filterAll} ({blockManifest.length})
+                </button>
+                <button
+                  type="button"
+                  className="filter-btn"
+                  data-pack-filter="base"
+                >
+                  {copy.architecture.packLabels.base}
+                </button>
+                <button
+                  type="button"
+                  className="filter-btn"
+                  data-pack-filter="software"
+                >
+                  {copy.architecture.packLabels.software}
+                </button>
+                <button
+                  type="button"
+                  className="filter-btn"
+                  data-pack-filter="embedded"
+                >
+                  {copy.architecture.packLabels.embedded}
+                </button>
+              </div>
+
+              <input
+                type="search"
+                className="catalog-search"
+                data-block-search=""
+                placeholder={
+                  locale === "ja"
+                    ? "ブロック名で絞り込み（例: state, data_model, 判定表）"
+                    : "Filter blocks (e.g. state, data_model, table)"
+                }
+                aria-label={
+                  locale === "ja" ? "ブロック検索" : "Search blocks"
+                }
+              />
+            </div>
+
+            <div className="block-manifest-grid" data-block-grid="">
+              {blockManifest.map((entry) => {
+                const label =
+                  locale === "ja"
+                    ? blockSearchTypeLabels[entry.type]
+                    : (BLOCK_EN_LABELS[entry.type] ?? entry.type);
+                const variants = "variants" in entry ? entry.variants : undefined;
+                const searchText = `${entry.type} ${label} ${entry.pack} ${entry.loweringCategory} ${(variants ?? []).join(" ")}`.toLowerCase();
+                return (
+                  <a
+                    key={entry.type}
+                    href={`${localePath(locale, "/docs/blocks/")}#${entry.type}`}
+                    className="block-chip-card"
+                    data-pack={entry.pack}
+                    data-search={searchText}
+                  >
+                    <div className="block-chip-top">
+                      <code className="block-chip-type">{entry.type}</code>
+                      <span className={`pack-tag pack-${entry.pack}`}>
+                        {entry.pack}
+                      </span>
+                    </div>
+                    <div className="block-chip-label">{label}</div>
+                    <div className="block-chip-meta">
+                      <span>{entry.loweringCategory}</span>
+                      {variants && (
+                        <span>
+                          {variants.length}{" "}
+                          {locale === "ja" ? "モード" : "modes"}
+                        </span>
+                      )}
+                    </div>
+                  </a>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 5. Quick Start & Tooling Ecosystem */}
+      <section className="section" id="quickstart">
+        <div className="container">
+          <div className="section-head">
+            <p className="section-kicker">{copy.quickstart.kicker}</p>
+            <h2>{copy.quickstart.title}</h2>
+            <p className="section-lead">{copy.quickstart.lead}</p>
+          </div>
+
+          <div className="quickstart-split">
+            <div className="code-panel">
+              <div className="code-panel-head">
+                <span>{copy.quickstart.installTitle}</span>
+                <button
+                  type="button"
+                  className="copy-code-btn"
+                  data-copy-target="next"
+                  data-copied-label={copy.quickstart.copiedLabel}
+                >
+                  <CopyIcon size={14} />
+                  <span>{copy.quickstart.copyLabel}</span>
+                </button>
+              </div>
+              <pre className="code-panel-pre" tabIndex={0}>
+                <code>{installSnippet}</code>
+              </pre>
+            </div>
+
+            <div className="code-panel">
+              <div className="code-panel-head">
+                <span>{copy.quickstart.codeTitle}</span>
+                <button
+                  type="button"
+                  className="copy-code-btn"
+                  data-copy-target="next"
+                  data-copied-label={copy.quickstart.copiedLabel}
+                >
+                  <CopyIcon size={14} />
+                  <span>{copy.quickstart.copyLabel}</span>
+                </button>
+              </div>
+              <pre className="code-panel-pre" tabIndex={0}>
+                <code>{tsSnippet}</code>
+              </pre>
+            </div>
+          </div>
+
+          <div className="tooling-grid">
+            {copy.quickstart.toolingCards.map((card) => (
+              <article className="tooling-card" key={card.entry}>
+                <code className="tooling-entry">{card.entry}</code>
+                <h3>{card.title}</h3>
+                <p>{card.description}</p>
+                <pre className="tooling-mini-code">
+                  <code>{card.code}</code>
+                </pre>
+                <a
+                  className="inline-arrow-link"
+                  href={localePath(locale, `/docs/${card.docSlug}/`)}
+                >
+                  <span>{locale === "ja" ? "仕様を見る" : "Read spec"}</span>
+                  <ArrowRightIcon size={14} />
+                </a>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 6. Featured Live Rendered Examples */}
+      <section className="section section-tinted" id="examples">
+        <div className="container">
+          <div className="section-head-row">
+            <div className="section-head">
+              <p className="section-kicker">{copy.featuredExamples.kicker}</p>
+              <h2>{copy.featuredExamples.title}</h2>
+              <p className="section-lead">{copy.featuredExamples.lead}</p>
+            </div>
+            <a
+              className="btn btn-secondary"
+              href={localePath(locale, "/examples/")}
+            >
+              <span>{copy.featuredExamples.viewAll}</span>
+              <ArrowRightIcon size={15} />
+            </a>
+          </div>
+
+          <div className="examples-grid">
+            {featured.map((ex) => (
+              <article className="example-card" key={ex.id}>
+                <div className="example-card-tags">
+                  {ex.tags.slice(0, 3).map((tag) => (
+                    <code key={tag}>{tag}</code>
+                  ))}
+                </div>
+                <h3>{ex.title[locale]}</h3>
+                <p>{ex.summary[locale]}</p>
+                <div className="example-card-actions">
+                  <a
+                    className="btn btn-primary btn-sm"
+                    href={`/examples/${ex.id}.html`}
+                  >
+                    <span>{copy.featuredExamples.openHtml}</span>
+                    <ArrowRightIcon size={14} />
+                  </a>
+                  <a
+                    className="btn btn-ghost btn-sm"
+                    href={`${localePath(locale, "/playground/")}?example=${encodeURIComponent(ex.id)}`}
+                  >
+                    {copy.featuredExamples.editInPlayground}
+                  </a>
+                </div>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 7. Bottom CTA Band */}
+      <section className="cta-band">
+        <div className="container cta-band-inner">
+          <div>
+            <h2>{copy.cta.title}</h2>
+            <p>{copy.cta.lead}</p>
+          </div>
+          <div className="cta-band-actions">
+            <a
+              className="btn btn-inverse btn-lg"
+              href={localePath(locale, "/playground/")}
+            >
+              <PlayIcon size={15} />
+              <span>{copy.cta.primary}</span>
+            </a>
+            <a
+              className="btn btn-outline-inverse btn-lg"
+              href={GITHUB_REPO_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <GitHubIcon size={17} />
+              <span>{copy.cta.secondary}</span>
+            </a>
+          </div>
+        </div>
+      </section>
+    </SiteLayout>
+  );
+}

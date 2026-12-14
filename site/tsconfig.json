@@ -1,0 +1,31 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "resolveJsonModule": true,
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "types": ["bun"],
+    "paths": {
+      "@jiku-lang/jiku/core": ["../src/core/index.ts"],
+      "@jiku-lang/jiku/spec-blocks": ["../src/specs/jiku/index.ts"],
+      "@jiku-lang/jiku/block-labels": ["../src/specs/block-labels.ts"],
+      "@jiku-lang/jiku/block-manifest": ["../src/specs/block-manifest.ts"],
+      "@jiku-lang/jiku/lint": ["../src/specs/lint.ts"],
+      "@jiku-lang/jiku/renderer": ["../src/renderer/index.ts"],
+      "@jiku-lang/jiku/render": ["../src/render.tsx"],
+      "@jiku-lang/jiku/renderer/diagrams.js": ["../src/renderer/diagrams.js"],
+      "@jiku-lang/jiku/renderer/interactive-blocks.js": ["../src/renderer/interactive-blocks.js"],
+      "@jiku-lang/jiku/renderer/screen-flow.js": ["../src/renderer/screen-flow.js"]
+    }
+  },
+  "include": ["src", "test"]
+}
