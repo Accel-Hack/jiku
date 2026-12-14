@@ -270,8 +270,9 @@ Each [fixture](conformance/) has `specVersion: "1.0"`, `layer` (`"L1-core"` / `"
 | `protocol/merge.json` | `L2-protocol` | `base`, `proposal`, and `current` are `.jiku` strings, `SpecDocument` JSON objects (to express schema-invalid input), or `null` (`proposal` cannot be `null`). The canonical `.jiku` of the result MUST equal `result`, and the conflicts MUST equal `conflicts` in order. |
 | `catalog/valid.json` | `L3-catalog` | With the specified `allowTbd`, match `expectedDocument`, optional `expectedTbdPaths`, reference resolution, and the round trip through `formatSpecJiku`. |
 | `catalog/invalid.json` | `L3-catalog` | Require `valid === false` and a diagnostic for every entry in `expectedCodes`. |
-| `catalog/lint.json` | `L3-catalog` | The warnings of `input`, without `message` and `blockTitle`, MUST equal `expectedWarnings[]` as a set. Every one of the twelve rules fires at least once. |
+| `catalog/lint.json` | `L3-catalog` | The warnings of `input`, without `message` and `blockTitle`, MUST equal `expectedWarnings[]` as a set. Every one of the fifteen rules fires at least once. |
 | `catalog/decision.json` | `L3-catalog` | Each `input` is a decision table page. Evaluate `selection` and compare zero-based matching and active row indices, ordered outcomes, and whether the simulator reports a warning (including a first-match overlap notice). |
+| `catalog/logic.json` | `L3-catalog` | Declarative logic verification (`state_analysis`, `acceptance_check`, `behavior_diff`, `test_oracle`) MUST produce the expected model-checking results, counterexample traces, cross-execution statuses, behavioral diffs, and test-oracle extracts. |
 
 ## 5. Core diagnostics
 

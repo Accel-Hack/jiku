@@ -135,6 +135,12 @@ When evaluating a decision table, trim condition cells and input values using th
 - `collect` returns every matching outcome in source order, retaining duplicates.
 - For every policy, zero matches leave the outcome undefined.
 
+Beyond decision tables, `state_transitions` (single- and multi-axis with `flags` and `requires`), `permission_matrix`, and `acceptance_criteria` support deterministic evaluation as declarative data without an expression language ([rationale section 2.3](rationale.en.md#23-expressions-conditionals-and-loops)):
+- **Lightweight state-machine model checking:** explore reachable composite states via breadth-first search (BFS) from initial states (each axis's `initial` or `null` when creation transitions exist) while honoring `requires.axes`, reporting unreachable transitions, composite deadlocks, and shortest counterexample traces for forbidden-state invariants.
+- **Intra-spec cross-execution:** when an `acceptance_criteria` scenario or case references a `decision_table` via `ref` / `requirement_ref` and supplies all condition columns in `inputs`, evaluate the target table to detect uncovered inputs, policy conflicts, or mismatches against `expected`.
+- **Behavioral diff:** compare two spec documents by immutable block `#id` to report decision-table input combinations whose outcomes changed, state-machine reachable-state/transition/deadlock changes, and permission-matrix cell changes.
+- **Test-oracle export:** emit decision-table rules, state-machine covering traces and negative transition cases, structured acceptance cases, and permission checks as deterministic JSON for implementation test suites.
+
 ### Extension blocks (`x-`)
 
 A block whose type starts with `x-` ([conformance, extension blocks](governance.en.md#extension-blocks-x-)) maps as follows.
@@ -162,7 +168,7 @@ Use these IDs on architecture nodes and jobs.
 
 After schema validation, the design lint returns nonblocking warnings containing `rule`, `blockId`, `blockTitle`, `blockType`, optional `targetId`, and `message`. Invisible-character reports also contain `codePoint`, `path`, `index`, and `count`.
 
-- `targetId` is the ID of the element that triggered the warning: the `id` of the group, screen, node, job, stage, or step, the state name for `state_deadlock`, and the `field_id` for `undefined_field_id` and `unplaced_field_id`. For `state_cycle_without_terminal` it is the first state name of the cycle in ascending UTF-16 order, with one warning per cycle. `invisible_character` and `oversized_markdown` have no `targetId`.
+- `targetId` is the ID of the element that triggered the warning: the `id` of the group, screen, node, job, stage, or step, the state name for `state_deadlock`, the `field_id` for `undefined_field_id` and `unplaced_field_id`, the 1-based rule row pair `"<rowA>-<rowB>"` for `decision_table_conflict`, the transition key `"<axisId>:<from>-><to>:<event>"` (with `"*"` for creation transitions) for `state_unreachable_transition`, and the case `id` for `acceptance_case_mismatch`. For `state_cycle_without_terminal` it is the first state name of the cycle in ascending UTF-16 order, with one warning per cycle. `invisible_character` and `oversized_markdown` have no `targetId`.
 - `message` is for people and is not normative. Implementations choose its wording and language freely.
 - Warning order is not specified.
 
@@ -176,6 +182,9 @@ After schema validation, the design lint returns nonblocking warnings containing
 | `isolated_step` | When handoffs exist, a swimlane step participates in none. |
 | `state_deadlock` | An initial state or a destination of a creation or ordinary transition is nonterminal and has no exit. Check each axis separately. |
 | `state_cycle_without_terminal` | With at least one terminal, a strongly connected component containing a cycle (including a self-loop) cannot reach any terminal. |
+| `state_unreachable_transition` | In a multi-axis `state_transitions` block, a creation or ordinary transition can never fire along any reachable path from the initial snapshot while honoring `requires.axes` constraints. |
+| `decision_table_conflict` | In a `decision_table`, two rule rows can match a common input (accounting for `"*"` wildcards) under `hit_policy = unique`, or under `hit_policy = any` with differing `outcomes`. |
+| `acceptance_case_mismatch` | In an `acceptance_criteria` block whose scenario or case references a same-page `decision_table` via `ref` / `requirement_ref`, a case whose `inputs` supply all condition columns of that table yields no matching rule, a `unique`/`any` conflict, or outcomes inconsistent with `expected`. |
 | `undefined_field_id` | A `data-field-id` attribute in a bound `html` block or a `screen_layout` `kind = custom` region `source` (decoded for basic named and decimal/hex numeric character references, ignoring comments and `style`/`script`/`textarea`/`title`/`xmp`/`iframe`/`noembed`/`noframes`/`plaintext` inner text), or an `items[].field` in `screen_layout`, does not match any `id` in the referenced `field_definitions` block. |
 | `unplaced_field_id` | An `id`-bearing field in the referenced `field_definitions` block does not appear in a bound `html` block (`data-field-id`) or `screen_layout` block (`items[].field` or `kind = custom` `data-field-id`). |
 | `invisible_character` | A block string contains U+FEFF, U+200B, U+2060, U+00AD, U+202A–U+202E, or U+2066–U+2069. Exclude U+200C/U+200D. Group occurrences by field and code point. |

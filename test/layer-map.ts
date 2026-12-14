@@ -97,6 +97,7 @@ export const specFileLayers: Record<string, Layer> = {
   "src/specs/document.ts": "catalog-index",
   "src/specs/field-numbering.ts": "catalog-index",
   "src/specs/lint.ts": "catalog-index",
+  "src/specs/logic.ts": "catalog-index",
   "src/specs/missing-fields.ts": "catalog-index",
   "src/specs/patch.ts": "catalog-index",
   "src/specs/presentation.ts": "catalog-index",

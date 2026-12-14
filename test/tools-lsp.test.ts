@@ -197,3 +197,97 @@ test("a message the server cannot use is answered, and the server keeps working"
   });
   expect(diagnosticsFor("untitled:ok").length).toBeGreaterThan(0);
 });
+
+test("LSP publishes and clears Layer 3 logic lint warnings in real time", () => {
+  const { lsp, diagnosticsFor } = server();
+  const uri = "untitled:logic-check";
+  const buggy = `[spec LG-LSP] "ロジック検査"
+version = 1
+
+[[decision_table #rules]] "承認"
+hit_policy = unique
+| "ロール" | "状態" => "結果" |
+| --- | --- => --- |
+| "承認者" | "*" => "許可" |
+| "*" | "申請中" => "拒否" |
+
+[[state_transitions #flow]] "注文と出荷"
+mode = multi
+
+[axis #payment] "決済"
+initial = unpaid
+terminal = [paid]
+unpaid -> paid : "決済" { requires.axes.shipment = [shipped] }
+
+[axis #shipment] "出荷"
+initial = pending
+terminal = [shipped]
+pending -> shipped : "出荷" { requires.axes.payment = [paid] }
+
+[[acceptance_criteria #ac]] "受け入れ"
+[scenario] "確認"
+given = "申請中"
+when = "確認"
+then = "許可"
+ref = &LG-LSP#rules
+
+[case #bad]
+input."ロール" = "閲覧者"
+input."状態" = "申請中"
+expected = "許可"
+`;
+  lsp.handle({
+    jsonrpc: "2.0",
+    method: "textDocument/didOpen",
+    params: { textDocument: { uri, text: buggy } },
+  });
+  const initial = diagnosticsFor(uri);
+  const codes = new Set(initial.map((d: any) => d.code));
+  expect(codes.has("JIKU_LINT_DECISION_TABLE_CONFLICT")).toBe(true);
+  expect(codes.has("JIKU_LINT_STATE_UNREACHABLE_TRANSITION")).toBe(true);
+  expect(codes.has("JIKU_LINT_ACCEPTANCE_CASE_MISMATCH")).toBe(true);
+  expect(initial.every((d: any) => d.severity === 2)).toBe(true);
+
+  const fixed = `[spec LG-LSP] "ロジック検査"
+version = 1
+
+[[decision_table #rules]] "承認"
+hit_policy = unique
+| "ロール" | "状態" => "結果" |
+| --- | --- => --- |
+| "承認者" | "申請中" => "許可" |
+| "閲覧者" | "申請中" => "拒否" |
+
+[[state_transitions #flow]] "注文と出荷"
+mode = multi
+
+[axis #payment] "決済"
+initial = unpaid
+terminal = [paid]
+unpaid -> paid : "決済"
+
+[axis #shipment] "出荷"
+initial = pending
+terminal = [shipped]
+pending -> shipped : "出荷" { requires.axes.payment = [paid] }
+
+[[acceptance_criteria #ac]] "受け入れ"
+[scenario] "確認"
+given = "申請中"
+when = "確認"
+then = "拒否"
+ref = &LG-LSP#rules
+
+[case #ok]
+input."ロール" = "閲覧者"
+input."状態" = "申請中"
+expected = "拒否"
+`;
+  lsp.handle({
+    jsonrpc: "2.0",
+    method: "textDocument/didChange",
+    params: { textDocument: { uri }, contentChanges: [{ text: fixed }] },
+  });
+  expect(diagnosticsFor(uri)).toEqual([]);
+});
+

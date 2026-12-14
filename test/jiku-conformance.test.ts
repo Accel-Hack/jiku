@@ -9,6 +9,14 @@ import {
 } from "@jiku-lang/jiku/core";
 import type { SpecDocument } from "@jiku-lang/jiku/document";
 import { collectSpecLintWarnings, type SpecLintWarning } from "@jiku-lang/jiku/lint";
+import {
+  type AcceptanceDecisionCheckStatus,
+  analyzeStateMachine,
+  diffSpecBehavior,
+  extractSpecTestOracle,
+  type StateMachineInvariant,
+  verifyAcceptanceAgainstDecisionTables,
+} from "@jiku-lang/jiku/logic";
 import { availableMergeActions, mergeSpecDocuments, type SpecMergeConflict } from "@jiku-lang/jiku/merge";
 import { blockManifest, blockTypesByPack } from "@jiku-lang/jiku/block-manifest";
 import { documentJsonSchema, specBlockTypes } from "@jiku-lang/jiku/document-json-schema";
@@ -262,10 +270,10 @@ describe("Jiku v1.0 language-agnostic conformance suite: catalog/lint", () => {
   const normalize = (warnings: object[]) =>
     warnings.map((w) => JSON.parse(sortKey(w))).sort((a, b) => (sortKey(a) < sortKey(b) ? -1 : 1));
 
-  test("declares specVersion 1.0 and covers all 12 rules", () => {
+  test("declares specVersion 1.0 and covers all 15 rules", () => {
     expect(suite.specVersion).toBe("1.0");
     const rules = new Set(suite.cases.flatMap((c) => c.expectedWarnings.map((w) => w.rule)));
-    expect(rules.size).toBe(12);
+    expect(rules.size).toBe(15);
   });
 
   for (const c of suite.cases) {
@@ -274,6 +282,191 @@ describe("Jiku v1.0 language-agnostic conformance suite: catalog/lint", () => {
         ({ message: _message, blockTitle: _title, ...rest }) => rest,
       );
       expect(normalize(warnings)).toEqual(normalize(c.expectedWarnings));
+    });
+  }
+});
+
+type LogicStateAnalysisCase = {
+  id: string;
+  kind: "state_analysis";
+  description: string;
+  input: string;
+  blockId: string;
+  invariants?: StateMachineInvariant[];
+  expected: {
+    reachableStateCount: number;
+    truncated: boolean;
+    reachableByAxis: Record<string, string[]>;
+    unreachableByAxis: Record<string, string[]>;
+    unreachableTransitionKeys: string[];
+    deadlockSnapshots: Record<string, string | null>[];
+    invariantViolations: Array<{
+      invariantId: string;
+      snapshot: Record<string, string | null>;
+      trace: Array<{
+        axisId: string;
+        kind: "create" | "transition";
+        from: string | null;
+        to: string;
+        event: string;
+      }>;
+    }>;
+  };
+};
+
+type LogicAcceptanceCheckCase = {
+  id: string;
+  kind: "acceptance_check";
+  description: string;
+  input: string;
+  expected: {
+    checkedCases: number;
+    passedCount: number;
+    failedCount: number;
+    skippedCount: number;
+    statuses: Array<{ caseId: string; status: AcceptanceDecisionCheckStatus }>;
+  };
+};
+
+type LogicBehaviorDiffCase = {
+  id: string;
+  kind: "behavior_diff";
+  description: string;
+  before: string;
+  after: string;
+  expected: {
+    decisionTableChangedInputs: string[][];
+    decisionTableNewlyCovered: string[][];
+    decisionTableNewlyUncovered: string[][];
+    stateMachineResolvedUnreachableKeys: string[];
+    stateMachineResolvedDeadlockCount: number;
+    permissionChanges: Array<{
+      action: string;
+      roleId: string;
+      kind: string;
+      beforeLevel?: string;
+      afterLevel?: string;
+    }>;
+  };
+};
+
+type LogicTestOracleCase = {
+  id: string;
+  kind: "test_oracle";
+  description: string;
+  input: string;
+  expected: {
+    decisionTableCount: number;
+    coveringTraceTargets: string[];
+    negativeCaseEvents: string[];
+    acceptanceCaseIds: string[];
+    permissionCheckCount: number;
+  };
+};
+
+type LogicFixtureCase =
+  | LogicStateAnalysisCase
+  | LogicAcceptanceCheckCase
+  | LogicBehaviorDiffCase
+  | LogicTestOracleCase;
+
+describe("Jiku v1.0 language-agnostic conformance suite: catalog/logic", () => {
+  const suite = loadJson<{
+    specVersion: string;
+    layer: string;
+    cases: LogicFixtureCase[];
+  }>("catalog/logic.json");
+
+  test("declares specVersion 1.0 and covers all 4 declarative logic kinds", () => {
+    expect(suite.specVersion).toBe("1.0");
+    expect(suite.layer).toBe("L3-catalog");
+    const kinds = new Set(suite.cases.map((c) => c.kind));
+    expect([...kinds].sort()).toEqual([
+      "acceptance_check",
+      "behavior_diff",
+      "state_analysis",
+      "test_oracle",
+    ]);
+  });
+
+  for (const c of suite.cases) {
+    test(`${c.id}: ${c.description}`, () => {
+      if (c.kind === "state_analysis") {
+        const doc = parseSpecJiku(c.input);
+        const block = doc.blocks.find((b) => b.id === c.blockId);
+        if (!block || block.type !== "state_transitions") {
+          throw new Error(`missing state_transitions block #${c.blockId}`);
+        }
+        const result = analyzeStateMachine(block, { invariants: c.invariants });
+        expect(result.reachableStateCount).toBe(c.expected.reachableStateCount);
+        expect(result.truncated).toBe(c.expected.truncated);
+        expect(result.reachableByAxis).toEqual(c.expected.reachableByAxis);
+        expect(result.unreachableByAxis).toEqual(c.expected.unreachableByAxis);
+        expect(result.unreachableTransitions.map((t) => t.key)).toEqual(
+          c.expected.unreachableTransitionKeys,
+        );
+        expect(result.deadlockSnapshots).toEqual(c.expected.deadlockSnapshots);
+        expect(
+          result.invariantViolations.map(({ invariantId, snapshot, trace }) => ({
+            invariantId,
+            snapshot,
+            trace,
+          })),
+        ).toEqual(c.expected.invariantViolations);
+      } else if (c.kind === "acceptance_check") {
+        const report = verifyAcceptanceAgainstDecisionTables(
+          parseSpecJiku(c.input),
+        );
+        expect(report.checkedCases).toBe(c.expected.checkedCases);
+        expect(report.passedCount).toBe(c.expected.passedCount);
+        expect(report.failedCount).toBe(c.expected.failedCount);
+        expect(report.skippedCount).toBe(c.expected.skippedCount);
+        expect(
+          report.results.map(({ caseId, status }) => ({ caseId, status })),
+        ).toEqual(c.expected.statuses);
+      } else if (c.kind === "behavior_diff") {
+        const diff = diffSpecBehavior(
+          parseSpecJiku(c.before),
+          parseSpecJiku(c.after),
+        );
+        expect(
+          diff.decisionTables[0]?.changedOutcomes.map((x) => x.inputs) ?? [],
+        ).toEqual(c.expected.decisionTableChangedInputs);
+        expect(
+          diff.decisionTables[0]?.newlyCovered.map((x) => x.inputs) ?? [],
+        ).toEqual(c.expected.decisionTableNewlyCovered);
+        expect(
+          diff.decisionTables[0]?.newlyUncovered.map((x) => x.inputs) ?? [],
+        ).toEqual(c.expected.decisionTableNewlyUncovered);
+        expect(
+          diff.stateMachines[0]?.resolvedUnreachableTransitions.map(
+            (t) => t.key,
+          ) ?? [],
+        ).toEqual(c.expected.stateMachineResolvedUnreachableKeys);
+        expect(diff.stateMachines[0]?.resolvedDeadlocks.length ?? 0).toBe(
+          c.expected.stateMachineResolvedDeadlockCount,
+        );
+        expect(diff.permissionMatrices[0]?.changes ?? []).toEqual(
+          c.expected.permissionChanges as never,
+        );
+      } else {
+        const oracle = extractSpecTestOracle(parseSpecJiku(c.input));
+        expect(oracle.decisionTables).toHaveLength(
+          c.expected.decisionTableCount,
+        );
+        expect(
+          oracle.stateMachines[0]?.coveringTraces.map((t) => t.target) ?? [],
+        ).toEqual(c.expected.coveringTraceTargets);
+        expect(
+          oracle.stateMachines[0]?.negativeCases.map((n) => n.event) ?? [],
+        ).toEqual(c.expected.negativeCaseEvents);
+        expect(oracle.acceptanceCases.map((a) => a.caseId)).toEqual(
+          c.expected.acceptanceCaseIds,
+        );
+        expect(oracle.permissionChecks).toHaveLength(
+          c.expected.permissionCheckCount,
+        );
+      }
     });
   }
 });

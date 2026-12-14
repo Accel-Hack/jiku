@@ -23,7 +23,7 @@ export type SpecSoftWarnings = {
  * that a page produces the same warnings wherever it is checked.
  */
 export function collectSpecSoftWarnings(
-  doc: Pick<SpecDocument, "blocks" | "doc_status">,
+  doc: Pick<SpecDocument, "blocks" | "doc_status"> & { spec_key?: string },
   docStatus: DocStatus | null | undefined = doc.doc_status,
   missingFields = collectSpecMissingFields(doc),
 ): SpecSoftWarnings {

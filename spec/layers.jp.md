@@ -131,7 +131,7 @@ Layer 3 は、Layer 1 の 4 種の文と Layer 2 のページ封筒の上に構�
 | --- | --- | --- | --- |
 | `spec/conformance/core/` | `"L1-core"` | `valid.json`, `invalid.json`, `diff.json` | Layer 1 字句・構文・正規形・AST 意味差分 |
 | `spec/conformance/protocol/` | `"L2-protocol"` | `merge.json` | Layer 2 ページ封筒・順序解決・3-way マージ |
-| `spec/conformance/catalog/` | `"L3-catalog"` | `valid.json`, `invalid.json`, `lint.json`, `decision.json` | Layer 3 ブロック写像・検証・設計品質 lint・判定表評価 |
+| `spec/conformance/catalog/` | `"L3-catalog"` | `valid.json`, `invalid.json`, `lint.json`, `decision.json`, `logic.json` | Layer 3 ブロック写像・検証・設計品質 lint・判定表評価・実行ロジック検証（モデル検査／クロス実行／行動差分／テストオラクル） |
 
 - **L-16** `spec/conformance/` 配下のすべての JSON スイートは、`specVersion` に加えてディレクトリと一致する `layer`（`"L1-core"` / `"L2-protocol"` / `"L3-catalog"`）を宣言しなければなりません（**MUST**）。`core/` 配下のテストは標準ブロックのスキーマ検証に依存してはなりません（**MUST NOT**）。
 

@@ -2,6 +2,11 @@ import { findInvisibleCharacters, formatInvisibleCharacterHit } from "../text";
 import { addDirectedEdge, stronglyConnectedComponents } from "./directed-graph";
 import type { Block, SpecBlock, SpecDocument } from "./document";
 import { resolveDocumentFieldNumbering } from "./field-numbering";
+import {
+  analyzeStateMachine,
+  detectDecisionTableConflicts,
+  verifyAcceptanceAgainstDecisionTables,
+} from "./logic";
 
 export type SpecLintRule =
   | "unused_group"
@@ -12,6 +17,9 @@ export type SpecLintRule =
   | "isolated_step"
   | "state_deadlock"
   | "state_cycle_without_terminal"
+  | "state_unreachable_transition"
+  | "decision_table_conflict"
+  | "acceptance_case_mismatch"
   | "undefined_field_id"
   | "unplaced_field_id"
   | "invisible_character"
@@ -228,7 +236,7 @@ export function collectInvisibleCharacterWarnings(
  * validated spec document.
  */
 export function collectSpecLintWarnings(
-  doc: Pick<SpecDocument, "blocks">,
+  doc: Pick<SpecDocument, "blocks"> & { spec_key?: string },
 ): SpecLintWarning[] {
   const out: SpecLintWarning[] = [];
   const fieldNumbering = resolveDocumentFieldNumbering(doc.blocks);
@@ -389,12 +397,45 @@ export function collectSpecLintWarnings(
         }
         break;
       }
+      case "decision_table": {
+        for (const conflict of detectDecisionTableConflicts(block)) {
+          const detail =
+            conflict.policy === "unique"
+              ? "重複します（unique 違反）"
+              : "異なる結果を返します（any 違反）";
+          addWarning(
+            out,
+            block,
+            "decision_table_conflict",
+            `判定表「${block.title}」(#${block.id}) のルール #${conflict.rowA + 1} と #${conflict.rowB + 1} が共通入力（${conflict.witness.join(" / ")}）で${detail}。`,
+            conflict.targetId,
+          );
+        }
+        break;
+      }
       case "state_transitions": {
         if (block.mode === "single") {
           checkStateGraphDeadlocks(out, block, block);
         } else {
+          const axisTitleById = new Map(
+            block.axes.map((axis) => [axis.id, axis.title]),
+          );
           for (const axis of block.axes) {
             checkStateGraphDeadlocks(out, block, axis, axis.title);
+          }
+          const analysis = analyzeStateMachine(block);
+          if (!analysis.truncated) {
+            for (const transition of analysis.unreachableTransitions) {
+              const axisTitle =
+                axisTitleById.get(transition.axisId) ?? transition.axisId;
+              addWarning(
+                out,
+                block,
+                "state_unreachable_transition",
+                `状態遷移「${block.title}」(#${block.id})（軸「${axisTitle}」）の遷移「${transition.from ?? "*"} -> ${transition.to} : ${transition.event}」は初期状態から requires.axes 制約を満たす経路で一度も発火できません。`,
+                transition.key,
+              );
+            }
           }
         }
         break;
@@ -403,6 +444,35 @@ export function collectSpecLintWarnings(
         break;
     }
     checkInvisibleCharacters(out, block, block, "");
+  }
+  if (doc.spec_key) {
+    const acceptanceById = new Map(
+      doc.blocks.flatMap((block) =>
+        block.type === "acceptance_criteria" ? [[block.id, block] as const] : [],
+      ),
+    );
+    const report = verifyAcceptanceAgainstDecisionTables({
+      spec_key: doc.spec_key,
+      blocks: doc.blocks,
+    });
+    for (const result of report.results) {
+      if (
+        result.targetSpecKey !== doc.spec_key ||
+        result.status === "pass" ||
+        result.status === "skipped"
+      ) {
+        continue;
+      }
+      const block = acceptanceById.get(result.blockId);
+      if (!block) continue;
+      addWarning(
+        out,
+        block,
+        "acceptance_case_mismatch",
+        result.message,
+        result.caseId,
+      );
+    }
   }
   return out;
 }

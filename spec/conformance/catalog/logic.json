@@ -1,0 +1,155 @@
+{
+  "specVersion": "1.0",
+  "layer": "L3-catalog",
+  "cases": [
+    {
+      "id": "state-analysis-cross-axis-deadlock",
+      "kind": "state_analysis",
+      "description": "Detects mutual cross-axis requires.axes deadlock, unreachable transitions, and composite deadlock snapshot.",
+      "input": "[spec LG-001] \"logic\"\nversion = 1\n\n[[state_transitions #order]] \"注文\"\nmode = multi\n\n[axis #payment] \"決済\"\ninitial = unpaid\nterminal = [paid]\nunpaid -> paid : \"決済\" { requires.axes.shipment = [shipped] }\n\n[axis #shipment] \"出荷\"\ninitial = pending\nterminal = [shipped]\npending -> shipped : \"出荷\" { requires.axes.payment = [paid] }\n",
+      "blockId": "order",
+      "expected": {
+        "reachableStateCount": 1,
+        "truncated": false,
+        "reachableByAxis": {
+          "payment": ["unpaid"],
+          "shipment": ["pending"]
+        },
+        "unreachableByAxis": {
+          "payment": ["paid"],
+          "shipment": ["shipped"]
+        },
+        "unreachableTransitionKeys": [
+          "payment:unpaid->paid:決済",
+          "shipment:pending->shipped:出荷"
+        ],
+        "deadlockSnapshots": [
+          {
+            "payment": "unpaid",
+            "shipment": "pending"
+          }
+        ],
+        "invariantViolations": []
+      }
+    },
+    {
+      "id": "state-analysis-invariant-counterexample",
+      "kind": "state_analysis",
+      "description": "Finds the shortest counterexample trace reaching a forbidden composite state.",
+      "input": "[spec LG-002] \"logic\"\nversion = 1\n\n[[state_transitions #order]] \"注文\"\nmode = multi\n\n[axis #order] \"注文\"\ninitial = draft\nterminal = [completed]\ndraft -> confirmed : \"確定\"\nconfirmed -> completed : \"完了\"\n\n[axis #payment] \"決済\"\ninitial = unpaid\nterminal = [paid]\nunpaid -> paid : \"決済\"\n",
+      "blockId": "order",
+      "invariants": [
+        {
+          "id": "no-unpaid-completion",
+          "description": "未決済のまま注文完了になってはならない",
+          "forbid": {
+            "axes": {
+              "order": ["completed"],
+              "payment": ["unpaid"]
+            }
+          }
+        }
+      ],
+      "expected": {
+        "reachableStateCount": 6,
+        "truncated": false,
+        "reachableByAxis": {
+          "order": ["draft", "confirmed", "completed"],
+          "payment": ["unpaid", "paid"]
+        },
+        "unreachableByAxis": {
+          "order": [],
+          "payment": []
+        },
+        "unreachableTransitionKeys": [],
+        "deadlockSnapshots": [],
+        "invariantViolations": [
+          {
+            "invariantId": "no-unpaid-completion",
+            "snapshot": {
+              "order": "completed",
+              "payment": "unpaid"
+            },
+            "trace": [
+              {
+                "axisId": "order",
+                "kind": "transition",
+                "from": "draft",
+                "to": "confirmed",
+                "event": "確定"
+              },
+              {
+                "axisId": "order",
+                "kind": "transition",
+                "from": "confirmed",
+                "to": "completed",
+                "event": "完了"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "acceptance-cross-execution-statuses",
+      "kind": "acceptance_check",
+      "description": "Cross-executes acceptance_criteria cases against a referenced decision_table across pass, mismatch, uncovered, conflict, and skipped outcomes.",
+      "input": "[spec LG-003] \"logic\"\nversion = 1\n\n[[decision_table #rules]] \"送料\"\nhit_policy = unique\n| \"会員\" | \"金額\" => \"送料\" |\n| --- | --- => --- |\n| \"有料\" | \"*\" => \"無料\" |\n| \"無料\" | \"5000円以上\" => \"無料\" |\n| \"有料\" | \"5000円未満\" => \"550円\" |\n\n[[acceptance_criteria #ac]] \"受け入れ\"\n[scenario] \"送料確認\"\ngiven = \"注文を作成\"\nwhen = \"送料を計算\"\nthen = \"判定表に従う\"\nref = &LG-003#rules\n\n[case #c-pass]\ninput.\"会員\" = \"無料\"\ninput.\"金額\" = \"5000円以上\"\nexpected = \"無料\"\n\n[case #c-mismatch]\ninput.\"会員\" = \"無料\"\ninput.\"金額\" = \"5000円以上\"\nexpected = \"550円\"\n\n[case #c-uncovered]\ninput.\"会員\" = \"無料\"\ninput.\"金額\" = \"5000円未満\"\nexpected = \"550円\"\n\n[case #c-conflict]\ninput.\"会員\" = \"有料\"\ninput.\"金額\" = \"5000円未満\"\nexpected = \"無料\"\n\n[case #c-skipped]\ninput.\"会員\" = \"有料\"\nexpected = \"無料\"\n",
+      "expected": {
+        "checkedCases": 4,
+        "passedCount": 1,
+        "failedCount": 3,
+        "skippedCount": 1,
+        "statuses": [
+          { "caseId": "c-pass", "status": "pass" },
+          { "caseId": "c-mismatch", "status": "mismatch" },
+          { "caseId": "c-uncovered", "status": "uncovered" },
+          { "caseId": "c-conflict", "status": "conflict" },
+          { "caseId": "c-skipped", "status": "skipped" }
+        ]
+      }
+    },
+    {
+      "id": "behavior-diff-across-logic-blocks",
+      "kind": "behavior_diff",
+      "description": "Computes behavioral diffs for decision_table, state_transitions, and permission_matrix across two revisions.",
+      "before": "[spec LG-004] \"logic\"\nversion = 1\n\n[[decision_table #fee]] \"送料\"\nhit_policy = first\n| \"会員\" | \"金額\" => \"送料\" |\n| --- | --- => --- |\n| \"有料\" | \"5000円未満\" => \"無料\" |\n| \"無料\" | \"5000円以上\" => \"無料\" |\n\n[[state_transitions #flow]] \"注文\"\nmode = multi\n\n[axis #payment] \"決済\"\ninitial = unpaid\nterminal = [paid]\nunpaid -> paid : \"決済\" { requires.axes.shipment = [shipped] }\n\n[axis #shipment] \"出荷\"\ninitial = pending\nterminal = [shipped]\npending -> shipped : \"出荷\" { requires.axes.payment = [paid] }\n\n[[permission_matrix #acl]] \"権限\"\n[role #admin] \"管理者\"\n[role #member] \"一般\"\n[action] \"承認\" { permissions.admin = allow, permissions.member = deny }\n",
+      "after": "[spec LG-004] \"logic\"\nversion = 1\n\n[[decision_table #fee]] \"送料\"\nhit_policy = first\n| \"会員\" | \"金額\" => \"送料\" |\n| --- | --- => --- |\n| \"有料\" | \"5000円未満\" => \"300円\" |\n| \"無料\" | \"5000円未満\" => \"550円\" |\n\n[[state_transitions #flow]] \"注文\"\nmode = multi\n\n[axis #payment] \"決済\"\ninitial = unpaid\nterminal = [paid]\nunpaid -> paid : \"決済\"\n\n[axis #shipment] \"出荷\"\ninitial = pending\nterminal = [shipped]\npending -> shipped : \"出荷\" { requires.axes.payment = [paid] }\n\n[[permission_matrix #acl]] \"権限\"\n[role #admin] \"管理者\"\n[role #member] \"一般\"\n[action] \"承認\" { permissions.admin = allow, permissions.member = conditional, condition = \"上長代理時\" }\n",
+      "expected": {
+        "decisionTableChangedInputs": [["有料", "5000円未満"]],
+        "decisionTableNewlyCovered": [["無料", "5000円未満"]],
+        "decisionTableNewlyUncovered": [["無料", "5000円以上"]],
+        "stateMachineResolvedUnreachableKeys": [
+          "payment:unpaid->paid:決済",
+          "shipment:pending->shipped:出荷"
+        ],
+        "stateMachineResolvedDeadlockCount": 1,
+        "permissionChanges": [
+          {
+            "action": "承認",
+            "roleId": "member",
+            "kind": "changed",
+            "beforeLevel": "deny",
+            "afterLevel": "conditional"
+          }
+        ]
+      }
+    },
+    {
+      "id": "test-oracle-extract",
+      "kind": "test_oracle",
+      "description": "Extracts deterministic decision-table rules, state-machine covering traces and negative blocked cases, acceptance cases, and permission checks.",
+      "input": "[spec LG-005] \"logic\"\nversion = 1\n\n[[decision_table #fee]] \"送料\"\nhit_policy = unique\n| \"会員\" => \"送料\" |\n| --- => --- |\n| \"有料\" => \"無料\" |\n| \"無料\" => \"550円\" |\n\n[[state_transitions #flow]] \"注文\"\nmode = multi\n\n[axis #payment] \"決済\"\ninitial = unpaid\nterminal = [paid]\nunpaid -> paid : \"決済\"\n\n[axis #shipment] \"出荷\"\ninitial = pending\nterminal = [shipped]\npending -> shipped : \"出荷\" { requires.axes.payment = [paid] }\n\n[[acceptance_criteria #ac]] \"受け入れ\"\n[scenario] \"送料\"\ngiven = \"有料会員\"\nwhen = \"送料確認\"\nthen = \"無料\"\nref = &LG-005#fee\n[case #c1]\ninput.\"会員\" = \"有料\"\nexpected = \"無料\"\n\n[[permission_matrix #acl]] \"権限\"\n[role #admin] \"管理者\"\n[action] \"承認\" { permissions.admin = allow }\n",
+      "expected": {
+        "decisionTableCount": 1,
+        "coveringTraceTargets": [
+          "payment:unpaid->paid:決済",
+          "shipment:pending->shipped:出荷"
+        ],
+        "negativeCaseEvents": ["出荷"],
+        "acceptanceCaseIds": ["c1"],
+        "permissionCheckCount": 1
+      }
+    }
+  ]
+}
