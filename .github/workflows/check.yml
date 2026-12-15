@@ -17,5 +17,6 @@ jobs:
       - run: bun run test
       - run: bun run test:mutation
       - run: bun run test:e2e
+      - run: cargo test --locked --manifest-path native/Cargo.toml -p jiku-core
       - run: cargo build --locked --manifest-path native/Cargo.toml
       - run: bun native/test/compatibility.ts native/target/debug/jiku-lint
