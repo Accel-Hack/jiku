@@ -16,7 +16,18 @@ This specification defines how a specification page refers to other places: the 
 
 ## 2. Writing references and resolving them to URIs
 
-A reference can be a JSON string (`"spec://REV-001#roles"`, `"ref://fee-table"`) or a typed reference literal (`&REV-001#roles`). The lexical rule for the literal is `RefLiteral` in the [grammar](grammar.en.md). Remove the leading `&` to get the body `raw`, then match the rows below in order.
+A reference can be a JSON string (`"spec://REV-001#roles"`, `"ref://fee-table"`) or a typed reference literal (`&REV-001#roles`). The lexical rule for the literal is `RefLiteral` in the [grammar](grammar.en.md). Remove the leading `&` to get the body `raw`, then resolve in order:
+
+```mermaid
+flowchart TD
+  IN["&raw"] --> A{"Starts with asset:<br/>and key=asset?"}
+  A -->|Yes| RA["<filename>"]
+  A -->|No| B{"Starts with code:?"}
+  B -->|Yes| RB["code://<path>"]
+  B -->|No| C{"Starts with http(s)://<br/>or spec://?"}
+  C -->|Yes| RC["raw unchanged"]
+  C -->|No| RD["spec://<raw>"]
+```
 
 | `raw` starts with | Resolved string | Example |
 | --- | --- | --- |

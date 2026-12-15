@@ -2130,6 +2130,191 @@ kbd {
   border-bottom: 0;
 }
 
+.doc-diagram-figure {
+  margin: 20px 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+}
+
+.doc-diagram-canvas {
+  padding: 20px 18px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  justify-content: center;
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafd 100%);
+}
+
+.doc-diagram-canvas svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.doc-diagram-source {
+  border-top: 1px solid var(--border);
+  background: var(--bg-tinted);
+}
+
+.doc-diagram-source summary {
+  padding: 8px 14px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-muted);
+  cursor: pointer;
+  user-select: none;
+}
+
+.doc-diagram-source summary:hover {
+  color: var(--brand);
+}
+
+.doc-diagram-source[open] summary {
+  border-bottom: 1px solid var(--code-border);
+  background: var(--code-head);
+  color: #cbd5e1;
+}
+
+.doc-diagram-source .doc-pre {
+  background: var(--code-bg);
+}
+
+/* Homepage inline workflow & architecture diagrams + scannable comparison matrix */
+.home-diagram-card {
+  margin: 0 0 28px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+.home-diagram-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-tinted);
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.home-diagram-tag {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+
+.home-diagram-canvas {
+  padding: 20px 18px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  justify-content: center;
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafd 100%);
+}
+
+.home-diagram-canvas svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.compare-matrix-wrap {
+  margin: 0 0 28px;
+  overflow-x: auto;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.compare-matrix {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+
+.compare-matrix th,
+.compare-matrix td {
+  padding: 11px 14px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+.compare-matrix thead th {
+  background: var(--bg-tinted);
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink-strong);
+  white-space: nowrap;
+}
+
+.compare-matrix tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.compare-matrix tbody tr.is-jiku-row {
+  background: linear-gradient(90deg, rgba(36, 73, 185, 0.07) 0%, rgba(36, 73, 185, 0.02) 100%);
+  font-weight: 600;
+}
+
+.compare-matrix tbody tr.is-jiku-row td:first-child {
+  color: var(--brand);
+  font-weight: 800;
+}
+
+.matrix-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.matrix-badge.is-strong {
+  background: #e6f6ec;
+  color: #166534;
+}
+
+.matrix-badge.is-partial {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.matrix-badge.is-weak {
+  background: #f1f5f9;
+  color: #64748b;
+}
+
+@media (max-width: 640px) {
+  .doc-diagram-canvas,
+  .home-diagram-canvas {
+    justify-content: flex-start;
+    padding: 14px 12px;
+  }
+
+  .doc-diagram-canvas svg,
+  .home-diagram-canvas svg {
+    max-width: none;
+    height: auto;
+  }
+}
+
 .doc-pager {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

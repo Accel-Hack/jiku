@@ -161,6 +161,7 @@ describe("built-in modern SVG diagram renderer", () => {
     for (const unsupported of [
       'pie title 内訳\n  "A" : 40\n  "B" : 60',
       "flowchart TD\nA --> B\nclassDef hot fill:#f00\nclass A hot",
+      "flowchart LR\nA & B --> C",
       "sequenceDiagram\nA->>B: 送信\nalt 成功\nB-->>A: OK\nend",
       "not-a-valid-diagram",
     ]) {
@@ -168,6 +169,16 @@ describe("built-in modern SVG diagram renderer", () => {
         renderMermaidSourceToSvgTemplate(unsupported, "editorial"),
       ).toBeUndefined();
     }
+  });
+
+  test("flowchart node labels may contain '&' while escaping XML safely", () => {
+    const svg = renderMermaidSourceToSvgTemplate(
+      'flowchart LR\n  IN["&raw"] --> OUT["Contracts & Tests"]',
+      "editorial",
+    );
+    expect(svg).toBeDefined();
+    expect(svg).toContain("&amp;raw");
+    expect(svg).toContain("Contracts &amp; Tests");
   });
 
   test("renders flowchart, sequence, erDiagram, and gantt cleanly across all 4 modern styles without overlap or clipping", () => {

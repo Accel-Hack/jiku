@@ -12,6 +12,16 @@ This specification defines the external behavior of command-line tools and edito
 
 ## 2. Exit status and output streams
 
+```mermaid
+flowchart TD
+  CMD["CLI invocation"] --> ARG{"Args & options<br/>valid?"}
+  ARG -->|No| E2["exit 2<br/>stderr only (stdout empty)"]
+  ARG -->|Yes| RUN["Collect inputs & run<br/>(fmt / lint / diff / build)"]
+  RUN --> RES{"Errors or<br/>unformatted files?"}
+  RES -->|Yes| E1["exit 1<br/>diagnostics to stderr / JSON to stdout"]
+  RES -->|No| E0["exit 0<br/>output & summary to stdout"]
+```
+
 | Exit status | Meaning |
 | --- | --- |
 | `0` | Success. No error diagnostics and, with `--check`, no file needs formatting. Warnings alone still give `0`. |

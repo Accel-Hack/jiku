@@ -16,6 +16,16 @@
 
 ## 2. 終了ステータスと出力先
 
+```mermaid
+flowchart TD
+  CMD["CLI 実行"] --> ARG{"引数・オプションは<br/>有効か？"}
+  ARG -->|No| E2["exit 2<br/>stderr のみ（stdout 空）"]
+  ARG -->|Yes| RUN["入力集合収集 & 処理<br/>(fmt / lint / diff / build)"]
+  RUN --> RES{"エラーまたは<br/>要整形あり？"}
+  RES -->|Yes| E1["exit 1<br/>診断は stderr / JSON は stdout"]
+  RES -->|No| E0["exit 0<br/>成果物・要約は stdout"]
+```
+
 | 終了ステータス | 意味 |
 | --- | --- |
 | `0` | 成功。エラーの診断が 0 件で、`--check` で整形が必要なファイルもない。警告だけがある場合も `0` |

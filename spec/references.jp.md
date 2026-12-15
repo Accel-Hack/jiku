@@ -20,7 +20,18 @@
 
 ## 2. 原稿での書き方と URI への解決
 
-参照は、JSON 文字列（`"spec://REV-001#roles"`・`"ref://fee-table"`）でも、型付き参照リテラル（`&REV-001#roles`）でも書けます。リテラルの字句規則は [grammar.md 第 3.2 節](./grammar.jp.md#32-字句規則lexical-grammar) の `RefLiteral` です。`&` を除いた本体 `raw` は、次の表を上から順に照合して文字列へ解決します。
+参照は、JSON 文字列（`"spec://REV-001#roles"`・`"ref://fee-table"`）でも、型付き参照リテラル（`&REV-001#roles`）でも書けます。リテラルの字句規則は [grammar.md 第 3.2 節](./grammar.jp.md#32-字句規則lexical-grammar) の `RefLiteral` です。`&` を除いた本体 `raw` は、次の流れで上から順に照合して解決します。
+
+```mermaid
+flowchart TD
+  IN["&raw"] --> A{"asset: かつ<br/>末尾キー=asset?"}
+  A -->|Yes| RA["<ファイル名>"]
+  A -->|No| B{"code: 開始?"}
+  B -->|Yes| RB["code://<path>"]
+  B -->|No| C{"http(s):// または<br/>spec:// 開始?"}
+  C -->|Yes| RC["raw のまま"]
+  C -->|No| RD["spec://<raw>"]
+```
 
 | `raw` の先頭 | 解決結果 | 例 |
 | --- | --- | --- |

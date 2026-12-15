@@ -72,10 +72,16 @@ describe("jiku-site static build", () => {
       expect(homeHtml).toContain('data-showcase-loading="true"');
       expect(homeHtml).toContain("showcase-loading-overlay");
       expect(homeHtml).toContain('id="site-nav-loader"');
+      expect(homeHtml).toContain('data-home-diagram="workflow"');
+      expect(homeHtml).toContain('data-home-diagram="layers"');
+      expect(homeHtml).toContain('class="compare-matrix"');
       expect(homeHtml).toContain("図表を描画中...");
 
       const enHomeHtml = await readFile(join(outDir, "en/index.html"), "utf8");
       expect(enHomeHtml).toContain('data-showcase-verify="after"');
+      expect(enHomeHtml).toContain('data-home-diagram="workflow"');
+      expect(enHomeHtml).toContain('data-home-diagram="layers"');
+      expect(enHomeHtml).toContain('class="compare-matrix"');
       expect(enHomeHtml).toContain("0-Token Verified");
       expect(enHomeHtml).toContain("jiku import");
       expect(enHomeHtml).toContain("Pure Rust");
@@ -92,6 +98,8 @@ describe("jiku-site static build", () => {
       expect(siteCss).toContain("@keyframes jiku-loader-left");
       expect(siteCss).toContain(".showcase-loading-overlay");
       expect(siteCss).toContain(".site-nav-loader");
+      expect(siteCss).toContain(".doc-diagram-figure");
+      expect(siteCss).toContain(".compare-matrix");
 
       const examplesHtml = await readFile(join(outDir, "examples/index.html"), "utf8");
       expect(examplesHtml).toContain('id="site-nav-loader"');
@@ -129,7 +137,7 @@ describe("jiku-site static build", () => {
       expect(previewCss).toContain("[data-ui-loader]");
       expect(previewCss).toContain("prefers-reduced-motion: reduce");
 
-      // Docs rewrite relative internal .md links to clean site URLs and emit Jiku view + .jiku source
+      // Docs rewrite relative internal .md links to clean site URLs, render Mermaid diagrams as SVGs, and emit Jiku view + .jiku source
       for (const relDoc of [
         "docs/grammar/index.html",
         "docs/ci-integration/index.html",
@@ -142,6 +150,21 @@ describe("jiku-site static build", () => {
         expect(docHtml).toContain('data-doc-view-panel="source"');
         expect(docHtml).toContain('data-toggle-sidebar=""');
         expect(docHtml).toContain('data-toggle-toc=""');
+      }
+
+      for (const mermaidDoc of [
+        "docs/layers/index.html",
+        "docs/ci-integration/index.html",
+        "en/docs/ci-integration/index.html",
+        "docs/architecture/index.html",
+        "docs/rationale/index.html",
+        "docs/lowering/index.html",
+        "docs/references/index.html",
+        "docs/tooling/index.html",
+      ]) {
+        const docHtml = await readFile(join(outDir, mermaidDoc), "utf8");
+        expect(docHtml).toContain('data-doc-mermaid="svg"');
+        expect(docHtml).toContain("<svg ");
       }
 
       for (const item of DOC_ITEMS.ja) {

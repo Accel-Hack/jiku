@@ -4,12 +4,24 @@
 
 This document records what Jiku **does not do** and why. Before proposing a change to the specification, check the relevant entry here. A proposal that cannot show that the reason has changed is not adopted ([conformance section 2](governance.en.md#2-versions-compatibility-and-extensions)). This whole document is informative; the normative text for each decision is at the linked locations.
 
-The starting point is the six principles in [grammar section 1](grammar.en.md#1-design-principles). Every decision here protects four core pillars backed by self-contained, zero-token deterministic verification (one file alone determines the meaning of one page).
+The starting point is the six principles in [grammar section 1](grammar.en.md#1-design-principles). Every decision here protects four core pillars and their 0-token deterministic verification foundation.
 
-- **Easy for AI to author and deterministically verifiable.** One notation per meaning and strict types eliminate ambiguity, so AI agents, formatters, and validators produce deterministic results from a single file.
-- **Easy for teams and multiple AI agents to merge concurrently.** Column-zero framing, one fact per line, immutable `#id`s, and canonical formatting prevent merge conflicts when multiple people or agents edit the same specification in parallel.
-- **Easy to render = easy for humans to read.** Instead of reading raw source syntax, humans review deterministically rendered diagrams, tables, simulators, and step-by-step counterexample replays.
-- **Easy to render diffs visually.** Instead of squinting at raw line diffs, tools compute and render concrete affected inputs, added/removed transitions, deadlock or invariant deltas, and permission changes as review tables and highlighted visual diagrams.
+| Pillar | Property Protected | Mechanism |
+| --- | --- | --- |
+| **Easy for AI to author** | Zero ambiguity & repeatability | One canonical notation, strict types, self-contained file |
+| **Safe for teams & multi-AI merges** | Conflict-free co-editing | Column-zero layout, 1-fact-per-line, immutable `#id`, canonical form |
+| **Easy to render = easy for humans** | Review visuals, not raw source | Deterministic diagrams, simulators, and counterexample replay |
+| **Easy to render diffs visually** | Instant impact review | Concrete affected inputs, highlighted state SVGs, role diff matrices |
+| **Foundation: 0-token verification** | Deterministic checks | Single-file semantics checked mechanically without LLM tokens |
+
+```mermaid
+flowchart TD
+  P["Spec change proposal"] --> Q1{"Preserves self-contained<br/>0-token verification?"}
+  Q1 -->|No| REJ["Decline<br/>(Use external tools or x-* block)"]
+  Q1 -->|Yes| Q2{"Preserves all 4 pillars<br/>(AI / Merge / Render / Diff)?"}
+  Q2 -->|No| REJ
+  Q2 -->|Yes| OK["Review with normative draft<br/>+ conformance tests"]
+```
 
 ## 1. Non-goals
 
@@ -24,6 +36,17 @@ The starting point is the six principles in [grammar section 1](grammar.en.md#1-
 | Full application code generation (MDA / no-code) | Packing every implementation detail into diagrams or specs makes specifications harder to read and diff than code | Write only the domain skeleton and contracts (states, decision tables, permissions, data models, acceptance cases) as declarative data, and verify code against them via lightweight model checking, behavioral diffs, and test oracles |
 
 ## 2. Features not adopted
+
+| Section | Omitted Feature | Core Reason | Use Instead |
+| --- | --- | --- | --- |
+| [2.1](#21-include--import) | `include` / `import` | Remote edits silently change meaning | `spec://` references |
+| [2.2](#22-variables-constants-and-macros) | Variables & macros | 1-line edit alters meaning elsewhere | Write inline or `&SPEC#id` |
+| [2.3](#23-expressions-conditionals-and-loops) | Expressions / `if` / loops | Bloats semantics & breaks parity | Declarative blocks + model checks |
+| [2.4](#24-alternative-notations-for-the-same-meaning) | Alias notations | Harder diff equivalence & parity | One canonical notation |
+| [2.5](#25-structure-by-indentation) | Indentation nesting | Moving blocks diffs every line | Column-zero + dotted keys |
+| [2.6](#26-implicit-type-conversion) | Implicit coercion | Silent misparsed values pass lint | Explicit quotes & bare symbols |
+| [2.7](#27-recursive-directory-collection) | Recursive walking | Pulls artifacts & layout-dependent keys | Explicit args or `jiku.json` |
+| [2.8](#28-language-tags-for-parts-of-a-page) | Inline language tags | Adds attributes to every string | Page-level `lang` |
 
 ### 2.1 include / import
 

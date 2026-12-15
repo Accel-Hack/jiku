@@ -1,3 +1,4 @@
+import { renderMermaidSourceToSvgTemplate } from "@jiku-lang/jiku/renderer";
 import { fromMarkdown } from "mdast-util-from-markdown";
 import { gfmAutolinkLiteralFromMarkdown } from "mdast-util-gfm-autolink-literal";
 import { gfmTableFromMarkdown } from "mdast-util-gfm-table";
@@ -9,6 +10,37 @@ import { dirname, posix } from "node:path";
 import { EXAMPLE_ENTRIES } from "./examples-catalog";
 import { DOC_ITEMS, GITHUB_REPO_URL, localePath, type Locale } from "./i18n";
 import { highlightJikuHtml } from "./jiku-highlight";
+
+function scopeSvgIds(svg: string, prefix: string): string {
+  const ids = new Set<string>();
+  for (const match of svg.matchAll(/\bid="([^"]+)"/g)) {
+    if (match[1]) ids.add(match[1]);
+  }
+  if (ids.size === 0) return svg;
+  let scoped = svg;
+  for (const id of ids) {
+    const next = `${prefix}-${id}`;
+    scoped = scoped
+      .replaceAll(`id="${id}"`, `id="${next}"`)
+      .replaceAll(`url(#${id})`, `url(#${next})`)
+      .replaceAll(`href="#${id}"`, `href="#${next}"`);
+  }
+  return scoped;
+}
+
+/**
+ * Renders Mermaid diagram source to an inline SVG using Jiku's built-in
+ * editorial renderer, scoping internal `<defs>` IDs so multiple diagrams and
+ * hidden view tabs on the same page never collide.
+ */
+export function renderScopedMermaidSvg(
+  source: string,
+  scopePrefix: string,
+): string | undefined {
+  const raw = renderMermaidSourceToSvgTemplate(source, "editorial");
+  if (!raw) return undefined;
+  return scopeSvgIds(raw, scopePrefix);
+}
 
 export type TocEntry = {
   level: 2 | 3;
@@ -203,6 +235,7 @@ export function renderSpecMarkdown(
   const toc: TocEntry[] = [];
   let extractedTitle = fallbackTitle;
   let skippedFirstH1 = false;
+  let diagramIndex = 0;
 
   const renderChildren = (nodes?: MdastNode[]): string =>
     (nodes ?? []).map(renderNode).join("");
@@ -298,6 +331,25 @@ export function renderSpecMarkdown(
       case "code": {
         const lang = (node.lang ?? "").trim().toLowerCase();
         const raw = node.value ?? "";
+        if (lang === "mermaid") {
+          const svg = renderScopedMermaidSvg(
+            raw,
+            `doc-mmd-${++diagramIndex}`,
+          );
+          if (svg) {
+            const ariaLabel =
+              locale === "ja" ? "フロー図・構成図" : "Flowchart diagram";
+            const summaryLabel =
+              locale === "ja" ? "Mermaid ソースを見る" : "View Mermaid source";
+            return (
+              `<figure class="doc-diagram-figure" data-doc-mermaid="svg">` +
+              `<div class="doc-diagram-canvas" role="img" aria-label="${escapeHtml(ariaLabel)}">${svg}</div>` +
+              `<details class="doc-diagram-source"><summary>${escapeHtml(summaryLabel)}</summary>` +
+              `<pre class="doc-pre" tabindex="0"><code>${escapeHtml(raw)}</code></pre>` +
+              `</details></figure>\n`
+            );
+          }
+        }
         let codeHtml: string;
         if (lang === "jiku") {
           codeHtml = highlightJikuHtml(raw);

@@ -79,12 +79,16 @@ function anchorsOf(path: string): Set<string> {
 test("relative links between spec documents point to existing files and headings", () => {
   const root = resolve(import.meta.dir, "..");
   const documents = [
+    "AGENTS.md",
     "README.md",
     "README.en.md",
     "README.jp.md",
     "ARCHITECTURE.md",
     "ARCHITECTURE.en.md",
     "ARCHITECTURE.jp.md",
+    "docs/ci-integration.md",
+    "docs/ci-integration.en.md",
+    "docs/ci-integration.jp.md",
     "docs/layer-review-guide.md",
     "docs/layer-review-guide.en.md",
     "docs/layer-review-guide.jp.md",
@@ -110,6 +114,39 @@ test("relative links between spec documents point to existing files and headings
     });
   }
   expect(hits).toEqual([]);
+});
+
+test("every Mermaid diagram in repository docs renders cleanly with Jiku's built-in SVG renderer", async () => {
+  const { renderMermaidSourceToSvgTemplate } = await import("@jiku-lang/jiku/renderer");
+  const root = resolve(import.meta.dir, "..");
+  const documents = [
+    "AGENTS.md",
+    "README.en.md",
+    "README.jp.md",
+    "ARCHITECTURE.en.md",
+    "ARCHITECTURE.jp.md",
+    "docs/ci-integration.en.md",
+    "docs/ci-integration.jp.md",
+    "docs/layer-review-guide.en.md",
+    "docs/layer-review-guide.jp.md",
+    ...specFiles.map((file) => `spec/${file}`),
+  ];
+  let diagramCount = 0;
+  const failed: string[] = [];
+  for (const doc of documents) {
+    const text = readFileSync(resolve(root, doc), "utf8");
+    let index = 0;
+    for (const match of text.matchAll(/```mermaid\r?\n([\s\S]*?)```/g)) {
+      index += 1;
+      diagramCount += 1;
+      const svg = renderMermaidSourceToSvgTemplate(match[1] ?? "", "editorial");
+      if (!svg || !svg.includes("<svg")) {
+        failed.push(`${doc} (diagram #${index})`);
+      }
+    }
+  }
+  expect(diagramCount).toBeGreaterThanOrEqual(14);
+  expect(failed).toEqual([]);
 });
 
 test("every diagnostic code reported by the reference implementation is documented", () => {
