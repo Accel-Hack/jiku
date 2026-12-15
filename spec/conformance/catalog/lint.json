@@ -331,6 +331,32 @@
           "targetId": "仮承認"
         }
       ]
+    },
+    {
+      "id": "decision-table-gap-truncated",
+      "description": "A decision_table whose declared condition_domains exceed 64 combinations reports decision_table_gap_truncated instead of silently skipping.",
+      "input": "[spec L-024] \"lint\"\nversion = 1\n\n[[decision_table #dt]] \"大規模ドメイン\"\nhit_policy = first\ncondition_domains.\"A\" = [\"a1\", \"a2\", \"a3\", \"a4\", \"a5\"]\ncondition_domains.\"B\" = [\"b1\", \"b2\", \"b3\", \"b4\", \"b5\"]\ncondition_domains.\"C\" = [\"c1\", \"c2\", \"c3\"]\n| \"A\" | \"B\" | \"C\" => \"結果\" |\n| --- | --- | --- => --- |\n| \"*\" | \"*\" | \"*\" => \"OK\" |\n",
+      "expectedWarnings": [
+        {
+          "rule": "decision_table_gap_truncated",
+          "blockId": "dt",
+          "blockType": "decision_table",
+          "targetId": "gap_truncated"
+        }
+      ]
+    },
+    {
+      "id": "state-space-truncated",
+      "description": "A multi-axis state_transitions block whose reachable state space exceeds 2,048 states reports state_space_truncated.",
+      "input": "[spec L-025] \"lint\"\nversion = 1\n\n[[state_transitions #huge]] \"大規模多軸\"\nmode = multi\n\n[axis #a1] \"A1\"\ninitial = s0\nterminal = [s3]\ns0 -> s1 : \"e1\"\ns1 -> s2 : \"e2\"\ns2 -> s3 : \"e3\"\n\n[axis #a2] \"A2\"\ninitial = s0\nterminal = [s3]\ns0 -> s1 : \"e1\"\ns1 -> s2 : \"e2\"\ns2 -> s3 : \"e3\"\n\n[axis #a3] \"A3\"\ninitial = s0\nterminal = [s3]\ns0 -> s1 : \"e1\"\ns1 -> s2 : \"e2\"\ns2 -> s3 : \"e3\"\n\n[axis #a4] \"A4\"\ninitial = s0\nterminal = [s3]\ns0 -> s1 : \"e1\"\ns1 -> s2 : \"e2\"\ns2 -> s3 : \"e3\"\n\n[axis #a5] \"A5\"\ninitial = s0\nterminal = [s3]\ns0 -> s1 : \"e1\"\ns1 -> s2 : \"e2\"\ns2 -> s3 : \"e3\"\n\n[axis #a6] \"A6\"\ninitial = s0\nterminal = [s3]\ns0 -> s1 : \"e1\"\ns1 -> s2 : \"e2\"\ns2 -> s3 : \"e3\"\n",
+      "expectedWarnings": [
+        {
+          "rule": "state_space_truncated",
+          "blockId": "huge",
+          "blockType": "state_transitions",
+          "targetId": "truncated"
+        }
+      ]
     }
   ]
 }

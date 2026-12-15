@@ -492,7 +492,7 @@ ready -> done : "完了B"
     ]);
     expect(res.invariantViolations[0]!.trace).toEqual([]);
 
-    // Invariant requiring flags does not fire when fixedFlags is omitted.
+    // Invariant requiring flags fires even when fixedFlags is omitted if reachable under that flag assignment.
     const withoutFixedFlags = analyzeStateMachine(st, {
       invariants: [
         {
@@ -501,7 +501,9 @@ ready -> done : "完了B"
         },
       ],
     });
-    expect(withoutFixedFlags.invariantViolations).toEqual([]);
+    expect(withoutFixedFlags.invariantViolations.map((v) => v.invariantId)).toEqual([
+      "flag-only",
+    ]);
 
     // Lint reports creation transition with "*" in targetId.
     const lint = collectSpecLintWarnings(doc);
@@ -625,10 +627,15 @@ input."上限" = 100
 input."有効" = true
 expected = "許可 / メール"
 
-[case #prose]
+[case #comma]
 input."上限" = 100
 input."有効" = true
-expected = "許可し、メールを送信する"
+expected = "許可, メール"
+
+[case #negated-substring-rejected]
+input."上限" = 100
+input."有効" = true
+expected = "許可ではない / メールしない"
 
 [case #override-to-t2]
 input."上限" = 100
@@ -647,7 +654,8 @@ expected = "許可"
     );
     expect(report.results.map((r) => [r.caseId, r.status])).toEqual([
       ["slash", "pass"],
-      ["prose", "pass"],
+      ["comma", "pass"],
+      ["negated-substring-rejected", "mismatch"],
       ["override-to-t2", "pass"],
       ["non-primitive-skipped", "skipped"],
     ]);
@@ -828,10 +836,11 @@ forbid.flags.manual_override = true
       "no-unpaid-complete",
       "no-override-complete",
     ]);
-    // Without fixedFlags, flag-constrained invariant does not fire; state-only invariant fires
+    // Even without fixedFlags, both the state-only and unguarded flag-constrained invariants fire
     const analysis = analyzeStateMachine(st);
     expect(analysis.invariantViolations.map((v) => v.invariantId)).toEqual([
       "no-unpaid-complete",
+      "no-override-complete",
     ]);
     // With fixedFlags matching the flag invariant, both invariants fire
     const flagged = analyzeStateMachine(st, {
@@ -844,9 +853,40 @@ forbid.flags.manual_override = true
 
     const lintWarnings = collectSpecLintWarnings(multiDoc);
     expect(
-      lintWarnings.filter((w) => w.rule === "state_invariant_violation"),
-    ).toHaveLength(1);
-    expect(lintWarnings[0]?.targetId).toBe("no-unpaid-complete");
+      lintWarnings
+        .filter((w) => w.rule === "state_invariant_violation")
+        .map((w) => w.targetId),
+    ).toEqual(["no-unpaid-complete", "no-override-complete"]);
+
+    // Guarding the transition with requires.flags.manual_override = false resolves the flag invariant.
+    const guardedDoc = parseSpecJiku(`[spec INV-M2] "ガード済み"
+version = 1
+
+[[state_transitions #order]] "注文"
+mode = multi
+
+[flag #manual_override] "手動承認"
+default = false
+
+[axis #order] "注文"
+initial = draft
+terminal = [completed]
+draft -> completed : "完了" { requires.flags.manual_override = false }
+
+[axis #payment] "決済"
+initial = unpaid
+terminal = [paid]
+unpaid -> paid : "決済"
+
+[invariant #no-override-complete] "手動承認フラグONのまま完了不可"
+forbid.axes.order = [completed]
+forbid.flags.manual_override = true
+`);
+    expect(
+      collectSpecLintWarnings(guardedDoc).filter(
+        (w) => w.rule === "state_invariant_violation",
+      ),
+    ).toEqual([]);
 
     // Single-axis declared invariant
     const singleDoc = parseSpecJiku(`[spec INV-S] "単軸不変条件"

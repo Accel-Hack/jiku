@@ -166,7 +166,8 @@ const oracle = extractSpecTestOracle(page);
 assertSpecOraclePassed(
   runSpecOracleSuite(oracle, {
     decisionTables: {
-      shipping: ([tier, amount]) => (tier === "pro" || amount === ">= $50" ? ["Free"] : ["$5"]),
+      shipping: (input) =>
+        input.Tier === "pro" || input["Order Total"] === ">= $50" ? ["Free"] : ["$5"],
     },
   }),
 );

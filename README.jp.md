@@ -167,7 +167,8 @@ const oracle = extractSpecTestOracle(page);
 assertSpecOraclePassed(
   runSpecOracleSuite(oracle, {
     decisionTables: {
-      shipping: ([tier, amount]) => (tier === "有料" || amount === "5000円以上" ? ["無料"] : ["550円"]),
+      shipping: (input) =>
+        input["会員区分"] === "有料" || input["注文金額"] === "5000円以上" ? ["無料"] : ["550円"],
     },
   }),
 );

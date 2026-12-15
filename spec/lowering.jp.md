@@ -2,7 +2,7 @@
 
 [English](lowering.en.md) · [日本語](lowering.jp.md)
 
-[値変換と衝突](#1-値変換とキー衝突規則) · [未決 `?` と `&` 参照](#2-未決リテラルと型付き参照の評価規則) · [メタデータと共通制約](#3-ページメタデータと共通制約) · [全40ブロック写像](#4-全-40-種ブロックの-jiku--specdocument-写像) · [組み込み service ID](#5-組み込み-service-id-一覧全-60-種) · [設計品質 lint](#6-設計品質-lint-ルール全-19-種) · [入力ファイルと埋め込み言語](#7-入力ファイルと埋め込み言語サブセット) · [参照と名前解決](./references.jp.md) · [適合性・運用仕様](./governance.jp.md)
+[値変換と衝突](#1-値変換とキー衝突規則) · [未決 `?` と `&` 参照](#2-未決リテラルと型付き参照の評価規則) · [メタデータと共通制約](#3-ページメタデータと共通制約) · [全40ブロック写像](#4-全-40-種ブロックの-jiku--specdocument-写像) · [組み込み service ID](#5-組み込み-service-id-一覧全-60-種) · [設計品質 lint](#6-設計品質-lint-ルール全-21-種) · [入力ファイルと埋め込み言語](#7-入力ファイルと埋め込み言語サブセット) · [参照と名前解決](./references.jp.md) · [適合性・運用仕様](./governance.jp.md)
 
 本書は、Core Layer 1 の AST（[spec/grammar.md](./grammar.jp.md)）と `SpecDocument` JSON（静的 JSON Schema: [spec/document.schema.json](./document.schema.json)）の間の変換規則・境界制約・lint ルール・マルチファイル解決を定めます。執筆ガイドは [spec/blocks.md](./blocks.jp.md) を参照してください。
 
@@ -208,11 +208,13 @@ flowchart TD
 
 ---
 
-## 6. 設計品質 lint ルール（全 19 種）
+<a name="6-設計品質-lint-ルール全-19-種"></a>
+
+## 6. 設計品質 lint ルール（全 21 種）
 
 設計品質 lint は、スキーマ検証を通過した `SpecDocument` に対して非ブロッキングのソフト警告を報告します。各警告は `{ rule, blockId, blockTitle, blockType, targetId?, message }` を持ち、`invisible_character` だけは `codePoint`, `path`, `index`, `count` も持ちます。複数ページをまとめて検査するツールでは、同一ページ内の検査に加えてページ横断の `acceptance_case_mismatch` と `glossary_avoid_term` も報告します。
 
-- `targetId` は、発火の原因になった要素の ID です。グループ・画面・ノード・ジョブ・ステージ・手順はその `id`、`state_deadlock` は状態名、`undefined_field_id`・`unplaced_field_id` は対象の `field_id`、`decision_table_conflict` は 1 始まり行番号ペア `"<rowA>-<rowB>"`、`decision_table_gap` は `"gap"`、`state_unreachable_transition` は `"<axisId>:<from>-><to>:<event>"`（生成遷移は `from` を `"*"`）、`state_invariant_violation` は不変条件の `id`、`acceptance_case_mismatch` はケースの `id`、`api_example_invalid` は `"request_body:<media>"`・`"response:<code>:<media>"`・`"payload"`、`glossary_avoid_term` は検出された禁止表記文字列です。`state_cycle_without_terminal` は循環する状態名を UTF-16 コード単位の昇順に並べた先頭の 1 つで、循環 1 つにつき警告は 1 件です。`invisible_character` と `oversized_markdown` には `targetId` がありません。
+- `targetId` は、発火の原因になった要素の ID です。グループ・画面・ノード・ジョブ・ステージ・手順はその `id`、`state_deadlock` は状態名、`undefined_field_id`・`unplaced_field_id` は対象の `field_id`、`decision_table_conflict` は 1 始まり行番号ペア `"<rowA>-<rowB>"`、`decision_table_gap` は `"gap"`、`decision_table_gap_truncated` は `"gap_truncated"`、`state_unreachable_transition` は `"<axisId>:<from>-><to>:<event>"`（生成遷移は `from` を `"*"`）、`state_invariant_violation` は不変条件の `id`、`state_space_truncated` は `"truncated"`、`acceptance_case_mismatch` はケースの `id`、`api_example_invalid` は `"request_body:<media>"`・`"response:<code>:<media>"`・`"payload"`、`glossary_avoid_term` は検出された禁止表記文字列です。`state_cycle_without_terminal` は循環する状態名を UTF-16 コード単位の昇順に並べた先頭の 1 つで、循環 1 つにつき警告は 1 件です。`invisible_character` と `oversized_markdown` には `targetId` がありません。
 - `message` は人が読むための文面であり、規範ではありません。実装は文面と言語を自由に選べます。
 - 警告の順序は規定しません。
 
@@ -227,10 +229,12 @@ flowchart TD
 | `state_deadlock` | `state_transitions`（`single` / 各軸） | 到達対象（`initial`・`creation_transitions[].to`・`transitions[].to`）のうち、出口遷移がなく `terminal` にも含まれない状態がある |
 | `state_cycle_without_terminal` | `state_transitions`（`single` / 各軸） | `terminal` が 1 件以上あるとき、自己ループを含む強連結成分で、どの `terminal` 状態にも到達できない循環がある |
 | `state_unreachable_transition` | `state_transitions`（`multi`） | 各軸の初期状態・生成遷移から `requires.axes` 制約を満たしつつ遷移をたどっても一度も発火できない生成遷移または通常遷移がある |
-| `state_invariant_violation` | `state_transitions`（`single` / `multi`） | ブロック内に宣言された `[invariant #id]` の禁止状態組み合わせに初期状態から到達可能である |
+| `state_invariant_violation` | `state_transitions`（`single` / `multi`） | ブロック内に宣言された `[invariant #id]` の禁止状態組み合わせ（`forbid.flags` を含む）に初期状態から到達可能である |
+| `state_space_truncated` | `state_transitions`（`single` / `multi`） | 状態空間の BFS 探索が上限（2,048 状態）に達して打ち切られた |
 | `decision_table_conflict` | `decision_table` | `hit_policy = unique` で同時一致し得る 2 行（ワイルドカード `"*"` および複数値リストセルを考慮）がある、または `hit_policy = any` で同時一致し得るが `outcomes` が異なる 2 行がある |
 | `decision_table_gap` | `decision_table` | 全条件列に `condition_domains` が宣言されており、宣言ドメインの直積（64 通り以下）にどのルールにも一致しない組み合わせが存在する |
-| `acceptance_case_mismatch` | `acceptance_criteria` | シナリオまたはケースの `ref` / `requirement_ref` が同一ページ内（複数ページ検査時は他ページも含む）の `decision_table` を指し、ケースの `inputs` が対象判定表の全条件列を備えるとき、一致ルール 0 件・`unique`/`any` 衝突・または `expected` と矛盾する評価結果となる |
+| `decision_table_gap_truncated` | `decision_table` | 全条件列に `condition_domains` が宣言されているが、宣言ドメインの直積が上限（64 通り）を超えて網羅性検査を打ち切った |
+| `acceptance_case_mismatch` | `acceptance_criteria` | シナリオまたはケースの `ref` / `requirement_ref` が同一ページ内（複数ページ検査時は他ページも含む）の `decision_table` を指し、ケースの `inputs` が対象判定表の全条件列を備えるとき、一致ルール 0 件・`unique`/`any` 衝突・または `expected` と厳密一致しない評価結果となる |
 | `api_example_invalid` | `api_operation`, `event_contract` | `request_body.content.*`・`responses.*.content.*`・`payload` で `example` が同じ項目の JSON Schema（`schema`）の制約に適合しない |
 | `glossary_avoid_term` | 本文系ブロック（`markdown`, `callout`, `disclosure`, `compare`, `requirements`, `use_case`, `decision_record`） | 同一ページ（複数ページ検査時は他ページも含む）の `glossary_items` で定義された禁止表記（`avoid`）が、コードブロック・インラインコードを除く本文に出現している |
 | `undefined_field_id` | `html`（`fields` 指定時または `split_view` で `field_definitions` と対になり `data-field-id` を含むとき）, `screen_layout` | `html` 内の `data-field-id` または `screen_layout` の `kind = custom` 領域 `source` 内 `data-field-id`（基本実体参照および 10 進・16 進数値文字参照をデコードして照合。コメントおよび `style` / `script` / `textarea` / `title` / `xmp` / `iframe` / `noembed` / `noframes` / `plaintext` 本文内は除外）、または `screen_layout` の `items[].field` が参照先 `field_definitions` の `id` に定義されていない |

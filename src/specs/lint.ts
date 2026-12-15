@@ -21,8 +21,10 @@ export type SpecLintRule =
   | "state_cycle_without_terminal"
   | "state_unreachable_transition"
   | "state_invariant_violation"
+  | "state_space_truncated"
   | "decision_table_conflict"
   | "decision_table_gap"
+  | "decision_table_gap_truncated"
   | "acceptance_case_mismatch"
   | "api_example_invalid"
   | "glossary_avoid_term"
@@ -431,6 +433,14 @@ export function collectSpecLintWarnings(
               `判定表「${block.title}」(#${block.id}) は宣言済みドメインの全 ${gaps.totalCombinations} 通りのうち ${gaps.uncoveredCount} 通りが未定義です（例: ${sample}）。`,
               "gap",
             );
+          } else if (!gaps.checked && gaps.totalCombinations > 0) {
+            addWarning(
+              out,
+              block,
+              "decision_table_gap_truncated",
+              `判定表「${block.title}」(#${block.id}) の宣言済みドメイン組合せ数（${gaps.totalCombinations} 通り以上）が上限を超えたため網羅性検査を打ち切りました。`,
+              "gap_truncated",
+            );
           }
         }
         break;
@@ -440,20 +450,27 @@ export function collectSpecLintWarnings(
           checkStateGraphDeadlocks(out, block, block);
           if (block.invariants?.length) {
             const analysis = analyzeStateMachine(block);
-            if (!analysis.truncated) {
-              for (const violation of analysis.invariantViolations) {
-                const traceText =
-                  violation.trace.length > 0
-                    ? `（経路: ${violation.trace.map((s) => s.event).join(" → ")}）`
-                    : "（初期状態）";
-                addWarning(
-                  out,
-                  block,
-                  "state_invariant_violation",
-                  `状態遷移「${block.title}」(#${block.id}) の禁止状態不変条件「${violation.description ?? violation.invariantId}」(${violation.invariantId}) に到達します${traceText}。`,
-                  violation.invariantId,
-                );
-              }
+            for (const violation of analysis.invariantViolations) {
+              const traceText =
+                violation.trace.length > 0
+                  ? `（経路: ${violation.trace.map((s) => s.event).join(" → ")}）`
+                  : "（初期状態）";
+              addWarning(
+                out,
+                block,
+                "state_invariant_violation",
+                `状態遷移「${block.title}」(#${block.id}) の禁止状態不変条件「${violation.description ?? violation.invariantId}」(${violation.invariantId}) に到達します${traceText}。`,
+                violation.invariantId,
+              );
+            }
+            if (analysis.truncated) {
+              addWarning(
+                out,
+                block,
+                "state_space_truncated",
+                `状態遷移「${block.title}」(#${block.id}) の状態探索が上限（${analysis.reachableStateCount} 状態）に達したため探索を打ち切りました。`,
+                "truncated",
+              );
             }
           }
         } else {
@@ -476,19 +493,27 @@ export function collectSpecLintWarnings(
                 transition.key,
               );
             }
-            for (const violation of analysis.invariantViolations) {
-              const traceText =
-                violation.trace.length > 0
-                  ? `（経路: ${violation.trace.map((s) => s.event).join(" → ")}）`
-                  : "（初期状態）";
-              addWarning(
-                out,
-                block,
-                "state_invariant_violation",
-                `状態遷移「${block.title}」(#${block.id}) の禁止状態不変条件「${violation.description ?? violation.invariantId}」(${violation.invariantId}) に到達します${traceText}。`,
-                violation.invariantId,
-              );
-            }
+          } else {
+            addWarning(
+              out,
+              block,
+              "state_space_truncated",
+              `状態遷移「${block.title}」(#${block.id}) の状態探索が上限（${analysis.reachableStateCount} 状態）に達したため探索を打ち切りました。`,
+              "truncated",
+            );
+          }
+          for (const violation of analysis.invariantViolations) {
+            const traceText =
+              violation.trace.length > 0
+                ? `（経路: ${violation.trace.map((s) => s.event).join(" → ")}）`
+                : "（初期状態）";
+            addWarning(
+              out,
+              block,
+              "state_invariant_violation",
+              `状態遷移「${block.title}」(#${block.id}) の禁止状態不変条件「${violation.description ?? violation.invariantId}」(${violation.invariantId}) に到達します${traceText}。`,
+              violation.invariantId,
+            );
           }
         }
         break;

@@ -515,7 +515,7 @@ Layer 1 の字句解析エラー（`JIKU_LEX_*`）および構文解析エラー
 
 ### 不可視文字の lint（invisible_character）
 
-設計品質 lint は全 19 ルールの非ブロッキング警告を検査します（一覧は [Layer 2 変換仕様の第 6 節](./lowering.jp.md#6-設計品質-lint-ルール全-19-種)）。そのうち `invisible_character` の対象文字は以下のとおりです。
+設計品質 lint は全 21 ルールの非ブロッキング警告を検査します（一覧は [Layer 2 変換仕様の第 6 節](./lowering.jp.md#6-設計品質-lint-ルール全-21-種)）。そのうち `invisible_character` の対象文字は以下のとおりです。
 
 | 対象の文字 | コードポイント |
 | --- | --- |
