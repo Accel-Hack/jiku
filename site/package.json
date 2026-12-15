@@ -1,0 +1,12 @@
+{
+  "name": "@jiku-lang/site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun src/build.tsx",
+    "dev": "bun src/dev-server.ts",
+    "deploy": "bun x wrangler@4 deploy",
+    "cf:dev": "bun x wrangler@4 dev",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  }
+}
