@@ -1,8 +1,20 @@
-[spec RULE-001] "経費承認の業務ルール・権限"
+[spec RULE-001] "経費承認の業務ルール・権限・状態遷移"
 version = 1
 description = "架空の経費精算システムの記入例。本人承認の禁止と、状態・権限・版番号の判定順を揃える。"
 
+[[state_transitions #lifecycle]] "経費申請の状態遷移"
+mode = single
+initial = draft
+terminal = [approved]
+
+[transitions]
+draft -> submitted : "提出"
+submitted -> approved : "承認"
+submitted -> returned : "差し戻し"
+returned -> submitted : "再提出"
+
 [[decision_table #approval]] "誰が承認できるか"
+hit_policy = first
 | "操作者" | "申請状態" | "表示した版" => |
 | --- | --- | --- => --- |
 | "申請者本人または割当外" | "*" | "*" => "403。更新しない" |
@@ -30,39 +42,24 @@ permissions.operator = deny
 condition = "申請者本人以外かつ「申請中」で表示中の版が最新であること"
 ref = &RULE-001#approval
 
-[action] "リマインド登録・配送を再実行する"
+[action] "リマインド配送を再実行する"
 resource = "通知キュー"
 permissions.applicant = deny
 permissions.approver = deny
 permissions.operator = allow
-ref = &OPS-001#replay
+ref = &DB-001#model.reminder
 
-[[decision_record #adr-lock]] "版番号による楽観ロックで同時承認を防ぐ"
-status = accepted
-date = "2026-04-01"
-context = "担当者が申請詳細を表示している間に内容や状態が変わった場合、古い確認内容のまま承認が確定すると誤承認になる。"
-decision = "申請ごとに整数 version を管理し、承認 API に expected_version を必須指定させて条件付き更新を行う。"
-consequences = [
-  "承認 API は expected_version 不一致時に 409 を返す",
-  "画面側は再読込後に最新内容を確認してから再承認する動線を持つ",
-]
+[[acceptance_criteria #ac]] "承認ルールの受入基準"
 
-[alternative] "画面表示中に行ロックを保持する"
-pros = "閲覧中の変更そのものを遮断できる"
-cons = "HTTP 接続をまたいだロック管理とタイムアウト処理が複雑化する"
-reason = "Web 画面の確認操作には適さないため見送り"
+[scenario] "割当担当者が最新版の申請を承認する"
+given = "割当担当者が申請中の最新版を表示している"
+when = "承認 API を実行する"
+then = "承認を確定し、版を1増やす"
+ref = &RULE-001#approval
 
-[[markdown #scope]] "判定するタイミング"
-body = """markdown
-画面を開いたときに操作可否を示す。保存時には現在の割当・状態・版を改めて照合する。表示後の割当変更も有効になる。
-"""
-
-[[links #related]] "関連する仕様"
-
-[link] "呼び出し側の表示条件" { href = &UI-001#actions }
-[link] "保存に使う API" { href = &API-001#request }
-[link] "権限と競合の確認ケース" { href = &TEST-001#permission }
-
-[[links #catalog]] "仕様書カタログ"
-
-[link] "12種類の仕様書一覧" { href = &CATALOG }
+[case #AC-1]
+input."操作者" = "割当担当者かつ申請者と別人"
+input."申請状態" = "申請中"
+input."表示した版" = "一致"
+expected = "承認を確定し、版を1増やす"
+requirement_ref = &API-001#request

@@ -1,11 +1,6 @@
 [spec VERIFY-QUICKSTART-EN] "Verifiable Order & Shipping Specification"
 version = 1
 
-[[markdown #background]] "Rationale"
-body = """markdown
-Keep human context in Markdown while encoding fragile business logic—shipping rules and cross-axis order/payment invariants—as declarative blocks that Jiku verifies in 0 tokens.
-"""
-
 [[decision_table #shipping]] "Shipping Fee Rules"
 hit_policy = unique
 condition_domains.Tier = ["pro", "free"]

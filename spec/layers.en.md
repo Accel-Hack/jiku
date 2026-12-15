@@ -90,36 +90,35 @@ Reference implementation: `src/specs/protocol.ts`, `src/specs/block-fields.ts`, 
 
 ## 4. Layer 3: Block Catalog and pack isolation
 
-Layer 3 provides the 40 standard block vocabularies built on top of Layer 1's 4 statement primitives and Layer 2's page envelope. To prevent domain bloat and coupling, blocks are partitioned into three packs:
+Layer 3 provides the 6 standard block vocabularies built on top of Layer 1's 4 statement primitives and Layer 2's page envelope. To prevent domain bloat and coupling, standard blocks are partitioned into two packs, while product-specific blocks live in pluggable `JikuBlockPack` extensions:
 
 | Pack | Blocks | Domain | Included block `type` values |
 | --- | --- | --- | --- |
-| **`base`** | 15 | Domain-neutral prose, tables, decision tables, media | `markdown`, `callout`, `html`, `split_view`, `links`, `disclosure`, `checklist`, `open_questions`, `glossary_items`, `code_tabs`, `image`, `diagram`, `compare`, `table`, `decision_table` |
-| **`software`** | 24 | Software systems, APIs, databases, flows, operations | `error_definition`, `event_contract`, `field_definitions`, `runbook`, `config_definitions`, `requirements`, `impact_analysis`, `record_layout`, `acceptance_criteria`, `api_operation`, `use_case`, `slo_targets`, `decision_record`, `report_layout`, `screen_layout`, `state_transitions`, `screen_flow`, `data_model`, `job_flow`, `crud_matrix`, `permission_matrix`, `architecture`, `swimlane`, `data_flow` |
-| **`embedded`** | 1 (5 modes) | Embedded firmware and hardware diagrams | `embedded_diagram` (`timing` / `bits` / `execution` / `memory` / `communication`) |
+| **`core`** | 4 | Verifiable behavior blocks for model checking, diffs, and oracles | `state_transitions`, `decision_table`, `permission_matrix`, `acceptance_criteria` |
+| **`contracts`** | 2 | Structured API and database contract blocks with drift checks | `api_operation`, `data_model` |
 
-- **L-10** Layer 3 block packs (`base`, `software`, `embedded`) MUST NOT directly depend on one another (**MUST NOT**). Any shared field type or predicate MUST be placed in Layer 2 (**MUST**). Where a `base` block carries an optional same-page block ID field that targets another pack's block type (such as `html.fields`), the pack itself stays free of cross-pack schema dependencies and target-type validation lives in the catalog assembly layer.
+- **L-10** Layer 3 block packs (`core`, `contracts`, and external `JikuBlockPack` extensions) MUST NOT directly depend on one another (**MUST NOT**). Any shared field type or predicate MUST be placed in Layer 2 (**MUST**).
 - **L-11** Every standard block MUST satisfy these schema hygiene rules (**MUST**):
   1. All fixed property keys use `snake_case` (`/^[a-z][a-z0-9_]*$/`).
   2. All fixed-property objects are closed (unknown keys are rejected).
-  3. Multi-shape blocks are discriminated unions with an explicit `mode` or `format` discriminator (`architecture`, `data_model`, `data_flow`, `state_transitions`, `embedded_diagram`, `record_layout` — 6 blocks).
+  3. Multi-shape blocks are discriminated unions with an explicit `mode` discriminator (`data_model`, `state_transitions` — 2 blocks).
   4. Presentation controls are separated from data under `display.*`.
   5. No alias keys, alias section kinds, or shorthand notations for the same meaning ([conformance, one notation](governance.en.md#one-notation)).
 - **L-12** Adding a new standard block MUST NOT alter Layer 1 syntax; it MUST be expressed using the existing 4 statement primitives, `[section]` headers, and dotted property paths (**MUST**).
-- **L-13** Metadata for all standard blocks (pack, lowering category `6 + 12 + 12 + 10 = 40`, discriminator and variant literals, Layer 1 statement kinds used, and the 21 element-merge blocks) MUST live in a single block manifest kept in sync with the JSON Schema, merge strategies, labels, examples, [blocks.en.md](blocks.en.md), and [lowering.en.md](lowering.en.md) (**MUST**).
+- **L-13** Metadata for all standard blocks (pack, lowering category `2 + 4 = 6`, discriminator and variant literals, Layer 1 statement kinds used, and the 6 element-merge blocks) MUST live in a single block manifest kept in sync with the JSON Schema, merge strategies, labels, examples, [blocks.en.md](blocks.en.md), and [lowering.en.md](lowering.en.md) (**MUST**).
 
-Reference implementation: the manifest is `src/specs/block-manifest.ts`; packs live in `src/specs/{base-blocks,diagram-tones}.ts` (`base`), `src/specs/{catalog-blocks,contracts,data-model-keys,design-blocks,flow-blocks,patterns,screen-layout-areas}.ts` (`software`), and `src/specs/embedded/` (`embedded`).
+Reference implementation: the manifest is `src/specs/block-manifest.ts`; packs live in `src/specs/{flow-blocks,patterns,catalog-blocks}.ts` (`core`), `src/specs/{contracts,data-model-keys}.ts` (`contracts`), and `src/packs/` (extension pack registry).
 
 ---
 
 ## 5. Layer 3+ Registry and Layer 4 (Tooling and Renderer)
 
-External service catalogs change on external schedules unrelated to language grammar or document protocol. Tools and renderers consume the specification contract and must never override its meaning.
+External vocabularies and product-specific block catalogs evolve on schedules unrelated to language grammar or document protocol. Tools and renderers consume the specification contract and must never override its meaning.
 
-- **L-14** External vocabularies such as built-in cloud service IDs ([lowering section 5](lowering.en.md#5-built-in-service-ids), 60 IDs) MUST be isolated in Layer 3+ Registry with zero internal imports (**MUST NOT**). Layer 1, Layer 2, the `base` pack, and the `embedded` pack MUST NOT reference the registry (**MUST NOT**).
-- **L-15** Layer 4 (CLI, LSP, editors, HTML/SVG renderer, native linter) MUST NOT introduce private syntax, alias recovery, or implicit fallback semantics that bypass Layers 1–3 (**MUST NOT**). Renderers MUST render every standard block with a dedicated component rather than falling back to the unknown/extension generic view (**MUST NOT**), and transient UI state (collapse, zoom, active tab) MUST NOT leak into required Layer 3 fields (**MUST NOT**).
+- **L-14** External vocabularies and product-specific block packs ([lowering section 5](lowering.en.md#5-block-packs-and-external-registries)) MUST be isolated in Layer 3+ with zero internal dependencies on core layers (**MUST NOT**). Layer 1, Layer 2, and standard packs MUST NOT reference external vocabularies (**MUST NOT**).
+- **L-15** Layer 4 (CLI, LSP, editors, SVG/HTML visual diff, native linter) MUST NOT introduce private syntax, alias recovery, or implicit fallback semantics that bypass Layers 1–3 (**MUST NOT**), and transient UI state (collapse, zoom, active tab) MUST NOT leak into required Layer 3 fields (**MUST NOT**).
 
-Reference implementation: Registry is `src/specs/cloud-services.ts`; Layer 4 consists of `src/tools/`, `src/ui/`, `src/renderer/`, and `src/render.tsx`.
+Reference implementation: extension packs live in `src/packs/`; Layer 4 consists of `src/tools/`, `src/visual/`, and `src/cli.ts`.
 
 ---
 
@@ -142,7 +141,6 @@ Conformance fixtures are partitioned by layer so independent implementations can
 | New statement primitive, operator, or token | Layer 1 | Major (`v2.0`) | Reused by >= 2 standard blocks, proof that `property` + `[section]` is insufficient, [rationale.en.md](rationale.en.md) update |
 | New page metadata field or URI scheme | Layer 2 | Minor (optional) or `v2.0` | Universal across all domains and packs |
 | Project-specific experimental block | `x-` extension | None | Namespaced `x-<org>.<name>` |
-| Domain-neutral standard block (prose / table) | Layer 3 `base` | Minor (`v1.x`) | Zero domain-specific vocabulary; zero L1 changes |
-| Domain-specific standard block | Layer 3 `software` / `embedded` / new pack | Minor (`v1.x`) | Zero cross-pack imports; zero L1 changes; manifest, docs, examples, fixtures, and renderer updated together |
-| New cloud `service` ID | Layer 3+ Registry | Minor (`v1.x`) | Update `lowering` section 5 table and SVG icon together |
-| Styling, search, or simulator improvements | Layer 4 | Implementation package only | Must not alter document schema or canonical form (optional `display.*` only if persisted) |
+| Verifiable standard block (behavior / contract) | Layer 3 `core` / `contracts` | Minor (`v1.x`) | Deterministic verification or diff semantics; zero L1 changes |
+| Product-specific blocks & vocabularies | Layer 3+ `JikuBlockPack` | Independent package | Zero cross-pack imports; zero L1 changes |
+| Styling or visual diff improvements | Layer 4 | Implementation package only | Must not alter document schema or canonical form (optional `display.*` only if persisted) |

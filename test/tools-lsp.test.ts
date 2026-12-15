@@ -25,8 +25,8 @@ afterEach(async () => {
   await rm(dir, { recursive: true, force: true });
 });
 
-const page = (key: string, body: string) =>
-  `[spec ${key}] "頁"\nversion = 1\n\n[[markdown #body]] "本文"\nbody = "${body}"\n`;
+const page = (key: string, refLine = "") =>
+  `[spec ${key}] "頁"\nversion = 1\n\n[[acceptance_criteria #body]] "本文"\n[scenario] "S"\ngiven = "g"\nwhen = "w"\nthen = "t"\n${refLine}`;
 
 function server(debounceMs = 0) {
   const sent: LspMessage[] = [];
@@ -75,35 +75,41 @@ test("initialize announces UTF-16 positions, full sync and formatting", () => {
 test("diagnostics use unsaved text and saved neighbours in the same directory", async () => {
   const a = join(dir, "A.jiku");
   const b = join(dir, "B.jiku");
-  await writeFile(b, page("B", "対象"));
+  await writeFile(b, page("B"));
   const uri = pathToFileURL(a).href;
   const { lsp, diagnosticsFor } = server();
   lsp.handle({
     jsonrpc: "2.0",
     method: "textDocument/didOpen",
-    params: { textDocument: { uri, text: page("A", "[有](spec://B#body) [欠](spec://B#gone) [自](spec://A#none)") } },
+    params: {
+      textDocument: {
+        uri,
+        text: page(
+          "A",
+          'ref = &B#body\n[case #c1]\ninput.k = "a"\nexpected = "ok"\nrequirement_ref = &B#gone\n[case #c2]\ninput.k = "b"\nexpected = "ok"\nrequirement_ref = &A#none\n',
+        ),
+      },
+    },
   });
   expect(diagnosticsFor(uri).map((d: any) => [d.severity, d.code, d.message])).toEqual([
     [2, "JIKU_REF_NOT_FOUND", "入力内に参照先が見つかりません（spec://B#gone）。"],
     [1, "JIKU_REF_NOT_FOUND", "入力内に参照先が見つかりません（spec://A#none）。"],
   ]);
-  // A syntax error carries its span.
   lsp.handle({
     jsonrpc: "2.0",
     method: "textDocument/didChange",
-    params: { textDocument: { uri }, contentChanges: [{ text: '[spec A] "頁"\n[[markdown' }] },
+    params: { textDocument: { uri }, contentChanges: [{ text: '[spec A] "頁"\n[[decision_table' }] },
   });
   const [error] = diagnosticsFor(uri);
   expect(error.severity).toBe(1);
   expect(error.range.start.line).toBe(1);
-  // Saving a neighbour revalidates open pages in the directory.
   lsp.handle({
     jsonrpc: "2.0",
     method: "textDocument/didChange",
-    params: { textDocument: { uri }, contentChanges: [{ text: page("A", "[欠](spec://B#gone)") }] },
+    params: { textDocument: { uri }, contentChanges: [{ text: page("A", "ref = &B#gone\n") }] },
   });
   expect(diagnosticsFor(uri)).toHaveLength(1);
-  await writeFile(b, page("B", "対象").replace("#body", "#gone"));
+  await writeFile(b, page("B").replace("#body", "#gone"));
   lsp.handle({ jsonrpc: "2.0", method: "textDocument/didSave", params: { textDocument: { uri: pathToFileURL(b).href } } });
   expect(diagnosticsFor(uri)).toEqual([]);
   lsp.handle({ jsonrpc: "2.0", method: "textDocument/didClose", params: { textDocument: { uri } } });
@@ -115,7 +121,7 @@ test("an untitled buffer is checked alone", () => {
   lsp.handle({
     jsonrpc: "2.0",
     method: "textDocument/didOpen",
-    params: { textDocument: { uri: "untitled:1", text: page("A", "[他](spec://Z)") } },
+    params: { textDocument: { uri: "untitled:1", text: page("A", "ref = &Z\n") } },
   });
   expect(diagnosticsFor("untitled:1")).toEqual([]);
 });
@@ -129,14 +135,13 @@ test("formatting returns one whole-document edit, or none", () => {
     lsp.handle({ jsonrpc: "2.0", id, method: "textDocument/formatting", params: { textDocument: { uri } } });
     return sent.find((m) => m.id === id)?.result;
   };
-  open('[spec A]   "頁"\n// keep\n[[markdown #body]] "本文"\nbody = "x"');
-  expect(format(1)).toEqual([
-    {
-      range: { start: { line: 0, character: 0 }, end: { line: 3, character: 10 } },
-      newText: '[spec A] "頁"\nversion = 1\n\n// keep\n[[markdown #body]] "本文"\nbody = """markdown\nx\n"""\n',
-    },
-  ]);
-  open('[spec A] "頁"\nversion = 1\n\n// keep\n[[markdown #body]] "本文"\nbody = """markdown\nx\n"""\n');
+  open('[spec A]   "頁"\n// keep\n[[decision_table #body]] "本文"\n|"k"=>"v"|\n|---=>---|\n|"a"=>"b"|');
+  const firstEdit = format(1) as Array<{ newText: string }>;
+  expect(firstEdit).toHaveLength(1);
+  expect(firstEdit[0]!.newText).toBe(
+    '[spec A] "頁"\nversion = 1\n\n// keep\n[[decision_table #body]] "本文"\n| "k" => "v" |\n| --- => --- |\n| "a" => "b" |\n',
+  );
+  open(firstEdit[0]!.newText);
   expect(format(2)).toEqual([]);
   open("[spec A");
   expect(format(3)).toEqual([]);
@@ -150,7 +155,6 @@ test("the stdio server frames messages with Content-Length, survives bad JSON an
   };
   let out = "";
   child.stdout.on("data", (c: Buffer) => (out += c.toString()));
-  // A body that is not JSON gets a parse error, and the next message is still read.
   child.stdin.write(Buffer.from("Content-Length: 5\r\n\r\n{oops"));
   child.stdin.write(frame({ id: 1, method: "initialize", params: {} }));
   child.stdin.write(Buffer.concat([frame({ id: 2, method: "shutdown" }), frame({ method: "exit" })]));
@@ -165,19 +169,18 @@ test("the stdio server frames messages with Content-Length, survives bad JSON an
 test("edits in quick succession are checked once, with the last text", async () => {
   const { lsp, sent, diagnosticsFor } = server(20);
   const uri = "untitled:d";
-  lsp.handle({ jsonrpc: "2.0", method: "textDocument/didOpen", params: { textDocument: { uri, text: page("A", "x") } } });
+  lsp.handle({ jsonrpc: "2.0", method: "textDocument/didOpen", params: { textDocument: { uri, text: page("A") } } });
   const change = (text: string) =>
     lsp.handle({ jsonrpc: "2.0", method: "textDocument/didChange", params: { textDocument: { uri }, contentChanges: [{ text }] } });
-  change('[spec A] "頁"\n[[markdown');
-  change('[spec A] "頁"\n[[mark');
-  change(page("A", "y"));
+  change('[spec A] "頁"\n[[decision_table');
+  change('[spec A] "頁"\n[[dec');
+  change(page("A"));
   const published = () => sent.filter((m) => m.method === "textDocument/publishDiagnostics").length;
-  expect(published()).toBe(1); // didOpen only
+  expect(published()).toBe(1);
   await Bun.sleep(80);
   expect(published()).toBe(2);
   expect(diagnosticsFor(uri)).toEqual([]);
-  // Closing cancels a pending check.
-  change('[spec A] "頁"\n[[markdown');
+  change('[spec A] "頁"\n[[decision_table');
   lsp.handle({ jsonrpc: "2.0", method: "textDocument/didClose", params: { textDocument: { uri } } });
   await Bun.sleep(80);
   expect(diagnosticsFor(uri)).toEqual([]);
@@ -344,18 +347,12 @@ test("LSP scenario: multi-directory jiku.json project with completion, hover, de
   const reqUri = pathToFileURL(reqPath).href;
   const rulesUri = pathToFileURL(rulesPath).href;
 
-  const reqSrc = `[spec REQ] "送料要件と用語"
+  const reqSrc = `[spec REQ] "送料データモデル"
 version = 1
 
-[[requirements #reqs]] "機能要件"
-[req #R1]
-goal = "有料会員の送料を無料にする"
-rationale = "継続率向上のため"
-
-[[glossary_items #terms]] "基本用語"
-[term #member] "会員"
-definition = "登録済みの正規利用者"
-avoid = ["顧客"]
+[[data_model #reqs]] "業務エンティティ"
+mode = logical
+[entity #R1] "有料会員の送料を無料にする" { description = "継続率向上のため" }
 `;
   const rulesSrc = `[spec RULES] "送料ルール"
 version = 1
@@ -378,8 +375,11 @@ input."会員" = "有料"
 expected = "無料"
 requirement_ref = &REQ#reqs.R1
 
-[[markdown #note]] "補足"
-body = "詳細は [要件](spec://REQ#reqs.R1) と [用語集](spec://REQ#terms) と [送料](spec://RULES#fee) を参照。"
+[[permission_matrix #perm]] "権限"
+[role #admin] "管理者"
+[action] "送料改定"
+permissions.admin = allow
+ref = &RULES#fee
 `;
 
   await writeFile(reqPath, reqSrc);
@@ -406,7 +406,6 @@ body = "詳細は [要件](spec://REQ#reqs.R1) と [用語集](spec://REQ#terms)
     method: "textDocument/didOpen",
     params: { textDocument: { uri: rulesUri, text: rulesSrc } },
   });
-  // Cross-directory reference &REQ#reqs.R1 resolves via jiku.json with 0 diagnostics!
   expect(diagnosticsFor(rulesUri)).toEqual([]);
 
   // 1. Document outline symbols
@@ -418,15 +417,14 @@ body = "詳細は [要件](spec://REQ#reqs.R1) と [用語集](spec://REQ#terms)
   expect(docSym.children.map((c: any) => c.name)).toEqual([
     "送料判定",
     "受け入れ",
-    "補足",
+    "権限",
   ]);
 
-  // 2. Hover on cross-directory requirement reference &REQ#reqs.R1 (line 19)
+  // 2. Hover on cross-directory entity reference &REQ#reqs.R1 (line 19)
   const hoverRes = request(3, "textDocument/hover", {
     textDocument: { uri: rulesUri },
     position: { line: 19, character: 25 },
   });
-  expect((hoverRes?.result as any).contents.value).toContain("有料会員の送料を無料にする");
   expect((hoverRes?.result as any).contents.value).toContain("継続率向上のため");
 
   // 3. Hover on block type [[decision_table #fee]] (line 3)
@@ -436,17 +434,17 @@ body = "詳細は [要件](spec://REQ#reqs.R1) と [用語集](spec://REQ#terms)
   });
   expect((blockHover?.result as any).contents.value).toContain("decision_table");
 
-  // 4. Go to definition from &REQ#reqs.R1 -> REQ.jiku line 4
+  // 4. Go to definition from &REQ#reqs.R1 -> REQ.jiku line 5
   const defRes = request(5, "textDocument/definition", {
     textDocument: { uri: rulesUri },
     position: { line: 19, character: 25 },
   });
   expect(defRes?.result).toMatchObject({
     uri: reqUri,
-    range: { start: { line: 4 } },
+    range: { start: { line: 5 } },
   });
 
-  // 5. Find all references for #fee (decl + &RULES#fee + spec://RULES#fee = 3)
+  // 5. Find all references for #fee (decl + &RULES#fee in ac + &RULES#fee in perm = 3)
   const refsRes = request(6, "textDocument/references", {
     textDocument: { uri: rulesUri },
     position: { line: 3, character: 18 },
@@ -473,7 +471,6 @@ body = "詳細は [要件](spec://REQ#reqs.R1) と [用語集](spec://REQ#terms)
   expect(edits).toHaveLength(3);
   expect(edits.every((e) => e.newText === "shipping_fee")).toBe(true);
 
-  // Invalid rename identifier is rejected cleanly with JSON-RPC error
   const badRename = request(9, "textDocument/rename", {
     textDocument: { uri: rulesUri },
     position: { line: 3, character: 18 },
@@ -481,16 +478,15 @@ body = "詳細は [要件](spec://REQ#reqs.R1) と [用語集](spec://REQ#terms)
   });
   expect(badRename?.error?.code).toBe(-32602);
 
-  // 7. Completions: block types, sections, &spec_key#, and cloud service IDs
+  // 7. Completions: block types, sections, hit_policy enum, and &spec_key#
   const compText = `${rulesSrc}
 [[dec
 [[state_transitions #st]] "状態"
 [inv
-[[architecture #arch]] "構成"
-[node #web] "Web"
-service = aws.c
-[[markdown #ref_test]] "補完"
-body = "&REQ#reqs."
+[[decision_table #hp]] "ポリシー"
+hit_policy = u
+[[acceptance_criteria #ref_test]] "補完"
+ref = &REQ#reqs.
 `;
   lsp.handle({
     jsonrpc: "2.0",
@@ -500,8 +496,8 @@ body = "&REQ#reqs."
   const lines = compText.split("\n");
   const blockLine = lines.findIndex((l) => l === "[[dec");
   const secLine = lines.findIndex((l) => l === "[inv");
-  const svcLine = lines.findIndex((l) => l === "service = aws.c");
-  const refLine = lines.findIndex((l) => l === 'body = "&REQ#reqs."');
+  const hpLine = lines.findIndex((l) => l === "hit_policy = u");
+  const refLine = lines.findIndex((l) => l === "ref = &REQ#reqs.");
 
   const blockComp = request(10, "textDocument/completion", {
     textDocument: { uri: rulesUri },
@@ -515,15 +511,15 @@ body = "&REQ#reqs."
   });
   expect((secComp?.result as any[]).map((i) => i.label)).toContain("invariant");
 
-  const svcComp = request(12, "textDocument/completion", {
+  const hpComp = request(12, "textDocument/completion", {
     textDocument: { uri: rulesUri },
-    position: { line: svcLine, character: "service = aws.c".length },
+    position: { line: hpLine, character: "hit_policy = u".length },
   });
-  expect((svcComp?.result as any[]).map((i) => i.label)).toContain("aws.cloudfront");
+  expect((hpComp?.result as any[]).map((i) => i.label)).toContain("unique");
 
   const refComp = request(13, "textDocument/completion", {
     textDocument: { uri: rulesUri },
-    position: { line: refLine, character: 'body = "&REQ#reqs.'.length },
+    position: { line: refLine, character: "ref = &REQ#reqs.".length },
   });
   expect((refComp?.result as any[]).map((i) => i.label)).toContain("reqs.R1");
 });

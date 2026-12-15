@@ -101,11 +101,11 @@ test("comments whose node disappears move to the nearest container", () => {
     '[spec C-4] "移動"',
     "version = 1",
     "",
-    '[[table #t]] "表"',
-    '| "A" |',
-    "| --- |",
+    '[[decision_table #t]] "表"',
+    '| "A" => "B" |',
+    "| --- => --- |",
     "// row note",
-    '| "1" |',
+    '| "1" => "2" |',
     "",
   ].join("\n");
   const formatted = formatSpecJikuSource(source);

@@ -96,9 +96,7 @@ The `code` of a tool diagnostic is either a language diagnostic code ([grammar s
 | `JIKU_INPUT_READ` | error | A file cannot be read or cannot be decoded as strict UTF-8 (section 4.2) |
 | `JIKU_DUPLICATE_SPEC_KEY` | error | A page with the same `spec_key` is already in the input set ([references section 7](references.en.md#7-projects-and-resolution-rules) rule 1) |
 | `JIKU_REF_NOT_FOUND` | error / warning | A `spec://` target is not in the input set or its anchor does not exist. An error within the same page, a warning across pages (rules 2 and 3) |
-| `JIKU_MISSING_FIELDS` | warning | Recommended fields are empty (recommended fields in [blocks](blocks.en.md)) |
 | `JIKU_LINT_<RULE>` | warning | A design lint warning. `<RULE>` is the rule name of [lowering section 6](lowering.en.md#6-design-lint-rules) in upper case (for example `unused_group` → `JIKU_LINT_UNUSED_GROUP`) |
-| `JIKU_TOO_MANY_IMAGES` | warning | A page has more image assets than the recommended limit |
 | `JIKU_FMT_UNFORMATTED` | error | With `--check`, a file does not match the canonical form (section 5) |
 | `JIKU_FMT_NOT_REGULAR_FILE` | error | A formatting target is not a regular file (section 5) |
 | `JIKU_FMT_WRITE` | error | The formatted result cannot be written (section 5) |

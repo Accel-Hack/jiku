@@ -89,11 +89,6 @@ Pin a revision with `github:Accel-Hack/jiku#<commit-sha>`.
 [spec VERIFY-QUICKSTART-EN] "Verifiable Order & Shipping Specification"
 version = 1
 
-[[markdown #background]] "Rationale"
-body = """markdown
-Keep human context in Markdown while encoding fragile business logic—shipping rules and cross-axis order/payment invariants—as declarative blocks that Jiku verifies in 0 tokens.
-"""
-
 [[decision_table #shipping]] "Shipping Fee Rules"
 hit_policy = unique
 condition_domains.Tier = ["pro", "free"]
@@ -141,15 +136,15 @@ input."Order Total" = "< $50"
 expected = "$5"
 ```
 
-With Bun 1.4.3, run the following commands to verify the spec, extract test oracles, and render an offline interactive HTML page with What-If simulators and counterexample replay (for a minimal flowchart example, see [hello-jiku.en.jiku](examples/hello-jiku.en.jiku)):
+With Bun 1.4.3, run the following commands to verify standalone and Markdown-embedded specs and extract test oracles (for Markdown-embedded Jiku, see [order-spec.md](examples/order-spec.md)):
 
 ```sh
 git clone https://github.com/Accel-Hack/jiku.git
 cd jiku
 bun install --frozen-lockfile
 bun run jiku lint examples/verify-quickstart.en.jiku
+bun run jiku lint examples/order-spec.md
 bun run jiku export-cases examples/verify-quickstart.en.jiku
-bun run jiku render examples/verify-quickstart.en.jiku verify-quickstart.html --show-source
 ```
 
 ## Verify specs and replay test oracles in TypeScript
@@ -173,18 +168,18 @@ assertSpecOraclePassed(
 );
 ```
 
-The [authoring catalog](examples/authoring-catalog.jiku) shows all 40 block types, [WF-001.jiku](examples/spec-catalog/WF-001.jiku) demonstrates a 12-document cross-linked catalog, [spec/lowering.en.md](spec/lowering.en.md) describes how blocks map to JSON, and [spec/governance.en.md](spec/governance.en.md) defines compatibility.
+The [showcase](examples/jiku-showcase.jiku) shows all 6 standard block types plus `x-` extensions, [API-001.jiku](examples/spec-catalog/API-001.jiku) demonstrates a cross-linked catalog, [order-spec.md](examples/order-spec.md) shows Markdown-embedded Jiku, [spec/lowering.en.md](spec/lowering.en.md) describes how blocks map to JSON, and [spec/governance.en.md](spec/governance.en.md) defines compatibility.
 
 ## Packages & Entry Points
 
 | Task | Package / Tool | Key APIs & Specs |
 | --- | --- | --- |
-| Parse, format, AST diff | `@jiku-lang/jiku/core`, `native/jiku-core` | `parseJikuCore`, `formatJikuCore`, `diffJikuAst` ([Grammar](spec/grammar.en.md) · [Conformance](spec/conformance/)) |
-| Validate, format, 3-way merge | `@jiku-lang/jiku/spec-blocks`, `@jiku-lang/jiku/merge` | `validateSpecJiku`, `formatSpecJiku` ([JSON Schema](spec/document.schema.json)) |
+| Parse, format, AST diff, Markdown bridge | `@jiku-lang/jiku/core`, `native/jiku-core` | `parseJikuCore`, `formatJikuCore`, `diffJikuAst`, `extractEmbeddedJiku` ([Grammar](spec/grammar.en.md) · [Conformance](spec/conformance/)) |
+| Validate, format, 3-way merge, packs | `@jiku-lang/jiku/spec-blocks`, `@jiku-lang/jiku/merge`, `@jiku-lang/jiku/packs` | `validateSpecJiku`, `formatSpecJiku`, `createPackRegistry` ([JSON Schema](spec/document.schema.json)) |
 | Logic verification, diffs, oracles | `@jiku-lang/jiku/logic`, `@jiku-lang/jiku/tools/oracle-runner` | `analyzeStateMachine`, `detectDecisionTableConflicts`, `diffSpecBehavior`, `extractSpecTestOracle` |
-| Markdown / OpenAPI / SQL / Code bridge | `@jiku-lang/jiku/importers`, `exporters`, `tools/drift`, `tools/code-refs` | Bidirectional import/export, embedded `jiku` extraction, drift & line-range checks |
-| Interactive HTML & visual diff views | `@jiku-lang/jiku/renderer`, `@jiku-lang/jiku/diff-report` | `DocumentView`, `SpecVisualDiffView`, `buildSpecDiffHtml` |
-| CLI, LSP & editors | `jiku` CLI (`lint`/`fmt`/`diff`/`tbd`/`import`/`export`/`drift`/`build`/`lsp`) | [Tooling](spec/tooling.en.md) · [Rust linter](native/README.en.md) · [VS Code & Neovim](editors/README.en.md) |
+| OpenAPI / SQL / Code bridge | `@jiku-lang/jiku/importers`, `exporters`, `tools/drift`, `tools/code-refs` | Bidirectional import/export, drift detection, line-range & `#symbol:` checks |
+| Zero-React visual diff & SVG | `@jiku-lang/jiku/visual` | `renderStateMachineSvg`, `renderDecisionTableSvg`, `renderVisualDiffHtml` |
+| CLI, LSP & editors | `jiku` CLI (`lint`/`fmt`/`diff`/`tbd`/`import`/`export`/`drift`/`merge`/`lsp`) | [Tooling](spec/tooling.en.md) · [Rust linter](native/README.en.md) · [VS Code & Neovim](editors/README.en.md) |
 
 ## Development
 

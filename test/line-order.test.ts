@@ -1,8 +1,7 @@
 import { expect, test } from "bun:test";
 import { diffJikuAst, parseJikuCore } from "@jiku-lang/jiku/core";
+import { initialStateMachineSnapshot } from "@jiku-lang/jiku/logic";
 import { diffSpecJiku, parseSpecJiku } from "@jiku-lang/jiku/spec-blocks";
-import { initialStateMachineSnapshot } from "../src/renderer/simulators";
-import { resolveJourneySteps } from "../src/renderer/screen-flow-model";
 
 const documentHeader = '[spec A] "Order"';
 
@@ -11,7 +10,8 @@ test.each([
     name: "independent page properties",
     prefix: "",
     rows: ["version = 1", 'description = "page"', 'lang = "en"'],
-    suffix: '[[markdown #m]] "Body"\nbody = "text"',
+    suffix:
+      '[[decision_table #d]] "Rules"\n| "k" => "v" |\n| --- => --- |\n| "a" => "b" |',
     ordered: false,
   },
   {
@@ -72,13 +72,6 @@ test.each([
     rows: ['input.name = "X"', "input.count = 1", "input.active = true"],
     ordered: true,
   },
-  {
-    name: "crud matrix function access entries",
-    prefix:
-      '[[crud_matrix #c]] "CRUD"\n[resource #orders] "Orders"\n[resource #users] "Users"\n[function #checkout] "Checkout"',
-    rows: ["access.orders = CRUD", "access.users = R"],
-    ordered: true,
-  },
 ])("adjacent swaps in $name", ({ prefix, rows, suffix, ordered }) => {
   const source = (lines: readonly string[]) =>
     [documentHeader, prefix, ...lines, suffix].filter(Boolean).join("\n") +
@@ -101,30 +94,18 @@ test.each([
   }
 });
 
-test.each([
-  {
-    name: "acceptance_criteria [case] input.*",
-    before: `${documentHeader}\n[[acceptance_criteria #a]] "Cases"\n[case #one]\ninput.name = "X"\ninput.count = 1\n`,
-    after: `${documentHeader}\n[[acceptance_criteria #a]] "Cases"\n[case #one]\ninput.count = 1\ninput.name = "X"\n`,
-  },
-  {
-    name: "crud_matrix [function] access.*",
-    before: `${documentHeader}\n[[crud_matrix #c]] "CRUD"\n[function #f] "F"\naccess.orders = CRUD\naccess.users = R\n`,
-    after: `${documentHeader}\n[[crud_matrix #c]] "CRUD"\n[function #f] "F"\naccess.users = R\naccess.orders = CRUD\n`,
-  },
-])(
-  "Layer 1 diffJikuAst keeps $name unordered while Layer 3 diffSpecJiku compares in order",
-  ({ before, after }) => {
-    const coreDiff = diffJikuAst(
-      parseJikuCore(before).ast,
-      parseJikuCore(after).ast,
-    );
-    expect(coreDiff.blockChanges).toEqual([]);
-    const specDiff = diffSpecJiku(before, after);
-    expect(specDiff.blockChanges).toHaveLength(1);
-    expect(specDiff.blockChanges[0]?.sectionChanges).toHaveLength(1);
-  },
-);
+test("Layer 1 diffJikuAst keeps acceptance_criteria [case] input.* unordered while Layer 3 diffSpecJiku compares in order", () => {
+  const before = `${documentHeader}\n[[acceptance_criteria #a]] "Cases"\n[case #one]\ninput.name = "X"\ninput.count = 1\n`;
+  const after = `${documentHeader}\n[[acceptance_criteria #a]] "Cases"\n[case #one]\ninput.count = 1\ninput.name = "X"\n`;
+  const coreDiff = diffJikuAst(
+    parseJikuCore(before).ast,
+    parseJikuCore(after).ast,
+  );
+  expect(coreDiff.blockChanges).toEqual([]);
+  const specDiff = diffSpecJiku(before, after);
+  expect(specDiff.blockChanges).toHaveLength(1);
+  expect(specDiff.blockChanges[0]?.sectionChanges).toHaveLength(1);
+});
 
 test("swapping two transitions changes the simulated start and the semantic diff", () => {
   const header = documentHeader + '\n[[state_transitions #s]] "States"\n';
@@ -141,23 +122,4 @@ test("swapping two transitions changes the simulated start and the semantic diff
   expect(diffSpecJiku(header + a + b, header + b + a).blockChanges).toHaveLength(
     1,
   );
-});
-
-test("swapping parallel screen transitions changes the journey condition and the diff", () => {
-  const header =
-    documentHeader +
-    '\n[[screen_flow #s]] "Flow"\n[screen #a] "A"\n[screen #b] "B"\n[transitions]\n';
-  const a = 'a -> b : "owner"\n';
-  const b = 'a -> b : "delegate"\n';
-  const journey = '[journey #demo] "Demo" { steps = [a, b] }\n';
-  const before = header + a + b + journey;
-  const after = header + b + a + journey;
-  const condition = (source: string) => {
-    const block = parseSpecJiku(source).blocks[0]!;
-    if (block.type !== "screen_flow") throw new Error("expected screen flow");
-    return resolveJourneySteps(block, "demo")[1]?.condition;
-  };
-  expect(condition(before)).toBe("owner");
-  expect(condition(after)).toBe("delegate");
-  expect(diffSpecJiku(before, after).blockChanges).toHaveLength(1);
 });

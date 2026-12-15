@@ -38,12 +38,12 @@ function findServer(folders, configured) {
 }
 
 /**
- * Locates `src/render.tsx` adjacent to a resolved `src/tools/lsp.ts` path.
+ * Locates `src/visual/preview.ts` adjacent to a resolved `src/tools/lsp.ts` path.
  * @param {string} serverPath
  * @returns {string | undefined}
  */
 function findRenderer(serverPath) {
-  const candidate = resolve(dirname(serverPath), "..", "render.tsx");
+  const candidate = resolve(dirname(serverPath), "..", "visual", "preview.ts");
   return existsSync(candidate) ? candidate : undefined;
 }
 

@@ -5,16 +5,11 @@ import {
   entries,
   extendedRef,
   id,
-  nonemptyStrings,
-  specRef,
   text,
-  unique,
 } from "./block-fields";
 
 const maxPermissionRoles = 20;
 const maxPermissionActions = 100;
-const maxDecisionAlternatives = 20;
-const maxConfigItems = 100;
 
 const permissionLevel = v.picklist(["allow", "conditional", "deny"]);
 
@@ -115,118 +110,5 @@ export const permissionMatrix = v.pipe(
         ),
       ),
     "権限に conditional を含む操作には condition または該当ロールの role_conditions を指定してください。",
-  ),
-);
-
-export const decisionRecord = v.pipe(
-  v.strictObject({
-    ...base,
-    type: v.literal("decision_record"),
-    status: v.pipe(
-      v.picklist(["proposed", "accepted", "deprecated", "superseded"]),
-      v.description(
-        "決定ステータス（proposed / accepted / deprecated / superseded）。",
-      ),
-    ),
-    date: v.optional(v.pipe(text, v.description("決定日または更新日。"))),
-    context: v.optional(
-      v.pipe(text, v.description("判断が必要になった背景・前提。")),
-    ),
-    decision: v.pipe(text, v.description("採用した決定内容。")),
-    alternatives: v.optional(
-      v.pipe(
-        entries(
-          v.strictObject({
-            option: text,
-            pros: v.optional(text),
-            cons: v.optional(text),
-            reason: text,
-          }),
-          maxDecisionAlternatives,
-        ),
-        v.description("比較検討した代替案と不採用理由。"),
-      ),
-    ),
-    consequences: v.optional(
-      v.pipe(
-        nonemptyStrings,
-        v.description("決定による影響・トレードオフ一覧。"),
-      ),
-    ),
-    superseded_by: v.optional(
-      v.pipe(
-        specRef,
-        v.description(
-          "置換後の decision_record 参照（status: superseded 時は必須）。",
-        ),
-      ),
-    ),
-  }),
-  v.description("設計判断記録（ADR: 背景・決定・代替案・影響）。"),
-  v.check(
-    (block) => block.status !== "superseded" || Boolean(block.superseded_by),
-    "status が superseded の場合は superseded_by を指定してください。",
-  ),
-  v.metadata({
-    if: {
-      properties: { status: { const: "superseded" } },
-      required: ["status"],
-    },
-    // biome-ignore lint/suspicious/noThenProperty: JSON Schema conditional keyword.
-    then: { required: ["superseded_by"] },
-  }),
-);
-
-export const configDefinitions = v.pipe(
-  v.strictObject({
-    ...base,
-    type: v.literal("config_definitions"),
-    items: v.pipe(
-      entries(
-        v.pipe(
-          v.strictObject({
-            key: text,
-            kind: v.picklist(["env", "flag", "setting"]),
-            type: text,
-            required: v.boolean(),
-            default: v.optional(text),
-            values: v.optional(v.pipe(v.record(text, text), v.minEntries(1))),
-            secret: v.optional(v.boolean()),
-            restart_required: v.optional(v.boolean()),
-            description: v.optional(text),
-            impact: v.optional(text),
-          }),
-          v.check(
-            (item) =>
-              !(
-                item.secret &&
-                (item.default !== undefined || item.values !== undefined)
-              ),
-            "secret が true の設定項目には default や values を指定できません。",
-          ),
-          v.metadata({
-            if: {
-              properties: { secret: { const: true } },
-              required: ["secret"],
-            },
-            // biome-ignore lint/suspicious/noThenProperty: JSON Schema conditional keyword.
-            then: {
-              not: {
-                anyOf: [{ required: ["default"] }, { required: ["values"] }],
-              },
-            },
-          }),
-        ),
-        maxConfigItems,
-      ),
-      v.description("環境変数・機能フラグ・設定項目の一覧。"),
-    ),
-  }),
-  v.description(
-    "環境変数・機能フラグ・設定値定義表（秘匿値の既定値誤記を防止）。",
-  ),
-  v.check(
-    ({ items }) => unique(items.map((item) => item.key)),
-    "設定キーが重複しています。",
   ),
 );

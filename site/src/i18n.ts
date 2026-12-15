@@ -96,10 +96,10 @@ export const DOC_ITEMS: Record<Locale, readonly DocNavItem[]> = {
     {
       slug: "blocks",
       group: "catalog",
-      title: "ブロックの書き方（標準 40 種）",
+      title: "ブロックの書き方（標準 6 種）",
       shortTitle: "ブロックの書き方",
       description:
-        "base 15 種・software 24 種・embedded 1 種の全標準ブロック記述リファレンス。",
+        "core 4 種（状態機械・判定表・権限・受入）＋ contracts 2 種（API・データモデル）の標準リファレンス。",
       sourceFile: "spec/blocks.jp.md",
     },
     {
@@ -108,7 +108,7 @@ export const DOC_ITEMS: Record<Locale, readonly DocNavItem[]> = {
       title: "変換・カタログ仕様（Lowering）",
       shortTitle: "変換・カタログ仕様",
       description:
-        "Layer 1 AST から Layer 2/3 JSON への 4 区分変換規則と設計品質 lint 19 ルール。",
+        "Layer 1 AST から Layer 2/3 JSON への変換規則と設計品質 lint 12 ルール。",
       sourceFile: "spec/lowering.jp.md",
     },
     {
@@ -222,10 +222,10 @@ export const DOC_ITEMS: Record<Locale, readonly DocNavItem[]> = {
     {
       slug: "blocks",
       group: "catalog",
-      title: "Writing Pages & Blocks (40 Standard Blocks)",
+      title: "Writing Pages & Blocks (6 Standard Blocks)",
       shortTitle: "Writing Blocks",
       description:
-        "Authoring reference for all 40 standard blocks across base (15), software (24), and embedded (1) packs.",
+        "Authoring reference for all 6 standard blocks across core (4) and contracts (2) packs.",
       sourceFile: "spec/blocks.en.md",
     },
     {
@@ -234,7 +234,7 @@ export const DOC_ITEMS: Record<Locale, readonly DocNavItem[]> = {
       title: "Lowering & Catalog Semantics",
       shortTitle: "Lowering & Catalog",
       description:
-        "Four lowering categories from Layer 1 AST to JSON plus all 19 design-quality lint rules.",
+        "Lowering rules from Layer 1 AST to JSON plus all 12 design-quality lint rules.",
       sourceFile: "spec/lowering.en.md",
     },
     {
@@ -337,8 +337,8 @@ export const SITE_COPY = {
       ctaDocs: "言語仕様を読む",
       stats: [
         { value: "0 Token", label: "決定論的モデル検査 & 衝突検知" },
-        { value: "19", label: "設計品質・ロジック Lint ルール" },
-        { value: "40", label: "標準仕様ブロック（3 パック）" },
+        { value: "12", label: "設計品質・ロジック Lint ルール" },
+        { value: "6", label: "標準仕様ブロック（2 パック）" },
         { value: "MIT", label: "TS & 純 Rust オープンソース" },
       ],
       previewTitle: "変更と同時に 0 トークン検証・振る舞い差分・対話型図表を更新",
@@ -504,10 +504,10 @@ export const SITE_COPY = {
       ] as readonly FormatComparisonItem[],
     },
     architecture: {
-      kicker: "4 LAYERS + 40 STANDARD BLOCKS",
-      title: "4 層 + レジストリ構成と 40 種の標準ブロック",
+      kicker: "4 LAYERS + 6 STANDARD BLOCKS",
+      title: "4 層 + パック拡張構成と 6 種の標準ブロック",
       lead: "Layer 1 を 4 種の汎用文に凍結し、TS 参照実装とゼロ依存の純 Rust 実装（jiku-core）で 100% 適合を保証しています。",
-      diagramTitle: "4 層 + 外部語彙レジストリの依存方向",
+      diagramTitle: "4 層 + 拡張パックの依存方向",
       diagramBadge: "spec/layers.jp.md",
       layers: [
         {
@@ -531,39 +531,36 @@ export const SITE_COPY = {
         {
           number: "L3",
           name: "Standard Block Catalog",
-          badge: "base 15 · software 24 · embedded 1",
+          badge: "core 4 · contracts 2 · JikuBlockPack",
           summary:
-            "パック独立の 40 標準ブロック＋60 クラウド語彙。状態不変条件・判定表ドメイン検証を含む 19 Lint を搭載。",
-          details: ["State Invariants", "Condition Domains", "19 Lint Rules"],
+            "機械検証に直結する 6 標準ブロック＋プラグインパック機構。状態不変条件・区間判定表を含む 12 Lint を搭載。",
+          details: ["State Invariants", "Interval Tables", "12 Lint Rules"],
           docSlug: "blocks",
         },
         {
           number: "L4",
-          name: "Tools & Renderer",
-          badge: "jiku CLI · LSP · Plugins · Rust",
+          name: "Tools & Visual Diff",
+          badge: "jiku CLI · LSP · Zero-React SVG",
           summary:
-            "統合 jiku CLI・ビジュアル差分 HTML・対話型 LSP（VS Code / Neovim）・オラクル実行・x- プラグイン・Rust jiku-lint。",
-          details: ["Unified jiku CLI", "OpenAPI / SQL Drift", "x-* Plugins"],
+            "統合 jiku CLI・Zero-React ビジュアル差分 HTML/SVG・対話型 LSP（VS Code / Neovim）・オラクル実行・Rust ネイティブ。",
+          details: ["Unified jiku CLI", "OpenAPI / SQL Drift", "Zero-React SVG"],
           docSlug: "tooling",
         },
       ] as readonly LayerInfo[],
-      catalogTitle: "標準 40 ブロック一覧（blockManifest 直結）",
+      catalogTitle: "標準 6 ブロック一覧（blockManifest 直結）",
       catalogLead:
-        "単一の正本マニフェストから JSON Schema・仕様書・3-Way マージ・レンダラーを自動整合しています。",
+        "単一の正本マニフェストから JSON Schema・仕様書・3-Way マージ・SVG 描画を自動整合しています。",
       filterAll: "すべて",
       packLabels: {
-        base: "base（汎用 15）",
-        software: "software（設計 24）",
-        embedded: "embedded（組込 1）",
+        core: "core（振る舞い 4）",
+        contracts: "contracts（契約 2）",
       },
       loweringLabels: {
-        flat: "flat",
-        item_list: "item_list",
         nested_map: "nested_map",
         diagram_matrix: "diagram_matrix",
       },
       mergeLabel: "要素マージ",
-      viewCatalogLink: "全 40 種のレンダリング作例を見る",
+      viewCatalogLink: "全 6 種の作例ギャラリーを見る",
     },
     quickstart: {
       kicker: "GET STARTED & ECOSYSTEM",
@@ -741,8 +738,8 @@ export const SITE_COPY = {
       ctaDocs: "Read the Spec",
       stats: [
         { value: "0 Token", label: "Deterministic model & rule checks" },
-        { value: "19", label: "Design & logic lint rules" },
-        { value: "40", label: "Standard spec blocks (3 packs)" },
+        { value: "12", label: "Design & logic lint rules" },
+        { value: "6", label: "Standard spec blocks (2 packs)" },
         { value: "MIT", label: "TS & Pure Rust open source" },
       ],
       previewTitle: "Live 0-token verification, behavioral diff & interactive rendering",
@@ -909,10 +906,10 @@ export const SITE_COPY = {
       ] as readonly FormatComparisonItem[],
     },
     architecture: {
-      kicker: "4 LAYERS + 40 STANDARD BLOCKS",
-      title: "4 layers + registry, backed by 40 standard blocks",
+      kicker: "4 LAYERS + 6 STANDARD BLOCKS",
+      title: "4 layers + pluggable packs, backed by 6 standard blocks",
       lead: "Layer 1 freezes 4 domain-free primitives—verified 100% in both TypeScript and zero-dependency Pure Rust (jiku-core).",
-      diagramTitle: "4-Layer + External Registry Dependency Flow",
+      diagramTitle: "4-Layer + Block Pack Dependency Flow",
       diagramBadge: "spec/layers.en.md",
       layers: [
         {
@@ -936,39 +933,36 @@ export const SITE_COPY = {
         {
           number: "L3",
           name: "Standard Block Catalog",
-          badge: "base 15 · software 24 · embedded 1",
+          badge: "core 4 · contracts 2 · JikuBlockPack",
           summary:
-            "40 blocks across 3 independent packs + 60 cloud icons, state invariants, closed decision domains, and 19 lint rules.",
-          details: ["State Invariants", "Condition Domains", "19 Lint Rules"],
+            "6 verifiable standard blocks across 2 packs + pluggable JikuBlockPack registry, state invariants, interval tables, and 12 lint rules.",
+          details: ["State Invariants", "Interval Tables", "12 Lint Rules"],
           docSlug: "blocks",
         },
         {
           number: "L4",
-          name: "Tools & Renderer",
-          badge: "jiku CLI · LSP · Plugins · Rust",
+          name: "Tools & Visual Diff",
+          badge: "jiku CLI · LSP · Zero-React SVG",
           summary:
-            "Unified jiku CLI, visual diff HTML, interactive LSP (VS Code / Neovim), oracle runner, x- plugins, and Rust jiku-lint.",
-          details: ["Unified jiku CLI", "OpenAPI / SQL Drift", "x-* Plugins"],
+            "Unified jiku CLI, zero-React visual diff HTML/SVG, interactive LSP (VS Code / Neovim), oracle runner, and native Rust.",
+          details: ["Unified jiku CLI", "OpenAPI / SQL Drift", "Zero-React SVG"],
           docSlug: "tooling",
         },
       ] as readonly LayerInfo[],
-      catalogTitle: "All 40 Standard Blocks (generated from blockManifest)",
+      catalogTitle: "All 6 Standard Blocks (generated from blockManifest)",
       catalogLead:
-        "Generated from one manifest—kept mechanically synced with JSON Schema, lowering docs, 3-way merge, and the renderer.",
+        "Generated from one manifest—kept mechanically synced with JSON Schema, lowering docs, 3-way merge, and SVG rendering.",
       filterAll: "All",
       packLabels: {
-        base: "base (15)",
-        software: "software (24)",
-        embedded: "embedded (1)",
+        core: "core (4)",
+        contracts: "contracts (2)",
       },
       loweringLabels: {
-        flat: "flat",
-        item_list: "item_list",
         nested_map: "nested_map",
         diagram_matrix: "diagram_matrix",
       },
       mergeLabel: "Element merge",
-      viewCatalogLink: "Open the 40-block rendered catalog",
+      viewCatalogLink: "Browse all 6-block examples",
     },
     quickstart: {
       kicker: "GET STARTED & ECOSYSTEM",

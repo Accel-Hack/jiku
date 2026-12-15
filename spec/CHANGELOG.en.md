@@ -36,19 +36,19 @@ Before the public release of v1.0, gaps in the specification were filled and alt
 
 - Added declarative state-machine invariants (`[invariant #id]` / `forbid` on `state_transitions`), finite condition domains (`condition_domains`) and multi-value condition list cells on `decision_table`, four new design lint rules (`state_invariant_violation`, `decision_table_gap`, `api_example_invalid`, `glossary_avoid_term`; 19 total), and cross-page project linting for `acceptance_case_mismatch` and `glossary_avoid_term` ([lowering](lowering.en.md#6-design-lint-rules)).
 - Added declarative executable-logic verification (lightweight model checking, intra-spec cross-execution, behavioral diff, and test-oracle export over `decision_table`, `state_transitions`, `permission_matrix`, and `acceptance_criteria` without adding an expression language), three new design lint rules (`decision_table_conflict`, `state_unreachable_transition`, `acceptance_case_mismatch`), and the `spec/conformance/catalog/logic.json` conformance suite ([rationale](rationale.en.md#23-expressions-conditionals-and-loops), [lowering](lowering.en.md#6-design-lint-rules)).
-- Added the `kind = custom` local HTML slot to `screen_layout` `[region]` sections (`source = """html ... """` with optional `display.height` in `40..2000` px). It shares `<meta>`/`<base>` rejection, `sandbox=""` iframe isolation, and CSP enforcement with `html`, while participating in unified `flat`/`by_region` `data-field-id` auto-numbering, badge injection, external linked chip bar, lint checks, Markdown fenced HTML output, and 3-way merge alongside standard regions ([example](../examples/screen-layout.jiku), [blocks](blocks.en.md), [lowering](lowering.en.md)).
-- Added the `screen_layout` block (`software` pack, 40th standard block): CSS Grid-style `areas`, `[region #id]` sections, and `items` (with optional `span` and `note`) rendered as inline DOM/SVG wireframes, with `flat` / `by_region` automatic numbering from `field_definitions`, `split_view` bidirectional hover linking, Markdown output, element-level 3-way merge, and `undefined_field_id` / `unplaced_field_id` lint checks ([example](../examples/screen-layout.jiku), [blocks](blocks.en.md), [lowering](lowering.en.md)).
+- Added the `kind = custom` local HTML slot to `screen_layout` `[region]` sections ([blocks](blocks.en.md), [lowering](lowering.en.md)).
+- Added the `screen_layout` block ([blocks](blocks.en.md), [lowering](lowering.en.md)).
 - Added optional `fields` binding on `html` blocks (plus implicit `split_view` pairing), `sandbox=""`-safe `data-field-id` automatic number badge injection with an external linked chip bar, and `undefined_field_id` / `unplaced_field_id` lint rules ([blocks](blocks.en.md), [lowering](lowering.en.md)).
 - Undirected edge operator `--` (`op: "->" | "--"`) on Layer 1 `edge` statements ([grammar](grammar.en.md)).
-- Normative 4-Layer + Registry specification ([layers](layers.en.md), requirement IDs `L-1`–`L-16`) defining isolated Layer 3 packs (`base`: 15, `software`: 23, `embedded`: 1) and Layer 3+ Registry separation.
+- Normative 4-Layer + Registry specification ([layers](layers.en.md), requirement IDs `L-1`–`L-16`).
 
-- `embedded_diagram` / `communication` ([sensor firmware example](../examples/embedded-sensor.jiku)).
+- `embedded_diagram` / `communication`
 
-- `embedded_diagram` / `memory` ([sensor firmware example](../examples/embedded-sensor.jiku)).
+- `embedded_diagram` / `memory`
 
-- `embedded_diagram` / `execution` ([sensor firmware example](../examples/embedded-sensor.jiku)).
+- `embedded_diagram` / `execution`
 
-- `embedded_diagram` / `bits` ([sensor firmware example](../examples/embedded-sensor.jiku)).
+- `embedded_diagram` / `bits`
 
 - TBD diffs distinguish literal keys containing dots or brackets from nested paths and list indices.
 
@@ -58,7 +58,7 @@ Before the public release of v1.0, gaps in the specification were filled and alt
 
 - Section diffs record changes of position, including reordered runbook steps.
 
-- `embedded_diagram` / `timing` ([sensor firmware example](../examples/embedded-sensor.jiku)).
+- `embedded_diagram` / `timing`
 
 - Extension blocks `x-<name>` (namespaced as `x-<org>.<name>`) and the warning `JIKU_EXTENSION_BLOCK` ([conformance, extension blocks](governance.en.md#extension-blocks-x-)).
 - Page metadata `lang` (BCP 47) and renderer requirement R-15 ([i18n](i18n.en.md)).

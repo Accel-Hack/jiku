@@ -1,6 +1,6 @@
 import { blockSearchTypeLabels } from "@jiku-lang/jiku/block-labels";
 import { blockManifest, blockManifestByType } from "@jiku-lang/jiku/block-manifest";
-import { cloudServiceCatalog, type SpecDocument } from "@jiku-lang/jiku/document";
+import type { SpecDocument } from "@jiku-lang/jiku/document";
 import { isMarkdownFilePath, validateJikuInput } from "@jiku-lang/jiku/spec-blocks";
 import { parseJikuCore } from "../core";
 import type {
@@ -103,100 +103,34 @@ const VALID_SPEC_KEY_RE = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/;
 
 /** Known child section kinds per standard block type (lowering.md §4). */
 const BLOCK_SECTION_KINDS: Record<string, readonly { kind: string; detail: string }[]> = {
-  links: [{ kind: "link", detail: "リンク項目 ([link] \"タイトル\")" }],
-  disclosure: [{ kind: "item", detail: "折りたたみ項目 ([item] \"見出し\")" }],
-  checklist: [{ kind: "item", detail: "チェック項目 ([item #id] \"項目\")" }],
-  open_questions: [{ kind: "question", detail: "未決事項 ([question] \"質問\")" }],
-  glossary_items: [{ kind: "term", detail: "用語定義 ([term #id] \"用語\")" }],
-  field_definitions: [{ kind: "field", detail: "項目定義 ([field #id] \"項目名\")" }],
-  runbook: [{ kind: "step", detail: "手順 ([step #id] \"タイトル\")" }],
-  config_definitions: [{ kind: "config", detail: "設定項目 ([config \"KEY\"])" }],
-  code_tabs: [{ kind: "tab", detail: "コードタブ ([tab] \"タイトル\")" }],
-  requirements: [{ kind: "req", detail: "要件項目 ([req #id])" }],
-  impact_analysis: [{ kind: "finding", detail: "影響箇所 ([finding])" }],
-  record_layout: [{ kind: "field", detail: "レコード項目 ([field] \"名前\")" }],
-  image: [{ kind: "annotation", detail: "注釈 ([annotation] \"説明\")" }],
-  diagram: [
-    { kind: "node", detail: "ノード補足 ([node \"ID\"] \"概要\")" },
-    { kind: "edge", detail: "エッジ補足 ([edge \"ID\"] \"概要\")" },
-  ],
   acceptance_criteria: [
-    { kind: "scenario", detail: "シナリオ ([scenario] \"タイトル\")" },
+    { kind: "scenario", detail: 'シナリオ ([scenario] "タイトル")' },
     { kind: "case", detail: "テストケース ([case #id])" },
   ],
   api_operation: [
-    { kind: "param", detail: "パラメータ ([param \"name\"])" },
-    { kind: "request_body", detail: "リクエストボディ ([request_body] \"説明\")" },
-    { kind: "response", detail: "レスポンス ([response \"200\"] \"説明\")" },
-    { kind: "header", detail: "レスポンスヘッダ ([header \"X-Name\"])" },
+    { kind: "param", detail: 'パラメータ ([param "name"])' },
+    { kind: "request_body", detail: 'リクエストボディ ([request_body] "説明")' },
+    { kind: "response", detail: 'レスポンス ([response "200"] "説明")' },
+    { kind: "header", detail: 'レスポンスヘッダ ([header "X-Name"])' },
   ],
-  use_case: [
-    { kind: "step", detail: "基本フロー手順 ([step #id])" },
-    { kind: "extension", detail: "代替・例外フロー ([extension #id])" },
-  ],
-  slo_targets: [
-    { kind: "target", detail: "SLO 目標 ([target] \"指標\")" },
-    { kind: "alert", detail: "アラート条件 ([alert])" },
-  ],
-  decision_record: [{ kind: "alternative", detail: "代替案 ([alternative] \"案\")" }],
-  compare: [
-    { kind: "left", detail: "比較対象（左） ([left] \"案A\")" },
-    { kind: "right", detail: "比較対象（右） ([right] \"案B\")" },
-  ],
-  report_layout: [
-    { kind: "section", detail: "帳票セクション ([section] \"見出し\")" },
-    { kind: "field", detail: "帳票項目 ([field #id] \"項目名\")" },
-  ],
-  screen_layout: [{ kind: "region", detail: "画面領域 ([region #id] \"見出し\")" }],
   state_transitions: [
-    { kind: "axis", detail: "状態軸 (multi) ([axis #id] \"軸名\")" },
-    { kind: "state", detail: "状態説明 ([state #name] \"説明\")" },
-    { kind: "flag", detail: "単発フラグ ([flag #id] \"フラグ名\")" },
-    { kind: "invariant", detail: "禁止状態不変条件 ([invariant #id] \"説明\")" },
+    { kind: "axis", detail: '状態軸 (multi) ([axis #id] "軸名")' },
+    { kind: "state", detail: '状態説明 ([state #name] "説明")' },
+    { kind: "flag", detail: '単発フラグ ([flag #id] "フラグ名")' },
+    { kind: "invariant", detail: '禁止状態不変条件 ([invariant #id] "説明")' },
     { kind: "transitions", detail: "遷移一覧 (single) ([transitions])" },
   ],
-  screen_flow: [
-    { kind: "group", detail: "画面グループ ([group #id] \"グループ名\")" },
-    { kind: "screen", detail: "画面 ([screen #id] \"画面名\")" },
-    { kind: "mock_action", detail: "モック操作 ([mock_action])" },
-    { kind: "journey", detail: "代表ジャーニー ([journey #id] \"タイトル\")" },
-    { kind: "transitions", detail: "画面遷移 ([transitions])" },
-  ],
   data_model: [
-    { kind: "group", detail: "テーブルグループ ([group #id] \"グループ\")" },
-    { kind: "table", detail: "物理テーブル ([table #name] \"説明\")" },
+    { kind: "group", detail: 'テーブルグループ ([group #id] "グループ")' },
+    { kind: "table", detail: '物理テーブル ([table #name] "説明")' },
     { kind: "index", detail: "インデックス ([index #idx_name])" },
     { kind: "fk", detail: "外部キー ([fk])" },
-    { kind: "entity", detail: "論理エンティティ ([entity #id] \"名前\")" },
+    { kind: "entity", detail: '論理エンティティ ([entity #id] "名前")' },
     { kind: "relations", detail: "論理リレーション ([relations])" },
   ],
-  job_flow: [
-    { kind: "group", detail: "ジョブグループ ([group #id] \"グループ\")" },
-    { kind: "job", detail: "ジョブ ([job #id] \"ジョブ名\")" },
-    { kind: "step", detail: "ジョブ内ステップ ([step #id] \"手順\")" },
-    { kind: "triggers", detail: "トリガー遷移 ([triggers])" },
-  ],
-  crud_matrix: [
-    { kind: "resource", detail: "データ資源 ([resource #id] \"資源名\")" },
-    { kind: "function", detail: "機能 ([function #id] \"機能名\")" },
-  ],
   permission_matrix: [
-    { kind: "role", detail: "ロール ([role #id] \"ロール名\")" },
-    { kind: "action", detail: "操作権限 ([action] \"操作名\")" },
-  ],
-  architecture: [
-    { kind: "node", detail: "構成ノード ([node #id] \"ノード名\")" },
-    { kind: "env", detail: "環境 (environments) ([env] \"環境名\")" },
-    { kind: "connections", detail: "接続一覧 ([connections])" },
-  ],
-  swimlane: [
-    { kind: "step", detail: "業務ステップ ([step #id] \"タイトル\")" },
-    { kind: "handoffs", detail: "受け渡し遷移 ([handoffs])" },
-  ],
-  data_flow: [
-    { kind: "stage", detail: "パイプライン工程 ([stage #id] \"工程名\")" },
-    { kind: "flows", detail: "データフロー ([flows])" },
-    { kind: "mapping", detail: "項目マッピング (mapping) ([mapping])" },
+    { kind: "role", detail: 'ロール ([role #id] "ロール名")' },
+    { kind: "action", detail: '操作権限 ([action] "操作名")' },
   ],
 };
 
@@ -307,26 +241,12 @@ function sectionAnchorId(block: JikuBlockNode, section: JikuSectionNode): string
   if (!section.id) return undefined;
   // Strictly mirrors itemTargets() in src/specs/spec-link.ts so LSP only completes valid anchors.
   switch (block.type) {
-    case "requirements":
-      return section.kind === "req" ? section.id : undefined;
-    case "field_definitions":
-      return section.kind === "field" ? section.id : undefined;
     case "acceptance_criteria":
       return section.kind === "case" ? section.id : undefined;
-    case "screen_flow":
-      return section.kind === "screen" ? section.id : undefined;
-    case "screen_layout":
-      return section.kind === "region" ? section.id : undefined;
     case "state_transitions":
       return section.kind === "axis" || section.kind === "flag" ? section.id : undefined;
-    case "architecture":
-      return section.kind === "node" ? section.id : undefined;
     case "data_model":
       return section.kind === "table" || section.kind === "entity" ? section.id : undefined;
-    case "data_flow":
-      return section.kind === "stage" ? section.id : undefined;
-    case "report_layout":
-      return section.kind === "field" ? section.id : undefined;
     default:
       return undefined;
   }
@@ -389,31 +309,25 @@ function indexDocument(entry: WorkspaceSourceEntry): IndexedDocument {
   const blockHoverById = new Map<string, string>();
   if (validated.document) {
     for (const block of validated.document.blocks) {
-      if (block.type === "glossary_items") {
-        const preview = block.items
-          .slice(0, 5)
-          .map((item) => {
-            const avoid =
-              item.avoid && item.avoid.length > 0
-                ? `（禁止: ${item.avoid.join(", ")}）`
-                : "";
-            return `- **${item.term}**: ${item.definition}${avoid}`;
-          })
-          .join("\n");
-        if (preview) blockHoverById.set(block.id, preview);
-      } else if (block.type === "requirements") {
-        for (const req of block.items) {
-          const extra = req.rationale ? `\n\n理由: ${req.rationale}` : "";
-          itemHoverByAnchor.set(`${block.id}.${req.id}`, `${req.goal}${extra}`);
-        }
-      } else if (block.type === "field_definitions") {
-        for (const f of block.fields) {
-          if (f.id) {
-            itemHoverByAnchor.set(
-              `${block.id}.${f.id}`,
-              `${f.name} (\`${f.type}\`, ${f.required ? "必須" : "任意"})`,
-            );
+      if (block.type === "acceptance_criteria") {
+        for (const sc of block.scenarios) {
+          for (const c of sc.cases ?? []) {
+            itemHoverByAnchor.set(`${block.id}.${c.id}`, `${sc.title}: ${c.expected}`);
           }
+        }
+      } else if (block.type === "data_model") {
+        if (block.mode === "logical") {
+          for (const e of block.entities) {
+            if (e.description) itemHoverByAnchor.set(`${block.id}.${e.id}`, e.description);
+          }
+        } else {
+          for (const t of block.tables) {
+            if (t.description) itemHoverByAnchor.set(`${block.id}.${t.name}`, t.description);
+          }
+        }
+      } else if (block.type === "state_transitions" && block.mode === "multi") {
+        for (const axis of block.axes) {
+          if (axis.description) itemHoverByAnchor.set(`${block.id}.${axis.id}`, axis.description);
         }
       }
     }
@@ -821,15 +735,6 @@ export function lspCompletions(
   if (propMatch) {
     const propName = propMatch[1]!;
     const query = propMatch[2] ?? "";
-    if (propName === "service") {
-      return Object.entries(cloudServiceCatalog)
-        .filter(([id]) => id.startsWith(query))
-        .map(([id, meta]) => ({
-          label: id,
-          kind: 12, // Value
-          detail: `${meta.name} (${meta.provider}/${meta.category})`,
-        }));
-    }
     if (propName === "hit_policy" && enclosing?.type === "decision_table") {
       return ["first", "unique", "any", "collect"]
         .filter((v) => v.startsWith(query))
@@ -842,16 +747,6 @@ export function lspCompletions(
           .filter((v) => v.startsWith(query))
           .map((v) => ({ label: v, kind: 12, detail: `${enclosing.type} のモード` }));
       }
-    }
-    if (propName === "format" && enclosing?.type === "record_layout") {
-      return ["fixed", "delimited"]
-        .filter((v) => v.startsWith(query))
-        .map((v) => ({ label: v, kind: 12, detail: "record_layout の形式" }));
-    }
-    if (propName === "tone") {
-      return ["info", "warning", "danger", "success"]
-        .filter((v) => v.startsWith(query))
-        .map((v) => ({ label: v, kind: 12, detail: "トーン指定" }));
     }
   }
 

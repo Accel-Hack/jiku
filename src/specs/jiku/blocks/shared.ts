@@ -103,7 +103,7 @@ function isValidRefLiteralBody(body: string): boolean {
   return true;
 }
 
-export function resolveJikuRef(
+function resolveJikuRef(
   raw: string,
   asAsset = false,
   currentSpecKey?: string,
@@ -148,14 +148,6 @@ export function encodeRefValue(uri: string): JikuValue {
     return { kind: "string", value: uri };
   }
   return { kind: "string", value: uri };
-}
-
-export function encodeAssetValue(asset: string): JikuValue {
-  const body = `asset:${asset}`;
-  if (isValidRefLiteralBody(body)) {
-    return { kind: "ref", value: body };
-  }
-  return { kind: "string", value: asset };
 }
 
 const SYMBOL_PATH_PATTERN =
@@ -637,7 +629,7 @@ export function formatInlineObjectFromEntries(
   return entries.length > 0 ? { kind: "object", entries } : undefined;
 }
 
-export type SectionHeaderFields = Partial<Record<"id" | "key" | "title", string>>;
+type SectionHeaderFields = Partial<Record<"id" | "key" | "title", string>>;
 
 export const idAndTitleFields = { id: "id", title: "title" } as const;
 

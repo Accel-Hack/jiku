@@ -1,48 +1,9 @@
 import * as v from "valibot";
-import {
-  callout,
-  checklist,
-  codeTabs,
-  compare,
-  decisionTable,
-  diagram,
-  disclosure,
-  glossary,
-  html,
-  image,
-  links,
-  markdown,
-  questions,
-  splitView,
-  table,
-} from "./base-blocks";
+import { decisionTable } from "./base-blocks";
 import { distinctIds } from "./block-fields";
-import { eventContract, runbook, sloTargets, useCase } from "./catalog-blocks";
-import { apiOperation, dataModel, errorDefinition } from "./contracts";
-import {
-  architecture,
-  crudMatrix,
-  dataFlow,
-  impactAnalysis,
-  jobFlow,
-  recordLayout,
-  reportLayout,
-  requirements,
-  swimlane,
-} from "./design-blocks";
-import { embeddedDiagram } from "./embedded";
-import {
-  acceptanceCriteria,
-  fieldDefinitions,
-  screenFlow,
-  screenLayout,
-  transitions,
-} from "./flow-blocks";
-import {
-  configDefinitions,
-  decisionRecord,
-  permissionMatrix,
-} from "./patterns";
+import { apiOperation, dataModel } from "./contracts";
+import { acceptanceCriteria, transitions } from "./flow-blocks";
+import { permissionMatrix } from "./patterns";
 import {
   type ExtensionBlock,
   extensionBlockSchema,
@@ -52,75 +13,16 @@ import {
 
 export { noControlChars } from "../text";
 export {
-  type CalloutTone,
-  type ChecklistKind,
-  calloutTones,
-  checklistKinds,
   type DecisionHitPolicy,
-  type DiagramToneName,
   decisionHitPolicies,
-  defaultDiagramTonePrefix,
-  diagramToneNames,
-  diagramTonePrefixMaxLength,
-  diagramTonePrefixPattern,
-  type OpenQuestionStatusValue,
-  openQuestionStatuses,
 } from "./base-blocks";
-export { disallowedHtmlMockTagSource } from "./block-fields";
 export { type ItemScope, itemScopes } from "./block-fields";
-export {
-  type CloudServiceCategory,
-  type CloudServiceId,
-  type CloudServiceMeta,
-  type CloudServiceProvider,
-  type ConnectionTransport,
-  cloudServiceCatalog,
-  cloudServiceIds,
-  connectionTransportLabels,
-  connectionTransports,
-  type InfraNodeKind,
-  infraNodeKindLabels,
-  infraNodeKinds,
-  type JobKind,
-  jobKindLabels,
-  jobKinds,
-  tableScopeLabels,
-} from "./cloud-services";
 export {
   extractApiPathParams,
   maxDataModelGroups,
   maxDataModelTables,
   unconditionalUniqueKeys,
 } from "./contracts";
-export { maxJobFlowGroups } from "./design-blocks";
-export {
-  maxScreenFlowGroups,
-  maxScreenFlowScreens,
-  maxScreenFlowTransitions,
-  maxScreenLayoutCols,
-  maxScreenLayoutRegions,
-  maxScreenLayoutRows,
-  orderScreenLayoutRegions,
-  type ParsedScreenLayoutAreas,
-  parseScreenLayoutAreas,
-  type ScreenFlowView,
-  type ScreenKind,
-  type ScreenLayoutAlignment,
-  type ScreenLayoutAreaRect,
-  type ScreenLayoutNumberingMode,
-  type ScreenLayoutRegionKind,
-  type ScreenTransitionTrigger,
-  screenFlowViews,
-  screenKinds,
-  screenLayoutAlignments,
-  screenLayoutNumberingModes,
-  screenLayoutRegionKinds,
-  screenTransitionTriggers,
-} from "./flow-blocks";
-export {
-  specAssetFilenamePattern,
-  specAssetMaxFilenameLength,
-} from "./markdown-images";
 export {
   baseBlockFieldKeys,
   constitutionSpecType,
@@ -151,46 +53,12 @@ export {
 export { specReference } from "./spec-uri";
 
 export const blockSchema = v.variant("type", [
-  markdown,
-  table,
-  callout,
-  links,
-  image,
-  html,
-  diagram,
-  embeddedDiagram,
-  disclosure,
-  checklist,
-  questions,
-  glossary,
-  acceptanceCriteria,
-  fieldDefinitions,
   decisionTable,
+  acceptanceCriteria,
+  transitions,
+  permissionMatrix,
   apiOperation,
   dataModel,
-  errorDefinition,
-  eventContract,
-  runbook,
-  useCase,
-  sloTargets,
-  permissionMatrix,
-  decisionRecord,
-  configDefinitions,
-  compare,
-  codeTabs,
-  transitions,
-  screenFlow,
-  screenLayout,
-  splitView,
-  requirements,
-  architecture,
-  swimlane,
-  jobFlow,
-  impactAnalysis,
-  crudMatrix,
-  recordLayout,
-  dataFlow,
-  reportLayout,
 ]);
 export type Block = v.InferOutput<typeof blockSchema>;
 export type BlockOf<T extends Block["type"]> = Extract<Block, { type: T }>;
@@ -207,61 +75,10 @@ export const specBlockSchema = v.lazy((input: unknown) =>
     : blockSchema,
 );
 
-function hasValidSplitViews(blocks: readonly SpecBlock[]): boolean {
-  const byId = new Map(blocks.map((block) => [block.id, block]));
-  for (const block of blocks) {
-    if (block.type !== "split_view") continue;
-    const left = byId.get(block.left);
-    const right = byId.get(block.right);
-    if (!left || !right) return false;
-    if (left.type === "split_view" || right.type === "split_view") return false;
-  }
-  return true;
-}
-
-function hasValidFieldBindings(blocks: readonly SpecBlock[]): boolean {
-  const byId = new Map(blocks.map((block) => [block.id, block]));
-  const splitPairedWithFields = new Set<string>();
-  for (const block of blocks) {
-    if (block.type !== "split_view" || block.display?.link_by === "none") {
-      continue;
-    }
-    const left = byId.get(block.left);
-    const right = byId.get(block.right);
-    if (!left || !right) continue;
-    if (left.type === "field_definitions") splitPairedWithFields.add(right.id);
-    if (right.type === "field_definitions") splitPairedWithFields.add(left.id);
-  }
-  for (const block of blocks) {
-    if (
-      (block.type === "html" || block.type === "screen_layout") &&
-      block.fields !== undefined
-    ) {
-      const target = byId.get(block.fields);
-      if (!target || target.type !== "field_definitions") return false;
-    } else if (
-      block.type === "screen_layout" &&
-      !splitPairedWithFields.has(block.id)
-    ) {
-      return false;
-    }
-  }
-  return true;
-}
-
 /**
- * Returns whether a single block passes both its block schema and all
- * page-level cross-block checks (`hasValidSplitViews`, `hasValidFieldBindings`)
- * when placed alone in a document. Kept next to those checks as SSOT.
+ * Returns whether a single block passes its block schema independently.
  */
 export function isIndependentlyValidSpecBlock(block: SpecBlock): boolean {
-  if (
-    block.type === "split_view" ||
-    block.type === "screen_layout" ||
-    (block.type === "html" && block.fields !== undefined)
-  ) {
-    return false;
-  }
   return specBlockIssues(block).length === 0;
 }
 
@@ -271,17 +88,9 @@ const documentEntries = {
     v.array(specBlockSchema),
     v.minLength(1),
     v.description(
-      "ページを構成する本文ブロック一覧（標準 40 種と x- 拡張ブロック、記載順に表示）。",
+      "ページを構成する本文ブロック一覧（標準 6 種と x- 拡張ブロック・BlockPack ブロック）。",
     ),
     v.check((blocks) => distinctIds(blocks), "ブロック ID が重複しています。"),
-    v.check(
-      (blocks) => hasValidSplitViews(blocks),
-      "split_view の left・right には同一ページ内の split_view 以外のブロック ID を指定してください。",
-    ),
-    v.check(
-      (blocks) => hasValidFieldBindings(blocks),
-      "fields には同一ページ内の field_definitions ブロック ID を指定してください（screen_layout で省略する場合は split_view で field_definitions と対にしてください）。",
-    ),
   ),
 };
 
@@ -296,21 +105,21 @@ export const standardBlocksDocumentSchema = v.pipe(
       v.array(blockSchema),
       v.minLength(1),
       v.description(
-        "ページを構成する本文ブロック一覧（標準 40 種と x- 拡張ブロック、記載順に表示）。",
+        "ページを構成する本文ブロック一覧（標準 6 種と x- 拡張ブロック）。",
       ),
     ),
   }),
-  v.title("Jiku 仕様スキーマ (v1)"),
+  v.title("Jiku 仕様スキーマ (v2)"),
   v.description(
-    "Jiku の仕様書1ページを定義するスキーマ（version: 1、40 種のコアブロックと x- 拡張ブロック。Jiku .jiku および JSON 表現で共通）。",
+    "Jiku の仕様書1ページを定義するスキーマ（version: 1、4 Core Behavior + 2 Official Contracts ブロックと x- 拡張ブロック）。",
   ),
 );
 
 export const documentSchema = v.pipe(
   v.strictObject(documentEntries),
-  v.title("Jiku 仕様スキーマ (v1)"),
+  v.title("Jiku 仕様スキーマ (v2)"),
   v.description(
-    "Jiku の仕様書1ページを定義するスキーマ（version: 1、40 種のコアブロックと x- 拡張ブロック。Jiku .jiku および JSON 表現で共通）。",
+    "Jiku の仕様書1ページを定義するスキーマ（version: 1、4 Core Behavior + 2 Official Contracts ブロックと x- 拡張ブロック）。",
   ),
 );
 export type SpecDocument = v.InferOutput<typeof documentSchema>;
@@ -538,7 +347,6 @@ export function formatSpecDocumentValidationError(
   return lines.join("\n");
 }
 
-// Earlier releases allowed arbitrary strings in the stored page type.
 const storedDocumentSchema = v.strictObject({
   ...documentEntries,
   type: v.optional(v.string()),

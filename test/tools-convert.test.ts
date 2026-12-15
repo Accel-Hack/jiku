@@ -2,9 +2,9 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { convertSpec, convertSpecFile } from "@jiku-lang/jiku/tools/convert";
+import { evaluateDecisionTable } from "@jiku-lang/jiku/logic";
 import { diffSpecJiku, parseSpecJiku } from "@jiku-lang/jiku/spec-blocks";
-import { evaluateDecisionTable } from "../src/renderer/simulators";
+import { convertSpec, convertSpecFile } from "@jiku-lang/jiku/tools/convert";
 import { formatSpecs } from "@jiku-lang/jiku/tools/fmt";
 
 let dir: string;
@@ -20,7 +20,15 @@ test("a JSON page becomes canonical Jiku and converts back to the same JSON", as
     version: 1,
     spec_key: "REQ",
     title: "要件",
-    blocks: [{ type: "markdown", id: "body", title: "概要", body: "内容" }],
+    blocks: [
+      {
+        type: "decision_table",
+        id: "rules",
+        title: "判定ルール",
+        conditions: ["区分"],
+        rules: [{ values: ["A"], outcomes: ["許可"] }],
+      },
+    ],
   };
   const json = join(dir, "REQ.json");
   const jiku = join(dir, "REQ.jiku");
@@ -46,9 +54,9 @@ test("invalid input is rejected with the file name and no other extension is acc
   );
   await expect(convertSpec(invalid)).rejects.toThrow("invalid.json: ");
   const unformatted = join(dir, "bad.jiku");
-  await writeFile(unformatted, '[spec REQ] "要件"\n[[markdown #body]] "概要"');
+  await writeFile(unformatted, '[spec REQ] "要件"\n[[decision_table #rules]] "ルール"');
   await expect(convertSpec(unformatted)).rejects.toThrow("bad.jiku: ");
-  const notes = join(dir, "notes.md");
+  const notes = join(dir, "notes.txt");
   await writeFile(notes, "notes");
   await expect(convertSpec(notes)).rejects.toThrow(".jiku または .json");
 });
@@ -59,7 +67,7 @@ test("conversion errors preserve an existing output for invalid UTF-8 and legacy
   for (const [name, text] of [
     [
       "bad.jiku",
-      '[spec REQ] "Page"\n[[markdown #body]] "Summary"\nbody = "CONTENT"',
+      '[spec REQ] "Page"\n[[decision_table #rules]] "Summary"\n| "k" => "v" |\n| --- => --- |\n| "CONTENT" => "ok" |',
     ],
     [
       "bad.json",
@@ -68,7 +76,13 @@ test("conversion errors preserve an existing output for invalid UTF-8 and legacy
         spec_key: "REQ",
         title: "Page",
         blocks: [
-          { type: "markdown", id: "body", title: "Summary", body: "CONTENT" },
+          {
+            type: "decision_table",
+            id: "rules",
+            title: "Summary",
+            conditions: ["k"],
+            rules: [{ values: ["CONTENT"], outcomes: ["ok"] }],
+          },
         ],
       }),
     ],
@@ -91,7 +105,13 @@ test("conversion errors preserve an existing output for invalid UTF-8 and legacy
       type: "x".repeat(101),
       title: "Page",
       blocks: [
-        { type: "markdown", id: "body", title: "Summary", body: "text" },
+        {
+          type: "decision_table",
+          id: "rules",
+          title: "Summary",
+          conditions: ["k"],
+          rules: [{ values: ["a"], outcomes: ["b"] }],
+        },
       ],
     }),
   );
@@ -100,12 +120,14 @@ test("conversion errors preserve an existing output for invalid UTF-8 and legacy
 });
 
 test("converting and formatting a reviewed first-match table preserves the new priority", async () => {
-  const source = '[spec A] "Access" { doc_status = draft }\n' +
+  const source =
+    '[spec A] "Access" { doc_status = draft }\n' +
     '[[decision_table #access]] "Access"\nhit_policy = first\n' +
     '| "Role" => |\n| --- => --- |\n';
   const rules = ['| "guest" => "allow" |', '| "guest" => "deny" |'];
   const before = source + rules.join("\n");
-  const edited = source.replace("draft", "active") + [...rules].reverse().join("\n");
+  const edited =
+    source.replace("draft", "active") + [...rules].reverse().join("\n");
   const diff = diffSpecJiku(before, edited);
   expect(diff.headerChanged).toBe(true);
   expect(diff.blockChanges.map((change) => change.id)).toEqual(["access"]);
@@ -123,7 +145,8 @@ test("converting and formatting a reviewed first-match table preserves the new p
     [await readFile(restored, "utf8"), "deny"],
   ] as const) {
     const block = parseSpecJiku(page).blocks[0];
-    if (block?.type !== "decision_table") throw new Error("missing decision table");
+    if (block?.type !== "decision_table")
+      throw new Error("missing decision table");
     expect(evaluateDecisionTable(block, ["guest"]).outcomes).toEqual([[outcome]]);
   }
 });

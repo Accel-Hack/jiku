@@ -355,5 +355,5 @@ fn parses_and_roundtrips_all_repository_examples() {
     }
     let mut count = 0usize;
     visit(&repo_root().join("examples"), &mut count);
-    assert!(count >= 15, "expected >= 15 example .jiku files, found {count}");
+    assert!(count >= 7, "expected >= 7 example .jiku files, found {count}");
 }

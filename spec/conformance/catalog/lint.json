@@ -4,85 +4,49 @@
   "cases": [
     {
       "id": "no-warnings",
-      "description": "A connected screen flow and a short markdown block produce no warnings.",
-      "input": "[spec L-000] \"lint\"\nversion = 1\n\n[[markdown #intro]] \"はじめに\"\nbody = \"短い本文\"\n\n[[screen_flow #flow]] \"画面\"\ninitial = a\n\n[screen #a] \"A\"\n[screen #b] \"B\"\n\n[transitions]\na -> b : \"進む\"\n",
+      "description": "A connected state machine produces no warnings.",
+      "input": "[spec L-OK] \"正常\"\nversion = 1\n\n[[state_transitions #st]] \"状態\"\nmode = single\ninitial = open\nterminal = [closed]\nopen -> closed : \"close\"\n",
       "expectedWarnings": []
     },
     {
       "id": "unused-group",
-      "description": "A group that no screen references is reported with the group id as targetId.",
-      "input": "[spec L-001] \"lint\"\nversion = 1\n\n[[screen_flow #flow]] \"画面\"\ninitial = a\n\n[group #used] \"使用\"\n[group #spare] \"未使用\"\n\n[screen #a] \"A\" { group = used }\n",
+      "description": "A data_model group that no table references is reported with the group id as targetId.",
+      "input": "[spec L-GRP] \"未使用グループ\"\nversion = 1\n\n[[data_model #dm]] \"ER\"\nmode = physical\n[group #unused] \"未使用\"\n[table #t]\nprimary_key = [id]\n| \"name\" | \"type\" | \"nullable\" | \"description\" |\n| --- | --- | --- | --- |\n| id | uuid | false | null |\n",
       "expectedWarnings": [
         {
           "rule": "unused_group",
-          "blockId": "flow",
-          "blockType": "screen_flow",
-          "targetId": "spare"
+          "blockId": "dm",
+          "blockType": "data_model",
+          "targetId": "unused"
         }
       ]
     },
     {
-      "id": "isolated-screen",
-      "description": "A screen that is not initial, not a transition endpoint and has no mock action is isolated.",
-      "input": "[spec L-002] \"lint\"\nversion = 1\n\n[[screen_flow #flow]] \"画面\"\ninitial = a\n\n[screen #a] \"A\"\n[screen #b] \"B\"\n[screen #c] \"C\"\n\n[transitions]\na -> b : \"進む\"\n",
+      "id": "invisible-character",
+      "description": "Repeated zero-width spaces in one field collapse into one warning.",
+      "input": "[spec L-INV] \"不可視\"\nversion = 1\n\n[[decision_table #r]] \"ルール\"\ndescription = \"a​b​c\"\n| \"k\" => \"v\" |\n| --- => --- |\n| \"x\" => \"y\" |\n",
       "expectedWarnings": [
         {
-          "rule": "isolated_screen",
-          "blockId": "flow",
-          "blockType": "screen_flow",
-          "targetId": "c"
+          "rule": "invisible_character",
+          "blockId": "r",
+          "blockType": "decision_table",
+          "codePoint": "U+200B",
+          "path": "description",
+          "index": 1,
+          "count": 2
         }
       ]
     },
     {
-      "id": "isolated-node",
-      "description": "An architecture node with no connection and no child is isolated.",
-      "input": "[spec L-003] \"lint\"\nversion = 1\n\n[[architecture #arch]] \"構成\"\nmode = logical\n\n[node #web] \"Web\" { kind = service }\n[node #api] \"API\" { kind = compute }\n[node #batch] \"Batch\" { kind = compute }\n\n[connections]\nweb -> api : \"呼び出す\"\n",
+      "id": "api-example-invalid-response",
+      "description": "An api_operation whose response example violates its paired JSON Schema reports api_example_invalid.",
+      "input": "[spec L-API] \"API\"\nversion = 1\n\n[[api_operation #op]] \"作成\"\nmethod = POST\npath = \"/items\"\n[response \"200\"] \"OK\"\ncontent.\"application/json\".schema = { type = \"object\", required = [\"id\"], properties = { id = { type = \"integer\" } } }\ncontent.\"application/json\".example = { id = \"bad\" }\n",
       "expectedWarnings": [
         {
-          "rule": "isolated_node",
-          "blockId": "arch",
-          "blockType": "architecture",
-          "targetId": "batch"
-        }
-      ]
-    },
-    {
-      "id": "isolated-job",
-      "description": "A job outside triggers without schedule, start_time or cron is isolated.",
-      "input": "[spec L-004] \"lint\"\nversion = 1\n\n[[job_flow #jobs]] \"ジョブ\"\n\n[job #extract] \"抽出\"\n[job #load] \"ロード\"\n[job #orphan] \"孤立\"\n\n[triggers]\nextract -> load\n",
-      "expectedWarnings": [
-        {
-          "rule": "isolated_job",
-          "blockId": "jobs",
-          "blockType": "job_flow",
-          "targetId": "orphan"
-        }
-      ]
-    },
-    {
-      "id": "isolated-stage",
-      "description": "A pipeline stage that no flow touches is isolated.",
-      "input": "[spec L-005] \"lint\"\nversion = 1\n\n[[data_flow #df]] \"データ\"\nmode = pipeline\n\n[stage #in] \"入力\" { kind = input }\n[stage #out] \"出力\" { kind = output }\n[stage #spare] \"未接続\" { kind = store }\n\n[flows]\nin -> out : \"変換\"\n",
-      "expectedWarnings": [
-        {
-          "rule": "isolated_stage",
-          "blockId": "df",
-          "blockType": "data_flow",
-          "targetId": "spare"
-        }
-      ]
-    },
-    {
-      "id": "isolated-step",
-      "description": "A swimlane step outside every handoff is isolated.",
-      "input": "[spec L-006] \"lint\"\nversion = 1\n\n[[swimlane #lane]] \"業務\"\n\n[step #ask] \"依頼\" { actor = \"申請者\" }\n[step #approve] \"承認\" { actor = \"承認者\" }\n[step #archive] \"保管\" { actor = \"総務\" }\n\n[handoffs]\nask -> approve : \"申請書\"\n",
-      "expectedWarnings": [
-        {
-          "rule": "isolated_step",
-          "blockId": "lane",
-          "blockType": "swimlane",
-          "targetId": "archive"
+          "rule": "api_example_invalid",
+          "blockId": "op",
+          "blockType": "api_operation",
+          "targetId": "response:200:application/json"
         }
       ]
     },
@@ -109,110 +73,6 @@
           "blockId": "st",
           "blockType": "state_transitions",
           "targetId": "b"
-        }
-      ]
-    },
-    {
-      "id": "invisible-character",
-      "description": "Repeated zero-width spaces in one field collapse into one warning with count and first index.",
-      "input": "[spec L-009] \"lint\"\nversion = 1\n\n[[markdown #intro]] \"はじめに\"\nbody = \"a\\u200Bb\\u200Bc\"\n",
-      "expectedWarnings": [
-        {
-          "rule": "invisible_character",
-          "blockId": "intro",
-          "blockType": "markdown",
-          "codePoint": "U+200B",
-          "path": "body",
-          "index": 1,
-          "count": 2
-        }
-      ]
-    },
-    {
-      "id": "oversized-markdown",
-      "description": "A markdown body longer than 8,000 UTF-16 code units is reported.",
-      "input": "[spec L-010] \"lint\"\nversion = 1\n\n[[markdown #long]] \"長文\"\nbody = \"あああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああ\"\n",
-      "expectedWarnings": [
-        {
-          "rule": "oversized_markdown",
-          "blockId": "long",
-          "blockType": "markdown"
-        }
-      ]
-    },
-    {
-      "id": "markdown-at-threshold",
-      "description": "Exactly 8,000 UTF-16 code units is not reported.",
-      "input": "[spec L-011] \"lint\"\nversion = 1\n\n[[markdown #long]] \"長文\"\nbody = \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n",
-      "expectedWarnings": []
-    },
-    {
-      "id": "html-field-id-warnings",
-      "description": "A bound html block reports undefined data-field-id values and unplaced field_definitions IDs while ignoring comments and style/script/textarea inner text.",
-      "input": "[spec L-012] \"lint\"\nversion = 1\n\n[[field_definitions #f]] \"項目\"\n[field #email] \"メール\" { type = \"string\", required = true }\n[field #role] \"権限\" { type = \"string\", required = false }\n[field] \"見出し行\" { type = \"label\", required = false }\n\n[[html #mock]] \"モック\"\nfields = f\nsource = \"\"\"html\n<style>[data-field-id=\"ignored_css\"] { color: red; }</style>\n<!-- <div data-field-id=\"ignored_comment\"></div> -->\n<textarea data-field-id=\"email\"><span data-field-id=\"ignored_inner\"></span></textarea>\n<div data-field-id=\"unknown_id\">不明</div>\n\"\"\"\n",
-      "expectedWarnings": [
-        {
-          "rule": "undefined_field_id",
-          "blockId": "mock",
-          "blockType": "html",
-          "targetId": "unknown_id"
-        },
-        {
-          "rule": "unplaced_field_id",
-          "blockId": "mock",
-          "blockType": "html",
-          "targetId": "role"
-        }
-      ]
-    },
-    {
-      "id": "html-split-view-implicit-binding",
-      "description": "An html block paired with field_definitions in split_view binds automatically once it includes data-field-id.",
-      "input": "[spec L-013] \"lint\"\nversion = 1\n\n[[field_definitions #f]] \"項目\"\n[field #a] \"A\" { type = \"string\", required = true }\n[field #b] \"B\" { type = \"string\", required = false }\n\n[[html #mock]] \"モック\"\nsource = \"<input data-field-id=\\\"b\\\">\"\n\n[[split_view #sv]] \"照合\"\nleft = mock\nright = f\ndisplay.link_by = field_id\n",
-      "expectedWarnings": [
-        {
-          "rule": "unplaced_field_id",
-          "blockId": "mock",
-          "blockType": "html",
-          "targetId": "a"
-        }
-      ]
-    },
-    {
-      "id": "screen-layout-field-id-warnings",
-      "description": "A screen_layout block reports undefined item field IDs and unplaced field_definitions IDs.",
-      "input": "[spec L-014] \"lint\"\nversion = 1\n\n[[field_definitions #f]] \"項目\"\n[field #a] \"A\" { type = \"string\", required = true }\n[field #b] \"B\" { type = \"string\", required = false }\n\n[[screen_layout #layout]] \"画面\"\nfields = f\nareas = [\"main\"]\n[region #main] \"本体\" { kind = form }\nitems = [a, missing_field]\n",
-      "expectedWarnings": [
-        {
-          "rule": "undefined_field_id",
-          "blockId": "layout",
-          "blockType": "screen_layout",
-          "targetId": "missing_field"
-        },
-        {
-          "rule": "unplaced_field_id",
-          "blockId": "layout",
-          "blockType": "screen_layout",
-          "targetId": "b"
-        }
-      ]
-    },
-    {
-      "id": "screen-layout-custom-slot-warnings",
-      "description": "A screen_layout block with kind = custom scans data-field-id for undefined/unplaced checks while ignoring comments and style text.",
-      "input": "[spec L-015] \"lint\"\nversion = 1\n\n[[field_definitions #f]] \"項目\"\n[field #a] \"A\" { type = \"string\", required = true }\n[field #b] \"B\" { type = \"string\", required = false }\n[field #c] \"C\" { type = \"string\", required = false }\n\n[[screen_layout #layout]] \"画面\"\nfields = f\nareas = [\"side slot\"]\n[region #side] \"条件\" { kind = sidebar }\nitems = [a]\n[region #slot] \"自由枠\" { kind = custom }\nsource = \"\"\"html\n<style>[data-field-id=\"ignored_css\"] { color: red; }</style>\n<!-- <div data-field-id=\"ignored_comment\"></div> -->\n<div data-field-id=\"b\">B</div>\n<div data-field-id=\"ghost_slot\">?</div>\n\"\"\"\n",
-      "expectedWarnings": [
-        {
-          "rule": "undefined_field_id",
-          "blockId": "layout",
-          "blockType": "screen_layout",
-          "targetId": "ghost_slot"
-        },
-        {
-          "rule": "unplaced_field_id",
-          "blockId": "layout",
-          "blockType": "screen_layout",
-          "targetId": "c"
         }
       ]
     },
@@ -316,19 +176,6 @@
           "blockId": "op",
           "blockType": "api_operation",
           "targetId": "request_body:application/json"
-        }
-      ]
-    },
-    {
-      "id": "glossary-avoid-term",
-      "description": "A prose block using a forbidden avoid term defined in glossary_items reports glossary_avoid_term while ignoring inline code spans.",
-      "input": "[spec L-023] \"lint\"\nversion = 1\n\n[[glossary_items #terms]] \"用語集\"\n[term] \"下書き\"\ndefinition = \"提出前の申請\"\navoid = [\"仮承認\"]\n\n[[markdown #body]] \"手順\"\nbody = \"この段階は仮承認として扱います。コード上の `仮承認` は除外されます。\"\n",
-      "expectedWarnings": [
-        {
-          "rule": "glossary_avoid_term",
-          "blockId": "body",
-          "blockType": "markdown",
-          "targetId": "仮承認"
         }
       ]
     },

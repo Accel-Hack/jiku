@@ -36,19 +36,19 @@ v1.0 の正式公開前に、仕様書の欠落を埋め、別記法を削除し
 
 - `state_transitions` の宣言的不変条件（`[invariant #id]` / `forbid`）、`decision_table` の条件ドメイン宣言（`condition_domains`）と複数値セル（2 件以上の文字列リスト）、および 4 種の設計品質 lint ルール（`state_invariant_violation`・`decision_table_gap`・`api_example_invalid`・`glossary_avoid_term`、全 19 種）とプロジェクト横断 lint（他ページの判定表との受け入れケース照合・他ページの用語集禁止表記チェック）を追加しました（[lowering.md 第 4.4 節](./lowering.jp.md#44-図表マトリクス判定表ブロック10-種)・[第 6 節](./lowering.jp.md#6-設計品質-lint-ルール全-19-種)）。
 - 宣言的データに対する実行ロジック検証（式言語を入れずに `decision_table`・`state_transitions`・`permission_matrix`・`acceptance_criteria` を決定論的に評価する軽量モデル検査・仕様内クロス実行・行動差分・テストオラクル出力）および 3 種の設計品質 lint ルール（`decision_table_conflict`・`state_unreachable_transition`・`acceptance_case_mismatch`）、適合テスト `spec/conformance/catalog/logic.json` を追加しました（[rationale.md](./rationale.jp.md#23-式条件分岐繰り返し)・[lowering.md](./lowering.jp.md#6-設計品質-lint-ルール全-19-種)）。
-- `screen_layout` の `[region]` に局所 HTML スロット `kind = custom`（`source = """html ... """` と任意の `display.height`、40〜2000px）を追加しました。`<meta>` / `<base>` 拒否・`sandbox=""` iframe・CSP 保護を `html` ブロックと共有し、標準領域と通し（`flat` / `by_region`）で `data-field-id` 自動番号バッジ注入・iframe 外連動チップバー・lint・Markdown コードフェンス出力・3-way マージに対応します（[作例](../examples/screen-layout.jiku)・[blocks.md](./blocks.jp.md)・[lowering.md](./lowering.jp.md)）。
-- `screen_layout` ブロック（`software` パック、標準 40 種目）を追加しました。CSS Grid 風の `areas` と `[region #id]` / `items`（`span`・`note` 対応）からインライン DOM/SVG ワイヤーフレームを描画し、`field_definitions` との `flat` / `by_region` 自動採番、`split_view` 双方向ホバー、Markdown 出力、3-way マージ、`undefined_field_id` / `unplaced_field_id` lint に対応します（[作例](../examples/screen-layout.jiku)・[blocks.md](./blocks.jp.md)・[lowering.md](./lowering.jp.md)）。
+- `screen_layout` の `[region]` に局所 HTML スロット `kind = custom`（`source = """html ... """` と任意の `display.height`、40〜2000px）を追加しました（[blocks.md](./blocks.jp.md)・[lowering.md](./lowering.jp.md)）。
+- `screen_layout` ブロックを追加しました（[blocks.md](./blocks.jp.md)・[lowering.md](./lowering.jp.md)）。
 - `html` ブロックに任意の `fields` 参照（または `split_view` による自動バインド）、`sandbox=""` 維持の `data-field-id` 自動番号バッジ注入・iframe 外連動チップバー、および `undefined_field_id` / `unplaced_field_id` lint ルールを追加しました（[blocks.md](./blocks.jp.md)・[lowering.md](./lowering.jp.md)）。
 - Layer 1 の `edge` 文に無向エッジ演算子 `--`（`op: "->" | "--"`）を追加しました（[grammar.md](./grammar.jp.md)）。
-- 4 層 + レジストリの規範仕様（[layers.md](./layers.jp.md)、要件 ID `L-1`〜`L-16`）を追加し、Layer 3 パック（`base` 15 種・`software` 23 種・`embedded` 1 種）の独立と Layer 3+ Registry 分離を定めました。
+- 4 層 + レジストリの規範仕様（[layers.md](./layers.jp.md)、要件 ID `L-1`〜`L-16`）を追加しました。
 
-- `embedded_diagram` / `communication` ([組み込み設計例](../examples/embedded-sensor.jiku)).
+- `embedded_diagram` / `communication`
 
-- `embedded_diagram` / `memory` ([組み込み設計例](../examples/embedded-sensor.jiku)).
+- `embedded_diagram` / `memory`
 
-- `embedded_diagram` / `execution` ([組み込み設計例](../examples/embedded-sensor.jiku)).
+- `embedded_diagram` / `execution`
 
-- `embedded_diagram` / `bits` ([組み込み設計例](../examples/embedded-sensor.jiku)).
+- `embedded_diagram` / `bits`
 
 - 意味差分の未決パスで、ドットや角括弧を含む単一キーを識別できるようにしました。
 
@@ -58,7 +58,7 @@ v1.0 の正式公開前に、仕様書の欠落を埋め、別記法を削除し
 
 - 復旧手順のステップなど、セクションの位置変更を意味差分で報告します。
 
-- `embedded_diagram` / `timing` ([組み込み設計例](../examples/embedded-sensor.jiku)).
+- `embedded_diagram` / `timing`
 
 - 拡張ブロック `x-<名前>`（名前空間付き `x-<組織>.<名前>`）と警告 `JIKU_EXTENSION_BLOCK`（[governance.md 第 2.3 節](./governance.jp.md#23-拡張性カスタムブロック未知属性)）。
 - ページメタデータ `lang`（BCP 47）と表示要件 R-15（[i18n.md](./i18n.jp.md)）。

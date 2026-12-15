@@ -340,16 +340,7 @@ expected = "無料"
   });
 });
 
-describe("Scenario 2: multi-page spec quality lifecycle (invariants, closed domains, API schemas, glossary)", () => {
-  const glossaryPage = `[spec S2-GLOSS] "決済用語集"
-version = 1
-
-[[glossary_items #terms]] "基本用語"
-[term #subscriber] "契約者"
-definition = "有料プランを契約している組織"
-avoid = ["クライアント"]
-`;
-
+describe("Scenario 2: multi-page spec quality lifecycle (invariants, closed domains, API schemas, acceptance)", () => {
   const brokenStateAndApi = `[spec S2-CORE] "契約ライフサイクルとAPI"
 version = 1
 
@@ -386,9 +377,6 @@ content."application/json".example = { status = "active" }
   const brokenDecisionAndAc = `[spec S2-RULES] "割引判定と受け入れ"
 version = 1
 
-[[markdown #overview]] "概要"
-body = "クライアントの契約種別に応じて割引率を決める。"
-
 [[decision_table #discount]] "割引表"
 hit_policy = unique
 condition_domains."プラン" = ["pro", "enterprise", "starter"]
@@ -408,10 +396,9 @@ input."プラン" = "pro"
 expected = "10%"
 `;
 
-  test("lintSources catches all 5 quality defects in v1 and passes cleanly after v2 fixes", async () => {
+  test("lintSources catches all 4 quality defects in v1 and passes cleanly after v2 fixes", async () => {
     const { lintSources } = await import("@jiku-lang/jiku/tools/lint");
     const v1 = lintSources([
-      { file: "S2-GLOSS.jiku", source: glossaryPage },
       { file: "S2-CORE.jiku", source: brokenStateAndApi },
       { file: "S2-RULES.jiku", source: brokenDecisionAndAc },
     ]);
@@ -420,10 +407,8 @@ expected = "10%"
     expect(v1Codes.has("JIKU_LINT_STATE_INVARIANT_VIOLATION")).toBe(true);
     expect(v1Codes.has("JIKU_LINT_API_EXAMPLE_INVALID")).toBe(true);
     expect(v1Codes.has("JIKU_LINT_DECISION_TABLE_GAP")).toBe(true);
-    expect(v1Codes.has("JIKU_LINT_GLOSSARY_AVOID_TERM")).toBe(true);
     expect(v1Codes.has("JIKU_LINT_ACCEPTANCE_CASE_MISMATCH")).toBe(true);
 
-    // Fix all 5 defects in v2
     const fixedStateAndApi = brokenStateAndApi
       .replace(
         'trial -> active : "本契約"',
@@ -431,7 +416,6 @@ expected = "10%"
       )
       .replace('example = { plan_code = "free" }', 'example = { plan_code = "pro" }');
     const fixedDecisionAndAc = brokenDecisionAndAc
-      .replace("クライアントの契約種別", "契約者の契約種別")
       .replace(
         '| ["pro", "enterprise"] => "20%" |',
         '| ["pro", "enterprise"] => "20%" |\n| "starter" => "0%" |',
@@ -439,15 +423,13 @@ expected = "10%"
       .replace('expected = "10%"', 'expected = "20%"');
 
     const v2 = lintSources([
-      { file: "S2-GLOSS.jiku", source: glossaryPage },
       { file: "S2-CORE.jiku", source: fixedStateAndApi },
       { file: "S2-RULES.jiku", source: fixedDecisionAndAc },
     ]);
     expect(v2.errors).toEqual([]);
     expect(v2.warnings).toEqual([]);
 
-    // Canonical formatting round-trip preserves zero warnings
-    const roundTripped = [glossaryPage, fixedStateAndApi, fixedDecisionAndAc].map(
+    const roundTripped = [fixedStateAndApi, fixedDecisionAndAc].map(
       (src, idx) => ({
         file: `RT-${idx}.jiku`,
         source: formatSpecJiku(parseSpecJiku(src)),

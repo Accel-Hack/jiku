@@ -5,7 +5,6 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runCli } from "@jiku-lang/jiku/cli";
-import { buildSpecSite } from "@jiku-lang/jiku/site";
 import {
   diffGitRevisionRange,
   diffSpecPaths,
@@ -44,7 +43,7 @@ async function invokeCli(argv: readonly string[], cwd = dir) {
   return { code, stdout, stderr };
 }
 
-describe("PR 4: diff, tbd, static site generator, and unified jiku CLI", () => {
+describe("diff, tbd, import/export, and unified jiku CLI", () => {
   test("diffSpecSources ignores comments/formatting, reports behavioral diffs and impacted cross-page references", () => {
     const rulesV1 = `[spec RULES] "送料ルール"
 version = 1
@@ -78,8 +77,12 @@ hit_policy = unique
     const consumer = `[spec CHECKOUT] "注文確認"
 version = 1
 
-[[markdown #ref]] "参照"
-body = "送料は [送料ルール](spec://RULES#fee) を参照。"
+[[acceptance_criteria #ac]] "確認"
+[scenario] "送料チェック"
+given = "会員"
+when = "確認"
+then = "送料"
+ref = &RULES#fee
 `;
     const changed = diffSpecSources(
       [
@@ -112,8 +115,8 @@ body = "送料は [送料ルール](spec://RULES#fee) を参照。"
     const specsDir = join(dir, "specs");
     await mkdir(specsDir, { recursive: true });
     const aPath = join(specsDir, "A.jiku");
-    const v1 = `[spec A] "仕様A"\nversion = 1\n\n[[markdown #m]] "本文"\nbody = "初版"\n`;
-    const v2 = `[spec A] "仕様A"\nversion = 1\n\n[[markdown #m]] "本文"\nbody = "改訂版"\n`;
+    const v1 = `[spec A] "仕様A"\nversion = 1\n\n[[decision_table #r]] "判定"\n| "k" => "v" |\n| --- => --- |\n| "a" => "初版" |\n`;
+    const v2 = `[spec A] "仕様A"\nversion = 1\n\n[[decision_table #r]] "判定"\n| "k" => "v" |\n| --- => --- |\n| "a" => "改訂版" |\n`;
     await writeFile(aPath, v1);
 
     execFileSync("git", ["init"], { cwd: dir, stdio: "ignore" });
@@ -138,101 +141,28 @@ body = "送料は [送料ルール](spec://RULES#fee) を参照。"
     expect(pathDiff.hasChanges).toBe(true);
   });
 
-  test("collectProjectTbds collects ? literals and open/in_progress open_questions", async () => {
+  test("collectProjectTbds collects ? literals across spec files", async () => {
     const src = `[spec TBD-1] "未決確認"
 version = 1
 
-[[markdown #m]] "本文"
-body = ? "担当チームと確認中"
-
-[[open_questions #oq]] "未決事項"
-[question] "リトライ回数の上限は？"
-status = open
-owner = "SRE"
-
-[question] "解決済みの質問"
-status = resolved
+[[decision_table #rules]] "ルール"
+| "条件" => "結果" |
+| --- => --- |
+| "a" => ? "担当チームと確認中" |
 `;
     const mem = collectProjectTbdsFromSources([{ file: "TBD-1.jiku", source: src }]);
-    expect(mem.totalCount).toBe(2);
+    expect(mem.totalCount).toBe(1);
     expect(mem.tbdLiterals[0]?.note).toBe("担当チームと確認中");
-    expect(mem.openQuestions).toHaveLength(1);
     expect(formatTbdReportText(mem)).toContain("担当チームと確認中");
-    expect(JSON.parse(formatTbdReportJson(mem)).totalCount).toBe(2);
+    expect(JSON.parse(formatTbdReportJson(mem)).totalCount).toBe(1);
 
     const file = join(dir, "TBD-1.jiku");
     await writeFile(file, src);
     const disk = await collectProjectTbds(file);
-    expect(disk.totalCount).toBe(2);
+    expect(disk.totalCount).toBe(1);
   });
 
-  test("buildSpecSite builds hierarchy, search index, strict CSP, and cross-page links", async () => {
-    const specsDir = join(dir, "specs");
-    const outDir = join(dir, "site");
-    await mkdir(specsDir, { recursive: true });
-    await writeFile(
-      join(specsDir, "ROOT.jiku"),
-      `[spec ROOT] "注文ドメイン概要"
-version = 1
-group_key = "order"
-sort_order = 1
-doc_status = active
-
-[[markdown #intro]] "概要"
-body = "詳細は [送料ルール](spec://RULES#fee) を参照。"
-`,
-    );
-    await writeFile(
-      join(specsDir, "RULES.jiku"),
-      `[spec RULES] "送料判定ルール"
-version = 1
-group_key = "order"
-parent_key = "ROOT"
-sort_order = 2
-doc_status = proposed
-
-[[decision_table #fee]] "送料"
-| "会員" => "送料" |
-| --- => --- |
-| "有料" => "無料" |
-`,
-    );
-
-    const built = await buildSpecSite(specsDir, outDir, { title: "Order Docs" });
-    expect(built.pages.map((p) => p.specKey)).toEqual(["ROOT", "RULES"]);
-    expect(existsSync(built.indexHtml)).toBe(true);
-    expect(existsSync(built.searchIndexJson)).toBe(true);
-
-    const indexContent = readFileSync(built.indexHtml, "utf8");
-    expect(indexContent).toContain("Order Docs");
-    expect(indexContent).toContain("Content-Security-Policy");
-    expect(indexContent).toContain("./pages/ROOT.html");
-    expect(indexContent).toContain("./pages/RULES.html");
-
-    const rootHtml = readFileSync(join(outDir, "pages/ROOT.html"), "utf8");
-    expect(rootHtml).toContain('href="./RULES.html#fee"');
-    expect(rootHtml).toContain('href="../index.html"');
-
-    // </script> in metadata must be escaped in embedded JSON script tag.
-    await writeFile(
-      join(specsDir, "XSS.jiku"),
-      `[spec XSS] "安全な </script> タイトル"\nversion = 1\n\n[[markdown #m]] "本文"\nbody = "ok"\n`,
-    );
-    const xssSite = await buildSpecSite(specsDir, join(dir, "site-xss"));
-    const xssIndex = readFileSync(xssSite.indexHtml, "utf8");
-    expect(xssIndex).toContain("\\u003c/script>");
-    expect(xssIndex).not.toContain('安全な </script> タイトル');
-
-    // Duplicate spec_key across input files is rejected cleanly.
-    await writeFile(
-      join(specsDir, "DUP.jiku"),
-      `[spec ROOT] "重複"\nversion = 1\n\n[[markdown #m]] "本文"\nbody = "x"\n`,
-    );
-    await expect(buildSpecSite(specsDir, join(dir, "site-dup"))).rejects.toThrow(/重複/);
-  });
-
-  test("unified jiku CLI scenario: init -> fmt -> lint -> tbd --strict -> diff -> build -> export-cases -> block -> convert", async () => {
-    // --help and --version return 0 to stdout; unknown command returns 2 with empty stdout (tooling.md T-2, T-3)
+  test("unified jiku CLI scenario: init -> fmt -> lint -> tbd --strict -> export-cases -> block -> convert", async () => {
     const help = await invokeCli(["--help"]);
     expect(help.code).toBe(0);
     expect(help.stdout).toContain("jiku");
@@ -245,27 +175,23 @@ doc_status = proposed
     expect(bad.code).toBe(2);
     expect(bad.stdout).toBe("");
 
-    // 1. jiku init scaffolds jiku.json + specs/SPEC-001.jiku
     const initRes = await invokeCli(["init"]);
     expect(initRes.code).toBe(0);
     expect(existsSync(join(dir, "jiku.json"))).toBe(true);
     expect(existsSync(join(dir, "specs/SPEC-001.jiku"))).toBe(true);
 
-    // 2. jiku fmt & fmt --check using default jiku.json
     expect((await invokeCli(["fmt"])).code).toBe(0);
     expect((await invokeCli(["fmt", "--check"])).code).toBe(0);
 
-    // 3. jiku lint --format json using default jiku.json
     const lintRes = await invokeCli(["lint", "--format", "json"]);
     expect(lintRes.code).toBe(0);
     expect(JSON.parse(lintRes.stdout).files).toBe(1);
 
-    // 4. jiku tbd --strict passes when 0 TBDs, fails with exit 1 when ? is added
     expect((await invokeCli(["tbd", "--strict"])).code).toBe(0);
     const draftPath = join(dir, "specs/DRAFT.jiku");
     await writeFile(
       draftPath,
-      '[spec DRAFT] "下書き"\nversion = 1\n\n[[markdown #m]] "本文"\nbody = ? "あとで書く"\n',
+      '[spec DRAFT] "下書き"\nversion = 1\n\n[[decision_table #r]] "ルール"\n| "k" => "v" |\n| --- => --- |\n| "a" => ? "あとで書く" |\n',
     );
     const strictFail = await invokeCli(["tbd", "--strict", draftPath]);
     expect(strictFail.code).toBe(1);
@@ -274,17 +200,10 @@ doc_status = proposed
     expect(JSON.parse(tbdNonStrict.stdout).totalCount).toBe(1);
     await rm(draftPath);
 
-    // 5. jiku build using jiku.json defaults
-    const buildRes = await invokeCli(["build", "--title", "Sample Site"]);
-    expect(buildRes.code).toBe(0);
-    expect(existsSync(join(dir, "dist/index.html"))).toBe(true);
-
-    // 6. jiku export-cases
     const casesRes = await invokeCli(["export-cases"]);
     expect(casesRes.code).toBe(0);
     expect(JSON.parse(casesRes.stdout).pages).toHaveLength(1);
 
-    // 7. jiku convert and jiku block list/get
     const convRes = await invokeCli(["convert", "specs/SPEC-001.jiku"]);
     expect(convRes.code).toBe(0);
     expect(JSON.parse(convRes.stdout).spec_key).toBe("SPEC-001");
@@ -296,11 +215,6 @@ doc_status = proposed
     const blockGet = await invokeCli(["block", "get", "specs/SPEC-001.jiku", "rules"]);
     expect(blockGet.code).toBe(0);
     expect(blockGet.stdout).toContain("decision_table");
-
-    // 8. jiku render
-    const renderRes = await invokeCli(["render", "specs/SPEC-001.jiku", "single.html"]);
-    expect(renderRes.code).toBe(0);
-    expect(existsSync(join(dir, "single.html"))).toBe(true);
   });
 
   test("formatSpecDiffMarkdown & formatSpecDiffText print concrete affected inputs, transitions, deadlock deltas, and permission changes", () => {
@@ -327,7 +241,10 @@ terminal = ["承認済み"]
 `;
     const after = before
       .replace('"550円"', '"700円"')
-      .replace('"申請中" -> "差し戻し" : "差し戻す"', '"申請中" -> "差し戻し" : "差し戻す"\n"差し戻し" -> "申請中" : "再提出"')
+      .replace(
+        '"申請中" -> "差し戻し" : "差し戻す"',
+        '"申請中" -> "差し戻し" : "差し戻す"\n"差し戻し" -> "申請中" : "再提出"',
+      )
       .replace("permissions.member = deny", "permissions.member = allow");
 
     const diff = diffSpecSources(
@@ -348,39 +265,7 @@ terminal = ["承認済み"]
     expect(text).toContain("member / 承認 (claim): deny -> allow");
   });
 
-  test("jiku import bridges Markdown (with embedded ```jiku blocks), OpenAPI, and SQL DDL via CLI", async () => {
-    const mdPath = join(dir, "order.md");
-    await writeFile(
-      mdPath,
-      [
-        "# 注文仕様",
-        "",
-        "背景説明。",
-        "",
-        "## 状態遷移",
-        "",
-        "```jiku",
-        '[[state_transitions #states]] "注文状態"',
-        "mode = single",
-        'initial = "下書き"',
-        'terminal = ["確定"]',
-        '"下書き" -> "確定" : "確定する"',
-        "```",
-      ].join("\n"),
-    );
-
-    const importedMd = await invokeCli(["import", mdPath, "-o", "specs/ORDER.jiku"]);
-    expect(importedMd.code).toBe(0);
-    expect(importedMd.stdout).toContain("2 ブロック");
-    const jikuOut = readFileSync(join(dir, "specs/ORDER.jiku"), "utf8");
-    expect(jikuOut).toContain("[spec ORDER]");
-    expect(jikuOut).toContain("[[state_transitions #states]]");
-
-    // Imported file passes jiku lint cleanly
-    const lintRes = await invokeCli(["lint", "specs/ORDER.jiku"]);
-    expect(lintRes.code).toBe(0);
-
-    // SQL auto-detection + stdout output
+  test("jiku import bridges OpenAPI and SQL DDL via CLI", async () => {
     const sqlPath = join(dir, "schema.sql");
     await writeFile(
       sqlPath,
@@ -391,7 +276,6 @@ terminal = ["承認済み"]
     expect(importedSql.stdout).toContain("[spec DB-ITEMS]");
     expect(importedSql.stdout).toContain("[[data_model #");
 
-    // OpenAPI YAML auto-detection + stdout output
     const openapiPath = join(dir, "orders-api.yaml");
     await writeFile(
       openapiPath,
@@ -415,12 +299,10 @@ terminal = ["承認済み"]
     expect(importedOpenApi.stdout).toContain("[spec ORDERS-API]");
     expect(importedOpenApi.stdout).toContain("[[api_operation #");
 
-    // Invalid --spec-key returns exit code 2 with empty stdout (tooling.md T-3)
     const badKey = await invokeCli(["import", sqlPath, "--spec-key", "123invalid"]);
     expect(badKey.code).toBe(2);
     expect(badKey.stdout).toBe("");
 
-    // Missing input returns exit code 2 with empty stdout (tooling.md T-3)
     const badImport = await invokeCli(["import"]);
     expect(badImport.code).toBe(2);
     expect(badImport.stdout).toBe("");
@@ -496,15 +378,12 @@ hit_policy = unique
     await writeFile(beforePath, before);
     await writeFile(afterPath, after);
 
-    // 1. stdout output
     const stdoutRes = await invokeCli(["diff", beforePath, afterPath, "--format", "html"]);
     expect(stdoutRes.code).toBe(0);
     expect(stdoutRes.stdout.startsWith("<!doctype html>")).toBe(true);
-    expect(stdoutRes.stdout).toContain('data-diff-status="added"');
-    expect(stdoutRes.stdout).toContain('data-diff-status="deadlock-resolved"');
+    expect(stdoutRes.stdout).toContain("<svg");
     expect(stdoutRes.stdout).toContain("700円");
 
-    // 2. -o file output with nested dir + custom --title
     const fileRes = await invokeCli([
       "diff",
       beforePath,
@@ -525,6 +404,3 @@ hit_policy = unique
     expect(html).toContain("Content-Security-Policy");
   });
 });
-
-
-

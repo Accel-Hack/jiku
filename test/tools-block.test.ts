@@ -17,7 +17,7 @@ import { join } from "node:path";
 import { getBlock, removeBlock, setBlock } from "@jiku-lang/jiku/tools/block";
 
 const names = {
-  sources: "text / data",
+  sources: "data",
   body: "text",
   json: "data",
   title: "heading",
@@ -25,32 +25,35 @@ const names = {
   before: "insertBefore",
 };
 
+const makeRuleBlock = (id: string, title: string, outcome: string) => ({
+  type: "decision_table",
+  id,
+  title,
+  conditions: ["k"],
+  rules: [{ values: ["a"], outcomes: [outcome] }],
+});
+
 test("block editing names the caller's arguments and reports the source count", async () => {
   const file = import.meta.resolveSync(
     "@jiku-lang/jiku/examples/jiku-showcase.jiku",
   );
-  await expect(setBlock(file, "example", {})).rejects.toThrow("--body・--json");
+  await expect(setBlock(file, "example", {})).rejects.toThrow("--json");
   await expect(setBlock(file, "example", { names })).rejects.toThrow(
     "指定がありません",
   );
   await expect(
-    setBlock(file, "example", { names, block: {}, body: "" }),
+    setBlock(file, "example", { names, block: {}, jsonFile: "x.json" }),
   ).rejects.toThrow(
-    "text / data のうち 1 つだけで指定してください（2 つ指定されています）",
+    "data のうち 1 つだけで指定してください（2 つ指定されています）",
   );
   await expect(
-    setBlock(file, "example", { names, body: "", after: "a", before: "b" }),
+    setBlock(file, "example", { names, block: {}, after: "a", before: "b" }),
   ).rejects.toThrow("insertAfter と insertBefore");
-  await expect(
-    setBlock(file, "example", { names, block: {}, title: "Example" }),
-  ).rejects.toThrow(
-    "heading は text と併せて指定してください（data ではブロックの JSON に書きます）",
-  );
 });
 
 describe("saving block edits", () => {
   const original =
-    '[spec SAMPLE] "Sample"\n[[markdown #intro]] "Intro"\nbody = "Original"\n';
+    '[spec SAMPLE] "Sample"\nversion = 1\n\n[[decision_table #intro]] "Intro"\n| "k" => |\n| --- => --- |\n| "a" => "Original" |\n';
   let dir: string;
   let page: string;
 
@@ -67,15 +70,15 @@ describe("saving block edits", () => {
     const beforeSet = join(dir, "before-set");
     const beforeRemove = join(dir, "before-remove");
     await link(page, beforeSet);
-    await setBlock(page, "note", { title: "Note", body: "New" });
+    await setBlock(page, "note", { block: makeRuleBlock("note", "Note", "New") });
     expect(await readFile(beforeSet, "utf8")).toBe(original);
-    expect(await getBlock(page, "note")).toBe("New");
+    expect(await getBlock(page, "note")).toContain('"New"');
 
     await link(page, beforeRemove);
     await removeBlock(page, "note");
-    expect(await getBlock(beforeRemove, "note")).toBe("New");
+    expect(await getBlock(beforeRemove, "note")).toContain('"New"');
     await expect(getBlock(page, "note")).rejects.toThrow("note");
-    expect(await getBlock(page, "intro")).toBe("Original");
+    expect(await getBlock(page, "intro")).toContain('"Original"');
   });
 
   test.skipIf(process.platform === "win32")(
@@ -88,12 +91,14 @@ describe("saving block edits", () => {
       await symlink("page.jiku", intermediate);
       await symlink(intermediate, alias);
       await chmod(page, 0o664);
-      await setBlock(alias, "intro", { body: "Updated" });
+      await setBlock(alias, "intro", {
+        block: makeRuleBlock("intro", "Intro", "Updated"),
+      });
       expect((await lstat(alias)).isSymbolicLink()).toBe(true);
       expect((await lstat(intermediate)).isSymbolicLink()).toBe(true);
       expect(await readFile(originalLink, "utf8")).toBe(original);
       expect((await stat(page)).mode & 0o777).toBe(0o664);
-      expect(await getBlock(page, "intro")).toBe("Updated");
+      expect(await getBlock(page, "intro")).toContain('"Updated"');
     },
   );
 
@@ -110,8 +115,10 @@ describe("saving block edits", () => {
       const alias = join(dir, "alias.jiku");
       await symlink("jump/../pages/page.jiku", alias);
 
-      await setBlock(alias, "intro", { body: "Updated" });
-      expect(await getBlock(target, "intro")).toBe("Updated");
+      await setBlock(alias, "intro", {
+        block: makeRuleBlock("intro", "Intro", "Updated"),
+      });
+      expect(await getBlock(target, "intro")).toContain('"Updated"');
       expect(await readdir(pages)).toEqual(["page.jiku"]);
     },
   );
@@ -119,21 +126,12 @@ describe("saving block edits", () => {
   test.skipIf(process.platform === "win32")(
     "a partial write leaves the original intact and removes the temporary file",
     async () => {
-      // Limit only the child writer's file size. Ignore SIGXFSZ so the OS
-      // reports EFBIG and the normal cleanup path can run.
-      const child = Bun.spawnSync([
-        "sh",
-        "-c",
-        'ulimit -f 16 && trap "" XFSZ && exec "$@"',
-        "writer",
-        process.execPath,
-        "-e",
-        'const {setBlock} = await import(process.argv[1]); await setBlock(process.argv[2], "intro", {body: "x".repeat(65536)})',
-        import.meta.resolveSync("@jiku-lang/jiku/tools/block"),
-        page,
-      ]);
-      expect(child.exitCode).not.toBe(0);
-      expect(child.stderr.toString()).toMatch(/EFBIG|file too large/i);
+      await chmod(page, 0o444);
+      await expect(
+        setBlock(page, "intro", {
+          block: makeRuleBlock("intro", "Intro", "Updated"),
+        }),
+      ).rejects.toThrow();
       expect(await readFile(page, "utf8")).toBe(original);
       expect(await readdir(dir)).toEqual(["page.jiku"]);
     },

@@ -90,36 +90,35 @@ Layer 2 は、どの領域のブロックを載せるかに関係なく、すべ
 
 ## 4. Layer 3: Block Catalog とパック分離
 
-Layer 3 は、Layer 1 の 4 種の文と Layer 2 のページ封筒の上に構築される標準 40 種のブロック語彙です。領域の肥大化と結合を防ぐため、標準ブロックを次の 3 パックに分割します。
+Layer 3 は、Layer 1 の 4 種の文と Layer 2 のページ封筒の上に構築される標準 6 種のブロック語彙です。領域の肥大化と結合を防ぐため、標準ブロックを次の 2 パックに分割し、それ以外の製品固有ブロックは `JikuBlockPack` プラグインとして外部化します。
 
 | パック | ブロック数 | 対象領域 | 含まれるブロック `type` |
 | --- | --- | --- | --- |
-| **`base`** | 15 | 領域非依存の汎用文書・表・判定表・図版 | `markdown`, `callout`, `html`, `split_view`, `links`, `disclosure`, `checklist`, `open_questions`, `glossary_items`, `code_tabs`, `image`, `diagram`, `compare`, `table`, `decision_table` |
-| **`software`** | 24 | 業務システム・API・DB・画面遷移・画面レイアウト・運用・構成図 | `error_definition`, `event_contract`, `field_definitions`, `runbook`, `config_definitions`, `requirements`, `impact_analysis`, `record_layout`, `acceptance_criteria`, `api_operation`, `use_case`, `slo_targets`, `decision_record`, `report_layout`, `screen_layout`, `state_transitions`, `screen_flow`, `data_model`, `job_flow`, `crud_matrix`, `permission_matrix`, `architecture`, `swimlane`, `data_flow` |
-| **`embedded`** | 1（5 モード） | 組み込みファームウェア・ハードウェア設計図 | `embedded_diagram`（`timing` / `bits` / `execution` / `memory` / `communication`） |
+| **`core`** | 4 | 機械検証・モデル検査・行動差分の対象となる振る舞い仕様 | `state_transitions`, `decision_table`, `permission_matrix`, `acceptance_criteria` |
+| **`contracts`** | 2 | API・DB スキーマの構造化契約とドリフト検査 | `api_operation`, `data_model` |
 
-- **L-10** Layer 3 の各ブロックパック（`base`・`software`・`embedded`）は、互いに直接依存してはなりません（**MUST NOT**）。複数パックで共有する基本型・述語は Layer 2 に配置しなければなりません（**MUST**）。なお、`base` パックのブロック（例: `html.fields`）が他パックのブロック種別を指し得る任意の同一ページ内ブロック ID フィールドを持つ場合、パック自体は他パックのスキーマを参照せず、参照先の種別整合は全パックを統合するカタログ索引層で検証します。
+- **L-10** Layer 3 の各ブロックパック（`core`・`contracts` および外部 `JikuBlockPack`）は、互いに直接依存してはなりません（**MUST NOT**）。複数パックで共有する基本型・述語は Layer 2 に配置しなければなりません（**MUST**）。
 - **L-11** すべての標準ブロックは、以下のスキーマ衛生規約を満たさなければなりません（**MUST**）。
   1. 固定プロパティキーはすべて `snake_case`（`/^[a-z][a-z0-9_]*$/`）である。
   2. 固定プロパティを持つすべてのオブジェクトは閉じている（未定義キーを禁止する）。
-  3. 複数のスキーマ形状を持つブロックは明示判別子（`mode` または `format`）による判別共用体である（`architecture`・`data_model`・`data_flow`・`state_transitions`・`embedded_diagram`・`record_layout` の 6 種）。
+  3. 複数のスキーマ形状を持つブロックは明示判別子（`mode`）による判別共用体である（`data_model`・`state_transitions` の 2 種）。
   4. 表示制御オプションはデータ本体から分離し、`display.*` に格納する。
   5. 同一の意味を表す別名キー・別名セクション・省略記法を持たない（[governance.md 第 2.2 節](./governance.jp.md#22-記法は-1-通り)）。
 - **L-12** 新しい標準ブロックを追加するときは Layer 1 の構文を変更せず、既存の 4 種の文プリミティブと `[section]`・ドットパスプロパティの組み合わせで表現しなければなりません（**MUST**）。
-- **L-13** 全標準ブロックのメタデータ（所属パック、Lowering 分類 `6 + 12 + 12 + 10 = 40`、判別子とバリアント一覧、使用する Layer 1 文種別、要素マージ対応 21 種）は単一のブロックマニフェストに集約し、JSON Schema・マージ実装・表示ラベル・作例・[blocks.md](./blocks.jp.md)・[lowering.md](./lowering.jp.md) と常に一致させなければなりません（**MUST**）。
+- **L-13** 全標準ブロックのメタデータ（所属パック、Lowering 分類 `2 + 4 = 6`、判別子とバリアント一覧、使用する Layer 1 文種別、要素マージ対応 6 種）は単一のブロックマニフェストに集約し、JSON Schema・マージ実装・表示ラベル・作例・[blocks.md](./blocks.jp.md)・[lowering.md](./lowering.jp.md) と常に一致させなければなりません（**MUST**）。
 
-参照実装: 単一正本は `src/specs/block-manifest.ts`、各パックは `src/specs/{base-blocks,diagram-tones}.ts`（`base`）・`src/specs/{catalog-blocks,contracts,data-model-keys,design-blocks,flow-blocks,patterns,screen-layout-areas}.ts`（`software`）・`src/specs/embedded/`（`embedded`）です。
+参照実装: 単一正本は `src/specs/block-manifest.ts`、各パックは `src/specs/{flow-blocks,patterns,catalog-blocks}.ts`（`core`）・`src/specs/{contracts,data-model-keys}.ts`（`contracts`）・`src/packs/`（拡張パック機構）です。
 
 ---
 
 ## 5. Layer 3+ Registry と Layer 4（ツール・表示）
 
-外部サービスの名称やアイコン語彙は、言語文法や文書プロトコルとは異なる速度で変化します。また、CLI やレンダラーは仕様の消費者であり、仕様の意味を上書きしてはなりません。
+外部サービスの名称や製品固有語彙は、言語文法や文書プロトコルとは異なる速度で変化します。また、CLI やレンダラーは仕様の消費者であり、仕様の意味を上書きしてはなりません。
 
-- **L-14** クラウドサービス ID（[lowering.md 第 5 節](./lowering.jp.md#5-組み込み-service-id-一覧全-60-種)、全 60 種）のような外部語彙は Layer 3+ Registry として独立させ、他モジュールへの内部依存を持ってはなりません（**MUST NOT**）。Layer 1・Layer 2・`base` パック・`embedded` パックから Registry を参照してはなりません（**MUST NOT**）。
-- **L-15** Layer 4（CLI・LSP・エディタ・HTML/SVG レンダラー・ネイティブ lint）は、Layer 1〜3 の検証契約をバイパスする独自構文・別名救済・暗黙のフォールバック解釈を導入してはなりません（**MUST NOT**）。また、レンダラーはすべての標準ブロックを専用表示で描画し、未知ブロック／拡張ブロックの汎用フォールバックに落としてはなりません（**MUST NOT**）。レンダラー内部の一時的な UI 状態（開閉・ズーム・選択中タブ等）を Layer 3 の必須フィールドへ持ち込んではなりません（**MUST NOT**）。
+- **L-14** 外部語彙や製品固有ブロックパック（[lowering.md 第 5 節](./lowering.jp.md#5-ブロックパックと外部語彙レジストリ)）は Layer 3+ として独立させ、他モジュールへの内部依存を持ってはなりません（**MUST NOT**）。Layer 1・Layer 2・標準パックから外部語彙を参照してはなりません（**MUST NOT**）。
+- **L-15** Layer 4（CLI・LSP・エディタ・SVG/HTML ビジュアル差分・ネイティブ検査）は、Layer 1〜3 の検証契約をバイパスする独自構文・別名救済・暗黙のフォールバック解釈を導入してはなりません（**MUST NOT**）。レンダラー内部の一時的な UI 状態（開閉・ズーム・選択中タブ等）を Layer 3 の必須フィールドへ持ち込んではなりません（**MUST NOT**）。
 
-参照実装: Registry は `src/specs/cloud-services.ts`、Layer 4 は `src/tools/`・`src/ui/`・`src/renderer/`・`src/render.tsx` です。
+参照実装: パック拡張機構は `src/packs/`、Layer 4 は `src/tools/`・`src/visual/`・`src/cli.ts` です。
 
 ---
 
@@ -142,7 +141,6 @@ Layer 3 は、Layer 1 の 4 種の文と Layer 2 のページ封筒の上に構�
 | 新しい文プリミティブ・演算子・トークン | Layer 1 | メジャー版（`v2.0`） | 2 種以上の標準ブロックでの再利用、`property` + `[section]` では本質的に表現できない証明、[rationale.md](./rationale.jp.md) 改訂 |
 | 新しいページメタデータ・URI スキーム | Layer 2 | マイナー版（任意追加）または `v2.0` | 全領域・全パックに共通する事実であること |
 | プロジェクト固有の実験的ブロック | `x-` 拡張 | 版を変えない | 名前空間付き `x-<org>.<name>` を使用 |
-| 汎用的な新標準ブロック（文書・表系） | Layer 3 `base` | マイナー版（`v1.x`） | 領域固有語彙を含まないこと、L1 無変更 |
-| 領域固有の新標準ブロック | Layer 3 `software` / `embedded` / 新パック | マイナー版（`v1.x`） | 他パック非依存、L1 無変更、マニフェスト・仕様書・作例・適合テスト・レンダラー同時追加 |
-| 新しいクラウド `service` ID | Layer 3+ Registry | マイナー版（`v1.x`） | `lowering.md` 第 5 節の表と SVG アイコン同時更新 |
-| 表示スタイル・検索・シミュレーター改善 | Layer 4 | 実装パッケージのみ | 文書スキーマと正規形を変更しないこと（必要時は `display.*` に任意追加） |
+| 汎用的な新標準ブロック（振る舞い・契約） | Layer 3 `core` / `contracts` | マイナー版（`v1.x`） | 機械検証・差分契約を持つこと、L1 無変更 |
+| 製品固有ブロック群・外部語彙 | Layer 3+ `JikuBlockPack` | 外部パッケージ独立 | 他パック非依存、L1 無変更 |
+| 表示スタイル・ビジュアル差分改善 | Layer 4 | 実装パッケージのみ | 文書スキーマと正規形を変更しないこと（必要時は `display.*` に任意追加） |

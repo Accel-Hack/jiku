@@ -47,6 +47,38 @@
     ],
     "description": "多軸状態遷移ブロック (不変条件 [invariant #id] 付き)"
   },
+  "Permission Matrix Block": {
+    "prefix": "permission_matrix",
+    "body": [
+      "[[permission_matrix #${1:rbac}]] \"${2:権限表}\"",
+      "[role #${3:admin}] \"${4:管理者}\"",
+      "[role #${5:member}] \"${6:一般}\"",
+      "",
+      "[action] \"${7:承認する}\"",
+      "resource = \"${8:申請}\"",
+      "permissions.${3:admin} = allow",
+      "permissions.${5:member} = deny",
+      "$0"
+    ],
+    "description": "権限表ブロック (RBAC ロール×操作)"
+  },
+  "Acceptance Criteria Block": {
+    "prefix": "acceptance_criteria",
+    "body": [
+      "[[acceptance_criteria #${1:ac}]] \"${2:受け入れ条件}\"",
+      "[scenario] \"${3:正常系シナリオ}\"",
+      "given = \"${4:前提条件}\"",
+      "when = \"${5:操作}\"",
+      "then = \"${6:期待結果}\"",
+      "ref = &${7:SPEC-001}#${8:rules}",
+      "",
+      "[case #${9:c1}]",
+      "input.\"${10:条件1}\" = \"${11:値A}\"",
+      "expected = \"${12:結果A}\"",
+      "$0"
+    ],
+    "description": "受け入れ条件ブロック"
+  },
   "API Operation Block": {
     "prefix": "api_operation",
     "body": [
@@ -66,34 +98,6 @@
     ],
     "description": "HTTP API 操作定義ブロック"
   },
-  "Acceptance Criteria Block": {
-    "prefix": "acceptance_criteria",
-    "body": [
-      "[[acceptance_criteria #${1:ac}]] \"${2:受け入れ条件}\"",
-      "[scenario] \"${3:正常系シナリオ}\"",
-      "given = \"${4:前提条件}\"",
-      "when = \"${5:操作}\"",
-      "then = \"${6:期待結果}\"",
-      "ref = &${7:SPEC-001}#${8:rules}",
-      "",
-      "[case #${9:c1}]",
-      "input.\"${10:条件1}\" = \"${11:値A}\"",
-      "expected = \"${12:結果A}\"",
-      "$0"
-    ],
-    "description": "受け入れ条件ブロック"
-  },
-  "Glossary Items Block": {
-    "prefix": "glossary_items",
-    "body": [
-      "[[glossary_items #${1:glossary}]] \"${2:用語集}\"",
-      "[term #${3:member}] \"${4:会員}\"",
-      "definition = \"${5:登録済みの利用者}\"",
-      "avoid = [\"${6:顧客}\"]",
-      "$0"
-    ],
-    "description": "用語集ブロック (avoid 禁止表記付き)"
-  },
   "Physical Data Model Block": {
     "prefix": "data_model",
     "body": [
@@ -109,17 +113,5 @@
       "$0"
     ],
     "description": "物理データモデルブロック"
-  },
-  "Requirements Block": {
-    "prefix": "requirements",
-    "body": [
-      "[[requirements #${1:reqs}]] \"${2:要件一覧}\"",
-      "[req #${3:R1}]",
-      "goal = \"${4:達成すべき要件}\"",
-      "rationale = \"${5:背景・理由}\"",
-      "priority = ${6|must,should,could|}",
-      "$0"
-    ],
-    "description": "要件定義ブロック"
   }
 }

@@ -90,11 +90,6 @@ bun add github:Accel-Hack/jiku
 [spec VERIFY-QUICKSTART] "注文と送料の検証可能な仕様"
 version = 1
 
-[[markdown #background]] "背景と設計意図"
-body = """markdown
-自然言語で背景を残しつつ、壊れやすい送料ルールと注文・決済の状態制約だけを宣言的ブロックで固定します。
-"""
-
 [[decision_table #shipping]] "送料判定ルール"
 hit_policy = unique
 condition_domains."会員区分" = ["有料", "無料"]
@@ -142,15 +137,15 @@ input."注文金額" = "5000円未満"
 expected = "550円"
 ```
 
-Bun 1.4.3 で次を実行すると、0 トークン検証・テストオラクル抽出・反例再生＆What-If シミュレーター付き HTML の生成まで手元で試せます（最小フローチャート例は [hello-jiku.jiku](examples/hello-jiku.jiku) を参照）。
+Bun 1.4.3 で次を実行すると、0 トークン検証・テストオラクル抽出・Markdown 埋め込み仕様の検証まで手元で試せます（Markdown 埋め込み例は [order-spec.md](examples/order-spec.md) を参照）。
 
 ```sh
 git clone https://github.com/Accel-Hack/jiku.git
 cd jiku
 bun install --frozen-lockfile
 bun run jiku lint examples/verify-quickstart.jiku
+bun run jiku lint examples/order-spec.md
 bun run jiku export-cases examples/verify-quickstart.jiku
-bun run jiku render examples/verify-quickstart.jiku verify-quickstart.html --show-source
 ```
 
 ## コードから検証・オラクル実行・差分比較する
@@ -174,18 +169,18 @@ assertSpecOraclePassed(
 );
 ```
 
-各ブロックの記述例は [40 種の作例](examples/authoring-catalog.jiku)、経費精算の 12 文書相互参照カタログは [WF-001.jiku](examples/spec-catalog/WF-001.jiku)、変換と互換性の規則は [Layer 2 変換仕様](spec/lowering.jp.md) と [適合性・運用仕様](spec/governance.jp.md) を参照してください。
+全 6 種の標準ブロックと `x-` 拡張の作例は [jiku-showcase.jiku](examples/jiku-showcase.jiku)、相互参照カタログは [API-001.jiku](examples/spec-catalog/API-001.jiku)、Markdown 埋め込み例は [order-spec.md](examples/order-spec.md)、変換と互換性の規則は [Layer 2 変換仕様](spec/lowering.jp.md) と [適合性・運用仕様](spec/governance.jp.md) を参照してください。
 
 ## パッケージ入口と主な API
 
 | 用途 | 入口 / ツール | 主な API・仕様 |
 | --- | --- | --- |
-| 構文解析・整形・AST 差分 | `@jiku-lang/jiku/core`, `native/jiku-core` | `parseJikuCore`, `formatJikuCore`, `diffJikuAst`（[構文仕様](spec/grammar.jp.md)・[適合データ](spec/conformance/)） |
-| 検証・書き戻し・3-Way マージ | `@jiku-lang/jiku/spec-blocks`, `@jiku-lang/jiku/merge` | `validateSpecJiku`, `formatSpecJiku`（[JSON Schema](spec/document.schema.json)） |
+| 構文解析・整形・AST 差分・Markdown 抽出 | `@jiku-lang/jiku/core`, `native/jiku-core` | `parseJikuCore`, `formatJikuCore`, `diffJikuAst`, `extractEmbeddedJiku`（[構文仕様](spec/grammar.jp.md)・[適合データ](spec/conformance/)） |
+| 検証・書き戻し・3-Way マージ・パック | `@jiku-lang/jiku/spec-blocks`, `@jiku-lang/jiku/merge`, `@jiku-lang/jiku/packs` | `validateSpecJiku`, `formatSpecJiku`, `createPackRegistry`（[JSON Schema](spec/document.schema.json)） |
 | ロジック検証・行動差分・テストオラクル | `@jiku-lang/jiku/logic`, `@jiku-lang/jiku/tools/oracle-runner` | `analyzeStateMachine`, `detectDecisionTableConflicts`, `diffSpecBehavior`, `extractSpecTestOracle` |
-| Markdown / OpenAPI / SQL / Code 連携 | `@jiku-lang/jiku/importers`, `exporters`, `tools/drift`, `tools/code-refs` | 双方向変換・埋め込み `jiku` 抽出・契約ドリフト・行範囲検証 |
-| 対話型 HTML・ビジュアル差分描画 | `@jiku-lang/jiku/renderer`, `@jiku-lang/jiku/diff-report` | `DocumentView`, `SpecVisualDiffView`, `buildSpecDiffHtml` |
-| CLI・LSP・エディタ | `jiku` CLI（`lint`/`fmt`/`diff`/`tbd`/`import`/`export`/`drift`/`build`/`lsp`） | [ツール連携仕様](spec/tooling.jp.md)・[ネイティブ lint](native/README.jp.md)・[VS Code / Neovim](editors/README.jp.md) |
+| OpenAPI / SQL / Code 連携 | `@jiku-lang/jiku/importers`, `exporters`, `tools/drift`, `tools/code-refs` | 双方向変換・契約ドリフト・行範囲／`#symbol:` 検証 |
+| Zero-React ビジュアル差分・SVG | `@jiku-lang/jiku/visual` | `renderStateMachineSvg`, `renderDecisionTableSvg`, `renderVisualDiffHtml` |
+| CLI・LSP・エディタ | `jiku` CLI（`lint`/`fmt`/`diff`/`tbd`/`import`/`export`/`drift`/`merge`/`lsp`） | [ツール連携仕様](spec/tooling.jp.md)・[ネイティブ lint](native/README.jp.md)・[VS Code / Neovim](editors/README.jp.md) |
 
 ## 開発
 

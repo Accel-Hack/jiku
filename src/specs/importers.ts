@@ -1,8 +1,3 @@
-export {
-  importMarkdownToSpec,
-  type MarkdownImportOptions,
-  maxMarkdownLinkMapEntries,
-} from "./importers/markdown";
 export { importOpenApiToSpec } from "./importers/openapi";
 export {
   type ImportSpecOptions,

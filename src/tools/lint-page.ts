@@ -12,16 +12,10 @@ import type {
 import { isExtensionBlock } from "@jiku-lang/jiku/protocol";
 import {
   collectCrossPageLintWarningsFromSummaries,
-  extractGlossaryAvoidEntries,
-  extractProseBlocks,
   type ProjectLintPageInput,
   type SpecLintWarning,
 } from "@jiku-lang/jiku/lint";
 import { collectSpecSoftWarnings } from "@jiku-lang/jiku/soft-warnings";
-import {
-  collectSpecImageAssets,
-  recommendedMaxSpecImageAssets,
-} from "@jiku-lang/jiku/asset";
 import { blockAnchors } from "@jiku-lang/jiku/spec-link";
 import { collectSpecReferences } from "@jiku-lang/jiku/references";
 import type { JikuPackRegistry } from "../specs/jiku/pack-registry";
@@ -137,9 +131,7 @@ function resolveWarningSpan(
 
   if (warning.rule === "invisible_character" && warning.path) {
     const dotted = bracketToDotPath(warning.path);
-    return (
-      lookupNearestSpan(spanMap, `${base}.${dotted}`) ?? blockSpan
-    );
+    return lookupNearestSpan(spanMap, `${base}.${dotted}`) ?? blockSpan;
   }
 
   if (block && warning.targetId) {
@@ -147,33 +139,6 @@ function resolveWarningSpan(
     if (warning.rule === "unused_group" && "groups" in block && Array.isArray(block.groups)) {
       const idx = block.groups.findIndex((g) => g.id === targetId);
       if (idx >= 0) return lookupNearestSpan(spanMap, `${base}.groups.${idx}`) ?? blockSpan;
-    } else if (warning.rule === "isolated_screen" && block.type === "screen_flow") {
-      const idx = block.screens.findIndex((s) => s.id === targetId);
-      if (idx >= 0) return lookupNearestSpan(spanMap, `${base}.screens.${idx}`) ?? blockSpan;
-    } else if (warning.rule === "isolated_node" && block.type === "architecture") {
-      if (block.mode === "logical") {
-        const idx = block.nodes.findIndex((n) => n.id === targetId);
-        if (idx >= 0) return lookupNearestSpan(spanMap, `${base}.nodes.${idx}`) ?? blockSpan;
-      } else {
-        for (let e = 0; e < block.environments.length; e += 1) {
-          const idx = block.environments[e]!.nodes.findIndex((n) => n.id === targetId);
-          if (idx >= 0) {
-            return (
-              lookupNearestSpan(spanMap, `${base}.environments.${e}.nodes.${idx}`) ??
-              blockSpan
-            );
-          }
-        }
-      }
-    } else if (warning.rule === "isolated_job" && block.type === "job_flow") {
-      const idx = block.jobs.findIndex((j) => j.id === targetId);
-      if (idx >= 0) return lookupNearestSpan(spanMap, `${base}.jobs.${idx}`) ?? blockSpan;
-    } else if (warning.rule === "isolated_stage" && block.type === "data_flow" && block.mode === "pipeline") {
-      const idx = block.stages.findIndex((s) => s.id === targetId);
-      if (idx >= 0) return lookupNearestSpan(spanMap, `${base}.stages.${idx}`) ?? blockSpan;
-    } else if (warning.rule === "isolated_step" && block.type === "swimlane") {
-      const idx = block.steps.findIndex((s) => s.id === targetId);
-      if (idx >= 0) return lookupNearestSpan(spanMap, `${base}.steps.${idx}`) ?? blockSpan;
     } else if (warning.rule === "state_invariant_violation" && block.type === "state_transitions") {
       const idx = (block.invariants ?? []).findIndex((inv) => inv.id === targetId);
       if (idx >= 0) return lookupNearestSpan(spanMap, `${base}.invariants.${idx}`) ?? blockSpan;
@@ -191,9 +156,6 @@ function resolveWarningSpan(
         }
       }
     } else if (warning.rule === "api_example_invalid") {
-      if (targetId === "payload") {
-        return lookupNearestSpan(spanMap, `${base}.payload.example`) ?? blockSpan;
-      }
       if (targetId.startsWith("request_body:")) {
         const media = targetId.slice("request_body:".length);
         return (
@@ -222,8 +184,7 @@ function resolveWarningSpan(
 }
 
 /**
- * Page-local checks with stable diagnostic codes. `lintSpecs` and the
- * standalone binary (`native/`) both call this, so their results agree.
+ * Page-local checks with stable diagnostic codes.
  */
 export function inspectLintPageDiagnostics(
   source: string,
@@ -279,8 +240,6 @@ export function inspectLintPageDiagnostics(
     }
   }
 
-  // Filter out custom pack blocks (those registered in `registry` that are not built-in
-  // standard blocks) before calling built-in exhaustive block analyzers.
   const builtInBlocks = registry
     ? page.blocks.filter(
         (b) => !registry.has(b.type) || blockManifestByType.has(b.type as Block["type"]),
@@ -291,29 +250,9 @@ export function inspectLintPageDiagnostics(
       ? page
       : { ...page, blocks: builtInBlocks };
 
-  const {
-    warnings: softMessages,
-    missingFields,
-    lintWarnings,
-  } = collectSpecSoftWarnings(builtInPage);
+  const { lintWarnings } = collectSpecSoftWarnings(builtInPage);
   const warnings: LintPageDiagnostic[] = [];
   const packErrors: LintPageDiagnostic[] = [];
-  const missing =
-    missingFields.length > 0 && softMessages.length > lintWarnings.length
-      ? softMessages[0]
-      : undefined;
-  if (missing) {
-    const firstMissingBlockId = missingFields[0]?.blockId;
-    const span =
-      (firstMissingBlockId ? blockSpans[firstMissingBlockId] : undefined) ??
-      headerSpan;
-    warnings.push({
-      code: "JIKU_MISSING_FIELDS",
-      severity: "warning",
-      message: missing,
-      ...(span ? { span } : {}),
-    });
-  }
   for (const warning of lintWarnings) {
     const span = resolveWarningSpan(
       page,
@@ -329,30 +268,7 @@ export function inspectLintPageDiagnostics(
       ...(span ? { span } : {}),
     });
   }
-  const images = collectSpecImageAssets(builtInPage).length;
-  if (images > recommendedMaxSpecImageAssets) {
-    const firstImageBlock = builtInPage.blocks.find(
-      (b) =>
-        b.type === "image" ||
-        (b.type === "screen_flow" && b.screens.some((s) => Boolean(s.asset))) ||
-        (b.type === "architecture" &&
-          (b.mode === "logical"
-            ? b.nodes.some((n) => Boolean(n.asset))
-            : b.environments.some((e) => e.nodes.some((n) => Boolean(n.asset))))),
-    );
-    const span =
-      (firstImageBlock ? blockSpans[firstImageBlock.id] : undefined) ??
-      headerSpan;
-    warnings.push({
-      code: "JIKU_TOO_MANY_IMAGES",
-      severity: "warning",
-      message: `画像が ${images} 点あります（推奨上限 ${recommendedMaxSpecImageAssets} 点）。`,
-      ...(span ? { span } : {}),
-    });
-  }
 
-  // Attach spans to collected spec:// references using AST &ref literals first,
-  // falling back to exact UTF-16 substring search in normalized source (e.g. Markdown links).
   const literalSpansByHref = new Map<string, JikuSpan[]>();
   for (const refItem of validated.references) {
     if (!refItem.span) continue;
@@ -442,8 +358,6 @@ export function inspectLintPageDiagnostics(
       (b): b is BlockOf<"acceptance_criteria"> =>
         b.type === "acceptance_criteria",
     ),
-    glossaryAvoids: extractGlossaryAvoidEntries(builtInPage.blocks),
-    proseBlocks: extractProseBlocks(builtInPage.blocks),
     spans: crossPageSpans,
   };
   const extensionBlocks: LintPageExtensionBlock[] = [];
@@ -468,9 +382,7 @@ export function inspectLintPageDiagnostics(
 }
 
 /**
- * Project-wide cross-page lint diagnostics (cross-page acceptance checks and
- * glossary forbidden terms), shared identically by JS `lintSpecs`, LSP, and
- * native `jiku-lint`.
+ * Project-wide cross-page lint diagnostics (cross-page acceptance checks).
  */
 export function inspectCrossPageLintDiagnostics(
   pages: readonly CrossPageLintPageInput[],

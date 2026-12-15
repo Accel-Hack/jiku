@@ -117,7 +117,7 @@ test("relative links between spec documents point to existing files and headings
 });
 
 test("every Mermaid diagram in repository docs renders cleanly with Jiku's built-in SVG renderer", async () => {
-  const { renderMermaidSourceToSvgTemplate } = await import("@jiku-lang/jiku/renderer");
+  const { renderMermaidSourceToSvgTemplate } = await import("../site/src/mermaid-svg");
   const root = resolve(import.meta.dir, "..");
   const documents = [
     "AGENTS.md",
@@ -189,7 +189,7 @@ test("every diagnostic code reported by the reference implementation is document
   }
   const docs = specFiles.map((f) => readFileSync(resolve(specDir, f), "utf8")).join("\n");
   const undocumented = [...codes].filter((code) => !docs.includes(code)).sort();
-  expect(codes.size).toBeGreaterThan(100);
+  expect(codes.size).toBeGreaterThan(80);
   expect(undocumented).toEqual([]);
   for (const code of codes) expect(code).toMatch(/^JIKU_[A-Z0-9_]+$/);
 

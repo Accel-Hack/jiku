@@ -35,17 +35,3 @@ primary_key = [expense_id, reminder_date]
 [index #reminder_event] { columns = [event_id], unique = true }
 
 [fk] { columns = [expense_id], table = expense, references = [id] }
-
-[[markdown #approval-write]] "承認時の更新範囲"
-body = """markdown
-現在の権限、status、version が一致した場合だけ、status・version・approved_by・approved_at をひとつの更新で確定する。競合時は更新しない。
-"""
-
-[[links #related]] "関連する仕様"
-
-[link] "承認 API の応答" { href = &API-001#request }
-[link] "複合主キーを使う再実行" { href = &JOB-001#retry }
-
-[[links #catalog]] "仕様書カタログ"
-
-[link] "12種類の仕様書一覧" { href = &CATALOG }

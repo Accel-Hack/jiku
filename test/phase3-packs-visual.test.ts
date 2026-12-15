@@ -9,10 +9,6 @@ import { mergeSpecDocuments } from "@jiku-lang/jiku/merge";
 import { CONTRACTS_BLOCK_TYPES, contractsPack } from "@jiku-lang/jiku/packs/contracts";
 import { CORE_BLOCK_TYPES, corePack } from "@jiku-lang/jiku/packs/core";
 import {
-  LEGACY_ADETX_BLOCK_TYPES,
-  legacyAdetxPack,
-} from "@jiku-lang/jiku/packs/legacy-adetx";
-import {
   createPackMergeOptions,
   createPackRegistry,
   emitGenericPackBlock,
@@ -356,20 +352,15 @@ rate_limit = 100
   });
 });
 
-describe("Phase 3: Internal 3-Pack Split (4 + 2 + 34 = 40)", () => {
-  test("partitions all 40 standard manifest blocks disjointly into core, contracts, and legacy-adetx", () => {
+describe("Phase 4: Standard 2-Pack Split (4 Core + 2 Contracts = 6)", () => {
+  test("partitions all 6 standard manifest blocks disjointly into core and contracts", () => {
     expect(CORE_BLOCK_TYPES).toHaveLength(4);
     expect(CONTRACTS_BLOCK_TYPES).toHaveLength(2);
-    expect(LEGACY_ADETX_BLOCK_TYPES).toHaveLength(34);
 
-    const combined = createPackRegistry([
-      corePack,
-      contractsPack,
-      legacyAdetxPack,
-    ]);
+    const combined = createPackRegistry([corePack, contractsPack]);
     const manifestTypes = blockManifest.map((e) => e.type).sort();
     const packTypes = combined.listBlockTypes().sort();
-    expect(packTypes).toHaveLength(40);
+    expect(packTypes).toHaveLength(6);
     expect(packTypes).toEqual(manifestTypes);
   });
 
@@ -476,7 +467,7 @@ hit_policy = unique
     const html = renderVisualDiffHtml(beforeSources, afterSources, {
       title: "PR #99 Behavioral Diff",
     });
-    expect(html).toContain("<!DOCTYPE html>");
+    expect(html).toContain("<!doctype html>");
     expect(html).toContain("PR #99 Behavioral Diff");
     expect(html).toContain("<svg");
     expect(html).not.toContain("<script");

@@ -70,25 +70,6 @@ export function collectProjectTbdsFromSources(
     }
 
     if (validated.valid && validated.document) {
-      for (const block of validated.document.blocks) {
-        if (block.type !== "open_questions") continue;
-        for (const item of block.items) {
-          const status = item.status ?? "open";
-          if (status === "open" || status === "in_progress") {
-            openQuestions.push({
-              kind: "open_question",
-              file: entry.file,
-              specKey,
-              blockId: block.id,
-              blockTitle: block.title,
-              question: item.question,
-              status,
-              ...(item.owner ? { owner: item.owner } : {}),
-              ...(item.interim ? { interim: item.interim } : {}),
-            });
-          }
-        }
-      }
       continue;
     }
 

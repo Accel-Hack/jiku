@@ -2,18 +2,13 @@ import { lstat, open, readlink, stat } from "node:fs/promises";
 import { basename, dirname, isAbsolute, sep } from "node:path";
 import { parseSpecDocument, type SpecDocument } from "@jiku-lang/jiku/document";
 import { formatSpecJiku, parseSpecJiku } from "@jiku-lang/jiku/spec-blocks";
-import { blockOutline } from "@jiku-lang/jiku/block-outline";
-
 import { writeAtomicRegularFile } from "./atomic-write";
 import { readUtf8File } from "./inputs";
 
 type Block = SpecDocument["blocks"][number];
 
-/** A byte order mark at the start of a file is not part of its content. */
 const stripBom = (text: string) => text.replace(/^\uFEFF/, "");
 
-// realpath(file) can choose another hard-link name on macOS. Follow symlinks
-// explicitly so rename replaces the directory entry the caller addressed.
 async function blockFileTarget(file: string) {
   let path = file;
   const visited = new Set<string>();
@@ -25,17 +20,11 @@ async function blockFileTarget(file: string) {
       throw new Error("シンボリックリンクが循環しています。");
     visited.add(entry);
     const next = await readlink(path);
-    // Keep .. in the link value: a preceding component may itself be a symlink.
     path = isAbsolute(next) ? next : `${parent}${sep}${next}`;
   }
   return path;
 }
 
-/**
- * Block-level edits of one local .jiku file. A long body is read from a file,
- * so it never has to be copied by hand into a tool argument. The file is
- * rewritten as canonical Jiku (the same output as `fmt`).
- */
 async function readPage(file: string) {
   try {
     const target = await blockFileTarget(file);
@@ -48,10 +37,8 @@ async function readPage(file: string) {
 }
 
 async function writePage(file: string, page: unknown) {
-  // Re-validated as a whole page, then checked like `fmt` does.
   const jiku = formatSpecJiku(parseSpecDocument(page));
   parseSpecJiku(jiku);
-  // Check write permission on the original file, including Windows ACLs.
   const original = await open(file, "r+");
   await original.close();
   await writeAtomicRegularFile(file, jiku);
@@ -69,31 +56,28 @@ function findBlock(file: string, page: SpecDocument, id: string): number {
 
 export async function listBlocks(file: string) {
   const { page } = await readPage(file);
-  return blockOutline(page);
+  return page.blocks.map((block, index) => ({
+    index,
+    id: block.id,
+    type: block.type,
+    title: block.title,
+  }));
 }
 
-/** The body of a markdown block, or the block as JSON for any other type. */
+/** Returns the block serialized as formatted JSON. */
 export async function getBlock(
   file: string,
   id: string,
-  options: { json?: boolean } = {},
+  _options: { json?: boolean } = {},
 ): Promise<string> {
   const { page } = await readPage(file);
   const block = page.blocks[findBlock(file, page, id)] as Block;
-  if (block.type === "markdown" && !options.json) return block.body;
   return `${JSON.stringify(block, null, 2)}\n`;
 }
 
-/**
- * How the caller spells each argument, so an error names what to fix in the
- * caller's own terms (CLI flags or tool arguments).
- */
 export type BlockArgumentNames = {
-  /** Every way to give the content, listed. */
   sources: string;
-  /** The markdown body argument(s). */
   body: string;
-  /** The whole-block argument(s). */
   json: string;
   title: string;
   after: string;
@@ -101,7 +85,7 @@ export type BlockArgumentNames = {
 };
 
 export const cliBlockArgumentNames: BlockArgumentNames = {
-  sources: "--body・--json",
+  sources: "--json",
   body: "--body",
   json: "--json",
   title: "--title",
@@ -110,18 +94,10 @@ export const cliBlockArgumentNames: BlockArgumentNames = {
 };
 
 export type SetBlockOptions = {
-  /** File holding the markdown body. */
-  bodyFile?: string;
-  /** File holding the whole block as JSON. */
   jsonFile?: string;
-  /** The markdown body itself (for callers that cannot write a file). */
-  body?: string;
-  /** The whole block itself. */
   block?: unknown;
-  title?: string;
   after?: string;
   before?: string;
-  /** Defaults to the CLI flags. */
   names?: BlockArgumentNames;
 };
 
@@ -130,12 +106,9 @@ export async function setBlock(
   id: string,
   options: SetBlockOptions,
 ): Promise<"added" | "replaced"> {
-  const sources = [
-    options.bodyFile,
-    options.jsonFile,
-    options.body,
-    options.block,
-  ].filter((source) => source !== undefined).length;
+  const sources = [options.jsonFile, options.block].filter(
+    (source) => source !== undefined,
+  ).length;
   const names = options.names ?? cliBlockArgumentNames;
   if (sources !== 1) {
     throw new Error(
@@ -149,48 +122,24 @@ export async function setBlock(
   }
   const { page, target } = await readPage(file);
   const existing = page.blocks.findIndex((block) => block.id === id);
+  const source = options.jsonFile ?? "block";
   let next: unknown;
-  if (options.jsonFile !== undefined || options.block !== undefined) {
-    if (options.title !== undefined) {
+  if (options.jsonFile !== undefined) {
+    try {
+      next = JSON.parse(stripBom(await readUtf8File(options.jsonFile)));
+    } catch (error) {
       throw new Error(
-        `${names.title} は ${names.body} と併せて指定してください（${names.json} ではブロックの JSON に書きます）。`,
-      );
-    }
-    const source = options.jsonFile ?? "block";
-    if (options.jsonFile !== undefined) {
-      try {
-        next = JSON.parse(stripBom(await readUtf8File(options.jsonFile)));
-      } catch (error) {
-        throw new Error(
-          `${options.jsonFile}: JSON として読み取れません（${error instanceof Error ? error.message : error}）。`,
-        );
-      }
-    } else {
-      next = options.block;
-    }
-    const jsonId = (next as { id?: unknown } | null)?.id;
-    if (jsonId !== id) {
-      throw new Error(
-        `${source}: ブロックの id（${typeof jsonId === "string" ? jsonId : "未指定"}）が、指定した ${id} と違います。`,
+        `${options.jsonFile}: JSON として読み取れません（${error instanceof Error ? error.message : error}）。`,
       );
     }
   } else {
-    const body =
-      options.body ?? stripBom(await readUtf8File(options.bodyFile as string));
-    const current = existing >= 0 ? page.blocks[existing] : undefined;
-    if (current && current.type !== "markdown") {
-      throw new Error(
-        `${file}: ブロック ${id} は markdown ではありません（type: ${current.type}）。${names.json} でブロック全体を指定してください。`,
-      );
-    }
-    const title = options.title ?? current?.title;
-    if (title === undefined) {
-      throw new Error(
-        `${file}: ブロック ${id} は新しく追加するので、${names.title} を指定してください。`,
-      );
-    }
-    // Other fields of an existing block are kept as they are.
-    next = { ...current, id, type: "markdown", title, body };
+    next = options.block;
+  }
+  const jsonId = (next as { id?: unknown } | null)?.id;
+  if (jsonId !== id) {
+    throw new Error(
+      `${source}: ブロックの id（${typeof jsonId === "string" ? jsonId : "未指定"}）が、指定した ${id} と違います。`,
+    );
   }
   const blocks: unknown[] = [...page.blocks];
   const anchor = options.after ?? options.before;

@@ -1,7 +1,6 @@
 import { findInvisibleCharacters, formatInvisibleCharacterHit } from "../text";
 import { addDirectedEdge, stronglyConnectedComponents } from "./directed-graph";
 import type { Block, BlockOf, SpecBlock, SpecDocument } from "./document";
-import { resolveDocumentFieldNumbering } from "./field-numbering";
 import { validateJsonSchemaExample } from "./json-schema-check";
 import {
   analyzeStateMachine,
@@ -12,11 +11,6 @@ import {
 
 export type SpecLintRule =
   | "unused_group"
-  | "isolated_screen"
-  | "isolated_node"
-  | "isolated_job"
-  | "isolated_stage"
-  | "isolated_step"
   | "state_deadlock"
   | "state_cycle_without_terminal"
   | "state_unreachable_transition"
@@ -27,19 +21,7 @@ export type SpecLintRule =
   | "decision_table_gap_truncated"
   | "acceptance_case_mismatch"
   | "api_example_invalid"
-  | "glossary_avoid_term"
-  | "undefined_field_id"
-  | "unplaced_field_id"
-  | "invisible_character"
-  | "oversized_markdown";
-
-/** Markdown blocks longer than this are reported by the oversized_markdown rule. */
-export const oversizedMarkdownThreshold = 8000;
-
-// Keep JS and native lint diagnostics identical on engines without locale data.
-function formatCharacterCount(length: number): string {
-  return String(length).replace(/\B(?=(\d{3})+$)/g, ",");
-}
+  | "invisible_character";
 
 export type SpecLintWarning = {
   rule: SpecLintRule;
@@ -98,30 +80,6 @@ function checkUnusedGroups(
   }
 }
 
-function checkArchitectureNodes(
-  out: SpecLintWarning[],
-  block: Pick<Block, "id" | "title" | "type">,
-  nodes: readonly { id: string; title: string; parent?: string }[],
-  connections: readonly { from: string; to: string }[],
-  envTitle?: string,
-) {
-  if (nodes.length <= 1 || connections.length === 0) return;
-  const connected = new Set(connections.flatMap((c) => [c.from, c.to]));
-  const parentIds = new Set(nodes.flatMap((n) => (n.parent ? [n.parent] : [])));
-  const scopePrefix = envTitle ? `（環境「${envTitle}」）` : "";
-  for (const node of nodes) {
-    if (!connected.has(node.id) && !parentIds.has(node.id)) {
-      addWarning(
-        out,
-        block,
-        "isolated_node",
-        `構成図「${block.title}」(#${block.id})${scopePrefix} の構成要素「${node.title}」(${node.id}) はどの接続にも関与していません。`,
-        node.id,
-      );
-    }
-  }
-}
-
 function checkStateGraphDeadlocks(
   out: SpecLintWarning[],
   block: Pick<Block, "id" | "title" | "type">,
@@ -158,8 +116,6 @@ function checkStateGraphDeadlocks(
   if (!terminals.size) return;
   const canReachTerminal = new Set(terminals);
   for (const states of stronglyConnectedComponents(outgoing)) {
-    // Downstream components have already been processed. Any exit to a
-    // terminal-reaching component gives every state in this component a path.
     if (
       states.some(
         (state) =>
@@ -239,169 +195,19 @@ export function collectInvisibleCharacterWarnings(
 }
 
 /**
- * Collects non-blocking design-quality warnings (unused groups, isolated diagram
- * elements, non-terminal deadlock states, and invisible characters) for a
- * validated spec document.
+ * Collects behavioral and structural design-quality warnings for a validated
+ * Jiku document (deadlocks, invariants, decision-table conflicts/gaps,
+ * acceptance cross-checks, API example schemas, unused groups, invisible chars).
  */
 export function collectSpecLintWarnings(
   doc: Pick<SpecDocument, "blocks"> & { spec_key?: string },
 ): SpecLintWarning[] {
   const out: SpecLintWarning[] = [];
-  const fieldNumbering = resolveDocumentFieldNumbering(doc.blocks);
   for (const block of doc.blocks) {
     switch (block.type) {
-      case "html":
-      case "screen_layout": {
-        const plan = fieldNumbering.byBinderId.get(block.id);
-        if (!plan) break;
-        const kindLabel =
-          block.type === "html" ? "HTML モック" : "画面レイアウト";
-        const refLabel =
-          block.type === "html" ? "data-field-id" : "項目参照";
-        for (const fieldId of plan.undefinedFieldIds) {
-          addWarning(
-            out,
-            block,
-            "undefined_field_id",
-            `${kindLabel}「${block.title}」(#${block.id}) の ${refLabel} "${fieldId}" は参照先の項目定義 (#${plan.fieldsBlockId}) に定義されていません。`,
-            fieldId,
-          );
-        }
-        for (const fieldId of plan.unplacedFieldIds) {
-          const fieldName = plan.names.get(fieldId);
-          const label = fieldName ? `「${fieldName}」(${fieldId})` : fieldId;
-          addWarning(
-            out,
-            block,
-            "unplaced_field_id",
-            `項目定義 (#${plan.fieldsBlockId}) の項目 ${label} が${kindLabel}「${block.title}」(#${block.id}) に配置されていません。`,
-            fieldId,
-          );
-        }
-        break;
-      }
-      case "markdown": {
-        if (block.body.length > oversizedMarkdownThreshold) {
-          addWarning(
-            out,
-            block,
-            "oversized_markdown",
-            `本文ブロック「${block.title}」(#${block.id}) は ${formatCharacterCount(block.body.length)} 文字あります（目安 ${formatCharacterCount(oversizedMarkdownThreshold)} 文字）。話題ごとに ### 見出しを境に別のブロックへ分けると、検索・リンク・部分更新・レビューの単位が細かくなります。`,
-          );
-        }
-        break;
-      }
-      case "screen_flow": {
-        checkUnusedGroups(out, block, block.groups, block.screens);
-        if (block.screens.length > 1 && block.transitions.length > 0) {
-          const connected = new Set<string>([
-            ...(block.initial ? [block.initial] : []),
-            ...block.transitions.flatMap((t) => [
-              t.from,
-              ...(t.to ? [t.to] : []),
-            ]),
-            ...block.screens.flatMap((s) =>
-              s.mock_actions?.length
-                ? [s.id, ...s.mock_actions.map((a) => a.goto)]
-                : [],
-            ),
-          ]);
-          for (const screen of block.screens) {
-            if (!connected.has(screen.id)) {
-              addWarning(
-                out,
-                block,
-                "isolated_screen",
-                `画面遷移「${block.title}」(#${block.id}) の画面「${screen.title}」(${screen.id}) はどの遷移にも接続されていません。`,
-                screen.id,
-              );
-            }
-          }
-        }
-        break;
-      }
-      case "swimlane": {
-        if (!block.handoffs.length) break;
-        const connected = new Set(
-          block.handoffs.flatMap(({ from, to }) => [from, to]),
-        );
-        for (const step of block.steps) {
-          if (!connected.has(step.id)) {
-            addWarning(
-              out,
-              block,
-              "isolated_step",
-              `業務フロー「${block.title}」(#${block.id}) の手順「${step.title}」(${step.id}) はどの引き渡しにも接続されていません。`,
-              step.id,
-            );
-          }
-        }
-        break;
-      }
       case "data_model": {
         if (block.mode === "physical") {
           checkUnusedGroups(out, block, block.groups, block.tables);
-        }
-        break;
-      }
-      case "job_flow": {
-        checkUnusedGroups(out, block, block.groups, block.jobs);
-        const triggers = block.triggers ?? [];
-        if (block.jobs.length > 1 && triggers.length > 0) {
-          const connected = new Set(
-            triggers.flatMap((t) => [t.target, ...t.after.map((c) => c.job)]),
-          );
-          for (const job of block.jobs) {
-            const hasSchedule = Boolean(
-              job.schedule || job.start_time || job.cron,
-            );
-            if (!connected.has(job.id) && !hasSchedule) {
-              addWarning(
-                out,
-                block,
-                "isolated_job",
-                `ジョブフロー「${block.title}」(#${block.id}) のジョブ「${job.title}」(${job.id}) は起動条件（triggers）にもスケジュールにも紐づいていません。`,
-                job.id,
-              );
-            }
-          }
-        }
-        break;
-      }
-      case "architecture": {
-        if (block.mode === "logical") {
-          checkArchitectureNodes(out, block, block.nodes, block.connections);
-        } else {
-          for (const env of block.environments) {
-            checkArchitectureNodes(
-              out,
-              block,
-              env.nodes,
-              env.connections,
-              env.title,
-            );
-          }
-        }
-        break;
-      }
-      case "data_flow": {
-        if (
-          block.mode === "pipeline" &&
-          block.stages.length > 1 &&
-          block.flows.length > 0
-        ) {
-          const connected = new Set(block.flows.flatMap((f) => [f.from, f.to]));
-          for (const stage of block.stages) {
-            if (!connected.has(stage.id)) {
-              addWarning(
-                out,
-                block,
-                "isolated_stage",
-                `データ遷移「${block.title}」(#${block.id}) のステージ「${stage.title}」(${stage.id}) はどの経路にも接続されていません。`,
-                stage.id,
-              );
-            }
-          }
         }
         break;
       }
@@ -554,33 +360,10 @@ export function collectSpecLintWarnings(
         }
         break;
       }
-      case "event_contract": {
-        if (block.payload?.example !== undefined) {
-          const issues = validateJsonSchemaExample(
-            block.payload.schema,
-            block.payload.example,
-          );
-          if (issues.length > 0) {
-            addWarning(
-              out,
-              block,
-              "api_example_invalid",
-              `イベント契約「${block.title}」(#${block.id}) のペイロード例がスキーマに適合しません: ${issues[0]}`,
-              "payload",
-            );
-          }
-        }
-        break;
-      }
       default:
         break;
     }
     checkInvisibleCharacters(out, block, block, "");
-  }
-  const samePageAvoids = extractGlossaryAvoidEntries(doc.blocks);
-  if (samePageAvoids.length > 0) {
-    const proseBlocks = extractProseBlocks(doc.blocks);
-    collectGlossaryAvoidWarnings(out, proseBlocks, samePageAvoids);
   }
   if (doc.spec_key) {
     const acceptanceById = new Map(
@@ -614,158 +397,16 @@ export function collectSpecLintWarnings(
   return out;
 }
 
-export type GlossaryAvoidEntry = {
-  term: string;
-  avoid: string;
-  note?: string;
-};
-
-export type ProseBlockText = {
-  id: string;
-  title: string;
-  type: Block["type"];
-  text: string;
-};
-
-/** Strips Markdown fenced code blocks and inline code spans before prose checks. */
-function stripMarkdownCode(text: string): string {
-  const withoutFences = text.replace(
-    /^([ \t]*)(`{3,}|~{3,})[^\n]*\n[\s\S]*?^\1\2[ \t]*$/gm,
-    " ",
-  );
-  return withoutFences.replace(/`+[^`\n]*`+/g, " ");
-}
-
-const asciiWordOnlyPattern = /^[A-Za-z0-9_]+$/;
-const asciiWordCharPattern = /[A-Za-z0-9_]/;
-
-function containsAvoidTerm(prose: string, avoid: string): boolean {
-  if (!avoid) return false;
-  if (!asciiWordOnlyPattern.test(avoid)) {
-    return prose.includes(avoid);
-  }
-  let pos = prose.indexOf(avoid);
-  while (pos >= 0) {
-    const before = pos > 0 ? prose[pos - 1]! : "";
-    const after = pos + avoid.length < prose.length ? prose[pos + avoid.length]! : "";
-    if (!asciiWordCharPattern.test(before) && !asciiWordCharPattern.test(after)) {
-      return true;
-    }
-    pos = prose.indexOf(avoid, pos + 1);
-  }
-  return false;
-}
-
-export function extractGlossaryAvoidEntries(
-  blocks: readonly SpecBlock[],
-): GlossaryAvoidEntry[] {
-  const seen = new Set<string>();
-  const entries: GlossaryAvoidEntry[] = [];
-  for (const block of blocks) {
-    if (block.type !== "glossary_items") continue;
-    for (const item of block.items) {
-      for (const avoid of item.avoid ?? []) {
-        if (!avoid || seen.has(avoid)) continue;
-        seen.add(avoid);
-        const note = item.avoid_notes?.[avoid];
-        entries.push({
-          term: item.term,
-          avoid,
-          ...(note ? { note } : {}),
-        });
-      }
-    }
-  }
-  return entries;
-}
-
-export function extractProseBlocks(blocks: readonly SpecBlock[]): ProseBlockText[] {
-  const result: ProseBlockText[] = [];
-  for (const block of blocks) {
-    if (block.type.startsWith("x-")) continue;
-    const chunks: string[] = [];
-    switch (block.type) {
-      case "markdown":
-      case "callout":
-        chunks.push(stripMarkdownCode(block.body));
-        break;
-      case "disclosure":
-        for (const item of block.items) {
-          chunks.push(stripMarkdownCode(item.body));
-        }
-        break;
-      case "compare":
-        chunks.push(stripMarkdownCode(block.left.body));
-        chunks.push(stripMarkdownCode(block.right.body));
-        break;
-      case "requirements":
-        for (const item of block.items) {
-          chunks.push(item.goal);
-          if (item.rationale) chunks.push(item.rationale);
-        }
-        break;
-      case "use_case":
-        for (const step of block.main_flow) {
-          if (step.actor) chunks.push(step.actor);
-          if (step.system) chunks.push(step.system);
-        }
-        break;
-      case "decision_record":
-        if (block.context) chunks.push(block.context);
-        if (block.decision) chunks.push(block.decision);
-        break;
-      default:
-        break;
-    }
-    if (chunks.length > 0) {
-      result.push({
-        id: block.id,
-        title: block.title,
-        type: block.type as Block["type"],
-        text: chunks.join("\n"),
-      });
-    }
-  }
-  return result;
-}
-
-function collectGlossaryAvoidWarnings(
-  out: SpecLintWarning[],
-  proseBlocks: readonly ProseBlockText[],
-  entries: readonly GlossaryAvoidEntry[],
-  skipTerms?: ReadonlySet<string>,
-): void {
-  for (const prose of proseBlocks) {
-    const reported = new Set<string>();
-    for (const entry of entries) {
-      if (skipTerms?.has(entry.avoid) || reported.has(entry.avoid)) continue;
-      if (!containsAvoidTerm(prose.text, entry.avoid)) continue;
-      reported.add(entry.avoid);
-      const reason = entry.note ? `（${entry.note}）` : "";
-      addWarning(
-        out,
-        prose,
-        "glossary_avoid_term",
-        `ブロック「${prose.title}」(#${prose.id}) で禁止表記「${entry.avoid}」が使われています。推奨用語は「${entry.term}」です${reason}。`,
-        entry.avoid,
-      );
-    }
-  }
-}
-
 export type ProjectLintPageInput = {
   spec_key: string;
   decisionTables: readonly BlockOf<"decision_table">[];
   acceptanceBlocks: readonly BlockOf<"acceptance_criteria">[];
-  glossaryAvoids: readonly GlossaryAvoidEntry[];
-  proseBlocks: readonly ProseBlockText[];
 };
 
 /**
  * Evaluates cross-page lint rules across a validated project input set without
  * duplicating single-page findings:
  * - Cross-page `acceptance_case_mismatch` (acceptance_criteria -> another page's decision_table)
- * - Cross-page `glossary_avoid_term` (another page's glossary avoid terms in prose blocks)
  */
 export function collectCrossPageLintWarningsFromSummaries(
   pages: readonly ProjectLintPageInput[],
@@ -777,16 +418,12 @@ export function collectCrossPageLintWarningsFromSummaries(
     string,
     Pick<SpecDocument, "spec_key" | "blocks">
   >();
-  const allAvoids: Array<GlossaryAvoidEntry & { ownerKey: string }> = [];
 
   for (const page of pages) {
     docsByKey.set(page.spec_key, {
       spec_key: page.spec_key,
       blocks: [...page.decisionTables, ...page.acceptanceBlocks],
     });
-    for (const entry of page.glossaryAvoids) {
-      allAvoids.push({ ...entry, ownerKey: page.spec_key });
-    }
   }
 
   for (const page of pages) {
@@ -819,27 +456,6 @@ export function collectCrossPageLintWarningsFromSummaries(
       }
     }
 
-    if (allAvoids.length > 0 && page.proseBlocks.length > 0) {
-      const ownTerms = new Set(page.glossaryAvoids.map((e) => e.avoid));
-      const externalAvoids: GlossaryAvoidEntry[] = [];
-      const seenExternal = new Set<string>();
-      for (const entry of allAvoids) {
-        if (entry.ownerKey === page.spec_key || seenExternal.has(entry.avoid)) {
-          continue;
-        }
-        seenExternal.add(entry.avoid);
-        externalAvoids.push(entry);
-      }
-      if (externalAvoids.length > 0) {
-        collectGlossaryAvoidWarnings(
-          warnings,
-          page.proseBlocks,
-          externalAvoids,
-          ownTerms,
-        );
-      }
-    }
-
     if (warnings.length > 0) {
       result.set(page.spec_key, warnings);
     }
@@ -864,8 +480,6 @@ export function collectProjectLintWarnings(
         (b): b is BlockOf<"acceptance_criteria"> =>
           b.type === "acceptance_criteria",
       ),
-      glossaryAvoids: extractGlossaryAvoidEntries(page.blocks),
-      proseBlocks: extractProseBlocks(page.blocks),
     })),
   );
 }

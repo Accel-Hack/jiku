@@ -287,7 +287,7 @@ describe("Markdown-embedded Jiku across CLI tools and LSP", () => {
       await writeFile(join(dir, "shipping.md"), SAMPLE_SHIPPING_MD, "utf8");
       await writeFile(
         join(dir, "order.jiku"),
-        `[spec ORDER] "Order"\nversion = 1\n\n[[links #refs]] "Refs"\n\n[link] "Shipping" { href = &SHIPPING#shipping-fee }\n`,
+        `[spec ORDER] "Order"\nversion = 1\n\n[[acceptance_criteria #refs]] "Refs"\n[scenario] "Shipping"\ngiven = "g"\nwhen = "w"\nthen = "t"\nref = &SHIPPING#shipping-fee\n`,
         "utf8",
       );
       await writeFile(join(dir, "impl.ts"), "export const fee = 0;\nexport const extra = 1;\n", "utf8");
@@ -317,14 +317,14 @@ describe("Markdown-embedded Jiku across CLI tools and LSP", () => {
       expect(shippingOracle?.acceptanceCases).toHaveLength(1);
 
       // code:// check on Markdown with remapped span
-      const mdWithCodeRef = `# Impl\n\n\`\`\`jiku\n[[links #code]] "Code"\n\n[link] "Missing line" { href = &code:impl.ts#L99 }\n\`\`\`\n`;
+      const mdWithCodeRef = `# Impl\n\n\`\`\`jiku\n[[acceptance_criteria #code]] "Code"\n[scenario] "Missing line"\ngiven = "g"\nwhen = "w"\nthen = "t"\nref = &code:impl.ts#L99\n\`\`\`\n`;
       const codeDiags = checkCodeReferences(
         [{ file: join(dir, "impl.md"), source: mdWithCodeRef }],
         { codeRoot: dir },
       );
       expect(codeDiags).toHaveLength(1);
       expect(codeDiags[0]?.code).toBe("JIKU_CODE_REF_OUT_OF_RANGE");
-      expect(codeDiags[0]?.span?.start.line).toBe(6);
+      expect(codeDiags[0]?.span?.start.line).toBe(9);
 
       // TBD collection on Markdown with remapped line number
       await writeFile(

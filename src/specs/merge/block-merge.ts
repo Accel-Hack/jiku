@@ -504,7 +504,6 @@ function mergeStructuredObject(
 const byId = stringField("id");
 const byName = stringField("name");
 const byTitle = stringField("title");
-const byKey = stringField("key");
 
 function fkKeyOf(item: Record<string, unknown>): string | null {
   if (
@@ -566,12 +565,6 @@ function blockFieldStrategies(
       return {
         entities: { kind: "keyed-array", keyOf: byId },
       };
-    case "screen_flow":
-      return {
-        groups: { kind: "keyed-array", keyOf: byId, optional: true },
-        screens: { kind: "keyed-array", keyOf: byId },
-        journeys: { kind: "keyed-array", keyOf: byId, optional: true },
-      };
     case "api_operation":
       return {
         parameters: {
@@ -582,98 +575,9 @@ function blockFieldStrategies(
         },
         responses: { kind: "record" },
       };
-    case "job_flow":
-      return {
-        groups: { kind: "keyed-array", keyOf: byId, optional: true },
-        jobs: {
-          kind: "keyed-array",
-          keyOf: byId,
-          itemFields: {
-            steps: { kind: "keyed-array", keyOf: byId, optional: true },
-          },
-        },
-        triggers: {
-          kind: "keyed-array",
-          keyOf: stringField("target"),
-          optional: true,
-        },
-      };
-    case "field_definitions":
-      return {
-        fields: { kind: "keyed-array", keyOf: byId, fallbackKeyOf: byName },
-      };
-    case "screen_layout":
-      return {
-        regions: {
-          kind: "keyed-array",
-          keyOf: byId,
-          itemFields: {
-            items: {
-              kind: "keyed-array",
-              keyOf: stringField("field"),
-              optional: true,
-            },
-          },
-        },
-      };
-    case "architecture":
-      if (block.mode === "logical") {
-        return {
-          nodes: { kind: "keyed-array", keyOf: byId },
-        };
-      }
-      return {
-        environments: {
-          kind: "keyed-array",
-          keyOf: byTitle,
-          itemFields: {
-            nodes: { kind: "keyed-array", keyOf: byId },
-          },
-        },
-      };
-    case "requirements":
-      return {
-        items: { kind: "keyed-array", keyOf: byId },
-      };
-    case "runbook":
-      return {
-        steps: { kind: "keyed-array", keyOf: byId },
-      };
-    case "use_case":
-      return {
-        main_flow: { kind: "keyed-array", keyOf: byId },
-        extensions: { kind: "keyed-array", keyOf: byId, optional: true },
-      };
-    case "crud_matrix":
-      return {
-        resources: { kind: "keyed-array", keyOf: byId },
-        functions: {
-          kind: "keyed-array",
-          keyOf: byId,
-          itemFields: {
-            access: { kind: "keyed-array", keyOf: stringField("resource") },
-          },
-        },
-      };
     case "permission_matrix":
       return {
         roles: { kind: "keyed-array", keyOf: byId },
-      };
-    case "config_definitions":
-      return {
-        items: { kind: "keyed-array", keyOf: byKey },
-      };
-    case "glossary_items":
-      return {
-        items: {
-          kind: "keyed-array",
-          keyOf: byId,
-          fallbackKeyOf: stringField("term"),
-        },
-      };
-    case "checklist":
-      return {
-        items: { kind: "keyed-array", keyOf: byId, fallbackKeyOf: byTitle },
       };
     case "state_transitions":
       if (block.mode === "single") {
@@ -693,25 +597,6 @@ function blockFieldStrategies(
           },
         },
         invariants: { kind: "keyed-array", keyOf: byId, optional: true },
-      };
-    case "swimlane":
-      return {
-        steps: { kind: "keyed-array", keyOf: byId },
-      };
-    case "data_flow":
-      if (block.mode === "pipeline") {
-        return {
-          stages: { kind: "keyed-array", keyOf: byId },
-        };
-      }
-      return null;
-    case "record_layout":
-      return {
-        fields: { kind: "keyed-array", keyOf: byName },
-      };
-    case "code_tabs":
-      return {
-        tabs: { kind: "keyed-array", keyOf: byTitle },
       };
     case "decision_table":
       return {
@@ -737,11 +622,6 @@ function blockFieldStrategies(
             cases: { kind: "keyed-array", keyOf: byId, optional: true },
           },
         },
-      };
-    case "diagram":
-      return {
-        nodes: { kind: "record", optional: true },
-        edges: { kind: "record", optional: true },
       };
     default:
       return null;

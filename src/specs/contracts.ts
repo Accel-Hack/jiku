@@ -397,26 +397,3 @@ export const apiOperation = v.pipe(
     "path 内の {パラメータ} と parameters（in: path）の定義を過不足なく一致させてください。",
   ),
 );
-export const errorRetryValues = [
-  "none",
-  "after_correction",
-  "after_recovery",
-] as const;
-export type ErrorRetry = (typeof errorRetryValues)[number];
-export const errorDefinition = v.pipe(
-  v.strictObject({
-    ...base,
-    type: v.literal("error_definition"),
-    cause: v.pipe(text, v.description("エラーが発生する条件・原因。")),
-    message: v.pipe(text, v.description("利用者または呼び出し元へ返す文言。")),
-    audience: v.optional(
-      v.pipe(text, v.description("通知対象（利用者・管理者・開発者等）。")),
-    ),
-    retry: v.pipe(
-      v.picklist(errorRetryValues),
-      v.description("再試行可否（none / after_correction / after_recovery）。"),
-    ),
-    recovery: v.optional(v.pipe(text, v.description("復旧・対処手順。"))),
-  }),
-  v.description("エラーコード仕様（発生条件・文言・再試行方針・対処）。"),
-);
