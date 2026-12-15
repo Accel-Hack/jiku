@@ -105,6 +105,7 @@ The `code` of a tool diagnostic is either a language diagnostic code ([grammar s
 | `JIKU_CODE_REF_NOT_FOUND` | warning / error | When Layer 4 filesystem verification is explicitly enabled, the target file of a `code://` reference does not exist |
 | `JIKU_CODE_REF_OUT_OF_RANGE` | warning / error | When Layer 4 filesystem verification is explicitly enabled, the line range of a `code://` reference exceeds the target file's line count |
 | `JIKU_EXTENSION_INVALID` | error / warning | A Layer 4 `x-` extension block validator plugin (`extensionValidators`) reported a schema or rule violation |
+| `JIKU_MARKDOWN_NO_JIKU` | error | An explicitly passed Markdown file contains no fenced ` ```jiku ` code blocks |
 
 When a page cannot be validated as Layer 2, report every validation diagnostic whose `severity` is `"error"` (`JIKU_PARSE_*`, `JIKU_SCHEMA_INVALID`, and so on).
 
@@ -115,8 +116,8 @@ When a page cannot be validated as Layer 2, report every validation diagnostic w
 ### 4.1 Input set
 
 1. Arguments name one or more files or directories. Zero arguments is a command-line error (exit status `2`).
-2. A file argument is taken as input regardless of its extension.
-3. A directory argument collects only regular files **directly inside** it whose names end in `.jiku` (no recursion). Symbolic links and subdirectories are not collected. Order is ascending by file name in UTF-16 code units. A directory with no `.jiku` file is an error that prevents building the input set.
+2. A file argument is taken as input regardless of its extension. For `.md` / `.markdown` files, tools extract fenced ` ```jiku ` blocks, derive `spec_key` from YAML frontmatter or the filename when `[spec ...]` is omitted, and map every diagnostic span back to the original Markdown coordinates.
+3. A directory argument collects only regular files **directly inside** it whose names end in `.jiku`, plus `.md` / `.markdown` files that contain at least one fenced ` ```jiku ` block (no recursion; plain Markdown without ` ```jiku ` is ignored). Symbolic links and subdirectories are not collected. Order is ascending by file name in UTF-16 code units. A directory with no matching files is an error that prevents building the input set.
 4. Concatenate the files collected for each argument in argument order. When several arguments reach the same file (the same target after resolving symbolic links), keep only the first.
 5. A path that does not exist, or is neither a file nor a directory, is an error that prevents building the input set.
 6. When the input set cannot be built, the tool processes no file, writes the reason to standard error, and returns exit status `1`.

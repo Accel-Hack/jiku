@@ -9,6 +9,7 @@ pub mod comments;
 pub mod diff;
 pub mod formatter;
 pub mod lexer;
+pub mod markdown;
 pub mod parser;
 
 pub use ast::{
@@ -26,4 +27,8 @@ pub use formatter::{
     format_jiku_value, format_key_segment, is_bare_ident,
 };
 pub use lexer::{Comment, LexResult, Token, TokenKind, lex_jiku};
+pub use markdown::{
+    ExtractedMarkdownJiku, MarkdownJikuFence, MarkdownLineMapping, MarkdownSourceMap,
+    extract_embedded_jiku, remap_span_from_markdown,
+};
 pub use parser::parse_jiku_core;

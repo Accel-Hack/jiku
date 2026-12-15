@@ -1,7 +1,7 @@
 import { blockSearchTypeLabels } from "@jiku-lang/jiku/block-labels";
 import { blockManifest, blockManifestByType } from "@jiku-lang/jiku/block-manifest";
 import { cloudServiceCatalog, type SpecDocument } from "@jiku-lang/jiku/document";
-import { validateSpecJiku } from "@jiku-lang/jiku/spec-blocks";
+import { isMarkdownFilePath, validateJikuInput } from "@jiku-lang/jiku/spec-blocks";
 import { parseJikuCore } from "../core";
 import type {
   JikuBlockNode,
@@ -370,10 +370,16 @@ function collectBlockAstRefs(
 function indexDocument(entry: WorkspaceSourceEntry): IndexedDocument {
   const { normalized, bomInText } = normalizeSource(entry.text);
   const lineStarts = computeLineStarts(normalized);
-  const validated = validateSpecJiku(entry.text, { allowTbd: true });
-  const ast = validated.ast.header ? validated.ast : parseJikuCore(entry.text).ast;
-  const specKey = ast.header?.specKey;
-  const title = ast.header?.title;
+  const validated = validateJikuInput(entry.text, {
+    allowTbd: true,
+    filePath: entry.path,
+  });
+  const ast =
+    validated.ast.header || isMarkdownFilePath(entry.path)
+      ? validated.ast
+      : parseJikuCore(entry.text).ast;
+  const specKey = ast.header?.specKey ?? validated.document?.spec_key;
+  const title = ast.header?.title ?? validated.document?.title;
 
   const definitions: AnchorDefinition[] = [];
   const references: RefOccurrence[] = [];

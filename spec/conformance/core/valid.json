@@ -458,6 +458,38 @@
         ],
         "blocks": []
       }
+    },
+    {
+      "id": "local-hash-reference",
+      "description": "Same-document shorthand references starting with &#id lex as RefLiteral without conflicting with binary &.",
+      "input": "[[acceptance_criteria #ac]] \"AC\"\n\n[scenario] \"S\"\n\n[case #c1]\nrequirement_ref = &#shipping-fee\n",
+      "canonical": "[[acceptance_criteria #ac]] \"AC\"\n\n[scenario] \"S\"\n\n[case #c1]\nrequirement_ref = &#shipping-fee\n",
+      "expected": {
+        "header": null,
+        "propertyKeys": [],
+        "blocks": [
+          {
+            "type": "acceptance_criteria",
+            "id": "ac",
+            "title": "AC",
+            "statementKinds": [],
+            "sections": [
+              {
+                "kind": "scenario",
+                "title": "S",
+                "statementKinds": []
+              },
+              {
+                "kind": "case",
+                "id": "c1",
+                "statementKinds": [
+                  "property"
+                ]
+              }
+            ]
+          }
+        ]
+      }
     }
   ]
 }

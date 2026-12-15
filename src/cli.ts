@@ -12,7 +12,7 @@ import {
   importOpenApiToSpec,
   importSqlDdlToSpec,
 } from "@jiku-lang/jiku/importers";
-import { parseSpecJiku } from "@jiku-lang/jiku/spec-blocks";
+import { parseJikuInput } from "@jiku-lang/jiku/spec-blocks";
 import { specKeyPattern } from "@jiku-lang/jiku/spec-uri";
 import packageJson from "../package.json";
 import { buildSpecDiffHtml } from "./diff-report";
@@ -891,7 +891,9 @@ condition_domains."会員区分" = ["有料", "無料"]
         }
         const files = await listJikuInputs(resolved.inputs);
         const docs = await Promise.all(
-          files.map(async (f) => parseSpecJiku(await readUtf8File(f))),
+          files.map(async (f) =>
+            parseJikuInput(await readUtf8File(f), { filePath: f }),
+          ),
         );
         const output =
           target === "openapi"
@@ -949,7 +951,9 @@ condition_domains."会員区分" = ["有料", "無料"]
         }
         const files = await listJikuInputs(resolved.inputs);
         const docs = await Promise.all(
-          files.map(async (f) => parseSpecJiku(await readUtf8File(f))),
+          files.map(async (f) =>
+            parseJikuInput(await readUtf8File(f), { filePath: f }),
+          ),
         );
         const report = openApiFile
           ? detectOpenApiDrift(docs, await readFile(resolve(cwd, openApiFile), "utf8"))

@@ -6,7 +6,7 @@ import {
   type SpecTestOracle,
   type StateMachineAnalysisOptions,
 } from "@jiku-lang/jiku/logic";
-import { JikuSpecError, parseSpecJiku } from "@jiku-lang/jiku/spec-blocks";
+import { JikuSpecError, parseJikuInput } from "@jiku-lang/jiku/spec-blocks";
 import type { JikuToolDiagnostic } from "./diagnostics";
 import { listJikuInputs, readUtf8File } from "./inputs";
 import type { LintSource } from "./lint";
@@ -44,7 +44,7 @@ function errorMessage(error: unknown): string {
  * Extracts deterministic test-oracle fixtures (decision tables, state-machine
  * covering traces & blocked negative cases, acceptance cases, and permission
  * checks) plus cross-page acceptance-vs-decision-table verification reports
- * from an in-memory set of `.jiku` sources.
+ * from an in-memory set of `.jiku` or Markdown-embedded Jiku sources.
  */
 export function exportCasesFromSources(
   sources: readonly LintSource[],
@@ -66,7 +66,7 @@ export function exportCasesFromSources(
     }
     let doc: SpecDocument;
     try {
-      doc = parseSpecJiku(entry.source);
+      doc = parseJikuInput(entry.source, { filePath: file });
     } catch (error) {
       if (!(error instanceof JikuSpecError)) throw error;
       for (const d of error.diagnostics) {

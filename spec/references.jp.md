@@ -24,7 +24,9 @@
 
 ```mermaid
 flowchart TD
-  IN["&raw"] --> A{"asset: かつ<br/>末尾キー=asset?"}
+  IN["&raw"] --> L{"# 開始?"}
+  L -->|Yes| RL["spec://<spec_key>#<anchor>"]
+  L -->|No| A{"asset: かつ<br/>末尾キー=asset?"}
   A -->|Yes| RA["<ファイル名>"]
   A -->|No| B{"code: 開始?"}
   B -->|Yes| RB["code://<path>"]
@@ -35,6 +37,7 @@ flowchart TD
 
 | `raw` の先頭 | 解決結果 | 例 |
 | --- | --- | --- |
+| `#` | `"spec://"` + 現在文書の `spec_key` + `raw`（同一文書内短縮参照） | `&#shipping-fee` → `"spec://ORDER#shipping-fee"` |
 | `asset:` | 代入先の末尾キーが `asset` のときだけ、`asset:` を除いたファイル名。それ以外のキーでは `"asset:..."` のまま | `asset = &asset:ui.png` → `"ui.png"` |
 | `code:` | `"code://"` + `raw` の 6 文字目以降 | `&code:src/a.ts#L10` → `"code://src/a.ts#L10"` |
 | `http://` / `https://`（大小文字を区別しない） | `raw` のまま | `&https://example.com` → `"https://example.com"` |

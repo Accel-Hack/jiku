@@ -378,9 +378,9 @@ function lexNormalizedJiku(input: string): LexResult {
       continue;
     }
 
-    // Reference literal (&SPEC#id, &code:..., &asset:...) vs AND operator (&)
+    // Reference literal (&SPEC#id, &#local, &code:..., &asset:...) vs AND operator (&)
     if (ch === "&") {
-      if (isIdentStart(peek(1))) {
+      if (isIdentStart(peek(1)) || (peek(1) === "#" && isIdentStart(peek(2)))) {
         const body = takeRun(ref).slice(1);
         pushToken("ref", body, start, pos());
       } else {

@@ -160,7 +160,7 @@ FenceLang     := [^ \t\n]+ ;                       (* 任意の言語ヒント�
 FenceBody     := ( [^\n]* "\n" )* ;                (* 閉じフェンス行と完全一致しない行の列 *)
 FenceClose    := (* 列 0 始まりで FenceOpen と同数 N 個の '"' ＋ 任意の行末空白 [ \t]* のみで構成される行 *) ;
 
-RefLiteral    := "&" IdentStart RefBodyChar* ;     (* 後ろが IdentStart でない "&" は二項 AND 演算子 *)
+RefLiteral    := "&" ( IdentStart | "#" IdentStart ) RefBodyChar* ; (* それ以外の "&" は二項 AND 演算子 *)
 RefBodyChar   := [^\u0000-\u0020\u007F,\]}){|"'] ; (* C0 制御文字・SP・DEL・区切り記号以外の任意文字 *)
 
 Dash2         := "--" ;                            (* 無向エッジ演算子 *)
@@ -207,7 +207,7 @@ FatArrow      := "=>" ;
 - **制御文字・空白・`&` 参照の境界**:
   - 単一行文字列内で拒否される生の制御文字は ASCII C0（`U+0000`–`U+001F`）のみ（`JIKU_LEX_CONTROL_CHAR`）。`U+007F`（DEL）および生テキストフェンス内の C0 は字句エラーにしない（文中の不可視文字は Layer 2 設計品質 lint の `invisible_character` で警告する）。
   - `Whitespace` は ASCII のスペース（`U+0020`）と水平タブ（`U+0009`）のみ。`U+00A0` や全角スペース `U+3000` 等の非 ASCII 空白は区切り文字ではない（リテラル外では `JIKU_LEX_UNEXPECTED_CHAR`、`RefLiteral` 内では本体の一部として取り込まれる）。
-  - `&` の直後に `IdentStart`（`[A-Za-z_]`）が続く場合は常に `RefLiteral` とみなすため、ジョブ合流等の二項 AND 演算子では `a & b -> c` のように `&` の後ろに空白が必須である（`a&b -> c` は `&b` が参照リテラルとして字句解析される）。
+  - `&` の直後に `IdentStart`（`[A-Za-z_]`）または `#` + `IdentStart`（同一文書内の短縮参照 `&#id`）が続く場合は常に `RefLiteral` とみなすため、ジョブ合流等の二項 AND 演算子では `a & b -> c` のように `&` の後ろに空白が必須である（`a&b -> c` は `&b` が参照リテラルとして字句解析される）。
 - **位置情報（`JikuSpan`）の単位**: `line` と `col` は 1-based、`offset` は 0-based とし、いずれも**先頭 BOM 除去・改行正規化後のソース**を基準にする。リファレンス TypeScript 実装の `col` / `offset` は UTF-16 コード単位である。他言語実装（UTF-8 バイト／Unicode スカラー値）との互換性のため、`spec/conformance/core/invalid.json` のエラー位置より手前は ASCII 文字で構成する。
 - **実装上限値**:
 

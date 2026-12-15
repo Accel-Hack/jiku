@@ -3,7 +3,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import type { SpecDocument } from "@jiku-lang/jiku/document";
 import { stripInlineMarkdown } from "@jiku-lang/jiku/inline-markdown";
-import { parseSpecJiku } from "@jiku-lang/jiku/spec-blocks";
+import { parseJikuInput } from "@jiku-lang/jiku/spec-blocks";
 import { renderFile } from "./render";
 import { listJikuInputs, readUtf8File } from "./tools/inputs";
 
@@ -280,7 +280,7 @@ export async function buildSpecSite(
   const seenKeys = new Set<string>();
   for (const file of files) {
     const source = await readUtf8File(file);
-    const doc = parseSpecJiku(source);
+    const doc = parseJikuInput(source, { filePath: file });
     if (seenKeys.has(doc.spec_key)) {
       throw new Error(`仕様キー ${doc.spec_key} が重複しています（${file}）。`);
     }

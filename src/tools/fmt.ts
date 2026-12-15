@@ -1,6 +1,6 @@
 import { lstat } from "node:fs/promises";
 import {
-  formatSpecJikuSource,
+  formatJikuInput,
   JikuSpecError,
 } from "@jiku-lang/jiku/spec-blocks";
 import { writeAtomicRegularFile } from "./atomic-write";
@@ -63,7 +63,7 @@ export async function formatSpecs(
     }
     let formatted: string;
     try {
-      formatted = formatSpecJikuSource(source);
+      formatted = formatJikuInput(source, { filePath: file });
     } catch (error) {
       fail(file, "JIKU_SCHEMA_INVALID", error);
       continue;
