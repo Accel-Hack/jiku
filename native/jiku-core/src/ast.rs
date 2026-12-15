@@ -66,6 +66,27 @@ pub struct ObjectValue {
     pub span: Option<Span>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PredicateOp {
+    Lt,
+    Lte,
+    Gt,
+    Gte,
+    Neq,
+}
+
+impl PredicateOp {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            PredicateOp::Lt => "<",
+            PredicateOp::Lte => "<=",
+            PredicateOp::Gt => ">",
+            PredicateOp::Gte => ">=",
+            PredicateOp::Neq => "!=",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Value {
     String {
@@ -97,6 +118,17 @@ pub enum Value {
         value: String,
         span: Option<Span>,
     },
+    Predicate {
+        op: PredicateOp,
+        value: Box<Value>,
+        span: Option<Span>,
+    },
+    Range {
+        min: f64,
+        max: f64,
+        exclusive: bool,
+        span: Option<Span>,
+    },
     List {
         items: Vec<Value>,
         span: Option<Span>,
@@ -118,6 +150,8 @@ impl Value {
             | Value::Tbd { span, .. }
             | Value::Ref { span, .. }
             | Value::Symbol { span, .. }
+            | Value::Predicate { span, .. }
+            | Value::Range { span, .. }
             | Value::List { span, .. }
             | Value::Tuple { span, .. } => *span,
             Value::Object(obj) => obj.span,

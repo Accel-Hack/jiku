@@ -105,7 +105,9 @@ fn is_simple_inline_value(val: &Value) -> bool {
         | Value::Null { .. }
         | Value::Symbol { .. }
         | Value::Ref { .. }
-        | Value::Tbd { .. } => true,
+        | Value::Tbd { .. }
+        | Value::Range { .. } => true,
+        Value::Predicate { value, .. } => is_simple_inline_value(value),
         Value::String { value, .. } => !value.contains('\n') && value.encode_utf16().count() <= 48,
         _ => false,
     }
@@ -140,6 +142,18 @@ pub fn format_jiku_value(val: &Value, indent: usize, inline: bool) -> String {
         },
         Value::Ref { value, .. } => format!("&{value}"),
         Value::Symbol { value, .. } => value.clone(),
+        Value::Predicate { op, value, .. } => {
+            format!("{} {}", op.as_str(), format_jiku_value(value, 0, true))
+        }
+        Value::Range {
+            min,
+            max,
+            exclusive,
+            ..
+        } => {
+            let op = if *exclusive { "..<" } else { ".." };
+            format!("{}{}{}", format_number(*min), op, format_number(*max))
+        }
         Value::Tuple { items, .. } => {
             let parts: Vec<String> = items
                 .iter()

@@ -243,6 +243,7 @@ const singleCreationTransitionEntry = v.strictObject({
   to: text,
   guard: v.optional(text),
   requires: v.optional(singleTransitionRequires),
+  set_flags: v.optional(flagRecord),
   ref: v.optional(extendedRef),
 });
 
@@ -252,6 +253,7 @@ const singleTransitionEntry = v.strictObject({
   to: text,
   guard: v.optional(text),
   requires: v.optional(singleTransitionRequires),
+  set_flags: v.optional(flagRecord),
   ref: v.optional(extendedRef),
 });
 
@@ -260,6 +262,8 @@ const multiCreationTransitionEntry = v.strictObject({
   to: text,
   guard: v.optional(text),
   requires: v.optional(multiTransitionRequires),
+  set_flags: v.optional(flagRecord),
+  sync: v.optional(safeStateId),
   ref: v.optional(extendedRef),
 });
 
@@ -269,6 +273,8 @@ const multiTransitionEntry = v.strictObject({
   to: text,
   guard: v.optional(text),
   requires: v.optional(multiTransitionRequires),
+  set_flags: v.optional(flagRecord),
+  sync: v.optional(safeStateId),
   ref: v.optional(extendedRef),
 });
 
@@ -322,20 +328,23 @@ type TransitionRequiresLike = {
   flags?: Record<string, boolean>;
 };
 
+type TransitionEdgeConstraintLike = {
+  requires?: TransitionRequiresLike;
+  set_flags?: Record<string, boolean>;
+};
+
 function hasValidTransitionRequires(block: {
-  creation_transitions?: readonly { requires?: TransitionRequiresLike }[];
-  transitions?: readonly { requires?: TransitionRequiresLike }[];
+  creation_transitions?: readonly TransitionEdgeConstraintLike[];
+  transitions?: readonly TransitionEdgeConstraintLike[];
   axes?: readonly {
     id: string;
-    creation_transitions?: readonly {
+    creation_transitions?: readonly ({
       to: string;
-      requires?: TransitionRequiresLike;
-    }[];
-    transitions: readonly {
+    } & TransitionEdgeConstraintLike)[];
+    transitions: readonly ({
       from: string;
       to: string;
-      requires?: TransitionRequiresLike;
-    }[];
+    } & TransitionEdgeConstraintLike)[];
   }[];
   flags?: readonly { id: string }[];
 }): boolean {
@@ -345,10 +354,15 @@ function hasValidTransitionRequires(block: {
     axisStates.set(axis.id, knownStatesOf(axis));
   }
   const validateEdges = (
-    edges: readonly { requires?: TransitionRequiresLike }[],
+    edges: readonly TransitionEdgeConstraintLike[],
     currentAxisId?: string,
   ): boolean =>
     edges.every((edge) => {
+      if (edge.set_flags) {
+        for (const flagId of Object.keys(edge.set_flags)) {
+          if (!flagIds.has(flagId)) return false;
+        }
+      }
       const req = edge.requires;
       if (!req) return true;
       if (req.flags) {

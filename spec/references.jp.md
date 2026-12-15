@@ -75,9 +75,10 @@ Segment  = ALPHA *( ALPHA / DIGIT / "_" / "-" )
 ## 4. `code://` URI
 
 ```text
-CodeUri  = "code://" Path [ "#L" Line [ "-L" Line ] ]
+CodeUri  = "code://" Path [ "#L" Line [ "-L" Line ] / "#symbol:" Symbol ]
 Path     = 1*( 制御文字・空白・"#"・"\" 以外の文字 )
 Line     = 1 以上の安全整数（先頭 0 なし）
+Symbol   = [A-Za-z_$][A-Za-z0-9_$.-]*
 ```
 
 - 全体で最大 500 文字、制御文字を含めてはなりません（**MUST NOT**）。

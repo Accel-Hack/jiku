@@ -490,6 +490,33 @@
           }
         ]
       }
+    },
+    {
+      "id": "predicates-and-ranges",
+      "description": "Comparison predicates (>=, <, !=) and closed/half-open numeric ranges (.., ..<) inside pipe rows.",
+      "input": "[[decision_table #fee]] \"Fee\"\nhit_policy = unique\n| \"tier\" | \"amount\" => \"fee\" |\n| --- | --- => --- |\n| \"gold\" | \"*\" => \"0\" |\n| != \"banned\" | >= 5000 => \"0\" |\n| \"standard\" | 0..<5000 => \"550\" |\n| \"trial\" | 100..499 => \"200\" |\n",
+      "canonical": "[[decision_table #fee]] \"Fee\"\nhit_policy = unique\n| \"tier\" | \"amount\" => \"fee\" |\n| --- | --- => --- |\n| \"gold\" | \"*\" => \"0\" |\n| != \"banned\" | >= 5000 => \"0\" |\n| \"standard\" | 0..<5000 => \"550\" |\n| \"trial\" | 100..499 => \"200\" |\n",
+      "expected": {
+        "header": null,
+        "propertyKeys": [],
+        "blocks": [
+          {
+            "type": "decision_table",
+            "id": "fee",
+            "title": "Fee",
+            "statementKinds": [
+              "property",
+              "pipe_row",
+              "pipe_sep",
+              "pipe_row",
+              "pipe_row",
+              "pipe_row",
+              "pipe_row"
+            ],
+            "sections": []
+          }
+        ]
+      }
     }
   ]
 }

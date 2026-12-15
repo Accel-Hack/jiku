@@ -4127,6 +4127,24 @@
                           ],
                           "additionalProperties": false
                         },
+                        "set_flags": {
+                          "allOf": [
+                            {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string",
+                                "minLength": 1,
+                                "description": "英字始まりの識別子（半角英数字・ハイフン・下線）。",
+                                "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+                              },
+                              "additionalProperties": {
+                                "type": "boolean"
+                              },
+                              "minProperties": 1
+                            },
+                            {}
+                          ]
+                        },
                         "ref": {
                           "type": "string",
                           "minLength": 1,
@@ -4190,6 +4208,24 @@
                             "flags"
                           ],
                           "additionalProperties": false
+                        },
+                        "set_flags": {
+                          "allOf": [
+                            {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string",
+                                "minLength": 1,
+                                "description": "英字始まりの識別子（半角英数字・ハイフン・下線）。",
+                                "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+                              },
+                              "additionalProperties": {
+                                "type": "boolean"
+                              },
+                              "minProperties": 1
+                            },
+                            {}
+                          ]
                         },
                         "ref": {
                           "type": "string",
@@ -4514,6 +4550,30 @@
                                   }
                                 ]
                               },
+                              "set_flags": {
+                                "allOf": [
+                                  {
+                                    "type": "object",
+                                    "propertyNames": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "description": "英字始まりの識別子（半角英数字・ハイフン・下線）。",
+                                      "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+                                    },
+                                    "additionalProperties": {
+                                      "type": "boolean"
+                                    },
+                                    "minProperties": 1
+                                  },
+                                  {}
+                                ]
+                              },
+                              "sync": {
+                                "type": "string",
+                                "minLength": 1,
+                                "description": "英字始まりの識別子（半角英数字・ハイフン・下線）。",
+                                "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+                              },
                               "ref": {
                                 "type": "string",
                                 "minLength": 1,
@@ -4609,6 +4669,30 @@
                                     ]
                                   }
                                 ]
+                              },
+                              "set_flags": {
+                                "allOf": [
+                                  {
+                                    "type": "object",
+                                    "propertyNames": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "description": "英字始まりの識別子（半角英数字・ハイフン・下線）。",
+                                      "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+                                    },
+                                    "additionalProperties": {
+                                      "type": "boolean"
+                                    },
+                                    "minProperties": 1
+                                  },
+                                  {}
+                                ]
+                              },
+                              "sync": {
+                                "type": "string",
+                                "minLength": 1,
+                                "description": "英字始まりの識別子（半角英数字・ハイフン・下線）。",
+                                "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
                               },
                               "ref": {
                                 "type": "string",

@@ -654,8 +654,8 @@ version = 1
     // Frozen Layer 1 AST/token inventories
     expect(JIKU_STATEMENT_KINDS).toEqual(["property", "edge", "pipe_row", "pipe_sep"]);
     expect(JIKU_EDGE_OPERATORS).toEqual(["->", "--"]);
-    expect(JIKU_VALUE_KINDS).toHaveLength(10);
-    expect(JIKU_TOKEN_KINDS).toHaveLength(26);
+    expect(JIKU_VALUE_KINDS).toHaveLength(12);
+    expect(JIKU_TOKEN_KINDS).toHaveLength(33);
   });
 });
 

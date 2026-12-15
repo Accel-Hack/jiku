@@ -64,6 +64,8 @@ describe("Layer 1 (Core Syntax) freeze and purity guards", () => {
       "tbd",
       "ref",
       "symbol",
+      "predicate",
+      "range",
       "list",
       "tuple",
       "object",
@@ -88,6 +90,13 @@ describe("Layer 1 (Core Syntax) freeze and purity guards", () => {
       "fat_arrow",
       "dash2",
       "dash3",
+      "lt",
+      "lte",
+      "gt",
+      "gte",
+      "neq",
+      "dotdot",
+      "dotdot_lt",
       "string",
       "raw_string",
       "number",
@@ -372,7 +381,7 @@ describe("Layer 3 block manifest single-source-of-truth parity", () => {
       .map((e) => e.type)
       .sort();
     expect(switchTypes).toEqual(manifestMergeTypes);
-    expect(switchTypes.length).toBe(21);
+    expect(switchTypes.length).toBe(23);
   });
 
   test("manifest lowering categories match spec/lowering.{jp,en}.md section 4 tables and sum formula", () => {

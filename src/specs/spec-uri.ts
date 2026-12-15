@@ -76,7 +76,7 @@ export function parseExternalReference(
 
 const maxCodeReferenceLength = 500;
 const codeReference = new RegExp(
-  `^${codeUriScheme}([^\\s#\\\\]+)(?:#L([1-9]\\d*)(?:-L([1-9]\\d*))?)?$`,
+  `^${codeUriScheme}([^\\s#\\\\]+)(?:#(?:L([1-9]\\d*)(?:-L([1-9]\\d*))?|symbol:([A-Za-z_$][A-Za-z0-9_$.-]*)))?$`,
 );
 
 export type CodeReference = {
@@ -84,6 +84,7 @@ export type CodeReference = {
   path: string;
   startLine?: number;
   endLine?: number;
+  symbol?: string;
 };
 
 const encodedTraversalPattern = /(?:%2e|%2f|%5c|%00)/i;
@@ -104,6 +105,9 @@ export function parseCodeReference(href: string): CodeReference | undefined {
   ) {
     return undefined;
   }
+  if (match[4] !== undefined) {
+    return { href, path, symbol: match[4] };
+  }
   if (match[2] === undefined) return { href, path };
   const startLine = Number(match[2]);
   const endLine = match[3] !== undefined ? Number(match[3]) : undefined;
@@ -120,6 +124,7 @@ export function parseCodeReference(href: string): CodeReference | undefined {
 }
 
 export function formatCodeReference(ref: CodeReference): string {
+  if (ref.symbol !== undefined) return `${ref.path}#symbol:${ref.symbol}`;
   if (ref.startLine === undefined) return ref.path;
   return ref.endLine !== undefined
     ? `${ref.path}#L${ref.startLine}-L${ref.endLine}`

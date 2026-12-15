@@ -629,8 +629,8 @@ export const mutants: readonly Mutant[] = [
     id: "logic-state-invariant-counterexample",
     rule: "analyzeStateMachine reports shortest counterexample traces for forbidden-state invariants (lowering.md 4.4).",
     file: "src/specs/logic.ts",
-    from: "      if (matchesForbiddenInvariant(inv, current.axes, fixedFlags)) {",
-    to: "      if (false && matchesForbiddenInvariant(inv, current.axes, fixedFlags)) {",
+    from: "      if (matchesForbiddenInvariant(inv, current.axes, fixedFlags, currentDynamicFlags)) {",
+    to: "      if (false && matchesForbiddenInvariant(inv, current.axes, fixedFlags, currentDynamicFlags)) {",
   },
   {
     id: "logic-state-unreachable-lint",

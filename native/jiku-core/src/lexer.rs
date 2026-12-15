@@ -24,6 +24,13 @@ pub enum TokenKind {
     FatArrow,
     Dash2,
     Dash3,
+    Lt,
+    Lte,
+    Gt,
+    Gte,
+    Neq,
+    DotDot,
+    DotDotLt,
     String,
     RawString,
     Number,
@@ -55,6 +62,13 @@ impl TokenKind {
             TokenKind::FatArrow => "fat_arrow",
             TokenKind::Dash2 => "dash2",
             TokenKind::Dash3 => "dash3",
+            TokenKind::Lt => "lt",
+            TokenKind::Lte => "lte",
+            TokenKind::Gt => "gt",
+            TokenKind::Gte => "gte",
+            TokenKind::Neq => "neq",
+            TokenKind::DotDot => "dotdot",
+            TokenKind::DotDotLt => "dotdot_lt",
             TokenKind::String => "string",
             TokenKind::RawString => "raw_string",
             TokenKind::Number => "number",
@@ -272,6 +286,99 @@ pub fn lex_jiku(source: &str) -> LexResult {
                     end: pos(line, col, utf16_offset),
                 },
             });
+            continue;
+        }
+        if ch == '<' {
+            advance!();
+            if peek!() == Some('=') {
+                advance!();
+                tokens.push(Token {
+                    kind: TokenKind::Lte,
+                    value: "<=".to_owned(),
+                    lang: None,
+                    span: Span {
+                        start,
+                        end: pos(line, col, utf16_offset),
+                    },
+                });
+            } else {
+                tokens.push(Token {
+                    kind: TokenKind::Lt,
+                    value: "<".to_owned(),
+                    lang: None,
+                    span: Span {
+                        start,
+                        end: pos(line, col, utf16_offset),
+                    },
+                });
+            }
+            continue;
+        }
+        if ch == '>' {
+            advance!();
+            if peek!() == Some('=') {
+                advance!();
+                tokens.push(Token {
+                    kind: TokenKind::Gte,
+                    value: ">=".to_owned(),
+                    lang: None,
+                    span: Span {
+                        start,
+                        end: pos(line, col, utf16_offset),
+                    },
+                });
+            } else {
+                tokens.push(Token {
+                    kind: TokenKind::Gt,
+                    value: ">".to_owned(),
+                    lang: None,
+                    span: Span {
+                        start,
+                        end: pos(line, col, utf16_offset),
+                    },
+                });
+            }
+            continue;
+        }
+        if ch == '!' && peek!(1) == Some('=') {
+            advance!();
+            advance!();
+            tokens.push(Token {
+                kind: TokenKind::Neq,
+                value: "!=".to_owned(),
+                lang: None,
+                span: Span {
+                    start,
+                    end: pos(line, col, utf16_offset),
+                },
+            });
+            continue;
+        }
+        if ch == '.' && peek!(1) == Some('.') {
+            advance!();
+            advance!();
+            if peek!() == Some('<') {
+                advance!();
+                tokens.push(Token {
+                    kind: TokenKind::DotDotLt,
+                    value: "..<".to_owned(),
+                    lang: None,
+                    span: Span {
+                        start,
+                        end: pos(line, col, utf16_offset),
+                    },
+                });
+            } else {
+                tokens.push(Token {
+                    kind: TokenKind::DotDot,
+                    value: "..".to_owned(),
+                    lang: None,
+                    span: Span {
+                        start,
+                        end: pos(line, col, utf16_offset),
+                    },
+                });
+            }
             continue;
         }
 

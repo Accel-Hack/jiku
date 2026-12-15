@@ -21,6 +21,13 @@ export const JIKU_TOKEN_KINDS = [
   "fat_arrow",
   "dash2",
   "dash3",
+  "lt",
+  "lte",
+  "gt",
+  "gte",
+  "neq",
+  "dotdot",
+  "dotdot_lt",
   "string",
   "raw_string",
   "number",
@@ -210,6 +217,43 @@ function lexNormalizedJiku(input: string): LexResult {
       advance();
       advance();
       pushToken("dash2", "--", start, pos());
+      continue;
+    }
+    if (ch === "<") {
+      advance();
+      if (peek() === "=") {
+        advance();
+        pushToken("lte", "<=", start, pos());
+      } else {
+        pushToken("lt", "<", start, pos());
+      }
+      continue;
+    }
+    if (ch === ">") {
+      advance();
+      if (peek() === "=") {
+        advance();
+        pushToken("gte", ">=", start, pos());
+      } else {
+        pushToken("gt", ">", start, pos());
+      }
+      continue;
+    }
+    if (ch === "!" && peek(1) === "=") {
+      advance();
+      advance();
+      pushToken("neq", "!=", start, pos());
+      continue;
+    }
+    if (ch === "." && peek(1) === ".") {
+      advance();
+      advance();
+      if (peek() === "<") {
+        advance();
+        pushToken("dotdot_lt", "..<", start, pos());
+      } else {
+        pushToken("dotdot", "..", start, pos());
+      }
       continue;
     }
 
