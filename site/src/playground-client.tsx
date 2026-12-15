@@ -126,16 +126,21 @@ function PlaygroundApp({ locale }: { locale: Locale }) {
     }, 2200);
   }, []);
 
-  // Load `?example=<id>` from `/examples-source/<id>.jiku` when navigated from Examples Gallery
+  // Load `?example=<id>` or `?doc=<locale>/<slug>` from published `.jiku` source endpoints
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const exampleId = params.get("example");
-    if (!exampleId || !/^[A-Za-z0-9._/-]+$/.test(exampleId) || exampleId.includes("..")) {
-      return;
+    const docId = params.get("doc");
+    let sourceUrl: string | null = null;
+    if (exampleId && /^[A-Za-z0-9._/-]+$/.test(exampleId) && !exampleId.includes("..")) {
+      sourceUrl = `/examples-source/${exampleId}.jiku`;
+    } else if (docId && /^(ja|en)\/[a-z0-9-]+$/.test(docId)) {
+      sourceUrl = `/docs-source/${docId}.jiku`;
     }
+    if (!sourceUrl) return;
     let cancelled = false;
     setLoadingExample(true);
-    fetch(`/examples-source/${exampleId}.jiku`)
+    fetch(sourceUrl)
       .then((res) => (res.ok ? res.text() : Promise.reject(new Error(`HTTP ${res.status}`))))
       .then((text) => {
         if (!cancelled) {
@@ -204,6 +209,14 @@ function PlaygroundApp({ locale }: { locale: Locale }) {
     const container = previewContainerRef.current;
     if (!container) return;
     const raf = window.requestAnimationFrame(() => {
+      for (const svg of container.querySelectorAll<SVGSVGElement>(".embedded-diagram svg")) {
+        if (svg.hasAttribute("viewBox")) continue;
+        const w = Number.parseFloat(svg.getAttribute("width") ?? "");
+        const h = Number.parseFloat(svg.getAttribute("height") ?? "");
+        if (Number.isFinite(w) && Number.isFinite(h) && w > 0 && h > 0) {
+          svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+        }
+      }
       const diagrams = [...container.querySelectorAll("figure.diagram")];
       if (diagrams.length > 0 && typeof window.__jikuDrawDiagrams === "function") {
         void window.__jikuDrawDiagrams({ elements: diagrams });
