@@ -1,0 +1,125 @@
+{
+  "Jiku Spec Header": {
+    "prefix": "spec",
+    "body": [
+      "[spec ${1:SPEC-001}] \"${2:仕様タイトル}\"",
+      "version = 1",
+      "doc_status = ${3|draft,review,approved|}",
+      "",
+      "$0"
+    ],
+    "description": "Jiku ページヘッダ ([spec KEY] \"タイトル\")"
+  },
+  "Decision Table Block": {
+    "prefix": "decision_table",
+    "body": [
+      "[[decision_table #${1:rules}]] \"${2:判定表}\"",
+      "hit_policy = ${3|unique,first,any,collect|}",
+      "condition_domains.\"${4:条件1}\" = [\"${5:値A}\", \"${6:値B}\"]",
+      "| \"${4:条件1}\" => \"${7:結果}\" |",
+      "| --- => --- |",
+      "| \"${5:値A}\" => \"${8:結果A}\" |",
+      "| \"${6:値B}\" => \"${9:結果B}\" |",
+      "$0"
+    ],
+    "description": "判定表ブロック (condition_domains 付き)"
+  },
+  "State Transitions Multi Block": {
+    "prefix": "state_transitions",
+    "body": [
+      "[[state_transitions #${1:lifecycle}]] \"${2:状態遷移}\"",
+      "mode = multi",
+      "",
+      "[axis #${3:order}] \"${4:注文}\"",
+      "initial = ${5:draft}",
+      "terminal = [${6:completed}]",
+      "${5:draft} -> ${6:completed} : \"${7:完了}\" { requires.axes.${8:payment} = [${9:paid}] }",
+      "",
+      "[axis #${8:payment}] \"${10:決済}\"",
+      "initial = ${11:unpaid}",
+      "terminal = [${9:paid}]",
+      "${11:unpaid} -> ${9:paid} : \"${12:決済}\"",
+      "",
+      "[invariant #${13:no-unpaid-complete}] \"${14:未決済で完了してはならない}\"",
+      "forbid.axes.${3:order} = [${6:completed}]",
+      "forbid.axes.${8:payment} = [${11:unpaid}]",
+      "$0"
+    ],
+    "description": "多軸状態遷移ブロック (不変条件 [invariant #id] 付き)"
+  },
+  "API Operation Block": {
+    "prefix": "api_operation",
+    "body": [
+      "[[api_operation #${1:create_item}]] \"${2:項目作成API}\"",
+      "method = ${3|POST,GET,PUT,PATCH,DELETE|}",
+      "path = \"${4:/items}\"",
+      "authentication = \"${5:Bearer JWT}\"",
+      "",
+      "[request_body] \"${6:リクエスト}\"",
+      "content.\"application/json\".schema = { type = \"object\", required = [\"${7:name}\"], properties = { ${7:name} = { type = \"string\" } } }",
+      "content.\"application/json\".example = { ${7:name} = \"${8:sample}\" }",
+      "",
+      "[response \"${9:201}\"] \"${10:作成成功}\"",
+      "content.\"application/json\".schema = { type = \"object\", required = [\"id\"], properties = { id = { type = \"string\" } } }",
+      "content.\"application/json\".example = { id = \"item_001\" }",
+      "$0"
+    ],
+    "description": "HTTP API 操作定義ブロック"
+  },
+  "Acceptance Criteria Block": {
+    "prefix": "acceptance_criteria",
+    "body": [
+      "[[acceptance_criteria #${1:ac}]] \"${2:受け入れ条件}\"",
+      "[scenario] \"${3:正常系シナリオ}\"",
+      "given = \"${4:前提条件}\"",
+      "when = \"${5:操作}\"",
+      "then = \"${6:期待結果}\"",
+      "ref = &${7:SPEC-001}#${8:rules}",
+      "",
+      "[case #${9:c1}]",
+      "input.\"${10:条件1}\" = \"${11:値A}\"",
+      "expected = \"${12:結果A}\"",
+      "$0"
+    ],
+    "description": "受け入れ条件ブロック"
+  },
+  "Glossary Items Block": {
+    "prefix": "glossary_items",
+    "body": [
+      "[[glossary_items #${1:glossary}]] \"${2:用語集}\"",
+      "[term #${3:member}] \"${4:会員}\"",
+      "definition = \"${5:登録済みの利用者}\"",
+      "avoid = [\"${6:顧客}\"]",
+      "$0"
+    ],
+    "description": "用語集ブロック (avoid 禁止表記付き)"
+  },
+  "Physical Data Model Block": {
+    "prefix": "data_model",
+    "body": [
+      "[[data_model #${1:schema}]] \"${2:データモデル}\"",
+      "mode = physical",
+      "",
+      "[table #${3:orders}] \"${4:注文}\"",
+      "primary_key = [\"id\"]",
+      "| \"name\" | \"type\" | \"nullable\" | \"description\" |",
+      "| --- | --- | --- | --- |",
+      "| \"id\" | \"uuid\" | false | \"注文ID\" |",
+      "| \"status\" | \"varchar(32)\" | false | \"状態\" |",
+      "$0"
+    ],
+    "description": "物理データモデルブロック"
+  },
+  "Requirements Block": {
+    "prefix": "requirements",
+    "body": [
+      "[[requirements #${1:reqs}]] \"${2:要件一覧}\"",
+      "[req #${3:R1}]",
+      "goal = \"${4:達成すべき要件}\"",
+      "rationale = \"${5:背景・理由}\"",
+      "priority = ${6|must,should,could|}",
+      "$0"
+    ],
+    "description": "要件定義ブロック"
+  }
+}

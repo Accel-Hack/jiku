@@ -6,9 +6,10 @@
  * no install or build step.
  */
 "use strict";
-const { spawn } = require("node:child_process");
-const { existsSync, readFileSync } = require("node:fs");
-const { join } = require("node:path");
+const { execFile, spawn } = require("node:child_process");
+const { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } = require("node:fs");
+const { tmpdir } = require("node:os");
+const { dirname, join, resolve } = require("node:path");
 
 /** Where the server entry point can live, relative to a workspace folder. */
 const serverCandidates = [
@@ -34,6 +35,70 @@ function findServer(folders, configured) {
     }
   }
   return undefined;
+}
+
+/**
+ * Locates `src/render.tsx` adjacent to a resolved `src/tools/lsp.ts` path.
+ * @param {string} serverPath
+ * @returns {string | undefined}
+ */
+function findRenderer(serverPath) {
+  const candidate = resolve(dirname(serverPath), "..", "render.tsx");
+  return existsSync(candidate) ? candidate : undefined;
+}
+
+/**
+ * Renders unsaved `.jiku` source text into standalone HTML via `src/render.tsx`
+ * for VS Code's live preview panel, preserving sibling `assets/` if present.
+ * @param {string} runtime
+ * @param {string} rendererScript
+ * @param {string | undefined} sourceFilePath
+ * @param {string} text
+ * @returns {Promise<string>}
+ */
+function renderPreviewHtml(runtime, rendererScript, sourceFilePath, text) {
+  return new Promise((resolveHtml, rejectHtml) => {
+    const dir = mkdtempSync(join(tmpdir(), "jiku-preview-"));
+    const inputPath = join(dir, "preview.jiku");
+    const outputPath = join(dir, "preview.html");
+    const cleanup = () => {
+      try {
+        rmSync(dir, { recursive: true, force: true });
+      } catch {
+        // Ignore cleanup errors on temp directories.
+      }
+    };
+    try {
+      writeFileSync(inputPath, text, "utf8");
+      if (sourceFilePath) {
+        const assetsDir = join(dirname(sourceFilePath), "assets");
+        if (existsSync(assetsDir)) {
+          try {
+            symlinkSync(assetsDir, join(dir, "assets"), "dir");
+          } catch {
+            // Optional asset symlink failed; render continues without assets.
+          }
+        }
+      }
+    } catch (error) {
+      cleanup();
+      return rejectHtml(error);
+    }
+    execFile(runtime, [rendererScript, inputPath, outputPath], { maxBuffer: 16 * 1024 * 1024 }, (error, _stdout, stderr) => {
+      if (error) {
+        cleanup();
+        return rejectHtml(new Error((stderr || error.message).trim()));
+      }
+      try {
+        const html = readFileSync(outputPath, "utf8");
+        cleanup();
+        resolveHtml(html);
+      } catch (readErr) {
+        cleanup();
+        rejectHtml(readErr);
+      }
+    });
+  });
 }
 
 /** @param {string} folder */
@@ -120,9 +185,9 @@ class JikuClient {
       this.child = undefined;
       this.events.onExit?.(code);
     });
-    await new Promise((resolve, reject) => {
-      child.once("spawn", resolve);
-      child.once("error", reject);
+    await new Promise((resolveSpawn, rejectSpawn) => {
+      child.once("spawn", resolveSpawn);
+      child.once("error", rejectSpawn);
     });
     const result = await this.request("initialize", { processId: process.pid, rootUri: null, capabilities: {} });
     this.notify("initialized", {});
@@ -136,9 +201,9 @@ class JikuClient {
    */
   request(method, params) {
     const id = this.next++;
-    return new Promise((resolve, reject) => {
-      if (!this.child) return reject(new Error("jiku language server is not running"));
-      this.pending.set(id, { resolve, reject });
+    return new Promise((resolveReq, rejectReq) => {
+      if (!this.child) return rejectReq(new Error("jiku language server is not running"));
+      this.pending.set(id, { resolve: resolveReq, reject: rejectReq });
       this.child.stdin.write(frame({ jsonrpc: "2.0", id, method, params }));
     });
   }
@@ -169,7 +234,7 @@ class JikuClient {
   async stop() {
     const child = this.child;
     if (!child) return;
-    const exited = new Promise((resolve) => child.once("exit", resolve));
+    const exited = new Promise((resolveExit) => child.once("exit", resolveExit));
     try {
       await this.request("shutdown", null);
       this.notify("exit", null);
@@ -180,4 +245,4 @@ class JikuClient {
   }
 }
 
-module.exports = { JikuClient, createReader, findServer, frame };
+module.exports = { JikuClient, createReader, findRenderer, findServer, frame, renderPreviewHtml };

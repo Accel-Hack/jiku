@@ -12,7 +12,7 @@ import { pathToFileURL } from "node:url";
 
 const root = resolve(import.meta.dir, "..");
 const server = join(root, "src/tools/lsp.ts");
-const { JikuClient, createReader, findServer, frame } = require("../editors/vscode/client.js");
+const { JikuClient, createReader, findRenderer, findServer, frame, renderPreviewHtml } = require("../editors/vscode/client.js");
 
 let dir: string;
 beforeAll(() => {
@@ -25,6 +25,7 @@ const unformatted = `[spec A]   "頁"\nversion=1\n\n[[markdown #body]] "本文"\
 
 test("the client finds the server in the jiku repository, an installed package, or the setting", () => {
   expect(findServer([root], undefined)).toBe(server);
+  expect(findRenderer(server)).toBe(join(root, "src/render.tsx"));
   const project = join(dir, "project");
   const installed = join(project, "node_modules/@jiku-lang/jiku/src/tools/lsp.ts");
   mkdirSync(join(installed, ".."), { recursive: true });
@@ -69,11 +70,119 @@ test("the client talks to the real server: diagnostics, formatting, shutdown", a
   await expect(client.request("shutdown", null)).rejects.toThrow("not running");
 });
 
-test("the VS Code extension wires documents, diagnostics and formatting to the server", async () => {
+test("TextMate grammar, VS Code snippets, and pure Layer 1 Tree-sitter grammar are valid and layer-pure", async () => {
+  const { blockManifest } = await import("@jiku-lang/jiku/block-manifest");
+  const { validateSpecJiku } = await import("@jiku-lang/jiku/spec-blocks");
+  const l3BlockTypes = blockManifest.map((b) => b.type);
+
+  // 1. TextMate grammar: valid JSON, valid regexes, embedded fences, no hardcoded L3 block types.
+  const tmText = readFileSync(join(root, "editors/vscode/syntaxes/jiku.tmLanguage.json"), "utf8");
+  const tm = JSON.parse(tmText);
+  expect(tm.scopeName).toBe("source.jiku");
+  const checkRegexes = (obj: any) => {
+    if (!obj || typeof obj !== "object") return;
+    for (const key of ["match", "begin", "end"]) {
+      if (typeof obj[key] === "string") {
+        // JS RegExp check (stripping Oniguruma-only syntax if any; ours are standard)
+        expect(() => new RegExp(obj[key])).not.toThrow();
+      }
+    }
+    for (const val of Object.values(obj)) checkRegexes(val);
+  };
+  checkRegexes(tm);
+  expect(tmText).toContain("text.html.markdown");
+  expect(tmText).toContain("source.mermaid");
+  expect(tmText).toContain("source.sql");
+  for (const type of ["decision_table", "state_transitions", "api_operation", "screen_layout"]) {
+    expect(tmText).not.toContain(type);
+  }
+
+  // 2. VS Code snippets: expanding defaults produces valid Layer 2 Jiku documents!
+  const snippets = JSON.parse(readFileSync(join(root, "editors/vscode/snippets/jiku.json"), "utf8"));
+  const expandSnippet = (lines: string[]) =>
+    lines
+      .join("\n")
+      .replace(/\$\{\d+\|([^,|]+)[^}]*\}/g, "$1")
+      .replace(/\$\{\d+:([^}]+)\}/g, "$1")
+      .replace(/\$\d+/g, "");
+  for (const [name, def] of Object.entries<any>(snippets)) {
+    const expanded = expandSnippet(def.body);
+    const fullDoc = expanded.trimStart().startsWith("[spec ")
+      ? `${expanded}\n[[markdown #m]] "本文"\nbody = "ok"\n`
+      : `[spec SNIP-1] "スニペット検証"\nversion = 1\n\n${expanded}\n`;
+    const validated = validateSpecJiku(fullDoc, { allowTbd: false });
+    expect(
+      validated.valid,
+      `snippet "${name}" failed validation: ${validated.diagnostics.map((d) => d.message).join("; ")}`,
+    ).toBe(true);
+  }
+
+  // 3. Tree-sitter grammar: pure Layer 1 (zero L3 block names) and loads cleanly with DSL stubs.
+  const tsGrammarSrc = readFileSync(join(root, "editors/tree-sitter-jiku/grammar.js"), "utf8");
+  for (const type of l3BlockTypes) {
+    expect(tsGrammarSrc, `tree-sitter grammar.js must stay pure Layer 1 (found ${type})`).not.toContain(type);
+  }
+  const dslStub: Record<string, any> = {
+    grammar: (spec: any) => spec,
+    seq: (...args: any[]) => ({ kind: "seq", args }),
+    choice: (...args: any[]) => ({ kind: "choice", args }),
+    optional: (arg: any) => ({ kind: "optional", arg }),
+    repeat: (arg: any) => ({ kind: "repeat", arg }),
+    repeat1: (arg: any) => ({ kind: "repeat1", arg }),
+    field: (name: string, rule: any) => ({ kind: "field", name, rule }),
+    token: (rule: any) => ({ kind: "token", rule }),
+    prec: Object.assign((n: number, r: any) => ({ kind: "prec", n, r }), {
+      left: (n: number, r: any) => ({ kind: "prec.left", n, r }),
+      right: (n: number, r: any) => ({ kind: "prec.right", n, r }),
+    }),
+  };
+  const fn = new Function(...Object.keys(dslStub), "module", tsGrammarSrc);
+  const mod = { exports: null as any };
+  fn(...Object.values(dslStub), mod);
+  expect(mod.exports.name).toBe("jiku");
+  for (const ruleName of [
+    "source_file",
+    "document_header",
+    "block_header",
+    "section_header",
+    "property_statement",
+    "edge_statement",
+    "pipe_row",
+    "pipe_separator",
+    "fenced_string",
+    "tbd",
+    "reference",
+  ]) {
+    expect(typeof mod.exports.rules[ruleName]).toBe("function");
+  }
+
+  // Highlights query stays synced between tree-sitter-jiku and Neovim.
+  const tsHighlights = readFileSync(join(root, "editors/tree-sitter-jiku/queries/highlights.scm"), "utf8");
+  const nvimHighlights = readFileSync(join(root, "editors/neovim/queries/jiku/highlights.scm"), "utf8");
+  expect(nvimHighlights).toBe(tsHighlights);
+});
+
+test("renderPreviewHtml renders valid Jiku source into standalone HTML", async () => {
+  const renderer = findRenderer(server)!;
+  const html = await renderPreviewHtml(
+    "bun",
+    renderer,
+    join(dir, "P.jiku"),
+    '[spec PREV-1] "ライブプレビュー"\nversion = 1\n\n[[markdown #intro]] "概要"\nbody = "プレビュー本文"\n',
+  );
+  expect(html).toContain("<!doctype html>");
+  expect(html).toContain("ライブプレビュー");
+  expect(html).toContain("プレビュー本文");
+});
+
+test("the VS Code extension wires documents, diagnostics, formatting, LSP intelligence, and live preview", async () => {
   // A stand-in for the parts of the VS Code API the extension uses.
   const listeners: Record<string, (value: any) => void> = {};
+  const commands: Record<string, () => Promise<void>> = {};
   const collection = new Map<string, any[]>();
-  let formatter: any;
+  const providers: Record<string, any> = {};
+  let previewPanel: { webview: { html: string }; onDidDispose: (cb: () => void) => void; reveal: () => void } | undefined;
+  let activeDoc: any;
   class Range {
     constructor(
       public sl: number,
@@ -82,8 +191,54 @@ test("the VS Code extension wires documents, diagnostics and formatting to the s
       public ec: number,
     ) {}
   }
+  class MarkdownString {
+    constructor(public value: string) {}
+  }
+  class CompletionItem {
+    detail?: string;
+    documentation?: MarkdownString;
+    constructor(
+      public label: string,
+      public kind?: number,
+    ) {}
+  }
+  class Hover {
+    constructor(
+      public contents: MarkdownString,
+      public range?: Range,
+    ) {}
+  }
+  class Location {
+    constructor(
+      public uri: any,
+      public range: Range,
+    ) {}
+  }
+  class WorkspaceEdit {
+    edits: Array<{ uri: any; range: Range; newText: string }> = [];
+    replace(uri: any, range: Range, newText: string) {
+      this.edits.push({ uri, range, newText });
+    }
+  }
+  class DocumentSymbol {
+    children: DocumentSymbol[] = [];
+    constructor(
+      public name: string,
+      public detail: string,
+      public kind: number,
+      public range: Range,
+      public selectionRange: Range,
+    ) {}
+  }
   const vscode = {
     Range,
+    MarkdownString,
+    CompletionItem,
+    Hover,
+    Location,
+    WorkspaceEdit,
+    DocumentSymbol,
+    ViewColumn: { Beside: 2 },
     Diagnostic: class {
       code?: string;
       source?: string;
@@ -95,8 +250,22 @@ test("the VS Code extension wires documents, diagnostics and formatting to the s
     },
     TextEdit: { replace: (range: Range, newText: string) => ({ range, newText }) },
     Uri: { parse: (uri: string) => ({ toString: () => uri }) },
+    commands: {
+      registerCommand: (id: string, cb: () => Promise<void>) => ((commands[id] = cb), { dispose() {} }),
+    },
     window: {
+      get activeTextEditor() {
+        return activeDoc ? { document: activeDoc } : undefined;
+      },
       createOutputChannel: () => ({ appendLine() {}, dispose() {} }),
+      createWebviewPanel: () => {
+        previewPanel = {
+          webview: { html: "" },
+          onDidDispose() {},
+          reveal() {},
+        };
+        return previewPanel;
+      },
       showWarningMessage: (m: string) => {
         throw new Error(m);
       },
@@ -120,29 +289,68 @@ test("the VS Code extension wires documents, diagnostics and formatting to the s
         delete: (uri: { toString(): string }) => collection.delete(uri.toString()),
         dispose() {},
       }),
-      registerDocumentFormattingEditProvider: (_selector: string, provider: any) => ((formatter = provider), { dispose() {} }),
+      registerDocumentFormattingEditProvider: (_s: string, p: any) => ((providers.format = p), { dispose() {} }),
+      registerCompletionItemProvider: (_s: string, p: any) => ((providers.completion = p), { dispose() {} }),
+      registerHoverProvider: (_s: string, p: any) => ((providers.hover = p), { dispose() {} }),
+      registerDefinitionProvider: (_s: string, p: any) => ((providers.definition = p), { dispose() {} }),
+      registerReferenceProvider: (_s: string, p: any) => ((providers.references = p), { dispose() {} }),
+      registerRenameProvider: (_s: string, p: any) => ((providers.rename = p), { dispose() {} }),
+      registerDocumentSymbolProvider: (_s: string, p: any) => ((providers.symbols = p), { dispose() {} }),
     },
   };
   mock.module("vscode", () => vscode);
   const extension = require("../editors/vscode/extension.js");
   await extension.activate({ subscriptions: [] });
 
-  const uri = pathToFileURL(join(dir, "V.jiku")).href;
+  const filePath = join(dir, "V.jiku");
+  const uri = pathToFileURL(filePath).href;
   let text = brokenRef;
   let version = 1;
-  const doc = { languageId: "jiku", uri: { toString: () => uri }, getText: () => text, get version() { return version; } };
+  const doc = {
+    languageId: "jiku",
+    fileName: filePath,
+    uri: { fsPath: filePath, toString: () => uri },
+    getText: () => text,
+    get version() {
+      return version;
+    },
+  };
+  activeDoc = doc;
   listeners.onDidOpenTextDocument!(doc);
   for (let i = 0; i < 100 && !collection.has(uri); i++) await Bun.sleep(20);
   const [diagnostic] = collection.get(uri)!;
   expect([diagnostic.severity, diagnostic.code, diagnostic.source]).toEqual([0, "JIKU_REF_NOT_FOUND", "jiku"]);
 
+  // Document symbols & hover & rename through VS Code providers
+  const syms = await providers.symbols.provideDocumentSymbols(doc);
+  expect(syms).toHaveLength(1);
+  expect(syms[0].children[0].name).toBe("本文");
+
+  const hover = await providers.hover.provideHover(doc, { line: 3, character: 4 });
+  expect(hover.contents.value).toContain("markdown");
+
+  const renameEdit = await providers.rename.provideRenameEdits(doc, { line: 3, character: 12 }, "intro");
+  expect(renameEdit.edits[0].newText).toBe("intro");
+
+  // Formatting
   text = unformatted;
   version = 2;
   listeners.onDidChangeTextDocument!({ document: doc });
-  const edits = await formatter.provideDocumentFormattingEdits(doc, { tabSize: 2, insertSpaces: true });
+  const edits = await providers.format.provideDocumentFormattingEdits(doc, { tabSize: 2, insertSpaces: true });
   expect(edits).toHaveLength(1);
   expect(edits[0].range).toBeInstanceOf(Range);
   expect(edits[0].newText).toStartWith('[spec A] "頁"\nversion = 1\n');
+
+  // Live preview command renders standalone HTML and handles broken syntax gracefully
+  await commands["jiku.preview"]!();
+  expect(previewPanel?.webview.html).toContain("<!doctype html>");
+  expect(previewPanel?.webview.html).toContain("頁");
+
+  text = '[spec A] "壊れ"\n[[markdown\n';
+  version = 3;
+  await commands["jiku.preview"]!();
+  expect(previewPanel?.webview.html).toContain("Jiku プレビューエラー");
+  expect(previewPanel?.webview.html).not.toContain("<script>alert");
 
   listeners.onDidCloseTextDocument!(doc);
   expect(collection.has(uri)).toBe(false);
@@ -152,7 +360,7 @@ test("the VS Code extension wires documents, diagnostics and formatting to the s
 const nvim = Bun.which("nvim");
 
 // CI installs Neovim; locally the test is skipped when it is missing.
-test.skipIf(!nvim && !process.env.CI)("Neovim shows diagnostics and formats through the server", () => {
+test.skipIf(!nvim && !process.env.CI)("Neovim loads syntax, shows diagnostics, and formats through the server", () => {
   const page = join(dir, "N.jiku");
   writeFileSync(page, brokenRef);
   const result = join(dir, "nvim-result.json");
@@ -163,9 +371,11 @@ test.skipIf(!nvim && !process.env.CI)("Neovim shows diagnostics and formats thro
 local out = {}
 local ok, err = pcall(function()
 vim.opt.runtimepath:append(${JSON.stringify(join(root, "editors/neovim"))})
+vim.cmd("syntax on")
 require("jiku").setup({ cmd = { "bun", ${JSON.stringify(server)} } })
 vim.cmd.edit(${JSON.stringify(page)})
 out.filetype = vim.bo.filetype
+out.syntax = vim.b.current_syntax
 vim.wait(15000, function() return #vim.diagnostic.get(0) > 0 end, 50)
 out.diagnostics = vim.tbl_map(function(d)
   return { lnum = d.lnum, severity = d.severity, code = d.code, source = d.source }
@@ -190,6 +400,7 @@ vim.cmd("qa!")
   const out = JSON.parse(readFileSync(result, "utf8"));
   expect(out.error).toBeUndefined();
   expect(out.filetype).toBe("jiku");
+  expect(out.syntax).toBe("jiku");
   expect(out.diagnostics).toEqual([{ lnum: 4, severity: 1, code: "JIKU_REF_NOT_FOUND", source: "jiku" }]);
   expect(out.formatted.slice(0, 2)).toEqual(['[spec A] "頁"', "version = 1"]);
 }, 60_000);

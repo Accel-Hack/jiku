@@ -1,7 +1,7 @@
 {
   "name": "jiku-vscode",
   "displayName": "Jiku",
-  "description": "Diagnostics and formatting for .jiku specification pages",
+  "description": "Syntax highlighting, live preview, LSP intelligence, diagnostics, and formatting for .jiku specification pages",
   "version": "0.7.0",
   "publisher": "jiku-lang",
   "license": "MIT",
@@ -12,7 +12,8 @@
   "categories": [
     "Programming Languages",
     "Formatters",
-    "Linters"
+    "Linters",
+    "Snippets"
   ],
   "main": "./extension.js",
   "capabilities": {
@@ -35,6 +36,35 @@
         "configuration": "./language-configuration.json"
       }
     ],
+    "grammars": [
+      {
+        "language": "jiku",
+        "scopeName": "source.jiku",
+        "path": "./syntaxes/jiku.tmLanguage.json"
+      }
+    ],
+    "snippets": [
+      {
+        "language": "jiku",
+        "path": "./snippets/jiku.json"
+      }
+    ],
+    "commands": [
+      {
+        "command": "jiku.preview",
+        "title": "Jiku: Open Live Preview",
+        "icon": "$(open-preview)"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "when": "editorLangId == jiku",
+          "command": "jiku.preview",
+          "group": "navigation"
+        }
+      ]
+    },
     "configuration": {
       "title": "Jiku",
       "properties": {

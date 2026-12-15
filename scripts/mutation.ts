@@ -702,6 +702,20 @@ export const mutants: readonly Mutant[] = [
     from: "  return { uri: def.uri, range: def.nameRange };",
     to: "  return null;",
   },
+  {
+    id: "editor-preview-renderer-find",
+    rule: "VS Code client resolves src/render.tsx adjacent to the discovered language server.",
+    file: "editors/vscode/client.js",
+    from: '  const candidate = resolve(dirname(serverPath), "..", "render.tsx");',
+    to: '  const candidate = resolve(dirname(serverPath), "..", "nonexistent.tsx");',
+  },
+  {
+    id: "editor-preview-error-fallback",
+    rule: "VS Code live preview renders a safe error message panel when Jiku validation fails.",
+    file: "editors/vscode/extension.js",
+    from: "        entry.panel.webview.html = previewErrorHtml(error instanceof Error ? error.message : String(error));",
+    to: '        entry.panel.webview.html = "";',
+  },
 ];
 
 const root = resolve(import.meta.dir, "..");
