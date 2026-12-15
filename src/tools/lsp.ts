@@ -630,7 +630,6 @@ export function runLanguageServer(
 }
 
 function isDirectEntry(): boolean {
-  if ((import.meta as { main?: boolean }).main) return true;
   const entry = process.argv[1];
   if (!entry) return false;
   try {
