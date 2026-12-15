@@ -1,0 +1,209 @@
+//! Pure Rust Jiku v2 verification, behavioral diff, and zero-dep SVG engine.
+//!
+//! Built directly on top of `jiku-core` with zero QuickJS or JavaScript runtime dependencies.
+
+pub mod diff;
+pub mod intervals;
+pub mod lint;
+pub mod model;
+pub mod state_machine;
+pub mod svg;
+
+pub use diff::{
+    BehaviorDiffResult, DecisionDiffSummary, PermissionChange, PermissionDiffSummary,
+    StateDiffSummary, compute_behavior_diff,
+};
+pub use intervals::{
+    DecisionConflict, DecisionGapResult, Predicate, detect_decision_table_conflicts,
+    detect_decision_table_gaps, evaluate_decision_table, parse_cell_predicate,
+    parse_single_predicate, predicates_overlap,
+};
+pub use lint::{LintWarning, collect_lint_warnings};
+pub use model::{
+    EngineDiagnostic, PositionJson, STANDARD_BLOCK_TYPES, SpanJson, SpecBlock, SpecDocument,
+    TbdItem, lower_ast,
+};
+pub use state_machine::{InvariantViolation, StateAnalysis, TraceStep, analyze_state_machine};
+pub use svg::{SvgOutput, render_decision_table_svg, render_document_svgs, render_state_machine_svg};
+
+use jiku_core::{
+    extract_embedded_jiku, format_jiku_core, parse_jiku_core, remap_span_from_markdown,
+};
+use serde::{Deserialize, Serialize};
+
+pub const MAX_INPUT_UTF16_LEN: usize = 1_000_000;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ValidationResult {
+    pub valid: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub document: Option<SpecDocument>,
+    pub diagnostics: Vec<EngineDiagnostic>,
+    pub warnings: Vec<LintWarning>,
+    pub tbd_items: Vec<TbdItem>,
+}
+
+fn derive_spec_key(filename: Option<&str>) -> String {
+    let stem = filename
+        .and_then(|f| std::path::Path::new(f).file_stem())
+        .and_then(|s| s.to_str())
+        .unwrap_or("SPEC");
+    let mut out = String::new();
+    for ch in stem.chars() {
+        if ch.is_ascii_alphanumeric() || ch == '_' || ch == '-' {
+            out.push(ch);
+        } else {
+            out.push('-');
+        }
+    }
+    let trimmed = out.trim_matches('-');
+    if trimmed.is_empty() || !trimmed.chars().next().is_some_and(|c| c.is_ascii_alphabetic()) {
+        format!("DOC-{}", if trimmed.is_empty() { "1" } else { trimmed })
+    } else {
+        trimmed.to_uppercase()
+    }
+}
+
+pub fn validate_jiku(source: &str, allow_tbd: bool) -> ValidationResult {
+    let utf16_len: usize = source.chars().map(char::len_utf16).sum();
+    if utf16_len > MAX_INPUT_UTF16_LEN {
+        return ValidationResult {
+            valid: false,
+            document: None,
+            diagnostics: vec![EngineDiagnostic::error(
+                "JIKU_MAX_LENGTH",
+                format!("Input length ({utf16_len}) exceeds limit ({MAX_INPUT_UTF16_LEN})."),
+                None,
+                None,
+            )],
+            warnings: Vec::new(),
+            tbd_items: Vec::new(),
+        };
+    }
+
+    let parsed = parse_jiku_core(source);
+    let mut diagnostics: Vec<EngineDiagnostic> =
+        parsed.diagnostics.iter().map(EngineDiagnostic::from_core).collect();
+    let has_core_errors = diagnostics.iter().any(|d| d.severity == "error");
+    if has_core_errors {
+        return ValidationResult {
+            valid: false,
+            document: None,
+            diagnostics,
+            warnings: Vec::new(),
+            tbd_items: Vec::new(),
+        };
+    }
+
+    let lowered = lower_ast(&parsed.ast, allow_tbd);
+    diagnostics.extend(lowered.diagnostics);
+    let warnings = match &lowered.document {
+        Some(doc) => collect_lint_warnings(doc, &lowered.all_strings),
+        None => Vec::new(),
+    };
+    let valid = lowered.document.is_some() && !diagnostics.iter().any(|d| d.severity == "error");
+
+    ValidationResult {
+        valid,
+        document: lowered.document,
+        diagnostics,
+        warnings,
+        tbd_items: lowered.tbd_items,
+    }
+}
+
+pub fn validate_markdown_jiku(
+    markdown: &str,
+    filename: Option<&str>,
+    allow_tbd: bool,
+) -> ValidationResult {
+    let extracted = extract_embedded_jiku(markdown);
+    if !extracted.has_jiku {
+        return ValidationResult {
+            valid: false,
+            document: None,
+            diagnostics: vec![EngineDiagnostic::error(
+                "JIKU_MARKDOWN_NO_JIKU",
+                "Markdown file contains no fenced ```jiku blocks.",
+                None,
+                None,
+            )],
+            warnings: Vec::new(),
+            tbd_items: Vec::new(),
+        };
+    }
+
+    let parsed_check = parse_jiku_core(&extracted.combined_source);
+    let (virtual_source, header_line_offset) = if parsed_check.ast.header.is_some() {
+        (extracted.combined_source.clone(), 0usize)
+    } else {
+        let key = extracted
+            .frontmatter_spec_key
+            .clone()
+            .unwrap_or_else(|| derive_spec_key(filename));
+        let title = extracted
+            .frontmatter_title
+            .clone()
+            .or(extracted.first_heading.clone())
+            .unwrap_or_else(|| key.clone());
+        let escaped_title = title.replace('\\', "\\\\").replace('"', "\\\"");
+        (
+            format!("[spec {key}] \"{escaped_title}\"\nversion = 1\n\n{}", extracted.combined_source),
+            3usize,
+        )
+    };
+
+    let mut res = validate_jiku(&virtual_source, allow_tbd);
+    for d in &mut res.diagnostics {
+        if let Some(span) = &mut d.span {
+            if span.start.line > header_line_offset {
+                let virt_span = jiku_core::Span {
+                    start: jiku_core::Position {
+                        line: span.start.line - header_line_offset,
+                        col: span.start.col,
+                        offset: span.start.offset,
+                    },
+                    end: jiku_core::Position {
+                        line: span.end.line.saturating_sub(header_line_offset).max(1),
+                        col: span.end.col,
+                        offset: span.end.offset,
+                    },
+                };
+                let mapped = remap_span_from_markdown(&virt_span, &extracted.source_map);
+                *span = SpanJson::from(mapped);
+            }
+        }
+    }
+    res
+}
+
+pub fn format_jiku(source: &str) -> Result<String, Vec<EngineDiagnostic>> {
+    let parsed = parse_jiku_core(source);
+    let errors: Vec<EngineDiagnostic> = parsed
+        .diagnostics
+        .iter()
+        .filter(|d| d.severity == jiku_core::DiagnosticSeverity::Error)
+        .map(EngineDiagnostic::from_core)
+        .collect();
+    if !errors.is_empty() {
+        return Err(errors);
+    }
+    Ok(format_jiku_core(&parsed.ast))
+}
+
+pub fn diff_jiku(before: &str, after: &str) -> BehaviorDiffResult {
+    let b_val = validate_jiku(before, true);
+    let a_val = validate_jiku(after, true);
+    compute_behavior_diff(before, after, b_val.document.as_ref(), a_val.document.as_ref())
+}
+
+pub fn render_svg(source: &str) -> Vec<SvgOutput> {
+    match validate_jiku(source, true).document {
+        Some(doc) => render_document_svgs(&doc),
+        None => Vec::new(),
+    }
+}
+
+pub fn list_tbd(source: &str) -> Vec<TbdItem> {
+    validate_jiku(source, true).tbd_items
+}

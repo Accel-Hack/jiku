@@ -7,83 +7,68 @@
   </picture>
 </p>
 
-<p align="center">Jiku is an open-source verifiable specification format (Spec IR) that pairs natural-language rationale with declarative business rules—delivering <strong>0-token deterministic verification, interactive review views, and conflict-free concurrent editing</strong> for teams and AI agents.</p>
+<p align="center"><strong>Jiku v2.0</strong> — An open-source verifiable specification DSL & visual behavioral diff engine for <strong>Markdown-embedded <code>```jiku</code> blocks</strong> and standalone <code>.jiku</code> files. Zero React. Node.js 22+ / Bun / Pure Rust &amp; WASM.</p>
 
 <p align="center">
   <a href="https://jiku-lang.com/en/">Official Site & Playground</a> ·
   <a href="spec/grammar.en.md">Language specification</a> ·
   <a href="spec/layers.en.md">Layer architecture</a> ·
-  <a href="spec/blocks.en.md">Writing blocks</a> ·
-  <a href="spec/lowering.en.md">Lowering & catalog</a> ·
+  <a href="spec/blocks.en.md">6 Standard blocks</a> ·
+  <a href="spec/lowering.en.md">Lowering & lint</a> ·
   <a href="spec/references.en.md">References</a> ·
   <a href="spec/tooling.en.md">Tooling</a> ·
-  <a href="spec/i18n.en.md">Internationalization</a> ·
-  <a href="spec/rationale.en.md">Design decisions</a> ·
-  <a href="spec/CHANGELOG.en.md">Specification changelog</a> ·
-  <a href="spec/migration.en.md">Migration guide</a> ·
   <a href="spec/governance.en.md">Conformance</a> ·
-  <a href="docs/layer-review-guide.en.md">Review guide</a> ·
-  <a href="examples/spec-catalog/README.en.md">Example catalog</a>
+  <a href="docs/ci-integration.en.md">CI & GitHub Action</a> ·
+  <a href="native/README.en.md">Pure Rust & WASM</a>
 </p>
 
 ## Overview
 
-Jiku is a verifiable specification intermediate representation (Spec IR) that connects natural-language prose and existing contracts (Markdown, OpenAPI, SQL, code) to **0-token deterministic verification** and **visual review output**.
+Keep writing rationale in Markdown. Embed **` ```jiku `** fences (or standalone `.jiku` files) for the fragile rules that prose cannot check—state machines, decision tables, permissions, acceptance cases, APIs, and data models—and get **0-token deterministic verification**, **behavioral PR diffs**, and **zero-React SVG/HTML visual diffs**.
 
 ```mermaid
 flowchart LR
-  IN1["Markdown<br/>(embedded jiku blocks)"] --> IR
-  IN2["AI / Team Co-Editing<br/>(1-fact-per-line, 3-way merge)"] --> IR
+  IN1["Markdown Docs<br/>(embedded ```jiku fences)"] --> IR
+  IN2["Standalone .jiku<br/>(6 standard blocks + x- packs)"] --> IR
   IN3["OpenAPI / SQL DDL"] --> IR
-  IR["Jiku Spec IR (.jiku)<br/>40 blocks, immutable #id"]
-  IR --> OUT1["0-Token Verification<br/>Deadlocks, conflicts, drift"]
-  IR --> OUT2["Interactive HTML Spec<br/>Counterexample replay, What-If"]
-  IR --> OUT3["Visual Diff HTML<br/>State SVG, inputs, permissions"]
-  IR --> OUT4["Contracts & Tests<br/>OpenAPI, SQL, test oracles"]
+  IR["Jiku v2 Engine<br/>TS (Node 22+/Bun) · Pure Rust · WASM"]
+  IR --> OUT1["0-Token Verification<br/>BFS model check, intervals, drift"]
+  IR --> OUT2["PR Behavioral Diff<br/>GitHub Action + Zero-React SVG/HTML"]
+  IR --> OUT3["Executable Oracles<br/>Deterministic JSON test cases"]
 ```
 
-## Four Design Pillars & Foundation
+## Standard 6 Blocks + Pluggable Packs
 
-| Pillar | Problem Solved | How Jiku Delivers |
+| Pack | Blocks | What Jiku Verifies |
 | --- | --- | --- |
-| **Easy for AI to author** | LLM formatting drift & syntax errors | Zero-indent framing, 1-fact-per-line, one canonical syntax |
-| **Safe for teams & multi-AI merges** | Whitespace conflicts & broken links on rename | Immutable `#id` anchors, element-level 3-way merge, canonical format |
-| **Easy to render = easy for humans** | Fatigue from reading raw spec source | Renders state diagrams, What-If decision simulators, and counterexample replay |
-| **Visual diff rendering** | Line diffs hide behavioral impact | `jiku diff --format html` highlights SVG state diffs, concrete inputs, and Role × Action matrices |
-| **Foundation: 0-token verification** | Probabilistic LLM checks miss edge cases | BFS model checking, decision-table conflict/gap detection, `jiku drift`, test oracles |
+| **`core`** (4 behavior blocks) | `state_transitions`, `decision_table`, `permission_matrix`, `acceptance_criteria` | BFS model checking (`set_flags`, `sync`, `[invariant]`, deadlocks), interval decision-table conflict/gap detection (`<`, `<=`, `>`, `>=`, `!=`, `a..b`, `a..<b`), role×action diffs, cross-checked acceptance cases |
+| **`contracts`** (2 contract blocks) | `api_operation`, `data_model` | Path placeholder parity, JSON Schema example checks, PK/FK/index integrity, OpenAPI & SQL DDL bidirectional sync + drift detection |
+| **Extensions** | `x-<org>.<name>` / `JikuBlockPack` | Domain-specific custom blocks & packs registered via `@jiku-lang/jiku/plugin` without bloating core |
 
-See [Design decisions & non-goals](spec/rationale.en.md) for trade-offs and deliberate omissions.
-
-### Common Commands (Incremental Adoption to CI)
+### Common Commands (Node.js 22+ / Bun / Pure Rust)
 
 | Goal | Command |
 | --- | --- |
-| Import existing Markdown (including embedded `jiku` fences) | `bun x jiku import docs/order-spec.md -o specs/ORDER.jiku` |
-| Run 0-token checks (model checking, decision tables, `code://`) | `bun x jiku lint --check-code-refs specs/` |
-| Generate standalone offline visual diff HTML | `bun x jiku diff --git main..HEAD --format html -o diff.html specs/` |
-| Generate PR-ready behavioral diff Markdown | `bun x jiku diff --git main..HEAD --format markdown specs/` |
-| Detect contract drift against OpenAPI / SQL DDL | `bun x jiku drift --openapi openapi.json specs/` |
-
-### Role Alongside Existing Formats
-
-| Format | Best For | Limitation for Specs | Bridge with Jiku |
-| --- | --- | --- | --- |
-| **Markdown** ([CommonMark](https://spec.commonmark.org/0.31.2/)) | Rationale, context, trade-offs | Cannot verify contradictions or gaps | Lives inside `markdown` blocks; lifted via `jiku import` |
-| **OpenAPI / SQL** | Runtime API & DB contracts | Hard to unify state, rules, and roles | Bidirectional import/export + `jiku drift` |
-| **JSON / YAML / TOML** ([JSON](https://www.rfc-editor.org/rfc/rfc8259) / [YAML](https://yaml.org/spec/1.2.2/) / [TOML](https://toml.io/en/v1.1.0)) | Config & machine exchange | Indent conflicts, missing comments, noisy diffs | Lossless Layer 2 lowering to JSON Schema-validated JSON |
-| **Jiku** ([Block reference](spec/blocks.en.md)) | Prose + verifiable rules + visuals | Not a general-purpose programming language | Spec IR bridging existing formats, humans, and CI |
+| Lint standalone `.jiku` & Markdown-embedded specs | `npx @jiku-lang/jiku lint docs/order-spec.md specs/` |
+| Switch CLI output language (`en` default / `ja`) | `npx @jiku-lang/jiku lint --locale ja specs/` |
+| Generate standalone zero-React visual diff HTML | `npx @jiku-lang/jiku diff --git main..HEAD --format html -o diff.html specs/` |
+| Post PR behavioral diff via GitHub Action | `uses: Accel-Hack/jiku/.github/actions/jiku-diff@v2` |
+| Detect contract drift against OpenAPI / SQL DDL | `npx @jiku-lang/jiku drift --openapi openapi.json specs/` |
+| Run the zero-QuickJS Pure Rust CLI | `cargo run --manifest-path native/Cargo.toml -- lint examples/order-spec.md` |
 
 ## Installation
 
+Requires **Node.js 22+** or **Bun 1.4+**, or Rust 1.85+ for the native workspace.
+
 ```sh
-bun add github:Accel-Hack/jiku
+npm install -D @jiku-lang/jiku
+# or with Bun
+bun add -d @jiku-lang/jiku
 ```
 
-Pin a revision with `github:Accel-Hack/jiku#<commit-sha>`.
+## Try in 30 seconds: 0-token verification & test oracles
 
-## Try in 30 seconds: 0-token verification, test oracles & interactive HTML
-
-[verify-quickstart.en.jiku](examples/verify-quickstart.en.jiku) combines rationale, a closed-domain decision table, a multi-axis state machine with `[invariant]`, and cross-checked acceptance cases (remove `requires.axes.payment = [captured]` to trigger the shortest counterexample trace).
+[verify-quickstart.en.jiku](examples/verify-quickstart.en.jiku) combines a closed-domain decision table, a multi-axis state machine with `[invariant]`, and cross-checked acceptance cases (remove `requires.axes.payment = [captured]` to trigger the shortest counterexample trace).
 
 ```jiku
 [spec VERIFY-QUICKSTART-EN] "Verifiable Order & Shipping Specification"
@@ -136,15 +121,15 @@ input."Order Total" = "< $50"
 expected = "$5"
 ```
 
-With Bun 1.4.3, run the following commands to verify standalone and Markdown-embedded specs and extract test oracles (for Markdown-embedded Jiku, see [order-spec.md](examples/order-spec.md)):
+Run directly with Node.js 22+ (after `bun run build`) or Bun (for Markdown-embedded specs, see [order-spec.md](examples/order-spec.md)):
 
 ```sh
 git clone https://github.com/Accel-Hack/jiku.git
 cd jiku
 bun install --frozen-lockfile
-bun run jiku lint examples/verify-quickstart.en.jiku
-bun run jiku lint examples/order-spec.md
-bun run jiku export-cases examples/verify-quickstart.en.jiku
+bun run build
+node dist/cli.js lint examples/verify-quickstart.en.jiku examples/order-spec.md
+node dist/cli.js export-cases examples/verify-quickstart.en.jiku
 ```
 
 ## Verify specs and replay test oracles in TypeScript
@@ -175,17 +160,19 @@ The [showcase](examples/jiku-showcase.jiku) shows all 6 standard block types plu
 | Task | Package / Tool | Key APIs & Specs |
 | --- | --- | --- |
 | Parse, format, AST diff, Markdown bridge | `@jiku-lang/jiku/core`, `native/jiku-core` | `parseJikuCore`, `formatJikuCore`, `diffJikuAst`, `extractEmbeddedJiku` ([Grammar](spec/grammar.en.md) · [Conformance](spec/conformance/)) |
-| Validate, format, 3-way merge, packs | `@jiku-lang/jiku/spec-blocks`, `@jiku-lang/jiku/merge`, `@jiku-lang/jiku/packs` | `validateSpecJiku`, `formatSpecJiku`, `createPackRegistry` ([JSON Schema](spec/document.schema.json)) |
-| Logic verification, diffs, oracles | `@jiku-lang/jiku/logic`, `@jiku-lang/jiku/tools/oracle-runner` | `analyzeStateMachine`, `detectDecisionTableConflicts`, `diffSpecBehavior`, `extractSpecTestOracle` |
-| OpenAPI / SQL / Code bridge | `@jiku-lang/jiku/importers`, `exporters`, `tools/drift`, `tools/code-refs` | Bidirectional import/export, drift detection, line-range & `#symbol:` checks |
-| Zero-React visual diff & SVG | `@jiku-lang/jiku/visual` | `renderStateMachineSvg`, `renderDecisionTableSvg`, `renderVisualDiffHtml` |
-| CLI, LSP & editors | `jiku` CLI (`lint`/`fmt`/`diff`/`tbd`/`import`/`export`/`drift`/`merge`/`lsp`) | [Tooling](spec/tooling.en.md) · [Rust linter](native/README.en.md) · [VS Code & Neovim](editors/README.en.md) |
+| Validate, format, 3-way merge, packs | `@jiku-lang/jiku`, `@jiku-lang/jiku/merge`, `@jiku-lang/jiku/plugin` | `validateSpecJiku`, `formatSpecJiku`, `createPackRegistry` ([JSON Schema](spec/document.schema.json)) |
+| Logic verification, diffs, oracles | `@jiku-lang/jiku/logic`, `@jiku-lang/jiku/oracle` | `analyzeStateMachine`, `detectDecisionTableConflicts`, `diffSpecBehavior`, `extractSpecTestOracle` |
+| Pure Rust engine & WASM | `native/jiku-engine`, `native/jiku-wasm` | Zero-QuickJS validation, BFS model checker, interval verifier, SVG & C-ABI WASM ([Native README](native/README.en.md)) |
+| Zero-React visual diff & SVG | `@jiku-lang/jiku/visual`, `@jiku-lang/jiku/diff-report` | `renderStateMachineSvg`, `renderDecisionTableSvg`, `renderVisualDiffHtml` |
+| CLI, i18n, LSP & GitHub Action | `jiku` CLI (`--locale en\|ja`), `.github/actions/jiku-diff` | [Tooling](spec/tooling.en.md) · [CI Guide](docs/ci-integration.en.md) · [VS Code & Neovim](editors/README.en.md) |
 
 ## Development
 
-See [AGENTS.md](AGENTS.md) for documentation and authoring guidelines, [ARCHITECTURE.en.md](ARCHITECTURE.en.md) for implementation layers, [spec/layers.en.md](spec/layers.en.md) for the 4-layer contract, and [docs/layer-review-guide.en.md](docs/layer-review-guide.en.md) for the PR review guide.
+See [AGENTS.md](AGENTS.md) for documentation guidelines, [ARCHITECTURE.en.md](ARCHITECTURE.en.md) for implementation layers, [spec/layers.en.md](spec/layers.en.md) for the 4-layer contract, and [docs/layer-review-guide.en.md](docs/layer-review-guide.en.md) for PR reviews.
 
 ```sh
 bun run typecheck
+bun run build
 bun run test
+cargo test --workspace --manifest-path native/Cargo.toml
 ```

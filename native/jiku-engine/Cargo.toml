@@ -1,0 +1,11 @@
+[package]
+name = "jiku-engine"
+version = "2.0.0"
+edition = "2024"
+publish = false
+description = "Pure Rust Jiku v2 Layer 2/3 validation, interval decision-table verification, BFS state-machine model checking, behavioral diff, and zero-dep SVG generation."
+
+[dependencies]
+jiku-core = { path = "../jiku-core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

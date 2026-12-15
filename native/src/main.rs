@@ -1,346 +1,435 @@
-mod cache;
-mod schema;
+//! Pure Rust native `jiku` CLI (zero QuickJS): lint, fmt, diff, tbd, svg.
 
-use std::{
-    collections::{HashMap, HashSet},
-    env, fs, io,
-    path::{Component, Path, PathBuf},
-    process::ExitCode,
+use jiku_engine::{
+    diff_jiku, format_jiku, list_tbd, render_svg, validate_jiku, validate_markdown_jiku,
+    ValidationResult,
 };
+use serde::Serialize;
+use std::collections::HashSet;
+use std::env;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
 
-const USAGE: &str = "使い方: jiku-lint [--no-cache] [--partial] [--format text|json] [--] <.jiku ファイルまたはディレクトリ>...";
+const VERSION: &str = env!("CARGO_PKG_VERSION");
 
-fn at_path(path: &Path, error: io::Error) -> String {
-    format!("{}: {error}", path.display())
+const HELP_EN: &str = "\
+jiku (Pure Rust native CLI, zero QuickJS)
+
+Usage:
+  jiku lint [--format text|json] [--allow-tbd] [--locale en|ja] <files/dirs...>
+  jiku fmt  [--check] <files...>
+  jiku diff [--format text|json] <before> <after>
+  jiku tbd  [--format text|json] <files/dirs...>
+  jiku svg  <file> [-o <dir>]
+  jiku --version | --help
+";
+
+const HELP_JA: &str = "\
+jiku（純 Rust ネイティブ CLI・QuickJS 不使用）
+
+使い方:
+  jiku lint [--format text|json] [--allow-tbd] [--locale en|ja] <ファイル/ディレクトリ...>
+  jiku fmt  [--check] <ファイル...>
+  jiku diff [--format text|json] <変更前> <変更後>
+  jiku tbd  [--format text|json] <ファイル/ディレクトリ...>
+  jiku svg  <ファイル> [-o <出力ディレクトリ>]
+  jiku --version | --help
+";
+
+fn is_markdown(path: &Path) -> bool {
+    matches!(
+        path.extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase).as_deref(),
+        Some("md" | "markdown")
+    )
 }
 
-fn files_in(path: &Path) -> Result<Vec<PathBuf>, String> {
-    let metadata = fs::metadata(path).map_err(|e| at_path(path, e))?;
-    if metadata.is_file() {
-        return Ok(vec![path.to_owned()]);
-    }
-    if !metadata.is_dir() {
-        return Err(format!(
-            "{}: ファイルまたはディレクトリを指定してください。",
-            path.display()
-        ));
-    }
-    // Match path.join in the Node CLI when expanding a directory argument.
-    let mut directory = PathBuf::new();
-    for component in path.components() {
-        match component {
-            Component::CurDir => {}
-            Component::ParentDir if directory.file_name().is_some() => {
-                directory.pop();
-            }
-            Component::ParentDir if directory.has_root() => {}
-            _ => directory.push(component),
-        }
-    }
-    let mut files = Vec::new();
-    for entry in fs::read_dir(path).map_err(|e| at_path(path, e))? {
-        let entry = entry.map_err(|e| at_path(path, e))?;
-        if entry.file_name().as_encoded_bytes().ends_with(b".jiku")
-            && entry
-                .file_type()
-                .map_err(|e| at_path(&entry.path(), e))?
-                .is_file()
-        {
-            files.push(directory.join(entry.file_name()));
-        }
-    }
-    if files.is_empty() {
-        return Err(format!("{}: .jiku ファイルがありません。", path.display()));
-    }
-    // Node sorts paths by UTF-16 code units, including non-ASCII file names.
-    files.sort_by(|a, b| {
-        a.as_os_str()
-            .to_string_lossy()
-            .encode_utf16()
-            .cmp(b.as_os_str().to_string_lossy().encode_utf16())
-    });
-    Ok(files)
-}
-
-fn list_inputs(paths: &[PathBuf]) -> Result<Vec<PathBuf>, String> {
+fn collect_inputs(paths: &[PathBuf]) -> Result<Vec<PathBuf>, String> {
     let mut files = Vec::new();
     let mut seen = HashSet::new();
     for path in paths {
-        for file in files_in(path)? {
-            let real = file.canonicalize().map_err(|e| at_path(&file, e))?;
+        let meta = fs::metadata(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        if meta.is_file() {
+            let real = path.canonicalize().unwrap_or_else(|_| path.clone());
             if seen.insert(real) {
-                files.push(file);
+                files.push(path.clone());
             }
+        } else if meta.is_dir() {
+            let mut dir_files = Vec::new();
+            for entry in fs::read_dir(path).map_err(|e| format!("{}: {e}", path.display()))? {
+                let entry = entry.map_err(|e| format!("{}: {e}", path.display()))?;
+                let p = entry.path();
+                if !entry.file_type().map_err(|e| e.to_string())?.is_file() {
+                    continue;
+                }
+                let ext = p.extension().and_then(|e| e.to_str()).unwrap_or("");
+                if ext == "jiku" {
+                    dir_files.push(p);
+                } else if ext == "md" || ext == "markdown" {
+                    if let Ok(text) = fs::read_to_string(&p) {
+                        if jiku_core::extract_embedded_jiku(&text).has_jiku {
+                            dir_files.push(p);
+                        }
+                    }
+                }
+            }
+            dir_files.sort();
+            if dir_files.is_empty() {
+                return Err(format!("{}: no .jiku or embedded-jiku Markdown files found.", path.display()));
+            }
+            for f in dir_files {
+                let real = f.canonicalize().unwrap_or_else(|_| f.clone());
+                if seen.insert(real) {
+                    files.push(f);
+                }
+            }
+        } else {
+            return Err(format!("{}: expected file or directory.", path.display()));
         }
     }
     Ok(files)
 }
 
-/// One tool diagnostic (tooling.md 3.1).
-#[derive(serde::Serialize)]
-struct ToolDiagnostic {
-    file: String,
-    code: String,
-    severity: &'static str,
-    message: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    span: Option<schema::Span>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    path: Option<String>,
-}
-
-impl ToolDiagnostic {
-    fn new(file: &Path, severity: &'static str, diagnostic: &schema::Diagnostic) -> Self {
-        Self {
-            file: file.display().to_string(),
-            code: diagnostic.code.clone(),
-            severity,
-            message: diagnostic.message.clone(),
-            span: diagnostic.span.clone(),
-            path: diagnostic.path.clone(),
-        }
-    }
-
-    fn plain(
-        file: &Path,
-        severity: &'static str,
-        code: &str,
-        message: String,
-        span: Option<schema::Span>,
-    ) -> Self {
-        Self {
-            file: file.display().to_string(),
-            code: code.to_owned(),
-            severity,
-            message,
-            span,
-            path: None,
-        }
+fn validate_path(path: &Path, allow_tbd: bool) -> Result<ValidationResult, String> {
+    let content = fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    if is_markdown(path) {
+        Ok(validate_markdown_jiku(&content, path.to_str(), allow_tbd))
+    } else {
+        Ok(validate_jiku(&content, allow_tbd))
     }
 }
 
-/// The `--format json` report (tooling.md 3.3).
-#[derive(serde::Serialize)]
-struct Report {
+#[derive(Serialize)]
+struct LintJsonReport {
     version: u32,
     files: usize,
-    diagnostics: Vec<ToolDiagnostic>,
+    diagnostics: Vec<LintJsonDiag>,
 }
 
-#[derive(Clone, Copy, PartialEq)]
-enum Format {
-    Text,
-    Json,
+#[derive(Serialize)]
+struct LintJsonDiag {
+    file: String,
+    code: String,
+    severity: String,
+    message: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    line: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    col: Option<usize>,
 }
 
-/// Findings in the order the Node `lintSpecs` reports them. The text form has
-/// one line per failed file; the JSON form lists every coded error.
-#[derive(Default)]
-struct Findings {
-    error_lines: Vec<String>,
-    warning_lines: Vec<String>,
-    errors: Vec<ToolDiagnostic>,
-    warnings: Vec<ToolDiagnostic>,
-}
-
-impl Findings {
-    fn error(&mut self, file: &Path, code: &str, message: String, span: Option<schema::Span>) {
-        self.error_lines
-            .push(format!("{}: {message}", file.display()));
-        self.errors
-            .push(ToolDiagnostic::plain(file, "error", code, message, span));
-    }
-
-    fn warning(&mut self, file: &Path, code: &str, message: String, span: Option<schema::Span>) {
-        self.warning_lines
-            .push(format!("{}: {message}", file.display()));
-        self.warnings
-            .push(ToolDiagnostic::plain(file, "warning", code, message, span));
-    }
-}
-
-fn lint(
-    files: &[PathBuf],
-    cache: Option<&cache::Cache>,
-    format: Format,
-    // The input is only part of a project: skip references to pages outside it
-    // (references.md section 7 rule 4).
-    partial: bool,
-) -> Result<ExitCode, String> {
-    let inspected = schema::inspect_files(files, cache)?;
-    let mut documents: Vec<(&PathBuf, &schema::Page)> = Vec::new();
-    let mut by_key = HashMap::<&str, usize>::new();
-    let mut found = Findings::default();
-    for (file, result) in files.iter().zip(&inspected) {
-        match result {
-            Err(failure) => {
-                found
-                    .error_lines
-                    .push(format!("{}: {}", file.display(), failure.message));
-                found.errors.extend(
-                    failure
-                        .errors
-                        .iter()
-                        .map(|diagnostic| ToolDiagnostic::new(file, "error", diagnostic)),
-                );
-            }
-            Ok(page) => {
-                if let Some(&index) = by_key.get(page.key.as_str()) {
-                    let message = format!(
-                        "仕様キー {} が {} と重複しています。",
-                        page.key,
-                        documents[index].0.display()
-                    );
-                    found.error(
-                        file,
-                        "JIKU_DUPLICATE_SPEC_KEY",
-                        message,
-                        page.header_span.clone(),
-                    );
+fn cmd_lint(args: &[String]) -> ExitCode {
+    let mut format = "text";
+    let mut allow_tbd = false;
+    let mut locale = "en";
+    let mut targets = Vec::new();
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--format" => {
+                i += 1;
+                if let Some(f) = args.get(i) {
+                    format = f.as_str();
                 } else {
-                    by_key.insert(&page.key, documents.len());
-                    documents.push((file, page));
+                    eprintln!("--format requires text or json");
+                    return ExitCode::from(2);
                 }
             }
-        }
-    }
-    let page_refs: Vec<&schema::Page> = documents.iter().map(|(_, page)| *page).collect();
-    let cross_page = schema::inspect_cross_page(&page_refs)?;
-    for (file, page) in &documents {
-        for warning in &page.warnings {
-            found
-                .warning_lines
-                .push(format!("{}: {}", file.display(), warning.message));
-            found
-                .warnings
-                .push(ToolDiagnostic::new(file, "warning", warning));
-        }
-        if let Some(extra_warnings) = cross_page.get(&page.key) {
-            for warning in extra_warnings {
-                found
-                    .warning_lines
-                    .push(format!("{}: {}", file.display(), warning.message));
-                found
-                    .warnings
-                    .push(ToolDiagnostic::new(file, "warning", warning));
-            }
-        }
-        for reference in &page.references {
-            if partial && !by_key.contains_key(reference.key.as_str()) {
-                continue;
-            }
-            let exists = by_key.get(reference.key.as_str()).is_some_and(|&index| {
-                reference
-                    .anchor
-                    .as_ref()
-                    .is_none_or(|anchor| documents[index].1.anchors.contains(anchor))
-            });
-            if !exists {
-                let message = format!("入力内に参照先が見つかりません（{}）。", reference.href);
-                if reference.key == page.key {
-                    found.error(
-                        file,
-                        "JIKU_REF_NOT_FOUND",
-                        message,
-                        reference.span.clone(),
-                    );
-                } else {
-                    found.warning(
-                        file,
-                        "JIKU_REF_NOT_FOUND",
-                        message,
-                        reference.span.clone(),
-                    );
+            "--locale" => {
+                i += 1;
+                if let Some(l) = args.get(i) {
+                    locale = l.as_str();
                 }
             }
+            "--allow-tbd" => allow_tbd = true,
+            "--" => {
+                targets.extend(args[i + 1..].iter().map(PathBuf::from));
+                break;
+            }
+            s if s.starts_with('-') => {
+                eprintln!("Unknown option: {s}");
+                return ExitCode::from(2);
+            }
+            s => targets.push(PathBuf::from(s)),
+        }
+        i += 1;
+    }
+
+    if targets.is_empty() {
+        eprint!("{}", if locale == "ja" { HELP_JA } else { HELP_EN });
+        return ExitCode::from(2);
+    }
+
+    let files = match collect_inputs(&targets) {
+        Ok(f) => f,
+        Err(e) => {
+            eprintln!("{e}");
+            return ExitCode::from(1);
+        }
+    };
+
+    let mut report_diags = Vec::new();
+    let mut has_error = false;
+    for file in &files {
+        let fname = file.display().to_string();
+        match validate_path(file, allow_tbd) {
+            Ok(res) => {
+                for d in res.diagnostics {
+                    if d.severity == "error" {
+                        has_error = true;
+                    }
+                    report_diags.push(LintJsonDiag {
+                        file: fname.clone(),
+                        code: d.code,
+                        severity: d.severity,
+                        message: d.message,
+                        line: d.span.as_ref().map(|s| s.start.line),
+                        col: d.span.as_ref().map(|s| s.start.col),
+                    });
+                }
+                for w in res.warnings {
+                    report_diags.push(LintJsonDiag {
+                        file: fname.clone(),
+                        code: format!("JIKU_LINT_{}", w.rule.to_ascii_uppercase()),
+                        severity: "warning".to_string(),
+                        message: w.message,
+                        line: None,
+                        col: None,
+                    });
+                }
+            }
+            Err(e) => {
+                has_error = true;
+                report_diags.push(LintJsonDiag {
+                    file: fname,
+                    code: "JIKU_INPUT_READ".to_string(),
+                    severity: "error".to_string(),
+                    message: e,
+                    line: None,
+                    col: None,
+                });
+            }
         }
     }
-    let failed = !found.error_lines.is_empty();
-    match format {
-        Format::Json => {
-            let report = Report {
-                version: 1,
-                files: files.len(),
-                diagnostics: found.warnings.into_iter().chain(found.errors).collect(),
+
+    if format == "json" {
+        let report = LintJsonReport {
+            version: 1,
+            files: files.len(),
+            diagnostics: report_diags,
+        };
+        println!("{}", serde_json::to_string_pretty(&report).unwrap_or_default());
+    } else {
+        for d in &report_diags {
+            let loc = match (d.line, d.col) {
+                (Some(l), Some(c)) => format!("{}:{l}:{c}", d.file),
+                _ => d.file.clone(),
             };
-            let json = serde_json::to_string(&report).map_err(|error| error.to_string())?;
-            println!("{json}");
+            println!("{loc}: {} [{}] {}", d.severity, d.code, d.message);
         }
-        Format::Text => {
-            for line in &found.warning_lines {
-                eprintln!("警告: {line}");
-            }
-            for line in &found.error_lines {
-                eprintln!("エラー: {line}");
-            }
-            println!(
-                "{} ファイル、エラー {} 件、警告 {} 件",
-                files.len(),
-                found.error_lines.len(),
-                found.warning_lines.len()
-            );
+        let errors = report_diags.iter().filter(|d| d.severity == "error").count();
+        let warns = report_diags.iter().filter(|d| d.severity == "warning").count();
+        if locale == "ja" {
+            println!("検査完了: {} ファイル、エラー {} 件、警告 {} 件", files.len(), errors, warns);
+        } else {
+            println!("Checked {} file(s): {} error(s), {} warning(s)", files.len(), errors, warns);
         }
     }
-    Ok(if failed {
-        ExitCode::FAILURE
+
+    if has_error {
+        ExitCode::from(1)
     } else {
         ExitCode::SUCCESS
-    })
+    }
 }
 
-/// Exit status 2 marks a command-line usage error (tooling.md 2).
-fn usage_error() -> ExitCode {
-    eprintln!("{USAGE}");
-    ExitCode::from(2)
-}
-
-fn run() -> Result<ExitCode, String> {
-    let mut paths = Vec::new();
-    let mut options = true;
-    let mut use_cache = true;
-    let mut format = Format::Text;
-    let mut partial = false;
-    let mut args = env::args_os().skip(1);
-    while let Some(arg) = args.next() {
-        if options && arg == "--" {
-            options = false;
-        } else if options && (arg == "--help" || arg == "-h") {
-            println!("{USAGE}");
-            return Ok(ExitCode::SUCCESS);
-        } else if options && arg == "--no-cache" {
-            use_cache = false;
-        } else if options && arg == "--partial" {
-            partial = true;
-        } else if options && arg == "--version" {
-            println!("jiku-lint {}", env!("CARGO_PKG_VERSION"));
-            return Ok(ExitCode::SUCCESS);
-        } else if options && arg == "--format" {
-            format = match args.next().as_ref().and_then(|value| value.to_str()) {
-                Some("text") => Format::Text,
-                Some("json") => Format::Json,
-                _ => return Ok(usage_error()),
-            };
-        } else if options && arg.as_encoded_bytes().starts_with(b"-") && arg != "-" {
-            return Ok(usage_error());
+fn cmd_fmt(args: &[String]) -> ExitCode {
+    let mut check = false;
+    let mut files = Vec::new();
+    for a in args {
+        if a == "--check" {
+            check = true;
         } else {
-            paths.push(PathBuf::from(arg));
+            files.push(PathBuf::from(a));
         }
     }
-    if paths.is_empty() {
-        return Ok(usage_error());
+    if files.is_empty() {
+        eprintln!("jiku fmt requires at least one file.");
+        return ExitCode::from(2);
     }
-    let files = list_inputs(&paths)?;
-    let cache = if use_cache {
-        cache::Cache::open()
-    } else {
-        None
+    let mut failed = false;
+    for path in files {
+        let src = match fs::read_to_string(&path) {
+            Ok(s) => s,
+            Err(e) => {
+                eprintln!("{}: {e}", path.display());
+                failed = true;
+                continue;
+            }
+        };
+        match format_jiku(&src) {
+            Ok(formatted) => {
+                if check {
+                    if formatted != src {
+                        println!("{}: unformatted", path.display());
+                        failed = true;
+                    }
+                } else if formatted != src {
+                    if let Err(e) = fs::write(&path, formatted) {
+                        eprintln!("{}: {e}", path.display());
+                        failed = true;
+                    }
+                }
+            }
+            Err(errs) => {
+                for e in errs {
+                    eprintln!("{}: [{}] {}", path.display(), e.code, e.message);
+                }
+                failed = true;
+            }
+        }
+    }
+    if failed { ExitCode::from(1) } else { ExitCode::SUCCESS }
+}
+
+fn cmd_diff(args: &[String]) -> ExitCode {
+    let mut format = "text";
+    let mut pos = Vec::new();
+    let mut i = 0;
+    while i < args.len() {
+        if args[i] == "--format" {
+            i += 1;
+            if let Some(f) = args.get(i) {
+                format = f.as_str();
+            }
+        } else {
+            pos.push(&args[i]);
+        }
+        i += 1;
+    }
+    if pos.len() != 2 {
+        eprintln!("Usage: jiku diff [--format text|json] <before> <after>");
+        return ExitCode::from(2);
+    }
+    let Ok(before) = fs::read_to_string(pos[0]) else {
+        eprintln!("Failed to read {}", pos[0]);
+        return ExitCode::from(1);
     };
-    lint(&files, cache.as_ref(), format, partial)
+    let Ok(after) = fs::read_to_string(pos[1]) else {
+        eprintln!("Failed to read {}", pos[1]);
+        return ExitCode::from(1);
+    };
+    let diff = diff_jiku(&before, &after);
+    if format == "json" {
+        println!("{}", serde_json::to_string_pretty(&diff).unwrap_or_default());
+    } else if !diff.has_changes {
+        println!("No behavioral or structural changes.");
+    } else {
+        println!("{}", diff.ast_summary);
+    }
+    ExitCode::SUCCESS
+}
+
+fn cmd_tbd(args: &[String]) -> ExitCode {
+    let mut format = "text";
+    let mut targets = Vec::new();
+    let mut i = 0;
+    while i < args.len() {
+        if args[i] == "--format" {
+            i += 1;
+            if let Some(f) = args.get(i) {
+                format = f.as_str();
+            }
+        } else {
+            targets.push(PathBuf::from(&args[i]));
+        }
+        i += 1;
+    }
+    let files = match collect_inputs(&targets) {
+        Ok(f) => f,
+        Err(e) => {
+            eprintln!("{e}");
+            return ExitCode::from(1);
+        }
+    };
+    let mut all = Vec::new();
+    for f in files {
+        if let Ok(src) = fs::read_to_string(&f) {
+            for item in list_tbd(&src) {
+                all.push((f.display().to_string(), item));
+            }
+        }
+    }
+    if format == "json" {
+        println!("{}", serde_json::to_string_pretty(&all).unwrap_or_default());
+    } else if all.is_empty() {
+        println!("No unresolved TBD (?) markers found.");
+    } else {
+        for (file, item) in &all {
+            let note = item.note.as_deref().unwrap_or("");
+            println!("{file}: {} {}", item.path, note);
+        }
+    }
+    ExitCode::SUCCESS
+}
+
+fn cmd_svg(args: &[String]) -> ExitCode {
+    if args.is_empty() {
+        eprintln!("Usage: jiku svg <file> [-o <dir>]");
+        return ExitCode::from(2);
+    }
+    let file = &args[0];
+    let mut out_dir: Option<&str> = None;
+    if args.len() >= 3 && args[1] == "-o" {
+        out_dir = Some(&args[2]);
+    }
+    let Ok(src) = fs::read_to_string(file) else {
+        eprintln!("Failed to read {file}");
+        return ExitCode::from(1);
+    };
+    let svgs = render_svg(&src);
+    if let Some(dir) = out_dir {
+        if let Err(e) = fs::create_dir_all(dir) {
+            eprintln!("Failed to create {dir}: {e}");
+            return ExitCode::from(1);
+        }
+        for s in svgs {
+            let out_path = Path::new(dir).join(format!("{}.svg", s.block_id));
+            if let Err(e) = fs::write(&out_path, &s.svg) {
+                eprintln!("Failed to write {}: {e}", out_path.display());
+                return ExitCode::from(1);
+            }
+            println!("Wrote {}", out_path.display());
+        }
+    } else {
+        for s in svgs {
+            println!("<!-- {} ({}) -->\n{}", s.block_id, s.block_type, s.svg);
+        }
+    }
+    ExitCode::SUCCESS
 }
 
 fn main() -> ExitCode {
-    run().unwrap_or_else(|error| {
-        eprintln!("{error}");
-        ExitCode::FAILURE
-    })
+    let args: Vec<String> = env::args().skip(1).collect();
+    if args.is_empty() {
+        eprint!("{HELP_EN}");
+        return ExitCode::from(2);
+    }
+    match args[0].as_str() {
+        "--version" | "-V" | "version" => {
+            println!("jiku {VERSION}");
+            ExitCode::SUCCESS
+        }
+        "--help" | "-h" | "help" => {
+            let ja = args.windows(2).any(|w| w[0] == "--locale" && w[1] == "ja");
+            print!("{}", if ja { HELP_JA } else { HELP_EN });
+            ExitCode::SUCCESS
+        }
+        "lint" => cmd_lint(&args[1..]),
+        "fmt" => cmd_fmt(&args[1..]),
+        "diff" => cmd_diff(&args[1..]),
+        "tbd" => cmd_tbd(&args[1..]),
+        "svg" => cmd_svg(&args[1..]),
+        _ => cmd_lint(&args),
+    }
 }

@@ -1,25 +1,120 @@
 {
   "name": "@jiku-lang/jiku",
-  "version": "0.7.0",
+  "version": "2.0.0",
+  "description": "Verifiable specs & visual behavioral diffs for Markdown and .jiku (zero React, Node.js 22+ / Bun / Pure Rust & WASM)",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
+  "engines": {
+    "node": ">=22.0.0"
+  },
   "packageManager": "bun@1.4.3",
+  "files": [
+    "dist",
+    "spec/document.schema.json",
+    "README.md",
+    "LICENSE"
+  ],
   "bin": {
-    "jiku": "./src/cli.ts"
+    "jiku": "./dist/cli.js"
   },
   "exports": {
-    ".": "./src/specs/jiku/index.ts",
-    "./cli": "./src/cli.ts",
-    "./diff-report": "./src/diff-report.ts",
-    "./core": "./src/core/index.ts",
-    "./plugin": "./src/specs/jiku/pack-registry.ts",
-    "./packs/core": "./src/packs/core.ts",
-    "./packs/contracts": "./src/packs/contracts.ts",
-    "./visual": "./src/visual/index.ts",
-    "./oracle": "./src/tools/oracle-runner.ts",
-    "./spec-blocks": "./src/specs/jiku/index.ts",
-    "./merge": "./src/specs/merge/index.ts",
+    ".": {
+      "bun": "./src/specs/jiku/index.ts",
+      "node": {
+        "types": "./dist/specs/jiku/index.d.ts",
+        "import": "./dist/specs/jiku/index.js"
+      },
+      "default": "./src/specs/jiku/index.ts"
+    },
+    "./cli": {
+      "bun": "./src/cli.ts",
+      "node": {
+        "types": "./dist/cli.d.ts",
+        "import": "./dist/cli.js"
+      },
+      "default": "./src/cli.ts"
+    },
+    "./i18n": {
+      "bun": "./src/i18n.ts",
+      "node": {
+        "types": "./dist/i18n.d.ts",
+        "import": "./dist/i18n.js"
+      },
+      "default": "./src/i18n.ts"
+    },
+    "./diff-report": {
+      "bun": "./src/diff-report.ts",
+      "node": {
+        "types": "./dist/diff-report.d.ts",
+        "import": "./dist/diff-report.js"
+      },
+      "default": "./src/diff-report.ts"
+    },
+    "./core": {
+      "bun": "./src/core/index.ts",
+      "node": {
+        "types": "./dist/core/index.d.ts",
+        "import": "./dist/core/index.js"
+      },
+      "default": "./src/core/index.ts"
+    },
+    "./plugin": {
+      "bun": "./src/specs/jiku/pack-registry.ts",
+      "node": {
+        "types": "./dist/specs/jiku/pack-registry.d.ts",
+        "import": "./dist/specs/jiku/pack-registry.js"
+      },
+      "default": "./src/specs/jiku/pack-registry.ts"
+    },
+    "./packs/core": {
+      "bun": "./src/packs/core.ts",
+      "node": {
+        "types": "./dist/packs/core.d.ts",
+        "import": "./dist/packs/core.js"
+      },
+      "default": "./src/packs/core.ts"
+    },
+    "./packs/contracts": {
+      "bun": "./src/packs/contracts.ts",
+      "node": {
+        "types": "./dist/packs/contracts.d.ts",
+        "import": "./dist/packs/contracts.js"
+      },
+      "default": "./src/packs/contracts.ts"
+    },
+    "./visual": {
+      "bun": "./src/visual/index.ts",
+      "node": {
+        "types": "./dist/visual/index.d.ts",
+        "import": "./dist/visual/index.js"
+      },
+      "default": "./src/visual/index.ts"
+    },
+    "./oracle": {
+      "bun": "./src/tools/oracle-runner.ts",
+      "node": {
+        "types": "./dist/tools/oracle-runner.d.ts",
+        "import": "./dist/tools/oracle-runner.js"
+      },
+      "default": "./src/tools/oracle-runner.ts"
+    },
+    "./spec-blocks": {
+      "bun": "./src/specs/jiku/index.ts",
+      "node": {
+        "types": "./dist/specs/jiku/index.d.ts",
+        "import": "./dist/specs/jiku/index.js"
+      },
+      "default": "./src/specs/jiku/index.ts"
+    },
+    "./merge": {
+      "bun": "./src/specs/merge/index.ts",
+      "node": {
+        "types": "./dist/specs/merge/index.d.ts",
+        "import": "./dist/specs/merge/index.js"
+      },
+      "default": "./src/specs/merge/index.ts"
+    },
     "./text": "./src/text.ts",
     "./block-fields": "./src/specs/block-fields.ts",
     "./protocol": "./src/specs/protocol.ts",
@@ -64,6 +159,8 @@
     "./spec/document.schema.json": "./spec/document.schema.json"
   },
   "scripts": {
+    "build": "bun scripts/build-npm.ts",
+    "prepublishOnly": "bun run build",
     "jiku": "bun src/cli.ts",
     "test": "bun test ./test",
     "typecheck": "tsc --noEmit",
