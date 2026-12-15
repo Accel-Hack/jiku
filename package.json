@@ -5,7 +5,12 @@
   "type": "module",
   "sideEffects": ["**/*.css", "./src/renderer/*.js"],
   "packageManager": "bun@1.4.3",
+  "bin": {
+    "jiku": "./src/cli.ts"
+  },
   "exports": {
+    "./cli": "./src/cli.ts",
+    "./site": "./src/site.tsx",
     "./core": "./src/core/index.ts",
     "./spec-blocks": "./src/specs/jiku/index.ts",
     "./merge": "./src/specs/merge/index.ts",
@@ -73,17 +78,20 @@
     "./tools/diagnostics": "./src/tools/diagnostics.ts",
     "./tools/inputs": "./src/tools/inputs.ts",
     "./tools/convert": "./src/tools/convert.ts",
+    "./tools/diff": "./src/tools/diff.ts",
     "./tools/export-cases": "./src/tools/export-cases.ts",
     "./tools/fmt": "./src/tools/fmt.ts",
     "./tools/lint": "./src/tools/lint.ts",
     "./tools/lint-page": "./src/tools/lint-page.ts",
     "./tools/lsp": "./src/tools/lsp.ts",
+    "./tools/tbd": "./src/tools/tbd.ts",
     "./block-outline": "./src/specs/block-outline.ts",
     "./native/Cargo.toml": "./native/Cargo.toml",
     "./spec/document.schema.json": "./spec/document.schema.json",
     "./patch": "./src/specs/patch.ts"
   },
   "scripts": {
+    "jiku": "bun src/cli.ts",
     "test": "bun test ./test",
     "typecheck": "tsc --noEmit",
     "test:mutation": "bun scripts/mutation.ts",

@@ -16,6 +16,7 @@ import { basename, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseSpecJiku } from "@jiku-lang/jiku/spec-blocks";
 import { renderFile } from "../src/render";
+import { buildSpecSite } from "../src/site";
 
 export type Viewport = { name: string; width: number; height: number; mobile: boolean };
 
@@ -445,6 +446,76 @@ forbid.axes.payment = [unpaid]
         }
       } finally {
         await cdp.send("Target.closeTarget", { targetId: pr1TargetId });
+      }
+    }
+    // Verify multi-page static documentation site (buildSpecSite): search, navigation, CSP, PC & mobile layout
+    const siteOut = join(out, "site");
+    const builtSite = await buildSpecSite(join(root, "examples/spec-catalog"), siteOut, {
+      title: "Catalog Site E2E",
+    });
+    {
+      const { targetId: siteTargetId } = await cdp.send("Target.createTarget", { url: "about:blank" });
+      try {
+        const { sessionId } = await cdp.send("Target.attachToTarget", { targetId: siteTargetId, flatten: true });
+        const siteErrors: string[] = [];
+        let loaded!: () => void;
+        let load = new Promise<void>((ok) => (loaded = ok));
+        const off = cdp.on((m) => {
+          if (m.sessionId !== sessionId) return;
+          if (m.method === "Page.loadEventFired") loaded();
+          if (m.method === "Runtime.exceptionThrown")
+            siteErrors.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
+          if (m.method === "Log.entryAdded" && m.params.entry.level === "error")
+            siteErrors.push(`${m.params.entry.source}: ${m.params.entry.text}`);
+        });
+        try {
+          for (const domain of ["Page", "Runtime", "Log"]) await cdp.send(`${domain}.enable`, {}, sessionId);
+          for (const vp of viewports) {
+            load = new Promise<void>((ok) => (loaded = ok));
+            await cdp.send(
+              "Emulation.setDeviceMetricsOverride",
+              { width: vp.width, height: vp.height, deviceScaleFactor: vp.mobile ? 2 : 1, mobile: vp.mobile },
+              sessionId,
+            );
+            await cdp.send("Page.navigate", { url: pathToFileURL(builtSite.indexHtml).href }, sessionId);
+            await Promise.race([load, Bun.sleep(30_000).then(() => Promise.reject(new Error("site index did not load")))]);
+            const { exceptionDetails } = await cdp.send("Runtime.evaluate", {
+              expression: `(async () => {
+                await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+                const overflow = document.documentElement.scrollWidth - document.documentElement.clientWidth;
+                if (overflow > 1) throw new Error("site index overflow at ${vp.name}: " + overflow);
+                const search = document.getElementById("jiku-site-search");
+                if (!search) throw new Error("missing #jiku-site-search");
+                search.value = "API-001";
+                search.dispatchEvent(new Event("input"));
+                const visible = [...document.querySelectorAll("#jiku-site-grid [data-spec-key]")].filter((el) => !el.hidden);
+                if (visible.length !== 1 || visible[0].getAttribute("data-spec-key") !== "API-001") {
+                  throw new Error("site search did not filter to API-001, got " + visible.length);
+                }
+              })()`,
+              awaitPromise: true,
+            }, sessionId);
+            if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
+          }
+          // Navigate into a generated subpage and confirm back link to ../index.html exists
+          load = new Promise<void>((ok) => (loaded = ok));
+          await cdp.send("Page.navigate", { url: pathToFileURL(join(siteOut, "pages/API-001.html")).href }, sessionId);
+          await Promise.race([load, Bun.sleep(30_000).then(() => Promise.reject(new Error("site subpage did not load")))]);
+          const { exceptionDetails: subErr } = await cdp.send("Runtime.evaluate", {
+            expression: `(() => {
+              const back = document.querySelector('a.jiku-site-back[href="../index.html"]');
+              if (!back) throw new Error("missing site back link on subpage");
+            })()`,
+            awaitPromise: true,
+          }, sessionId);
+          if (subErr) throw new Error(subErr.exception?.description ?? subErr.text);
+          if (siteErrors.length > 0) throw new Error(`site E2E console/CSP errors: ${siteErrors.join("; ")}`);
+          console.log("ok   static-site-e2e");
+        } finally {
+          off();
+        }
+      } finally {
+        await cdp.send("Target.closeTarget", { targetId: siteTargetId });
       }
     }
     for (const page of pages) {
