@@ -66,19 +66,12 @@ See [Design decisions & non-goals](spec/rationale.en.md) for trade-offs and deli
 
 ### Role Alongside Existing Formats
 
-<picture>
-  <source media="(max-width: 600px)" srcset="assets/readme-formats-mobile.en.png">
-  <img src="assets/readme-formats.en.png" width="736" alt="Recording a resubmission rule">
-</picture>
-
 | Format | Best For | Limitation for Specs | Bridge with Jiku |
 | --- | --- | --- | --- |
 | **Markdown** ([CommonMark](https://spec.commonmark.org/0.31.2/)) | Rationale, context, trade-offs | Cannot verify contradictions or gaps | Lives inside `markdown` blocks; lifted via `jiku import` |
 | **OpenAPI / SQL** | Runtime API & DB contracts | Hard to unify state, rules, and roles | Bidirectional import/export + `jiku drift` |
 | **JSON / YAML / TOML** ([JSON](https://www.rfc-editor.org/rfc/rfc8259) / [YAML](https://yaml.org/spec/1.2.2/) / [TOML](https://toml.io/en/v1.1.0)) | Config & machine exchange | Indent conflicts, missing comments, noisy diffs | Lossless Layer 2 lowering to JSON Schema-validated JSON |
 | **Jiku** ([Block reference](spec/blocks.en.md)) | Prose + verifiable rules + visuals | Not a general-purpose programming language | Spec IR bridging existing formats, humans, and CI |
-
-[Jiku source](examples/readme-tables.en.jiku)
 
 ## Installation
 
@@ -183,11 +176,6 @@ The [authoring catalog](examples/authoring-catalog.jiku) shows all 40 block type
 
 ## Packages & Entry Points
 
-<picture>
-  <source media="(max-width: 600px)" srcset="assets/readme-packages-mobile.en.png">
-  <img src="assets/readme-packages.en.png" width="736" alt="Package entry points by task">
-</picture>
-
 | Task | Package / Tool | Key APIs & Specs |
 | --- | --- | --- |
 | Parse, format, AST diff | `@jiku-lang/jiku/core`, `native/jiku-core` | `parseJikuCore`, `formatJikuCore`, `diffJikuAst` ([Grammar](spec/grammar.en.md) · [Conformance](spec/conformance/)) |
@@ -196,8 +184,6 @@ The [authoring catalog](examples/authoring-catalog.jiku) shows all 40 block type
 | Markdown / OpenAPI / SQL / Code bridge | `@jiku-lang/jiku/importers`, `exporters`, `tools/drift`, `tools/code-refs` | Bidirectional import/export, embedded `jiku` extraction, drift & line-range checks |
 | Interactive HTML & visual diff views | `@jiku-lang/jiku/renderer`, `@jiku-lang/jiku/diff-report` | `DocumentView`, `SpecVisualDiffView`, `buildSpecDiffHtml` |
 | CLI, LSP & editors | `jiku` CLI (`lint`/`fmt`/`diff`/`tbd`/`import`/`export`/`drift`/`build`/`lsp`) | [Tooling](spec/tooling.en.md) · [Rust linter](native/README.en.md) · [VS Code & Neovim](editors/README.en.md) |
-
-[Jiku source](examples/readme-tables.en.jiku)
 
 ## Development
 

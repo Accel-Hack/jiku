@@ -325,8 +325,7 @@ kbd {
   gap: 8px;
 }
 
-.lang-switch,
-.gh-link {
+.lang-switch {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -341,10 +340,32 @@ kbd {
   transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
-.lang-switch:hover,
-.gh-link:hover {
+.lang-switch:hover {
   border-color: var(--border-strong);
   background: var(--bg-tinted);
+  text-decoration: none;
+}
+
+.gh-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.gh-link:hover {
+  color: var(--ink-strong);
+  background: rgba(14, 23, 42, 0.05);
   text-decoration: none;
 }
 
@@ -2100,30 +2121,42 @@ kbd {
 }
 
 .doc-table-wrap {
+  margin: 18px 0;
   overflow-x: auto;
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.doc-table-wrap + .doc-table-wrap {
+  margin-top: 24px;
 }
 
 .doc-table-wrap table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13.8px;
+  font-size: 13.5px;
 }
 
 .doc-table-wrap th,
 .doc-table-wrap td {
-  padding: 10px 13px;
+  padding: 10px 14px;
   text-align: left;
   border-bottom: 1px solid var(--border);
   vertical-align: top;
 }
 
 .doc-table-wrap th {
-  background: var(--bg-tinted);
+  background: #eef3fb;
+  font-size: 12.5px;
   font-weight: 700;
   color: var(--ink-strong);
+  border-bottom: 1px solid var(--border-strong);
+}
+
+.doc-table-wrap tbody tr:nth-child(even) {
+  background: #f8faff;
 }
 
 .doc-table-wrap tr:last-child td {
@@ -2249,18 +2282,23 @@ kbd {
 
 .compare-matrix th,
 .compare-matrix td {
-  padding: 11px 14px;
+  padding: 10px 14px;
   text-align: left;
   border-bottom: 1px solid var(--border);
   vertical-align: middle;
 }
 
 .compare-matrix thead th {
-  background: var(--bg-tinted);
+  background: #eef3fb;
   font-size: 12.5px;
   font-weight: 700;
   color: var(--ink-strong);
+  border-bottom: 1px solid var(--border-strong);
   white-space: nowrap;
+}
+
+.compare-matrix tbody tr:nth-child(even) {
+  background: #f8faff;
 }
 
 .compare-matrix tbody tr:last-child td {
@@ -2933,29 +2971,40 @@ button.pg-pill {
 
 .pg-diff-table-wrap {
   overflow-x: auto;
-  margin-bottom: 10px;
+  margin-bottom: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
 }
 
 .pg-diff-table {
   width: 100%;
   border-collapse: collapse;
   font-size: 13px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
 }
 
 .pg-diff-table th,
 .pg-diff-table td {
   text-align: left;
-  padding: 8px 10px;
+  padding: 9px 12px;
   border-bottom: 1px solid var(--border);
 }
 
 .pg-diff-table th {
-  background: var(--bg);
+  background: #eef3fb;
+  font-size: 12.5px;
   font-weight: 700;
-  color: var(--ink-muted);
+  color: var(--ink-strong);
+  border-bottom: 1px solid var(--border-strong);
+}
+
+.pg-diff-table tbody tr:nth-child(even) {
+  background: #f8faff;
+}
+
+.pg-diff-table tbody tr:last-child td {
+  border-bottom: 0;
 }
 
 .pg-import-key-wrap {
@@ -3127,10 +3176,29 @@ button.pg-pill {
   --theme-accent: #2449b9;
   --theme-accent-strong: #1b3896;
   --theme-surface: #f4f7fc;
+  --theme-surface-tinted: #eef3fb;
+  --theme-surface-subtle: #f8faff;
   --theme-surface-selected: #e8efff;
   --theme-surface-emphasis: #dce6ff;
   --theme-cover: #152b69;
   font-size: 14px;
+}
+
+.jiku-embed-surface .scroll {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.jiku-embed-surface .scroll table th {
+  background: #eef3fb;
+  color: var(--ink-strong);
+  font-size: 12.5px;
+  border-bottom: 1px solid var(--border-strong);
+}
+
+.jiku-embed-surface .scroll table tbody tr:last-child td {
+  border-bottom: 0;
 }
 
 .jiku-embed-surface > section + section {

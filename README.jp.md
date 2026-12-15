@@ -67,19 +67,12 @@ flowchart LR
 
 ### 既存フォーマットとの役割分担
 
-<picture>
-  <source media="(max-width: 600px)" srcset="assets/readme-formats-mobile.png">
-  <img src="assets/readme-formats.png" width="736" alt="形式ごとの再提出ルール">
-</picture>
-
 | 形式 | 得意な領域 | 仕様管理での弱点 | Jiku との連携 |
 | --- | --- | --- | --- |
 | **Markdown** ([CommonMark](https://spec.commonmark.org/0.31.2/)) | 背景・経緯・意思決定 | 矛盾・網羅漏れを機械検証不可 | `markdown` ブロック同居・`jiku import` で取込 |
 | **OpenAPI / SQL** | API・DB の実装契約 | 状態遷移・判定表・権限を横断表現しにくい | 双方向 import/export ＋ `jiku drift` |
 | **JSON / YAML / TOML** ([JSON](https://www.rfc-editor.org/rfc/rfc8259) / [YAML](https://yaml.org/spec/1.2.2/) / [TOML](https://toml.io/en/v1.1.0)) | 設定・機械間交換 | インデント衝突・コメント不可・差分が荒れる | Layer 2 で JSON Schema 準拠 JSON へ無損失変換 |
 | **Jiku** ([ブロック仕様](spec/blocks.jp.md)) | 背景＋検証可能な業務ルール | 汎用プログラミング言語ではない | 既存形式と人間・CI をつなぐ仕様 IR |
-
-[Jiku 原稿](examples/readme-tables.jiku)
 
 ## インストール
 
@@ -184,11 +177,6 @@ assertSpecOraclePassed(
 
 ## パッケージ入口と主な API
 
-<picture>
-  <source media="(max-width: 600px)" srcset="assets/readme-packages-mobile.png">
-  <img src="assets/readme-packages.png" width="736" alt="用途別のパッケージ入口">
-</picture>
-
 | 用途 | 入口 / ツール | 主な API・仕様 |
 | --- | --- | --- |
 | 構文解析・整形・AST 差分 | `@jiku-lang/jiku/core`, `native/jiku-core` | `parseJikuCore`, `formatJikuCore`, `diffJikuAst`（[構文仕様](spec/grammar.jp.md)・[適合データ](spec/conformance/)） |
@@ -197,8 +185,6 @@ assertSpecOraclePassed(
 | Markdown / OpenAPI / SQL / Code 連携 | `@jiku-lang/jiku/importers`, `exporters`, `tools/drift`, `tools/code-refs` | 双方向変換・埋め込み `jiku` 抽出・契約ドリフト・行範囲検証 |
 | 対話型 HTML・ビジュアル差分描画 | `@jiku-lang/jiku/renderer`, `@jiku-lang/jiku/diff-report` | `DocumentView`, `SpecVisualDiffView`, `buildSpecDiffHtml` |
 | CLI・LSP・エディタ | `jiku` CLI（`lint`/`fmt`/`diff`/`tbd`/`import`/`export`/`drift`/`build`/`lsp`） | [ツール連携仕様](spec/tooling.jp.md)・[ネイティブ lint](native/README.jp.md)・[VS Code / Neovim](editors/README.jp.md) |
-
-[Jiku 原稿](examples/readme-tables.jiku)
 
 ## 開発
 

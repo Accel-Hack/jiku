@@ -100,6 +100,20 @@ describe("jiku-site static build", () => {
       expect(siteCss).toContain(".site-nav-loader");
       expect(siteCss).toContain(".doc-diagram-figure");
       expect(siteCss).toContain(".compare-matrix");
+      expect(siteCss).toContain("--theme-surface-tinted");
+      expect(siteCss).toContain("--theme-surface-subtle");
+
+      // Homepage inline workflow & architecture SVGs must have all __JIKU_C_*__ color tokens resolved
+      for (const html of [homeHtml, enHomeHtml]) {
+        const homeDiagramMatches = [
+          ...html.matchAll(/<figure class="home-diagram-card"[\s\S]*?<\/figure>/g),
+        ];
+        expect(homeDiagramMatches.length).toBe(2);
+        for (const match of homeDiagramMatches) {
+          expect(match[0]).toContain("<svg ");
+          expect(match[0]).not.toContain("__JIKU_C_");
+        }
+      }
 
       const examplesHtml = await readFile(join(outDir, "examples/index.html"), "utf8");
       expect(examplesHtml).toContain('id="site-nav-loader"');
@@ -164,7 +178,14 @@ describe("jiku-site static build", () => {
       ]) {
         const docHtml = await readFile(join(outDir, mermaidDoc), "utf8");
         expect(docHtml).toContain('data-doc-mermaid="svg"');
-        expect(docHtml).toContain("<svg ");
+        const mermaidFigures = [
+          ...docHtml.matchAll(/<figure class="doc-diagram-figure"[\s\S]*?<\/figure>/g),
+        ];
+        expect(mermaidFigures.length).toBeGreaterThanOrEqual(1);
+        for (const match of mermaidFigures) {
+          expect(match[0]).toContain("<svg ");
+          expect(match[0]).not.toContain("__JIKU_C_");
+        }
       }
 
       for (const item of DOC_ITEMS.ja) {
