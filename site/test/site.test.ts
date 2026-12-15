@@ -52,17 +52,29 @@ describe("jiku-site static build", () => {
         expect(existsSync(join(outDir, "examples-source", `${ex.id}.jiku`))).toBe(true);
       }
 
-      // Homepage contains real Jiku-rendered preview, 40 block manifest items, canonical URL, and valid asset links
+      // Homepage contains real Jiku-rendered preview, 40 block manifest items, canonical URL, new ecosystem highlights, and valid asset links
       const homeHtml = await readFile(join(outDir, "index.html"), "utf8");
       expect(homeHtml).toContain('rel="canonical" href="https://jiku-lang.com/"');
       expect(homeHtml).toContain("spec-document jiku-embed-surface");
       expect(homeHtml).toContain("state_transitions");
       expect(homeHtml).toContain("embedded_diagram");
       expect(homeHtml).toContain("screen_layout");
+      expect(homeHtml).toContain("jiku-core");
+      expect(homeHtml).toContain("jiku diff");
+      expect(homeHtml).toContain("@jiku-lang/jiku/exporters");
+      expect(homeHtml).toContain("extension-validators");
+      expect(homeHtml).toContain("/docs/ci-integration/");
+
+      const enHomeHtml = await readFile(join(outDir, "en/index.html"), "utf8");
+      expect(enHomeHtml).toContain("Pure Rust");
+      expect(enHomeHtml).toContain("@jiku-lang/jiku/exporters");
+      expect(enHomeHtml).toContain("/en/docs/ci-integration/");
 
       const sitemapXml = await readFile(join(outDir, "sitemap.xml"), "utf8");
       expect(sitemapXml).toContain("<loc>https://jiku-lang.com/</loc>");
       expect(sitemapXml).toContain("<loc>https://jiku-lang.com/en/</loc>");
+      expect(sitemapXml).toContain("<loc>https://jiku-lang.com/docs/ci-integration/</loc>");
+      expect(sitemapXml).toContain("<loc>https://jiku-lang.com/en/docs/ci-integration/</loc>");
 
       const assetMatches = [...homeHtml.matchAll(/(?:href|src)="(\/assets\/[^"]+)"/g)];
       expect(assetMatches.length).toBeGreaterThan(3);
@@ -77,8 +89,14 @@ describe("jiku-site static build", () => {
       expect(existsSync(join(outDir, pgScript![1]!.slice(1)))).toBe(true);
 
       // Docs rewrite relative internal .md links to clean site URLs
-      const grammarHtml = await readFile(join(outDir, "docs/grammar/index.html"), "utf8");
-      expect(grammarHtml).not.toMatch(/href="(?!https?:\/\/)[^"]*\.md(?:#[^"]*)?"/);
+      for (const relDoc of [
+        "docs/grammar/index.html",
+        "docs/ci-integration/index.html",
+        "en/docs/ci-integration/index.html",
+      ]) {
+        const docHtml = await readFile(join(outDir, relDoc), "utf8");
+        expect(docHtml).not.toMatch(/href="(?!https?:\/\/)[^"]*\.md(?:#[^"]*)?"/);
+      }
     } finally {
       await rm(outDir, { recursive: true, force: true });
     }
@@ -98,5 +116,62 @@ describe("jiku-site static build", () => {
       expect(rules.has("decision_table_conflict")).toBe(true);
       expect(rules.has("state_deadlock")).toBe(true);
     }
+  });
+
+  test("invariants-domains preset triggers state_invariant_violation, decision_table_gap, and api_example_invalid in both locales", async () => {
+    const { validateSpecJiku } = await import("@jiku-lang/jiku/spec-blocks");
+    const { collectSpecLintWarnings } = await import("@jiku-lang/jiku/lint");
+    const { PLAYGROUND_PRESETS } = await import("../src/playground-presets");
+    const preset = PLAYGROUND_PRESETS.find((p) => p.id === "invariants-domains");
+    expect(preset).toBeDefined();
+    for (const locale of ["ja", "en"] as const) {
+      const res = validateSpecJiku(preset!.source[locale], { allowTbd: true });
+      expect(res.valid).toBe(true);
+      expect(res.document).toBeDefined();
+      const rules = new Set(collectSpecLintWarnings(res.document!).map((w) => w.rule));
+      expect(rules.has("state_invariant_violation")).toBe(true);
+      expect(rules.has("decision_table_gap")).toBe(true);
+      expect(rules.has("api_example_invalid")).toBe(true);
+    }
+  });
+
+  test("api-and-db preset exports OpenAPI 3.1.0 and SQL DDL cleanly, and Test Oracle extracts from workflow specs", async () => {
+    const { validateSpecJiku } = await import("@jiku-lang/jiku/spec-blocks");
+    const { collectSpecLintWarnings } = await import("@jiku-lang/jiku/lint");
+    const { exportSpecToOpenApi, exportSpecToSqlDdl } = await import("@jiku-lang/jiku/exporters");
+    const { extractSpecTestOracle } = await import("@jiku-lang/jiku/logic");
+    const { PLAYGROUND_PRESETS } = await import("../src/playground-presets");
+
+    const bridge = PLAYGROUND_PRESETS.find((p) => p.id === "api-and-db");
+    expect(bridge).toBeDefined();
+    for (const locale of ["ja", "en"] as const) {
+      const res = validateSpecJiku(bridge!.source[locale], { allowTbd: true });
+      expect(res.valid).toBe(true);
+      expect(res.document).toBeDefined();
+      expect(collectSpecLintWarnings(res.document!)).toEqual([]);
+
+      const yamlOut = exportSpecToOpenApi(res.document!, { format: "yaml" });
+      expect(yamlOut.operationCount).toBe(2);
+      expect(yamlOut.text).toContain("openapi: 3.1.0");
+      expect(yamlOut.text).toContain("/v1/orders");
+
+      const jsonOut = exportSpecToOpenApi(res.document!, { format: "json" });
+      expect(jsonOut.operationCount).toBe(2);
+      expect(jsonOut.text).toContain('"openapi": "3.1.0"');
+
+      for (const dialect of ["postgres", "mysql", "sqlite"] as const) {
+        const ddl = exportSpecToSqlDdl(res.document!, { dialect });
+        expect(ddl.tableCount).toBe(2);
+        expect(ddl.sql).toContain("CREATE TABLE");
+      }
+    }
+
+    const workflow = PLAYGROUND_PRESETS.find((p) => p.id === "expense-workflow");
+    expect(workflow).toBeDefined();
+    const wfDoc = validateSpecJiku(workflow!.source.en, { allowTbd: true }).document!;
+    const oracle = extractSpecTestOracle(wfDoc);
+    expect(oracle.decisionTables.length).toBeGreaterThanOrEqual(1);
+    expect(oracle.stateMachines.length).toBeGreaterThanOrEqual(1);
+    expect(oracle.stateMachines[0]!.coveringTraces.length).toBeGreaterThanOrEqual(1);
   });
 });

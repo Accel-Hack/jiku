@@ -672,4 +672,228 @@ terminal = ["Closed"]
 "InReview" -> "OnHold" : "Request info"`,
     },
   },
+  {
+    id: "invariants-domains",
+    label: {
+      ja: "不変条件・閉ドメイン・API Schema 検査デモ",
+      en: "Invariants, Closed Domains & API Schema Lint",
+    },
+    source: {
+      ja: `[spec LOGIC-GUARD] "不変条件・閉ドメイン・API Schema 検証デモ"
+version = 1
+description = "「診断・Lint」タブで [invariant #id] 違反、condition_domains の網羅漏れ、API example の JSON Schema 不整合を同時検出します。"
+
+[[state_transitions #order_safety]] "注文 × 決済の安全性不変条件"
+mode = multi
+
+[axis #order] "注文ステータス"
+initial = draft
+terminal = [completed]
+draft -> completed : "注文完了"
+
+[axis #payment] "決済ステータス"
+initial = unpaid
+terminal = [paid]
+unpaid -> paid : "決済確定"
+
+[invariant #no_unpaid_complete] "未決済のまま注文完了してはならない"
+forbid.axes.order = [completed]
+forbid.axes.payment = [unpaid]
+
+[[decision_table #shipping_rules]] "会員プラン別送料（閉ドメイン＋多値セル）"
+hit_policy = unique
+condition_domains."プラン" = ["free", "pro", "enterprise"]
+condition_domains."注文金額" = ["5000円以上", "5000円未満"]
+| "プラン" | "注文金額" => "送料" |
+| --- | --- => --- |
+| ["pro", "enterprise"] | "*" => "無料" |
+| "free" | "5000円以上" => "無料" |
+
+[[api_operation #create_order]] "注文作成 API（example 違反あり）"
+method = POST
+path = "/v1/orders"
+
+[request_body] "注文リクエスト"
+required = true
+content."application/json".schema = { type = "object", required = ["amount", "currency"], properties = { amount = { type = "integer", minimum = 1 }, currency = { type = "string", enum = ["JPY", "USD"] } } }
+content."application/json".example = { amount = 0, currency = "EUR" }
+
+[response "201"] "作成成功"
+content."application/json".schema = { type = "object", required = ["order_id"], properties = { order_id = { type = "string" } } }
+content."application/json".example = { order_id = "ord_01" }`,
+      en: `[spec LOGIC-GUARD] "Invariants, Closed Domains & API Schema Lint"
+version = 1
+description = "Open Diagnostics & Lint to see Jiku catch [invariant #id] violations, missing condition_domains cells, and JSON Schema example mismatches together."
+
+[[state_transitions #order_safety]] "Order × Payment Safety Invariant"
+mode = multi
+
+[axis #order] "Order Status"
+initial = draft
+terminal = [completed]
+draft -> completed : "Complete order"
+
+[axis #payment] "Payment Status"
+initial = unpaid
+terminal = [paid]
+unpaid -> paid : "Capture payment"
+
+[invariant #no_unpaid_complete] "An order must never complete while unpaid"
+forbid.axes.order = [completed]
+forbid.axes.payment = [unpaid]
+
+[[decision_table #shipping_rules]] "Plan Shipping Rules (Closed Domains + Multi-Value Cells)"
+hit_policy = unique
+condition_domains."Plan" = ["starter", "pro", "enterprise"]
+condition_domains."Order Total" = [">= $50", "< $50"]
+| "Plan" | "Order Total" => "Shipping" |
+| --- | --- => --- |
+| ["pro", "enterprise"] | "*" => "Free" |
+| "starter" | ">= $50" => "Free" |
+
+[[api_operation #create_order]] "Create Order API (Schema Mismatch)"
+method = POST
+path = "/v1/orders"
+
+[request_body] "Order request payload"
+required = true
+content."application/json".schema = { type = "object", required = ["amount", "currency"], properties = { amount = { type = "integer", minimum = 1 }, currency = { type = "string", enum = ["USD", "JPY"] } } }
+content."application/json".example = { amount = 0, currency = "EUR" }
+
+[response "201"] "Created"
+content."application/json".schema = { type = "object", required = ["order_id"], properties = { order_id = { type = "string" } } }
+content."application/json".example = { order_id = "ord_01" }`,
+    },
+  },
+  {
+    id: "api-and-db",
+    label: {
+      ja: "API 仕様＋物理 DB（OpenAPI 3.1 / SQL DDL 出力）",
+      en: "API & Physical DB (OpenAPI 3.1 / SQL DDL Export)",
+    },
+    source: {
+      ja: `[spec ORDERS-BRIDGE] "注文 API と物理 DB スキーマ"
+version = 1
+doc_status = active
+description = "「OpenAPI / SQL」タブで OpenAPI 3.1.0（YAML / JSON）と SQL DDL（PostgreSQL / MySQL / SQLite）のリアルタイム出力を確認できます。"
+
+[[api_operation #create_order]] "注文を作成する"
+method = POST
+path = "/v1/orders"
+authentication = "Bearer JWT"
+description = "新しい注文を作成し、冪等性キーで重複実行を防止する。"
+
+[param "Idempotency-Key"] { in = header, type = "string", required = true, description = "冪等性キー" }
+
+[request_body] "注文作成リクエスト"
+required = true
+content."application/json".schema = { type = "object", required = ["customer_id", "total_yen"], properties = { customer_id = { type = "string", format = "uuid" }, total_yen = { type = "integer", minimum = 1 } } }
+content."application/json".example = { customer_id = "550e8400-e29b-41d4-a716-446655440000", total_yen = 12800 }
+
+[response "201"] "注文作成完了"
+content."application/json".schema = { type = "object", required = ["order_id", "status"], properties = { order_id = { type = "string" }, status = { type = "string", enum = ["draft", "confirmed"] } } }
+content."application/json".example = { order_id = "ord_01", status = "draft" }
+
+[response "400"] "入力バリデーションエラー"
+
+[[api_operation #get_order]] "注文詳細を取得する"
+method = GET
+path = "/v1/orders/{order_id}"
+authentication = "Bearer JWT"
+
+[param "order_id"] { in = path, type = "string", required = true, description = "注文 ID" }
+
+[response "200"] "注文詳細"
+content."application/json".schema = { type = "object", required = ["order_id", "status", "total_yen"], properties = { order_id = { type = "string" }, status = { type = "string" }, total_yen = { type = "integer" } } }
+content."application/json".example = { order_id = "ord_01", status = "confirmed", total_yen = 12800 }
+
+[response "404"] "注文が存在しない"
+
+[[data_model #orders_db]] "注文・会員テーブル（物理設計）"
+mode = physical
+
+[table #customers]
+description = "会員マスタ"
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "会員 ID" |
+| email | "varchar(255)" | false | "メールアドレス" |
+[index #uq_customers_email] { columns = [email], unique = true }
+
+[table #orders]
+description = "注文ヘッダ"
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "注文 ID" |
+| customer_id | uuid | false | "会員 ID" |
+| status | "varchar(32)" | false | "注文ステータス" |
+| total_yen | integer | false | "合計金額（税込）" |
+| created_at | timestamptz | false | "作成日時" |
+[fk] { columns = [customer_id], table = customers, references = [id], on_delete = "RESTRICT" }
+[index #idx_orders_status] { columns = [status], unique = false }`,
+      en: `[spec ORDERS-BRIDGE] "Orders API & Physical DB Schema"
+version = 1
+doc_status = active
+description = "Switch to the OpenAPI / SQL tab to inspect live OpenAPI 3.1.0 (YAML / JSON) and SQL DDL (PostgreSQL / MySQL / SQLite) exports generated directly from this .jiku spec."
+
+[[api_operation #create_order]] "Create Order"
+method = POST
+path = "/v1/orders"
+authentication = "Bearer JWT"
+description = "Creates a new order with idempotency protection."
+
+[param "Idempotency-Key"] { in = header, type = "string", required = true, description = "Client idempotency key" }
+
+[request_body] "Order creation payload"
+required = true
+content."application/json".schema = { type = "object", required = ["customer_id", "total_cents"], properties = { customer_id = { type = "string", format = "uuid" }, total_cents = { type = "integer", minimum = 1 } } }
+content."application/json".example = { customer_id = "550e8400-e29b-41d4-a716-446655440000", total_cents = 12800 }
+
+[response "201"] "Order created"
+content."application/json".schema = { type = "object", required = ["order_id", "status"], properties = { order_id = { type = "string" }, status = { type = "string", enum = ["draft", "confirmed"] } } }
+content."application/json".example = { order_id = "ord_01", status = "draft" }
+
+[response "400"] "Validation error"
+
+[[api_operation #get_order]] "Get Order"
+method = GET
+path = "/v1/orders/{order_id}"
+authentication = "Bearer JWT"
+
+[param "order_id"] { in = path, type = "string", required = true, description = "Order ID" }
+
+[response "200"] "Order details"
+content."application/json".schema = { type = "object", required = ["order_id", "status", "total_cents"], properties = { order_id = { type = "string" }, status = { type = "string" }, total_cents = { type = "integer" } } }
+content."application/json".example = { order_id = "ord_01", status = "confirmed", total_cents = 12800 }
+
+[response "404"] "Order not found"
+
+[[data_model #orders_db]] "Orders & Customers Physical Schema"
+mode = physical
+
+[table #customers]
+description = "Customer accounts"
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "Customer ID" |
+| email | "varchar(255)" | false | "Email address" |
+[index #uq_customers_email] { columns = [email], unique = true }
+
+[table #orders]
+description = "Order header"
+primary_key = [id]
+| "name" | "type" | "nullable" | "description" |
+| --- | --- | --- | --- |
+| id | uuid | false | "Order ID" |
+| customer_id | uuid | false | "Customer ID" |
+| status | "varchar(32)" | false | "Order status" |
+| total_cents | integer | false | "Total amount (cents)" |
+| created_at | timestamptz | false | "Created timestamp" |
+[fk] { columns = [customer_id], table = customers, references = [id], on_delete = "RESTRICT" }
+[index #idx_orders_status] { columns = [status], unique = false }`,
+    },
+  },
 ];

@@ -1,4 +1,10 @@
+import {
+  exportSpecToOpenApi,
+  exportSpecToSqlDdl,
+  type SqlDdlDialect,
+} from "@jiku-lang/jiku/exporters";
 import { collectSpecLintWarnings } from "@jiku-lang/jiku/lint";
+import { extractSpecTestOracle } from "@jiku-lang/jiku/logic";
 import { DocumentSections } from "@jiku-lang/jiku/renderer";
 import {
   formatSpecJikuSource,
@@ -27,7 +33,9 @@ declare global {
   }
 }
 
-type RightTab = "preview" | "diagnostics" | "json";
+type RightTab = "preview" | "diagnostics" | "oracle" | "export" | "json";
+type ExportKind = "openapi" | "sql";
+type OpenApiFormat = "yaml" | "json";
 
 function encodeBase64Url(text: string): string {
   const bytes = new TextEncoder().encode(text);
@@ -100,6 +108,9 @@ function PlaygroundApp({ locale }: { locale: Locale }) {
     return defaultPreset.source[locale];
   });
   const [rightTab, setRightTab] = useState<RightTab>("preview");
+  const [exportKind, setExportKind] = useState<ExportKind>("openapi");
+  const [openApiFormat, setOpenApiFormat] = useState<OpenApiFormat>("yaml");
+  const [sqlDialect, setSqlDialect] = useState<SqlDdlDialect>("postgres");
   const [mobilePane, setMobilePane] = useState<"editor" | "output">("editor");
   const [toast, setToast] = useState<string>("");
   const [loadingExample, setLoadingExample] = useState<boolean>(false);
@@ -206,8 +217,11 @@ function PlaygroundApp({ locale }: { locale: Locale }) {
     const found = PLAYGROUND_PRESETS.find((p) => p.id === presetId);
     if (found) {
       setSource(found.source[locale]);
-      if (presetId === "lint-demo") {
+      if (presetId === "lint-demo" || presetId === "invariants-domains") {
         setRightTab("diagnostics");
+      } else if (presetId === "api-and-db") {
+        setRightTab("export");
+        setExportKind("openapi");
       }
       if (window.location.hash.startsWith("#code=")) {
         window.history.replaceState(null, "", window.location.pathname);
@@ -279,6 +293,69 @@ function PlaygroundApp({ locale }: { locale: Locale }) {
   const jsonOutput = useMemo(
     () => (activeDoc ? JSON.stringify(activeDoc, null, 2) : ""),
     [activeDoc],
+  );
+
+  const oracleData = useMemo(
+    () => (activeDoc ? extractSpecTestOracle(activeDoc) : null),
+    [activeDoc],
+  );
+
+  const oracleOutput = useMemo(
+    () => (oracleData ? JSON.stringify(oracleData, null, 2) : ""),
+    [oracleData],
+  );
+
+  const openApiExport = useMemo(
+    () =>
+      activeDoc
+        ? exportSpecToOpenApi(activeDoc, { format: openApiFormat })
+        : null,
+    [activeDoc, openApiFormat],
+  );
+
+  const sqlExport = useMemo(
+    () =>
+      activeDoc ? exportSpecToSqlDdl(activeDoc, { dialect: sqlDialect }) : null,
+    [activeDoc, sqlDialect],
+  );
+
+  const oracleStats = useMemo(() => {
+    if (!oracleData) {
+      return {
+        decisionTables: 0,
+        stateMachines: 0,
+        traces: 0,
+        negativeCases: 0,
+        permissionChecks: 0,
+        acceptanceCases: 0,
+      };
+    }
+    let traces = 0;
+    let negativeCases = 0;
+    for (const sm of oracleData.stateMachines) {
+      traces += sm.coveringTraces.length;
+      negativeCases += sm.negativeCases.length;
+    }
+    return {
+      decisionTables: oracleData.decisionTables.length,
+      stateMachines: oracleData.stateMachines.length,
+      traces,
+      negativeCases,
+      permissionChecks: oracleData.permissionChecks.length,
+      acceptanceCases: oracleData.acceptanceCases.length,
+    };
+  }, [oracleData]);
+
+  const copyTextToClipboard = useCallback(
+    async (text: string, msgJa: string, msgEn: string) => {
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast(locale === "ja" ? msgJa : msgEn);
+      } catch {
+        // ignore clipboard denial in non-HTTPS contexts
+      }
+    },
+    [locale, showToast],
   );
 
   return (
@@ -462,7 +539,7 @@ function PlaygroundApp({ locale }: { locale: Locale }) {
           </div>
         </section>
 
-        {/* Right: Preview / Diagnostics / JSON */}
+        {/* Right: Preview / Diagnostics / Test Oracle / OpenAPI & SQL / JSON */}
         <section
           className={
             mobilePane === "editor" ? "pg-output-pane is-mobile-hidden" : "pg-output-pane"
@@ -497,6 +574,34 @@ function PlaygroundApp({ locale }: { locale: Locale }) {
                     {errorCount + warningCount + tbdCount}
                   </span>
                 )}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                id="pg-tab-oracle"
+                aria-selected={rightTab === "oracle"}
+                className={rightTab === "oracle" ? "pg-tab is-active" : "pg-tab"}
+                onClick={() => setRightTab("oracle")}
+              >
+                {copy.tabOracle}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                id="pg-tab-export"
+                aria-selected={rightTab === "export"}
+                className={rightTab === "export" ? "pg-tab is-active" : "pg-tab"}
+                onClick={() => {
+                  if (
+                    (openApiExport?.operationCount ?? 0) === 0 &&
+                    (sqlExport?.tableCount ?? 0) > 0
+                  ) {
+                    setExportKind("sql");
+                  }
+                  setRightTab("export");
+                }}
+              >
+                {copy.tabExport}
               </button>
               <button
                 type="button"
@@ -667,6 +772,212 @@ function PlaygroundApp({ locale }: { locale: Locale }) {
               </div>
             )}
 
+            {rightTab === "oracle" && (
+              <div className="pg-json-wrap">
+                <div className="pg-json-bar">
+                  <span>
+                    {locale === "ja"
+                      ? "テストオラクル (extractSpecTestOracle)"
+                      : "Test Oracle (extractSpecTestOracle)"}
+                  </span>
+                  <button
+                    type="button"
+                    id="pg-copy-oracle-btn"
+                    className="pg-tool-btn"
+                    onClick={() =>
+                      void copyTextToClipboard(
+                        oracleOutput,
+                        "テストオラクル JSON をコピーしました",
+                        "Test Oracle JSON copied",
+                      )
+                    }
+                  >
+                    {copy.copyJson}
+                  </button>
+                </div>
+                <div className="pg-oracle-summary" id="pg-oracle-summary">
+                  <span className="pg-oracle-chip">
+                    {locale === "ja" ? "判定表" : "Decision Tables"}:{" "}
+                    {oracleStats.decisionTables}
+                  </span>
+                  <span className="pg-oracle-chip">
+                    {locale === "ja" ? "状態遷移" : "State Machines"}:{" "}
+                    {oracleStats.stateMachines} ({oracleStats.traces}{" "}
+                    {locale === "ja" ? "経路" : "traces"} /{" "}
+                    {oracleStats.negativeCases}{" "}
+                    {locale === "ja" ? "異常系" : "negative"})
+                  </span>
+                  <span className="pg-oracle-chip">
+                    {locale === "ja" ? "権限検証" : "Permissions"}:{" "}
+                    {oracleStats.permissionChecks}
+                  </span>
+                  <span className="pg-oracle-chip">
+                    {locale === "ja" ? "受入ケース" : "Acceptance"}:{" "}
+                    {oracleStats.acceptanceCases}
+                  </span>
+                </div>
+                <pre className="pg-json-pre" id="pg-oracle-pre" tabIndex={0}>
+                  <code>{oracleOutput}</code>
+                </pre>
+              </div>
+            )}
+
+            {rightTab === "export" && (
+              <div className="pg-json-wrap">
+                <div className="pg-json-bar">
+                  <div className="pg-export-controls">
+                    <div
+                      className="pg-seg-group"
+                      role="group"
+                      aria-label={locale === "ja" ? "出力ターゲット" : "Export target"}
+                    >
+                      <button
+                        type="button"
+                        id="pg-export-openapi-btn"
+                        className={
+                          exportKind === "openapi"
+                            ? "pg-seg-btn is-active"
+                            : "pg-seg-btn"
+                        }
+                        onClick={() => setExportKind("openapi")}
+                      >
+                        OpenAPI 3.1 ({openApiExport?.operationCount ?? 0})
+                      </button>
+                      <button
+                        type="button"
+                        id="pg-export-sql-btn"
+                        className={
+                          exportKind === "sql"
+                            ? "pg-seg-btn is-active"
+                            : "pg-seg-btn"
+                        }
+                        onClick={() => setExportKind("sql")}
+                      >
+                        SQL DDL ({sqlExport?.tableCount ?? 0})
+                      </button>
+                    </div>
+
+                    {exportKind === "openapi" ? (
+                      <div
+                        className="pg-seg-group"
+                        role="group"
+                        aria-label="OpenAPI format"
+                      >
+                        {(["yaml", "json"] as const).map((fmt) => (
+                          <button
+                            key={fmt}
+                            type="button"
+                            id={`pg-openapi-fmt-${fmt}`}
+                            className={
+                              openApiFormat === fmt
+                                ? "pg-seg-btn is-active"
+                                : "pg-seg-btn"
+                            }
+                            onClick={() => setOpenApiFormat(fmt)}
+                          >
+                            {fmt.toUpperCase()}
+                          </button>
+                        ))}
+                      </div>
+                    ) : (
+                      <div
+                        className="pg-seg-group"
+                        role="group"
+                        aria-label="SQL dialect"
+                      >
+                        {(["postgres", "mysql", "sqlite"] as const).map((d) => (
+                          <button
+                            key={d}
+                            type="button"
+                            id={`pg-sql-dialect-${d}`}
+                            className={
+                              sqlDialect === d
+                                ? "pg-seg-btn is-active"
+                                : "pg-seg-btn"
+                            }
+                            onClick={() => setSqlDialect(d)}
+                          >
+                            {d === "postgres"
+                              ? "PostgreSQL"
+                              : d === "mysql"
+                                ? "MySQL"
+                                : "SQLite"}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    id="pg-copy-export-btn"
+                    className="pg-tool-btn"
+                    onClick={() => {
+                      const out =
+                        exportKind === "openapi"
+                          ? (openApiExport?.text ?? "")
+                          : (sqlExport?.sql ?? "");
+                      void copyTextToClipboard(
+                        out,
+                        "出力をコピーしました",
+                        "Export copied",
+                      );
+                    }}
+                  >
+                    {copy.copyOutput}
+                  </button>
+                </div>
+
+                {exportKind === "openapi" ? (
+                  (openApiExport?.operationCount ?? 0) > 0 ? (
+                    <pre className="pg-json-pre" id="pg-export-pre" tabIndex={0}>
+                      <code>{openApiExport?.text ?? ""}</code>
+                    </pre>
+                  ) : (
+                    <div className="pg-export-empty">
+                      <p>
+                        {locale === "ja"
+                          ? "現在のドキュメントには [[api_operation]] ブロックがありません。API 仕様と物理 DB スキーマを含むプリセットを読み込むと、OpenAPI 3.1.0 と SQL DDL の両方を即座に試せます。"
+                          : "This document does not contain any [[api_operation]] blocks yet. Load the API & Physical DB preset to preview live OpenAPI 3.1.0 and SQL DDL exports."}
+                      </p>
+                      <button
+                        type="button"
+                        id="pg-load-api-db-preset"
+                        className="pg-tool-btn"
+                        onClick={() => handlePresetChange("api-and-db")}
+                      >
+                        {locale === "ja"
+                          ? "API 仕様＋物理 DB プリセットを読み込む"
+                          : "Load API & Physical DB preset"}
+                      </button>
+                    </div>
+                  )
+                ) : (sqlExport?.tableCount ?? 0) > 0 ? (
+                  <pre className="pg-json-pre" id="pg-export-pre" tabIndex={0}>
+                    <code>{sqlExport?.sql ?? ""}</code>
+                  </pre>
+                ) : (
+                  <div className="pg-export-empty">
+                    <p>
+                      {locale === "ja"
+                        ? "現在のドキュメントには物理データモデル（[[data_model]] mode = physical）がありません。API 仕様＋物理 DB プリセットを読み込むと、PostgreSQL / MySQL / SQLite の SQL DDL を即座に生成できます。"
+                        : "This document does not contain a physical [[data_model]] block (mode = physical) yet. Load the API & Physical DB preset to generate PostgreSQL, MySQL, and SQLite DDL."}
+                    </p>
+                    <button
+                      type="button"
+                      id="pg-load-api-db-preset"
+                      className="pg-tool-btn"
+                      onClick={() => handlePresetChange("api-and-db")}
+                    >
+                      {locale === "ja"
+                        ? "API 仕様＋物理 DB プリセットを読み込む"
+                        : "Load API & Physical DB preset"}
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
             {rightTab === "json" && (
               <div className="pg-json-wrap">
                 <div className="pg-json-bar">
@@ -674,16 +985,13 @@ function PlaygroundApp({ locale }: { locale: Locale }) {
                   <button
                     type="button"
                     className="pg-tool-btn"
-                    onClick={async () => {
-                      try {
-                        await navigator.clipboard.writeText(jsonOutput);
-                        showToast(
-                          locale === "ja" ? "JSON をコピーしました" : "JSON copied",
-                        );
-                      } catch {
-                        // ignore
-                      }
-                    }}
+                    onClick={() =>
+                      void copyTextToClipboard(
+                        jsonOutput,
+                        "JSON をコピーしました",
+                        "JSON copied",
+                      )
+                    }
                   >
                     {copy.copyJson}
                   </button>

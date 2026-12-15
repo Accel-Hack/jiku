@@ -20,6 +20,8 @@
       "@jiku-lang/jiku/block-labels": ["../src/specs/block-labels.ts"],
       "@jiku-lang/jiku/block-manifest": ["../src/specs/block-manifest.ts"],
       "@jiku-lang/jiku/lint": ["../src/specs/lint.ts"],
+      "@jiku-lang/jiku/logic": ["../src/specs/logic.ts"],
+      "@jiku-lang/jiku/exporters": ["../src/specs/exporters.ts"],
       "@jiku-lang/jiku/renderer": ["../src/renderer/index.ts"],
       "@jiku-lang/jiku/render": ["../src/render.tsx"],
       "@jiku-lang/jiku/renderer/diagrams.js": ["../src/renderer/diagrams.js"],

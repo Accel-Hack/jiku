@@ -117,8 +117,17 @@ export const DOC_ITEMS: Record<Locale, readonly DocNavItem[]> = {
       title: "ツール連携仕様（CLI / LSP）",
       shortTitle: "ツール連携仕様",
       description:
-        "fmt・lint・convert・export-cases・LSP の終了コード、診断形式、Tooling プロファイル。",
+        "統合 jiku CLI・インタラクティブ LSP・jiku.json・code:// 実体検査・x- 拡張バリデータの診断と終了コード規約。",
       sourceFile: "spec/tooling.jp.md",
+    },
+    {
+      slug: "ci-integration",
+      group: "operations",
+      title: "CI/CD 連携ガイド（GitHub Actions）",
+      shortTitle: "CI/CD 連携",
+      description:
+        "jiku.json・fmt --check・lint・tbd --strict・diff --git・静的サイト生成を GitHub Actions に組み込む手順。",
+      sourceFile: "docs/ci-integration.jp.md",
     },
     {
       slug: "governance",
@@ -160,7 +169,7 @@ export const DOC_ITEMS: Record<Locale, readonly DocNavItem[]> = {
       title: "参照実装の構成",
       shortTitle: "参照実装の構成",
       description:
-        "TypeScript 参照実装のモジュール層分類、単一正本、ミューテーションテストと E2E。",
+        "TypeScript 参照実装・純 Rust Layer 1（jiku-core）・Layer 4 プラグイン・ミューテーションテストと E2E の構成。",
       sourceFile: "ARCHITECTURE.jp.md",
     },
     {
@@ -234,8 +243,17 @@ export const DOC_ITEMS: Record<Locale, readonly DocNavItem[]> = {
       title: "Tooling Specification (CLI / LSP)",
       shortTitle: "Tooling",
       description:
-        "Exit codes, diagnostics, input sets, fmt/lint/convert/export-cases, and Language Server Protocol.",
+        "Unified jiku CLI, interactive LSP, jiku.json, code:// verification, and Layer 4 x- extension validator contracts.",
       sourceFile: "spec/tooling.en.md",
+    },
+    {
+      slug: "ci-integration",
+      group: "operations",
+      title: "CI/CD Integration Guide (GitHub Actions)",
+      shortTitle: "CI/CD Guide",
+      description:
+        "Automate format checks, cross-page lint, strict TBD release gates, semantic+behavioral diffs, and static site builds.",
+      sourceFile: "docs/ci-integration.en.md",
     },
     {
       slug: "governance",
@@ -279,7 +297,7 @@ export const DOC_ITEMS: Record<Locale, readonly DocNavItem[]> = {
       title: "Reference Implementation Architecture",
       shortTitle: "Architecture",
       description:
-        "Module layer map, single-source-of-truth invariants, mutation testing, and headless browser E2E.",
+        "TypeScript 4-layer map, zero-dependency pure Rust Layer 1 (jiku-core), Layer 4 plugins, mutation testing, and E2E.",
       sourceFile: "ARCHITECTURE.en.md",
     },
     {
@@ -354,8 +372,8 @@ export const SITE_COPY = {
         },
         {
           tag: "Declarative Logic",
-          title: "式言語なしの宣言的ロジック検証",
-          body: "チューリング完全なスクリプトを入れずに、判定表の競合・状態遷移のデッドロックや到達不能遷移・受け入れ条件との矛盾を決定論的に検査し、テストオラクルを出力します。",
+          title: "式言語なしの宣言的ロジック検証 & 実行可能オラクル",
+          body: "チューリング完全なスクリプトを入れずに、状態不変条件（[invariant #id]）・判定表ドメイン／複数値セル・API JSON Schema 例検証・デッドロックを 19 ルールで決定論的に検査し、実装へ直接リプレイできるテストオラクルを出力します。",
         },
       ],
     },
@@ -372,7 +390,7 @@ export const SITE_COPY = {
             '[[state_transitions #states]] "業務上の状態"\nmode = single\ninitial = "下書き"\nterminal = ["承認済み"]\n"下書き" -> "申請中" : "申請者が提出"\n"差し戻し" -> "申請中" : "申請者が修正して再提出"',
           useCase: "仕様書の Git レビュー・検証・図表共有",
           summary:
-            "遷移元・遷移先・イベントの意味がブロック仕様で定まり、YAML の暗黙型変換（NO / on）を構文レベルで排除。1 原稿から HTML 図表・JSON Schema・テストケースを生成。",
+            "遷移元・遷移先・イベントの意味がブロック仕様で定まり、YAML の暗黙型変換（NO / on）を構文レベルで排除。1 原稿から HTML 図表・OpenAPI・SQL DDL・テストオラクルを生成。",
           specLabel: "ブロック仕様",
           specHref: "/docs/blocks/",
           highlight: true,
@@ -430,15 +448,15 @@ export const SITE_COPY = {
     architecture: {
       kicker: "4 LAYERS + 40 STANDARD BLOCKS",
       title: "小さく凍結された核と、40 種の標準ブロックカタログ",
-      lead: "Jiku の言語仕様は厳格な 4 層 + 外部語彙レジストリで構成されています。コア構文（Layer 1）はわずか 4 種の汎用文に凍結され、業務・ソフトウェア・組み込み向けの 40 ブロックが疎結合なパックとして積み上がります。",
+      lead: "Jiku の言語仕様は厳格な 4 層 + 外部語彙レジストリで構成されています。コア構文（Layer 1）はわずか 4 種の汎用文に凍結され、TypeScript 参照実装に加えてゼロ依存・純 Rust 実装（jiku-core）でも 100% 適合テストを実証しています。",
       layers: [
         {
           number: "L1",
           name: "Core Syntax",
-          badge: "4 汎用文に凍結",
+          badge: "4 汎用文に凍結 · TS & Pure Rust",
           summary:
-            "property・edge（-> / --）・pipe_row・pipe_sep の 4 プリミティブのみ。ドメイン語彙ゼロで字句解析・正規形・意味差分を完結。",
-          details: ["Zero-Indent", "Lossless Comments", "Canonical Format"],
+            "property・edge（-> / --）・pipe_row・pipe_sep の 4 プリミティブのみ。ドメイン語彙ゼロで字句解析・正規形・意味差分を完結。ゼロ依存の純 Rust クレート jiku-core も適合テスト 100% 準拠。",
+          details: ["Zero-Indent", "Canonical Format", "Pure Rust jiku-core"],
           docSlug: "grammar",
         },
         {
@@ -446,7 +464,7 @@ export const SITE_COPY = {
           name: "Document Protocol",
           badge: "封筒 + 参照 + 拡張",
           summary:
-            "ページメタデータ（version / lang / doc_status）、URI 参照規約（spec:// / ref://）、独自拡張ブロック（x-*）の契約を規定。",
+            "ページメタデータ（version / lang / doc_status）、URI 参照規約（spec:// / ref:// / code://）、独自拡張ブロック（x-*）の契約を規定。",
           details: ["SpecDocument JSON", "x-* Extensions", "JSON Schema"],
           docSlug: "lowering",
         },
@@ -455,17 +473,17 @@ export const SITE_COPY = {
           name: "Standard Block Catalog",
           badge: "base 15 · software 24 · embedded 1",
           summary:
-            "パック間依存ゼロの 40 標準ブロックと 60 種のクラウドサービス語彙レジストリ。宣言的ロジック検証と 19 種の設計品質 lint を搭載。",
-          details: ["3 Independent Packs", "60 Cloud Services", "19 Lint Rules"],
+            "パック間依存ゼロの 40 標準ブロックと 60 種のクラウドサービス語彙。状態不変条件 [invariant #id]・判定表ドメイン／複数値セル・API Schema 検証を含む 19 種の設計品質 lint を搭載。",
+          details: ["State Invariants", "Condition Domains", "19 Lint Rules"],
           docSlug: "blocks",
         },
         {
           number: "L4",
           name: "Tools & Renderer",
-          badge: "CLI · LSP · Native Rust · React",
+          badge: "jiku CLI · LSP · Plugins · Rust",
           summary:
-            "HTML/SVG レンダラー（DocumentView）、対話型シミュレーター、一括 fmt/lint/convert、テストオラクル出力、LSP、単体動作する Rust 製ネイティブ lint。",
-          details: ["Standalone HTML", "VS Code / Neovim LSP", "Rust jiku-lint"],
+            "統合 jiku CLI（lint / diff / tbd / export / drift / build / playground）、全 LSP 連携＋VS Code ライブプレビュー／Neovim／Tree-sitter、実行可能オラクルランナー、x- プラグインフック、Rust jiku-lint。",
+          details: ["Unified jiku CLI", "OpenAPI / SQL Drift", "x-* Plugins"],
           docSlug: "tooling",
         },
       ] as readonly LayerInfo[],
@@ -489,44 +507,60 @@ export const SITE_COPY = {
     },
     quickstart: {
       kicker: "GET STARTED & ECOSYSTEM",
-      title: "手元で数秒でレンダリング。既存ツールともそのまま連携。",
-      lead: "Bun でパッケージを追加して即座にオフライン HTML を生成できるほか、TypeScript API・LSP（VS Code / Neovim）・Rust 製ネイティブ linter・OpenAPI / SQL DDL / Markdown インポーターまで揃っています。",
-      installTitle: "インストール & 最初の図表を生成",
-      codeTitle: "TypeScript から仕様書を読む・検証する",
+      title: "統合 CLI で数秒で検証・差分・サイト生成。既存ツールとも双方向連携。",
+      lead: "統合 jiku CLI で lint・意味/行動 diff・TBD ゲート・OpenAPI/SQL 出力＆ドリフト検知・静的サイト・オフライン Playground まで一気通貫。さらに VS Code / Neovim / Tree-sitter・Layer 4 x- プラグイン・純 Rust jiku-core まで揃っています。",
+      installTitle: "統合 jiku CLI クイックスタート",
+      codeTitle: "TypeScript から検証・テストオラクル実行・契約出力",
       copyLabel: "コピー",
       copiedLabel: "コピー済み",
       toolingCards: [
         {
-          title: "構文解析・正規形・意味差分",
-          entry: "@jiku-lang/jiku/core",
+          title: "コア構文 & 純 Rust jiku-core",
+          entry: "@jiku-lang/jiku/core · native/jiku-core",
           description:
-            "parseJikuCore・formatJikuCore・diffJikuAst で AST 構築、正規化、ID ベースの移動・改題差分を取得。",
-          code: 'import { parseJikuCore, diffJikuAst } from "@jiku-lang/jiku/core";',
+            "TypeScript（parseJikuCore / diffJikuAst）に加え、外部依存ゼロの純 Rust Layer 1 クレート jiku-core を同梱。全コア適合テスト（valid / invalid / diff）に 100% 準拠。",
+          code: "cargo test --locked --manifest-path native/Cargo.toml -p jiku-core",
           docSlug: "grammar",
         },
         {
-          title: "検証・マージ・宣言的ロジック検査",
+          title: "宣言的ロジック・不変条件 & 19 Lint",
           entry: "@jiku-lang/jiku/spec-blocks · /lint · /logic",
           description:
-            "スキーマ検証、3-way マージ、判定表の競合・デッドロック検査、受け入れ条件クロス検証、テストオラクル出力。",
-          code: 'import { validateSpecJiku } from "@jiku-lang/jiku/spec-blocks";',
+            "状態不変条件 [invariant #id]、判定表 condition_domains・複数値セル、API/Event JSON Schema 例検証、用語集禁止語まで 19 ルールで検証。",
+          code: 'import { analyzeStateMachine, extractSpecTestOracle } from "@jiku-lang/jiku/logic";',
           docSlug: "lowering",
         },
         {
-          title: "React レンダラー & オフライン HTML",
-          entry: "@jiku-lang/jiku/renderer · /render",
+          title: "統合 jiku CLI・Diff・TBD ゲート・静的サイト",
+          entry: "jiku lint · diff · tbd · build · playground",
           description:
-            "DocumentView にページを渡すだけで対話型 ER 図・画面遷移・状態シミュレーター・印刷最適化ビューを描画。",
-          code: 'import { DocumentView } from "@jiku-lang/jiku/renderer";',
-          docSlug: "governance",
+            "非再帰 jiku.json に対応し、Git リビジョン間の意味＋行動差分、tbd --strict による CI ゲート、検索付きマルチページ HTML サイト、単体 Playground HTML を生成。",
+          code: "bun x jiku diff --git main..HEAD --format markdown",
+          docSlug: "ci-integration",
         },
         {
-          title: "LSP・一括 CLI・ネイティブ Rust Lint",
-          entry: "bun run lsp · native/jiku-lint",
+          title: "OpenAPI / SQL 出力・ドリフト検知・オラクル実行",
+          entry: "@jiku-lang/jiku/exporters · /tools/drift · /tools/oracle-runner",
           description:
-            "VS Code / Neovim でのリアルタイム診断・整形に加え、CI 向けに単体バイナリで高速実行できる Rust 製 linter を同梱。",
-          code: "bun run lsp   # VS Code / Neovim 言語サーバー",
+            "仕様から OpenAPI 3.1・SQL DDL（Postgres/MySQL/SQLite）を出力し、外部契約との乖離検知・code:// 行範囲検証・実装関数へのテストオラクル直接リプレイを実行。",
+          code: "bun x jiku drift --openapi openapi.json specs/",
           docSlug: "tooling",
+        },
+        {
+          title: "インタラクティブ LSP・VS Code・Neovim・Tree-sitter",
+          entry: "jiku lsp · editors/vscode · editors/neovim · tree-sitter-jiku",
+          description:
+            "正確な行/列 span 付き診断・補完・ホバー・定義ジャンプ・参照検索・クロスファイルリネーム・アウトラインに加え、VS Code ライブプレビューと純 L1 シンタックスを提供。",
+          code: "bun x jiku lsp   # VS Code / Neovim 言語サーバー",
+          docSlug: "tooling",
+        },
+        {
+          title: "React レンダラー & Layer 4 x- 拡張プラグイン",
+          entry: "@jiku-lang/jiku/renderer · /tools/extension-validators",
+          description:
+            "DocumentView の extensionRenderers（R-2 安全フォールバック付き）と lintSources の JSON Schema 拡張バリデータで、独自 x-* ブロックを安全に拡張可能。",
+          code: 'import { createJsonSchemaExtensionValidator } from "@jiku-lang/jiku/tools/extension-validators";',
+          docSlug: "architecture",
         },
       ] as readonly ToolingCard[],
     },
@@ -546,7 +580,7 @@ export const SITE_COPY = {
     },
     playground: {
       title: "Jiku Playground",
-      lead: "ブラウザ上で .jiku を編集し、Jiku 本体のパーサー・19 種の設計品質 lint・正規形フォーマッター・React レンダラーをリアルタイムに体験できます。",
+      lead: "ブラウザ上で .jiku を編集し、19 種の設計品質・ロジック lint、正規形フォーマッター、React レンダラー、テストオラクル抽出、OpenAPI / SQL DDL エクスポートをリアルタイムに体験できます。",
       presetLabel: "作例プリセット",
       formatBtn: "整形",
       shareBtn: "URL 共有",
@@ -555,6 +589,8 @@ export const SITE_COPY = {
       tabPreview: "プレビュー",
       tabDiagnostics: "診断・Lint",
       tabJson: "Layer 2 JSON",
+      tabOracle: "テストオラクル",
+      tabExport: "OpenAPI / SQL",
       statusValid: "有効",
       statusErrors: "エラー",
       statusWarnings: "警告",
@@ -566,6 +602,7 @@ export const SITE_COPY = {
       editorLabel: "Jiku ソースエディタ",
       jumpToLine: "行へ移動",
       copyJson: "JSON をコピー",
+      copyOutput: "出力をコピー",
       tbdHeading: "未決マーカー (?)",
       lintHeading: "設計品質・ロジック Lint",
       syntaxHeading: "構文・スキーマ診断",
@@ -676,8 +713,8 @@ export const SITE_COPY = {
         },
         {
           tag: "Declarative Logic",
-          title: "Deterministic Verification Without Scripting",
-          body: "Without embedding a Turing-complete expression language, Jiku checks decision-table conflicts, state deadlocks, unreachable transitions, and acceptance criteria consistency—and exports test oracles.",
+          title: "Deterministic Verification & Executable Oracles",
+          body: "Without embedding a Turing-complete expression language, Jiku verifies state invariants ([invariant #id]), closed decision-table domains & multi-value cells, API JSON Schema examples, and deadlocks across 19 rules—and replays test oracles directly against implementations.",
         },
       ],
     },
@@ -694,7 +731,7 @@ export const SITE_COPY = {
             '[[state_transitions #states]] "Approval States"\nmode = single\ninitial = "Draft"\nterminal = ["Approved"]\n"Draft" -> "Pending" : "Employee submits"\n"Returned" -> "Pending" : "Employee edits and resubmits"',
           useCase: "Git-reviewed specs, logic checks & diagrams",
           summary:
-            "Source, destination, and event semantics are defined by the block spec. Eliminates YAML implicit coercion (NO / on), formats canonically, and lowers deterministically to JSON Schema and HTML.",
+            "Source, destination, and event semantics are defined by the block spec. Eliminates YAML implicit coercion (NO / on), formats canonically, and exports HTML diagrams, OpenAPI 3.1, SQL DDL, and test oracles.",
           specLabel: "Block Reference",
           specHref: "/en/docs/blocks/",
           highlight: true,
@@ -752,15 +789,15 @@ export const SITE_COPY = {
     architecture: {
       kicker: "4 LAYERS + 40 STANDARD BLOCKS",
       title: "A tiny frozen core, backed by 40 standard specification blocks",
-      lead: "Jiku enforces strict 4-layer separation plus an external Cloud Service Registry. Layer 1 freezes just 4 domain-free statement primitives; 40 standard blocks build cleanly on top in three independent packs.",
+      lead: "Jiku enforces strict 4-layer separation plus an external Cloud Service Registry. Layer 1 freezes just 4 domain-free statement primitives—proven across both the TypeScript reference implementation and the zero-dependency pure Rust jiku-core crate.",
       layers: [
         {
           number: "L1",
           name: "Core Syntax",
-          badge: "4 frozen primitives",
+          badge: "4 frozen primitives · TS & Pure Rust",
           summary:
-            "Only property, edge (-> / --), pipe_row, and pipe_sep. Zero domain vocabulary; handles lexing, lossless comments, canonical formatting, and AST diff.",
-          details: ["Zero-Indent", "Lossless Comments", "Canonical Format"],
+            "Only property, edge (-> / --), pipe_row, and pipe_sep. Zero domain vocabulary; handles lexing, lossless comments, canonical formatting, and AST diff—verified 100% in both TypeScript and pure Rust (jiku-core).",
+          details: ["Zero-Indent", "Canonical Format", "Pure Rust jiku-core"],
           docSlug: "grammar",
         },
         {
@@ -768,7 +805,7 @@ export const SITE_COPY = {
           name: "Document Protocol",
           badge: "Envelope + Refs + x-*",
           summary:
-            "Defines page metadata (version, lang, doc_status), URI reference contracts (spec://, ref://), and namespaced x-* extension blocks.",
+            "Defines page metadata (version, lang, doc_status), URI reference contracts (spec://, ref://, code://), and namespaced x-* extension blocks.",
           details: ["SpecDocument JSON", "x-* Extensions", "JSON Schema"],
           docSlug: "lowering",
         },
@@ -777,17 +814,17 @@ export const SITE_COPY = {
           name: "Standard Block Catalog",
           badge: "base 15 · software 24 · embedded 1",
           summary:
-            "40 blocks across three zero-cross-dependency packs plus 60 cloud service icons, declarative logic checking, and 19 design-quality lint rules.",
-          details: ["3 Independent Packs", "60 Cloud Services", "19 Lint Rules"],
+            "40 blocks across three zero-cross-dependency packs plus 60 cloud service icons, state invariants ([invariant #id]), closed decision-table domains & multi-value cells, JSON Schema payload checks, and 19 lint rules.",
+          details: ["State Invariants", "Condition Domains", "19 Lint Rules"],
           docSlug: "blocks",
         },
         {
           number: "L4",
           name: "Tools & Renderer",
-          badge: "CLI · LSP · Native Rust · React",
+          badge: "jiku CLI · LSP · Plugins · Rust",
           summary:
-            "React DocumentView renderer, interactive simulators, batch fmt/lint/convert, test oracle export, LSP server, and standalone native Rust linter.",
-          details: ["Standalone HTML", "VS Code / Neovim LSP", "Rust jiku-lint"],
+            "Unified jiku CLI (lint, diff, tbd, export, drift, build, playground), interactive LSP + VS Code Live Preview / Neovim / Tree-sitter, executable oracle runner, x- extension plugins, and native Rust jiku-lint.",
+          details: ["Unified jiku CLI", "OpenAPI / SQL Drift", "x-* Plugins"],
           docSlug: "tooling",
         },
       ] as readonly LayerInfo[],
@@ -811,44 +848,60 @@ export const SITE_COPY = {
     },
     quickstart: {
       kicker: "GET STARTED & ECOSYSTEM",
-      title: "Render your first specification in seconds.",
-      lead: "Install with Bun to generate offline interactive HTML, embed DocumentView in React, run diagnostics in VS Code or Neovim via LSP, or lint repositories in CI with the standalone Rust binary.",
-      installTitle: "Install & render your first diagram",
-      codeTitle: "Parse and validate in TypeScript",
+      title: "Lint, diff, export contracts, and publish sites with one CLI.",
+      lead: "Use the unified jiku CLI for formatting, cross-page lint, semantic+behavioral Git diffs, strict TBD release gates, OpenAPI/SQL export & drift checks, multi-page static sites, and offline Playgrounds—backed by interactive LSP, VS Code/Neovim/Tree-sitter, Layer 4 x- plugins, and pure Rust jiku-core.",
+      installTitle: "Unified jiku CLI Quick Start",
+      codeTitle: "Validate, replay test oracles & export in TypeScript",
       copyLabel: "Copy",
       copiedLabel: "Copied",
       toolingCards: [
         {
-          title: "Parse, Format & Semantic AST Diff",
-          entry: "@jiku-lang/jiku/core",
+          title: "Core Syntax & Pure Rust jiku-core",
+          entry: "@jiku-lang/jiku/core · native/jiku-core",
           description:
-            "Use parseJikuCore, formatJikuCore, and diffJikuAst for canonical formatting and ID-aware structural diffs.",
-          code: 'import { parseJikuCore, diffJikuAst } from "@jiku-lang/jiku/core";',
+            "Alongside TypeScript (parseJikuCore / diffJikuAst), native/jiku-core implements Layer 1 in zero-dependency pure Rust passing 100% of core conformance fixtures (valid, invalid, diff).",
+          code: "cargo test --locked --manifest-path native/Cargo.toml -p jiku-core",
           docSlug: "grammar",
         },
         {
-          title: "Validate, 3-Way Merge & Logic Checks",
+          title: "Declarative Logic, Invariants & 19 Lint Rules",
           entry: "@jiku-lang/jiku/spec-blocks · /lint · /logic",
           description:
-            "Schema validation, 3-way merge, decision-table conflict & deadlock checks, acceptance verification, and test oracle export.",
-          code: 'import { validateSpecJiku } from "@jiku-lang/jiku/spec-blocks";',
+            "Verify state-machine [invariant #id] reachability, closed condition_domains & multi-value cells, API/Event JSON Schema examples, and cross-page glossary terms across 19 rules.",
+          code: 'import { analyzeStateMachine, extractSpecTestOracle } from "@jiku-lang/jiku/logic";',
           docSlug: "lowering",
         },
         {
-          title: "React Renderer & Standalone HTML",
-          entry: "@jiku-lang/jiku/renderer · /render",
+          title: "Unified jiku CLI, Diff, TBD Gate & Static Site",
+          entry: "jiku lint · diff · tbd · build · playground",
           description:
-            "Pass any parsed page to DocumentView to render interactive ER explorers, screen flows, state simulators, and print-ready views.",
-          code: 'import { DocumentView } from "@jiku-lang/jiku/renderer";',
-          docSlug: "governance",
+            "Supports explicit non-recursive jiku.json manifests, semantic+behavioral Git diffs, tbd --strict CI gates, searchable multi-page static docs sites, and standalone offline Playgrounds.",
+          code: "bun x jiku diff --git main..HEAD --format markdown",
+          docSlug: "ci-integration",
         },
         {
-          title: "LSP, Batch CLI & Native Rust Linter",
-          entry: "bun run lsp · native/jiku-lint",
+          title: "OpenAPI / SQL Export, Drift & Oracle Runner",
+          entry: "@jiku-lang/jiku/exporters · /tools/drift · /tools/oracle-runner",
           description:
-            "Live diagnostics and formatting in VS Code and Neovim, plus a zero-dependency native Rust binary for fast CI linting.",
-          code: "bun run lsp   # VS Code / Neovim language server",
+            "Export deterministic OpenAPI 3.1 and SQL DDL (Postgres/MySQL/SQLite), detect contract drift, verify code:// line bounds, and replay extracted test oracles against live code.",
+          code: "bun x jiku drift --openapi openapi.json specs/",
           docSlug: "tooling",
+        },
+        {
+          title: "Interactive LSP, VS Code, Neovim & Tree-sitter",
+          entry: "jiku lsp · editors/vscode · editors/neovim · tree-sitter-jiku",
+          description:
+            "Full span-accurate diagnostics, completion, hover, definition, references, cross-file rename, and outline—plus VS Code Live Preview and pure Layer 1 TextMate/Tree-sitter/Vim grammars.",
+          code: "bun x jiku lsp   # VS Code / Neovim language server",
+          docSlug: "tooling",
+        },
+        {
+          title: "React Renderer & Layer 4 x- Extension Plugins",
+          entry: "@jiku-lang/jiku/renderer · /tools/extension-validators",
+          description:
+            "Customize rendering via DocumentView extensionRenderers (preserving R-2 safe fallback) and enforce custom x-* schemas with createJsonSchemaExtensionValidator.",
+          code: 'import { createJsonSchemaExtensionValidator } from "@jiku-lang/jiku/tools/extension-validators";',
+          docSlug: "architecture",
         },
       ] as readonly ToolingCard[],
     },
@@ -868,7 +921,7 @@ export const SITE_COPY = {
     },
     playground: {
       title: "Jiku Playground",
-      lead: "Edit .jiku directly in your browser using the real Jiku parser, 19 design-quality lint rules, canonical formatter, and live React renderer.",
+      lead: "Edit .jiku directly in your browser using the real Jiku parser, 19 design-quality & logic lint rules, canonical formatter, React renderer, Test Oracle extractor, and live OpenAPI / SQL DDL exporters.",
       presetLabel: "Preset",
       formatBtn: "Format",
       shareBtn: "Share URL",
@@ -877,6 +930,8 @@ export const SITE_COPY = {
       tabPreview: "Preview",
       tabDiagnostics: "Diagnostics & Lint",
       tabJson: "Layer 2 JSON",
+      tabOracle: "Test Oracle",
+      tabExport: "OpenAPI / SQL",
       statusValid: "Valid",
       statusErrors: "Errors",
       statusWarnings: "Warnings",
@@ -888,6 +943,7 @@ export const SITE_COPY = {
       editorLabel: "Jiku source editor",
       jumpToLine: "Jump to line",
       copyJson: "Copy JSON",
+      copyOutput: "Copy output",
       tbdHeading: "Pending Values (?)",
       lintHeading: "Design Quality & Logic Lint",
       syntaxHeading: "Syntax & Schema Diagnostics",
