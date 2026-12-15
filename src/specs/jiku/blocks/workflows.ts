@@ -652,7 +652,16 @@ function parseRuleLike(
   const values: unknown[] = [];
   for (const [i, v] of conditionValues.entries()) {
     const converted = jikuValueToJs(v, ctx, `${path}.values.${i}`);
-    if (converted !== TBD_SENTINEL) values.push(converted);
+    if (converted === TBD_SENTINEL) continue;
+    if (typeof converted === "number") {
+      values.push(String(converted));
+    } else if (Array.isArray(converted)) {
+      values.push(
+        converted.map((item) => (typeof item === "number" ? String(item) : item)),
+      );
+    } else {
+      values.push(converted);
+    }
   }
   const outcomes: unknown[] = [];
   for (const [i, v] of outcomeValues.entries()) {
@@ -863,6 +872,51 @@ export function jikuToDecisionTable(
   return obj;
 }
 
+const DECISION_RANGE_RE = /^(-?\d+(?:\.\d+)?)(\.\.<?)(-?\d+(?:\.\d+)?)$/;
+const DECISION_NUM_PRED_RE = /^(<=|>=|<|>|!=)\s*(-?\d+(?:\.\d+)?)$/;
+const DECISION_STR_NEQ_RE = /^!=\s*"((?:[^"\\]|\\.)*)"$/;
+
+function encodeDecisionCellValue(cell: string): JikuValue {
+  const rangeMatch = DECISION_RANGE_RE.exec(cell);
+  if (rangeMatch) {
+    const min = Number(rangeMatch[1]);
+    const max = Number(rangeMatch[3]);
+    if (Number.isFinite(min) && Number.isFinite(max)) {
+      return {
+        kind: "range",
+        min,
+        max,
+        exclusive: rangeMatch[2] === "..<",
+      };
+    }
+  }
+  const numPredMatch = DECISION_NUM_PRED_RE.exec(cell);
+  if (numPredMatch) {
+    const num = Number(numPredMatch[2]);
+    if (Number.isFinite(num)) {
+      return {
+        kind: "predicate",
+        op: numPredMatch[1] as "<" | "<=" | ">" | ">=" | "!=",
+        value: { kind: "number", value: num },
+      };
+    }
+  }
+  const strNeqMatch = DECISION_STR_NEQ_RE.exec(cell);
+  if (strNeqMatch) {
+    try {
+      const parsed = JSON.parse(`"${strNeqMatch[1]}"`) as string;
+      return {
+        kind: "predicate",
+        op: "!=",
+        value: { kind: "string", value: parsed },
+      };
+    } catch {
+      // Fall through to string encoding.
+    }
+  }
+  return encodeString(cell);
+}
+
 export function decisionTableToJiku(block: DecisionTableBlock): JikuBlockNode {
   const stmts: JikuStatement[] = [];
   if (block.description !== undefined) {
@@ -878,7 +932,7 @@ export function decisionTableToJiku(block: DecisionTableBlock): JikuBlockNode {
       stmts.push(
         prop(["condition_domains", col], {
           kind: "list",
-          items: domain.map((v) => encodeString(v)),
+          items: domain.map((v) => encodeDecisionCellValue(v)),
         }),
       );
     }
@@ -905,8 +959,8 @@ export function decisionTableToJiku(block: DecisionTableBlock): JikuBlockNode {
       kind: "pipe_row",
       cells: rule.values.map((v) =>
         Array.isArray(v)
-          ? { kind: "list", items: v.map((item) => encodeString(item)) }
-          : encodeString(v),
+          ? { kind: "list", items: v.map((item) => encodeDecisionCellValue(item)) }
+          : encodeDecisionCellValue(v),
       ),
       outcomes: rule.outcomes.map((o) => encodeString(o)),
       ...(attrs ? { attrs } : {}),

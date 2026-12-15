@@ -71,9 +71,10 @@ Elements not in this table are not anchor targets. Adding or changing a block ty
 ## 4. `code://` URIs
 
 ```text
-CodeUri  = "code://" Path [ "#L" Line [ "-L" Line ] ]
+CodeUri  = "code://" Path [ "#L" Line [ "-L" Line ] / "#symbol:" Symbol ]
 Path     = 1*( any character except control characters, whitespace, "#", and "\" )
 Line     = a safe integer of at least 1, without leading zeros
+Symbol   = [A-Za-z_$][A-Za-z0-9_$.-]*
 ```
 
 - The URI MUST be at most 500 characters and MUST NOT contain control characters.

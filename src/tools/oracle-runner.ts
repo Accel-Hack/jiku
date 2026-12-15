@@ -1,10 +1,11 @@
-import type {
-  AcceptanceCaseOracle,
-  DecisionConditionCell,
-  DecisionTableOracle,
-  PermissionCheckOracle,
-  SpecTestOracle,
-  StateMachineOracle,
+import {
+  matchesDecisionConditionCell,
+  type AcceptanceCaseOracle,
+  type DecisionConditionCell,
+  type DecisionTableOracle,
+  type PermissionCheckOracle,
+  type SpecTestOracle,
+  type StateMachineOracle,
 } from "@jiku-lang/jiku/logic";
 
 export type OracleFailure = {
@@ -63,16 +64,69 @@ export type SpecOracleAdapters = {
   acceptanceCases?: Readonly<Record<string, AcceptanceImplementation>>;
 };
 
+const ORACLE_RANGE_RE = /^(-?\d+(?:\.\d+)?)(\.\.<?)(-?\d+(?:\.\d+)?)$/;
+const ORACLE_NUM_PRED_RE = /^(<=|>=|<|>|!=)\s*(-?\d+(?:\.\d+)?)$/;
+const ORACLE_STR_NEQ_RE = /^!=\s*(?:"((?:[^"\\]|\\.)*)"|([A-Za-z_][A-Za-z0-9_.-]*))$/;
+
+function expandAtomBoundarySamples(
+  raw: string,
+  fallbackDomain: readonly string[],
+): string[] {
+  const trimmed = raw.trim();
+  if (trimmed === "*") {
+    return fallbackDomain.length > 0 ? [fallbackDomain[0]!] : ["*"];
+  }
+  const rangeMatch = ORACLE_RANGE_RE.exec(trimmed);
+  if (rangeMatch) {
+    const min = Number(rangeMatch[1]);
+    const max = Number(rangeMatch[3]);
+    const exclusive = rangeMatch[2] === "..<";
+    if (exclusive) {
+      const upper =
+        max - min >= 1 && Number.isInteger(min) && Number.isInteger(max)
+          ? max - 1
+          : (min + max) / 2;
+      return min === upper ? [String(min)] : [String(min), String(upper)];
+    }
+    return min === max ? [String(min)] : [String(min), String(max)];
+  }
+  const predMatch = ORACLE_NUM_PRED_RE.exec(trimmed);
+  if (predMatch) {
+    const op = predMatch[1]!;
+    const num = Number(predMatch[2]);
+    switch (op) {
+      case ">=":
+        return [String(num), String(num + 1)];
+      case ">":
+        return [String(num + 1)];
+      case "<=":
+        return [String(num), String(num - 1)];
+      case "<":
+        return [String(num - 1)];
+      case "!=":
+        return [String(num - 1), String(num + 1)];
+    }
+  }
+  const neqMatch = ORACLE_STR_NEQ_RE.exec(trimmed);
+  if (neqMatch) {
+    const target =
+      neqMatch[1] !== undefined
+        ? (JSON.parse(`"${neqMatch[1]}"`) as string)
+        : neqMatch[2]!;
+    const other = fallbackDomain.find((v) => v !== target);
+    return [other ?? "__other__"];
+  }
+  return [trimmed];
+}
+
 function expandCellSampleValues(
   cell: DecisionConditionCell,
   fallbackDomain: readonly string[],
 ): string[] {
-  if (Array.isArray(cell)) return [...cell];
-  const trimmed = cell.trim();
-  if (trimmed === "*") {
-    return fallbackDomain.length > 0 ? [fallbackDomain[0]!] : ["*"];
+  if (Array.isArray(cell)) {
+    return cell.flatMap((c) => expandAtomBoundarySamples(c, fallbackDomain));
   }
-  return [trimmed];
+  return expandAtomBoundarySamples(cell, fallbackDomain);
 }
 
 function normalizeOutcomeList(
@@ -89,9 +143,7 @@ function sameStringArray(a: readonly string[] | undefined, b: readonly string[])
 }
 
 function cellMatchesValue(cell: DecisionConditionCell, val: string): boolean {
-  if (Array.isArray(cell)) return cell.some((c) => c.trim() === val);
-  const trimmed = cell.trim();
-  return trimmed === "*" || trimmed === val;
+  return matchesDecisionConditionCell(cell, val);
 }
 
 function evaluateOracleRules(
@@ -110,8 +162,9 @@ function evaluateOracleRules(
 
 /**
  * Verifies a TypeScript/JS implementation function against a `DecisionTableOracle`.
- * Expands multi-value list cells and declared `conditionDomains` (up to 64 combinations)
- * and checks every input vector against the oracle's hit policy.
+ * Expands multi-value list cells, numeric predicate/range boundary values, and
+ * declared `conditionDomains` (up to 64 combinations) and checks every input
+ * vector against the oracle's hit policy.
  */
 export function verifyDecisionTableImplementation(
   oracle: DecisionTableOracle,
@@ -122,15 +175,22 @@ export function verifyDecisionTableImplementation(
 
   const domains = oracle.conditions.map((col, idx) => {
     const declared = oracle.conditionDomains?.[col];
-    if (declared && declared.length > 0) return declared;
+    const hasNumericRule = oracle.rules.some((rule) => {
+      const cell = rule.values[idx];
+      const items = Array.isArray(cell) ? cell : cell ? [cell] : [];
+      return items.some(
+        (v) => ORACLE_RANGE_RE.test(v.trim()) || ORACLE_NUM_PRED_RE.test(v.trim()),
+      );
+    });
+    if (declared && declared.length > 0 && !hasNumericRule) return declared;
     const seen = new Set<string>();
+    const baseDiscrete = declared ?? [];
     for (const rule of oracle.rules) {
       const cell = rule.values[idx];
       if (cell === undefined) continue;
-      if (Array.isArray(cell)) {
-        for (const v of cell) seen.add(v.trim());
-      } else if (cell.trim() !== "*") {
-        seen.add(cell.trim());
+      if (!Array.isArray(cell) && cell.trim() === "*") continue;
+      for (const sample of expandCellSampleValues(cell, baseDiscrete)) {
+        if (sample !== "*") seen.add(sample);
       }
     }
     return [...seen];

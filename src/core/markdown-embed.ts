@@ -360,6 +360,12 @@ function remapOptSpan(
 function remapValue(val: JikuValue, map: MarkdownSourceMap): JikuValue {
   const span = remapOptSpan(val.span, map);
   switch (val.kind) {
+    case "predicate":
+      return {
+        ...val,
+        value: remapValue(val.value, map) as typeof val.value,
+        ...(span ? { span } : {}),
+      };
     case "list":
       return {
         ...val,

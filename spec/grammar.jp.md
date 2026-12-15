@@ -112,10 +112,12 @@ PipeSepStmt   := "|" Dash3 ( "|" Dash3 )*
                  "|" ;
 
 Value         := RawFence | InlineValue ;
-InlineValue   := String | Number | Boolean | Null | Tbd | RefLiteral
+InlineValue   := String | Range | Number | Predicate | Boolean | Null | Tbd | RefLiteral
                | DottedIdent | List | Tuple | InlineObject ;
                  (* true / false / null は直後に "." が続かない場合のみ Boolean / Null と解釈する。
                     例: true.foo は symbol("true.foo")、true = 1 は KeySegment("true") として受理する *)
+Predicate     := ( "<" | "<=" | ">" | ">=" | "!=" ) ( Number | String | Boolean | DottedIdent ) ;
+Range         := Number ( ".." | "..<" ) Number ;
 InlineObject  := "{" Newline*
                  ( KeyPath "=" Value ( Newline* "," Newline* KeyPath "=" Value )* ( Newline* "," )? )?
                  Newline* "}" ;
@@ -167,6 +169,8 @@ Dash2         := "--" ;                            (* 無向エッジ演算子 *
 Dash3         := "---" "-"* ;                      (* パイプ区切りセル（3 個以上の連続ハイフン） *)
 Arrow         := "->" ;
 FatArrow      := "=>" ;
+CompareOp     := "<=" | "<" | ">=" | ">" | "!=" ;  (* 比較述語演算子 *)
+RangeOp       := "..<" | ".." ;                    (* 数値範囲演算子（半開／閉区間） *)
 ```
 
 > **生テキストフェンスの改行・空行規則**:

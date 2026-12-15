@@ -184,6 +184,21 @@ function encodeRequiresEntries(
   }
 }
 
+function encodeSetFlagsEntries(
+  setFlags: Record<string, boolean> | undefined,
+  out: JikuPropertyEntry[],
+): void {
+  if (!setFlags) return;
+  for (const [flagId, flagVal] of Object.entries(setFlags)) {
+    out.push(
+      entry(["set_flags", flagId], {
+        kind: "boolean",
+        value: flagVal,
+      }),
+    );
+  }
+}
+
 function formatStateGraphStatements(
   graph: {
     initial?: string;
@@ -196,6 +211,8 @@ function formatStateGraphStatements(
         axes?: Record<string, readonly string[]>;
         flags?: Record<string, boolean>;
       };
+      set_flags?: Record<string, boolean>;
+      sync?: string;
       ref?: string;
     }[];
     transitions: readonly {
@@ -207,6 +224,8 @@ function formatStateGraphStatements(
         axes?: Record<string, readonly string[]>;
         flags?: Record<string, boolean>;
       };
+      set_flags?: Record<string, boolean>;
+      sync?: string;
       ref?: string;
     }[];
   },
@@ -230,6 +249,10 @@ function formatStateGraphStatements(
         attrEntries.push(entry("guard", encodeString(edge.guard)));
       }
       encodeRequiresEntries(edge.requires, attrEntries);
+      encodeSetFlagsEntries(edge.set_flags, attrEntries);
+      if (edge.sync !== undefined) {
+        attrEntries.push(entry("sync", encodeSymbolOrString(edge.sync)));
+      }
       if (edge.ref !== undefined) {
         attrEntries.push(entry("ref", encodeRefValue(edge.ref)));
       }
@@ -250,6 +273,10 @@ function formatStateGraphStatements(
       attrEntries.push(entry("guard", encodeString(edge.guard)));
     }
     encodeRequiresEntries(edge.requires, attrEntries);
+    encodeSetFlagsEntries(edge.set_flags, attrEntries);
+    if (edge.sync !== undefined) {
+      attrEntries.push(entry("sync", encodeSymbolOrString(edge.sync)));
+    }
     if (edge.ref !== undefined) {
       attrEntries.push(entry("ref", encodeRefValue(edge.ref)));
     }

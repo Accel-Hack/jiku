@@ -95,9 +95,11 @@ PipeSepStmt   := "|" Dash3 ( "|" Dash3 )*
                  "|" ;
 
 Value         := RawFence | InlineValue ;
-InlineValue   := String | Number | Boolean | Null | Tbd | RefLiteral
+InlineValue   := String | Range | Number | Predicate | Boolean | Null | Tbd | RefLiteral
                | DottedIdent | List | Tuple | InlineObject ;
                  (* Recognize true, false, and null as literals only without an immediately following dot. true.foo is a symbol and true = 1 has the key true. *)
+Predicate     := ( "<" | "<=" | ">" | ">=" | "!=" ) ( Number | String | Boolean | DottedIdent ) ;
+Range         := Number ( ".." | "..<" ) Number ;
 InlineObject  := "{" Newline*
                  ( KeyPath "=" Value ( Newline* "," Newline* KeyPath "=" Value )* ( Newline* "," )? )?
                  Newline* "}" ;
@@ -148,6 +150,8 @@ Dash2         := "--" ;                            (* Undirected edge operator. 
 Dash3         := "---" "-"* ;                      (* Separator cell of three or more consecutive hyphens. *)
 Arrow         := "->" ;
 FatArrow      := "=>" ;
+CompareOp     := "<=" | "<" | ">=" | ">" | "!=" ;  (* Comparison predicate operators. *)
+RangeOp       := "..<" | ".." ;                    (* Numeric range operators (half-open / closed). *)
 ```
 
 The raw fence value is `bodyLines.join("\n")`. Both `"""\n"""` and `"""\n\n"""` represent an empty string. A one-newline string round trips as `"""\n\n\n"""`.

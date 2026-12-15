@@ -1,3 +1,4 @@
+import { formatJikuValue } from "../../../core/formatter";
 import type {
   JikuBlockNode,
   JikuDiagnostic,
@@ -328,6 +329,9 @@ export function jikuValueToJs(
       return null;
     case "symbol":
       return val.value;
+    case "predicate":
+    case "range":
+      return formatJikuValue(val, { inline: true });
     case "ref": {
       const resolved = resolveJikuRef(
         val.value,

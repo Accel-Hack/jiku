@@ -92,6 +92,27 @@ export type JikuObjectValue = {
   span?: JikuSpan;
 };
 
+export type JikuPredicateOp = "<" | "<=" | ">" | ">=" | "!=";
+
+export type JikuPredicateValue = {
+  kind: "predicate";
+  op: JikuPredicateOp;
+  value:
+    | JikuNumberValue
+    | JikuStringValue
+    | JikuBooleanValue
+    | JikuSymbolValue;
+  span?: JikuSpan;
+};
+
+export type JikuRangeValue = {
+  kind: "range";
+  min: number;
+  max: number;
+  exclusive: boolean;
+  span?: JikuSpan;
+};
+
 export type JikuValue =
   | JikuStringValue
   | JikuNumberValue
@@ -100,6 +121,8 @@ export type JikuValue =
   | JikuTbdValue
   | JikuRefValue
   | JikuSymbolValue
+  | JikuPredicateValue
+  | JikuRangeValue
   | JikuListValue
   | JikuTupleValue
   | JikuObjectValue;
@@ -113,6 +136,8 @@ export const JIKU_VALUE_KINDS = [
   "tbd",
   "ref",
   "symbol",
+  "predicate",
+  "range",
   "list",
   "tuple",
   "object",

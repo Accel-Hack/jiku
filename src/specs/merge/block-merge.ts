@@ -713,6 +713,31 @@ function blockFieldStrategies(
       return {
         tabs: { kind: "keyed-array", keyOf: byTitle },
       };
+    case "decision_table":
+      return {
+        condition_domains: { kind: "record", optional: true },
+        rules: {
+          kind: "keyed-array",
+          keyOf: (item) =>
+            Array.isArray(item.values) ? canonicalJson(item.values) : null,
+          displayKey: (_key, item) =>
+            Array.isArray(item.values)
+              ? item.values
+                  .map((v) => (Array.isArray(v) ? `[${v.join(",")}]` : String(v)))
+                  .join("|")
+              : _key,
+        },
+      };
+    case "acceptance_criteria":
+      return {
+        scenarios: {
+          kind: "keyed-array",
+          keyOf: byTitle,
+          itemFields: {
+            cases: { kind: "keyed-array", keyOf: byId, optional: true },
+          },
+        },
+      };
     case "diagram":
       return {
         nodes: { kind: "record", optional: true },

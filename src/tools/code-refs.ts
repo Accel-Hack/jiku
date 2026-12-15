@@ -46,9 +46,24 @@ function countLines(text: string): number {
   return normalized.endsWith("\n") ? lines.length - 1 : lines.length;
 }
 
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function fileContainsSymbol(content: string, symbol: string): boolean {
+  const parts = symbol.split(".").filter((p) => p.length > 0);
+  if (parts.length === 0) return false;
+  return parts.every((part) => {
+    const escaped = escapeRegExp(part);
+    const re = new RegExp(`(?<![A-Za-z0-9_$])${escaped}(?![A-Za-z0-9_$])`);
+    return re.test(content);
+  });
+}
+
 /**
  * Layer 4 opt-in verification of `code://` references against the local
- * repository filesystem (existence and `#L<start>` / `#L<start>-L<end>` bounds).
+ * repository filesystem (existence, `#L<start>` / `#L<start>-L<end>` bounds,
+ * and `#symbol:<name>` symbol lookup).
  * Layer 2 keeps `code://` syntax-only (references.md §4); filesystem checks live strictly here.
  */
 export function checkCodeReferences(
@@ -58,7 +73,7 @@ export function checkCodeReferences(
   const rootAbs = resolve(options.codeRoot);
   const severity = options.severity ?? "warning";
   const diagnostics: JikuToolDiagnostic[] = [];
-  const lineCountCache = new Map<string, number | null>();
+  const fileCache = new Map<string, { content: string; lines: number } | null>();
 
   for (const entry of sources) {
     const validated = validateJikuInput(entry.source, {
@@ -83,21 +98,22 @@ export function checkCodeReferences(
         literalSpanByHref.get(parsed.href) ??
         findSpanInSource(entry.source, parsed.href);
 
-      let lines = lineCountCache.get(targetAbs);
-      if (lines === undefined) {
+      let cached = fileCache.get(targetAbs);
+      if (cached === undefined) {
         try {
           if (statSync(targetAbs).isFile()) {
-            lines = countLines(readFileSync(targetAbs, "utf8"));
+            const content = readFileSync(targetAbs, "utf8");
+            cached = { content, lines: countLines(content) };
           } else {
-            lines = null;
+            cached = null;
           }
         } catch {
-          lines = null;
+          cached = null;
         }
-        lineCountCache.set(targetAbs, lines);
+        fileCache.set(targetAbs, cached);
       }
 
-      if (lines === null) {
+      if (cached === null) {
         diagnostics.push({
           file: entry.file,
           code: "JIKU_CODE_REF_NOT_FOUND",
@@ -108,6 +124,20 @@ export function checkCodeReferences(
         continue;
       }
 
+      if (parsed.symbol !== undefined) {
+        if (!fileContainsSymbol(cached.content, parsed.symbol)) {
+          diagnostics.push({
+            file: entry.file,
+            code: "JIKU_CODE_REF_SYMBOL_NOT_FOUND",
+            severity,
+            message: `code:// のシンボル "${parsed.symbol}" が参照先ファイル内に見つかりません（${parsed.href}）。`,
+            ...(span ? { span } : {}),
+          });
+        }
+        continue;
+      }
+
+      const lines = cached.lines;
       const maxLine = parsed.endLine ?? parsed.startLine;
       if (
         (parsed.startLine !== undefined && parsed.startLine < 1) ||

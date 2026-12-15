@@ -143,7 +143,7 @@ export const blockManifest = [
     pack: "base",
     loweringCategory: "diagram_matrix",
     statements: ["property", "pipe_row", "pipe_sep"],
-    elementMerge: "none",
+    elementMerge: "all",
   },
 
   // --- software pack (24) ---
@@ -210,7 +210,7 @@ export const blockManifest = [
     pack: "software",
     loweringCategory: "nested_map",
     statements: ["property"],
-    elementMerge: "none",
+    elementMerge: "all",
     orderedProperties: [{ sectionKind: "case", prefix: "input" }],
   },
   {

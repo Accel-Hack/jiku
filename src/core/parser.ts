@@ -447,7 +447,67 @@ class JikuParser {
           );
           return null;
         }
+        if (this.at("dotdot") || this.at("dotdot_lt")) {
+          const opTok = this.advance();
+          const maxTok = this.peek();
+          if (maxTok.kind !== "number") {
+            this.addError(
+              "JIKU_PARSE_VALUE",
+              `範囲の上限に数値を期待しましたが予期しないトークンです: ${maxTok.value || maxTok.kind}`,
+              maxTok.span,
+            );
+            return null;
+          }
+          this.advance();
+          const maxNum = Number(maxTok.value);
+          if (!Number.isFinite(maxNum)) {
+            this.addError(
+              "JIKU_PARSE_NUMBER",
+              `有効な数値ではありません: ${maxTok.value}`,
+              maxTok.span,
+            );
+            return null;
+          }
+          return {
+            kind: "range",
+            min: num,
+            max: maxNum,
+            exclusive: opTok.kind === "dotdot_lt",
+            span: spanOf(tok.span, maxTok.span),
+          };
+        }
         return { kind: "number", value: num, span: tok.span };
+      }
+      case "lt":
+      case "lte":
+      case "gt":
+      case "gte":
+      case "neq": {
+        const opTok = this.advance();
+        const op = opTok.value as "<" | "<=" | ">" | ">=" | "!=";
+        const rhs = this.parseValue();
+        if (
+          !rhs ||
+          (rhs.kind !== "number" &&
+            rhs.kind !== "string" &&
+            rhs.kind !== "boolean" &&
+            rhs.kind !== "symbol")
+        ) {
+          if (rhs) {
+            this.addError(
+              "JIKU_PARSE_VALUE",
+              `比較述語 ${op} の右辺には数値・文字列・真偽値・シンボルを指定してください。`,
+              rhs.span ?? opTok.span,
+            );
+          }
+          return null;
+        }
+        return {
+          kind: "predicate",
+          op,
+          value: rhs,
+          span: spanOf(opTok.span, rhs.span ?? opTok.span),
+        };
       }
       case "ref":
         this.advance();

@@ -62,7 +62,10 @@ function isSimpleInlineValue(val: JikuValue): boolean {
     case "symbol":
     case "ref":
     case "tbd":
+    case "range":
       return true;
+    case "predicate":
+      return isSimpleInlineValue(val.value);
     case "string":
       return !val.value.includes("\n") && val.value.length <= 48;
     default:
@@ -97,6 +100,10 @@ export function formatJikuValue(
       return `&${val.value}`;
     case "symbol":
       return val.value;
+    case "predicate":
+      return `${val.op} ${formatJikuValue(val.value, { inline: true })}`;
+    case "range":
+      return `${val.min}${val.exclusive ? "..<" : ".."}${val.max}`;
     case "tuple":
       return `(${val.items.map((item) => formatJikuValue(item, { inline: true })).join(", ")})`;
     case "list": {

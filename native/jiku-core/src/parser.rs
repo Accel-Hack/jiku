@@ -3,8 +3,8 @@
 use crate::ast::{
     BlockNode, Diagnostic, DiagnosticSeverity, DocumentAst, DocumentHeader, EdgeEndpoint,
     EdgeOperator, EdgeStatement, JoinItem, JoinOp, ObjectValue, ParseResult, PipeRowStatement,
-    PipeSeparatorStatement, Position, PropertyEntry, PropertyStatement, SectionNode, Span,
-    Statement, Value,
+    PipeSeparatorStatement, Position, PredicateOp, PropertyEntry, PropertyStatement, SectionNode,
+    Span, Statement, Value,
 };
 use crate::comments::attach_jiku_comments;
 use crate::lexer::{Token, TokenKind, lex_jiku};
@@ -470,20 +470,94 @@ impl Parser {
             }
             TokenKind::Number => {
                 self.advance();
-                match tok.value.parse::<f64>() {
-                    Ok(num) if num.is_finite() => Some(Value::Number {
-                        value: num,
-                        span: Some(tok.span),
-                    }),
+                let num = match tok.value.parse::<f64>() {
+                    Ok(n) if n.is_finite() => n,
                     _ => {
                         self.add_error(
                             "JIKU_PARSE_NUMBER",
                             format!("有効な数値ではありません: {}", tok.value),
                             tok.span,
                         );
-                        None
+                        return None;
                     }
+                };
+                if self.at(TokenKind::DotDot, 0) || self.at(TokenKind::DotDotLt, 0) {
+                    let op_tok = self.advance();
+                    let max_tok = self.peek(0).clone();
+                    if max_tok.kind != TokenKind::Number {
+                        let shown = if max_tok.value.is_empty() {
+                            max_tok.kind.as_str().to_owned()
+                        } else {
+                            max_tok.value
+                        };
+                        self.add_error(
+                            "JIKU_PARSE_VALUE",
+                            format!("範囲の上限に数値を期待しましたが予期しないトークンです: {shown}"),
+                            max_tok.span,
+                        );
+                        return None;
+                    }
+                    self.advance();
+                    let max_num = match max_tok.value.parse::<f64>() {
+                        Ok(n) if n.is_finite() => n,
+                        _ => {
+                            self.add_error(
+                                "JIKU_PARSE_NUMBER",
+                                format!("有効な数値ではありません: {}", max_tok.value),
+                                max_tok.span,
+                            );
+                            return None;
+                        }
+                    };
+                    return Some(Value::Range {
+                        min: num,
+                        max: max_num,
+                        exclusive: op_tok.kind == TokenKind::DotDotLt,
+                        span: Some(Span::merge(tok.span, max_tok.span)),
+                    });
                 }
+                Some(Value::Number {
+                    value: num,
+                    span: Some(tok.span),
+                })
+            }
+            TokenKind::Lt
+            | TokenKind::Lte
+            | TokenKind::Gt
+            | TokenKind::Gte
+            | TokenKind::Neq => {
+                let op_tok = self.advance();
+                let op = match op_tok.kind {
+                    TokenKind::Lt => PredicateOp::Lt,
+                    TokenKind::Lte => PredicateOp::Lte,
+                    TokenKind::Gt => PredicateOp::Gt,
+                    TokenKind::Gte => PredicateOp::Gte,
+                    _ => PredicateOp::Neq,
+                };
+                let rhs = self.parse_value()?;
+                if !matches!(
+                    rhs,
+                    Value::Number { .. }
+                        | Value::String { .. }
+                        | Value::Boolean { .. }
+                        | Value::Symbol { .. }
+                ) {
+                    self.add_error(
+                        "JIKU_PARSE_VALUE",
+                        format!(
+                            "比較述語 {} の右辺には数値・文字列・真偽値・シンボルを指定してください。",
+                            op.as_str()
+                        ),
+                        rhs.span().unwrap_or(op_tok.span),
+                    );
+                    return None;
+                }
+                let end_span = rhs.span().unwrap_or(op_tok.span);
+                Some(Value::Predicate {
+                    op,
+                    value: Box::new(rhs),
+                    span: Some(Span::merge(op_tok.span, end_span)),
+                })
             }
             TokenKind::Ref => {
                 self.advance();
