@@ -1,11 +1,6 @@
 [spec VERIFY-QUICKSTART] "注文と送料の検証可能な仕様"
 version = 1
 
-[[markdown #background]] "背景と設計意図"
-body = """markdown
-自然言語で背景を残しつつ、壊れやすい送料ルールと注文・決済の状態制約だけを宣言的ブロックで固定します。
-"""
-
 [[decision_table #shipping]] "送料判定ルール"
 hit_policy = unique
 condition_domains."会員区分" = ["有料", "無料"]

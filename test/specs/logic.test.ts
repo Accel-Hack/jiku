@@ -2,10 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { BlockOf } from "@jiku-lang/jiku/document";
-import {
-  collectProjectLintWarnings,
-  collectSpecLintWarnings,
-} from "@jiku-lang/jiku/lint";
+import { collectSpecLintWarnings } from "@jiku-lang/jiku/lint";
 import {
   analyzeStateMachine,
   applyStateTransition,
@@ -197,13 +194,13 @@ hit_policy = first
 | "上長" | "10万円以下" => "承認可" |
 | "一般" | "*" => "承認不可" |
 `);
-    const reqDoc = parseSpecJiku(`[spec REQ-1] "要件"
+    const reqDoc = parseSpecJiku(`[spec REQ-1] "要件API"
 version = 1
 
-[[requirements #reqs]] "承認要件"
-[req #r1]
-goal = "上長が承認できる"
-priority = must
+[[api_operation #reqs]] "承認API"
+method = POST
+path = "/approve"
+[response "200"] "成功"
 `);
     const testDoc = parseSpecJiku(`[spec TEST-1] "受け入れ"
 version = 1
@@ -1026,7 +1023,7 @@ hit_policy = unique
       ).length,
     ).toBeGreaterThan(0);
 
-    const apiAndEventDoc = parseSpecJiku(`[spec API-EVT] "API とイベント"
+    const apiDoc = parseSpecJiku(`[spec API-EX] "API"
 version = 1
 
 [[api_operation #create_order]] "注文作成"
@@ -1038,54 +1035,13 @@ content."application/json".example = { amount = 0 }
 [response "201"] "作成成功"
 content."application/json".schema = { type = "object", required = ["order_id"], properties = { order_id = { type = "string" } } }
 content."application/json".example = { order_id = 999 }
-
-[[event_contract #order_created]] "注文作成イベント"
-event_name = "order.created"
-producer = "order-service"
-consumer = "billing-service"
-payload.schema = { type = "object", required = ["id"], properties = { id = { type = "string" } } }
-payload.example = {}
 `);
-    const lintWarnings = collectSpecLintWarnings(apiAndEventDoc).filter(
+    const lintWarnings = collectSpecLintWarnings(apiDoc).filter(
       (w) => w.rule === "api_example_invalid",
     );
     expect(lintWarnings.map((w) => [w.blockId, w.targetId])).toEqual([
       ["create_order", "request_body:application/json"],
       ["create_order", "response:201:application/json"],
-      ["order_created", "payload"],
-    ]);
-  });
-
-  test("glossary_avoid_term respects code stripping and ASCII word boundaries across pages", () => {
-    const glossaryDoc = parseSpecJiku(`[spec G-1] "用語集"
-version = 1
-
-[[glossary_items #g]] "用語"
-[term #member] "会員"
-definition = "登録済み利用者"
-avoid = ["顧客", "user"]
-`);
-    const proseDoc = parseSpecJiku(`[spec P-1] "仕様"
-version = 1
-
-[[markdown #ok]] "コード除外"
-body = """markdown
-\`\`\`ts
-const user = "顧客";
-\`\`\`
-インラインの \`顧客\` と \`user\` と userId は許容。
-"""
-
-[[callout #ng]] "警告"
-tone = info
-body = "顧客向けの user 設定"
-`);
-    const cross = collectProjectLintWarnings([glossaryDoc, proseDoc]);
-    expect(cross.get("G-1")).toBeUndefined();
-    const pWarnings = cross.get("P-1") ?? [];
-    expect(pWarnings.map((w) => [w.blockId, w.rule, w.targetId])).toEqual([
-      ["ng", "glossary_avoid_term", "顧客"],
-      ["ng", "glossary_avoid_term", "user"],
     ]);
   });
 

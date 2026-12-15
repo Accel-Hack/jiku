@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { parseSpecDocument } from "../src/specs/document";
+import { parseSpecDocument, type BlockOf } from "../src/specs/document";
 import { formatSpecJiku, parseSpecJiku } from "../src/specs/jiku/document";
 import {
   collectInvisibleCharacterWarnings,
@@ -28,7 +28,6 @@ test("findInvisibleCharacters は対象の文字だけをコードポイント�
       },
     ]);
   }
-  // Neighbouring code points and the joiners needed by emoji / some scripts.
   for (const code of [
     0x200c, 0x200d, 0x200a, 0x2029, 0x202f, 0x2065, 0x206a, 0x00ac, 0x00ae,
     0xfefe,
@@ -54,22 +53,19 @@ test("invisible_character lint はブロック内のすべての文字列を調�
     blocks: [
       {
         id: "intro",
-        type: "markdown",
+        type: "decision_table",
         title: `見出し${ch(0x2060)}`,
-        body: `本文${ch(0xfeff)}の途中と${ch(0x202e)}向き`,
-      },
-      {
-        id: "cells",
-        type: "table",
-        title: "表",
-        columns: ["項目", `列${ch(0x00ad)}`],
-        rows: [["a", `セル${ch(0x200b)}`]],
+        description: `本文${ch(0xfeff)}の途中と${ch(0x202e)}向き`,
+        conditions: ["項目", `列${ch(0x00ad)}`],
+        rules: [{ values: ["a", `セル${ch(0x200b)}`], outcomes: ["結果"] }],
       },
       {
         id: "clean",
-        type: "markdown",
+        type: "decision_table",
         title: "問題なし",
-        body: `家族${ch(0x200d)}絵文字と ${ch(0x200c)}`,
+        description: `家族${ch(0x200d)}絵文字と ${ch(0x200c)}`,
+        conditions: ["項目"],
+        rules: [{ values: ["a"], outcomes: ["ok"] }],
       },
     ],
   });
@@ -78,14 +74,13 @@ test("invisible_character lint はブロック内のすべての文字列を調�
     warnings.map((w) => `${w.blockId}:${w.path}:${w.codePoint}:${w.index}`),
   ).toEqual([
     "intro:title:U+2060:3",
-    "intro:body:U+FEFF:2",
-    "intro:body:U+202E:7",
-    "cells:columns[1]:U+00AD:1",
-    "cells:rows[0][1]:U+200B:2",
+    "intro:description:U+FEFF:2",
+    "intro:description:U+202E:7",
+    "intro:conditions[1]:U+00AD:1",
+    "intro:rules[0].values[1]:U+200B:2",
   ]);
   expect(warnings.every((w) => w.rule === "invisible_character")).toBe(true);
   expect(warnings[0]?.message).toContain("#intro");
-  // The general lint entry point reports the same warnings.
   expect(
     collectSpecLintWarnings(doc).filter(
       (w) => w.rule === "invisible_character",
@@ -98,15 +93,18 @@ test("Jiku はファイル先頭の BOM だけを除去し、文中の不可視�
     '[spec INV] "不可視文字"',
     "version = 1",
     "",
-    '[[markdown #intro]] "概要"',
-    `body = ${JSON.stringify(`本文${ch(0xfeff)}と${ch(0x200b)}`)}`,
+    '[[decision_table #intro]] "概要"',
+    `description = ${JSON.stringify(`本文${ch(0xfeff)}と${ch(0x200b)}`)}`,
+    '| "k" => "v" |',
+    "| --- => --- |",
+    '| "a" => "b" |',
   ].join("\n");
   const page = parseSpecJiku(ch(0xfeff) + jiku);
-  const body = (page.blocks[0] as { body: string }).body;
-  expect(body).toBe(`本文${ch(0xfeff)}と${ch(0x200b)}`);
+  const desc = (page.blocks[0] as BlockOf<"decision_table">).description;
+  expect(desc).toBe(`本文${ch(0xfeff)}と${ch(0x200b)}`);
   expect(collectInvisibleCharacterWarnings(page)).toHaveLength(2);
-  // Round trip keeps them as well, so page_version comparison stays valid.
   expect(
-    (parseSpecJiku(formatSpecJiku(page)).blocks[0] as { body: string }).body,
-  ).toBe(body);
+    (parseSpecJiku(formatSpecJiku(page)).blocks[0] as BlockOf<"decision_table">)
+      .description,
+  ).toBe(desc);
 });

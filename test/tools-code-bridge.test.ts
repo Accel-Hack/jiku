@@ -382,12 +382,22 @@ CREATE TABLE "audit_logs" (
     const specSource = `[spec CODE-LINKS] "実装対応"
 version = 1
 
-[[markdown #links]] "コード参照"
-body = """
-- 正常: [orders](code://src/orders.ts#L1-L3)
-- 欠損: [missing](code://src/does-not-exist.ts)
-- 行超過: [oob](code://src/orders.ts#L1-L99)
-"""
+[[acceptance_criteria #links]] "コード参照"
+[scenario] "正常"
+given = "g"
+when = "w"
+then = "t"
+ref = &code:src/orders.ts#L1-L3
+
+[case #c1]
+input.k = "a"
+expected = "ok"
+requirement_ref = &code:src/does-not-exist.ts
+
+[case #c2]
+input.k = "b"
+expected = "ok"
+requirement_ref = &code:src/orders.ts#L1-L99
 `;
 
     const diags = checkCodeReferences(
@@ -398,8 +408,8 @@ body = """
       "JIKU_CODE_REF_NOT_FOUND",
       "JIKU_CODE_REF_OUT_OF_RANGE",
     ]);
-    expect(diags[0]?.span?.start.line).toBe(7);
-    expect(diags[1]?.span?.start.line).toBe(8);
+    expect(diags[0]?.span?.start.line).toBe(14);
+    expect(diags[1]?.span?.start.line).toBe(19);
   });
 
   test("Scenario: CLI jiku export, jiku drift, and jiku lint --check-code-refs end-to-end", async () => {
@@ -410,7 +420,7 @@ body = """
     await writeFile(join(dir, "src/handler.ts"), "line1\nline2\n", "utf8");
     await writeFile(
       join(dir, "specs/trace.jiku"),
-      `[spec TRACE] "トレース"\nversion = 1\n\n[[markdown #m]] "実装"\nbody = "[handler](code://src/handler.ts#L1-L5)"\n`,
+      `[spec TRACE] "トレース"\nversion = 1\n\n[[acceptance_criteria #m]] "実装"\n[scenario] "ハンドラ"\ngiven = "g"\nwhen = "w"\nthen = "t"\nref = &code:src/handler.ts#L1-L5\n`,
       "utf8",
     );
 

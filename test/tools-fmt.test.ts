@@ -20,14 +20,14 @@ test.each([
   { name: "valid pair and isolated surrogate", body: "😀\n\ud800" },
 ])("formatSpecs preserves $name across UTF-8 writes", async ({ body }) => {
   const file = join(dir, "UTF8.jiku");
-  const source = `[spec A] "A"\n[[markdown #m]] "Body"\nbody = ${JSON.stringify(body)}\n`;
+  const source = `[spec A] "A"\n[[decision_table #m]] "Body"\ndescription = ${JSON.stringify(body)}\n| "k" => "v" |\n| --- => --- |\n| "a" => "b" |\n`;
   await writeFile(file, source, "utf8");
 
   const result = await formatSpecs(file);
   expect(result.errors).toEqual([]);
   expect(result.changed).toEqual([file]);
   const saved = await readFile(file, "utf8");
-  expect(saved).toContain(`body = ${JSON.stringify(body)}\n`);
+  expect(saved).toContain(`description = ${JSON.stringify(body)}\n`);
   expect(parseSpecJiku(saved)).toEqual(parseSpecJiku(source));
   expect((await formatSpecs(file, { check: true })).unchanged).toBe(1);
 });
@@ -76,10 +76,9 @@ test.each([
 test("formatSpecs formats unaligned pipe tables and BOM/CRLF inputs to canonical LF pipe syntax and is idempotent under --check", async () => {
   const file = join(dir, "REQ.jiku");
   const unformattedSource =
-    '\ufeff[spec REQ] "要件"\r\n[[table #roles]] "ロール"\r\n|"立場"|"権限"|\r\n|-----|----|\r\n|  "Admin"  |"承認可"|\r\n';
+    '\ufeff[spec REQ] "要件"\r\n[[decision_table #roles]] "ロール"\r\n|"立場"=>"権限"|\r\n|-----=>----|\r\n|  "Admin"  =>"承認可"|\r\n';
   await writeFile(file, unformattedSource, "utf8");
 
-  // --check reports unformatted without mutating the file
   const checkBefore = await formatSpecs(dir, { check: true });
   expect(checkBefore).toEqual({
     files: 1,
@@ -98,7 +97,6 @@ test("formatSpecs formats unaligned pipe tables and BOM/CRLF inputs to canonical
   });
   expect(await readFile(file, "utf8")).toBe(unformattedSource);
 
-  // format rewrites to canonical no-BOM LF pipe syntax
   const formatted = await formatSpecs(dir);
   expect(formatted).toEqual({
     files: 1,
@@ -111,10 +109,9 @@ test("formatSpecs formats unaligned pipe tables and BOM/CRLF inputs to canonical
   const rewritten = await readFile(file, "utf8");
   expect(rewritten.startsWith("\ufeff")).toBe(false);
   expect(rewritten.includes("\r")).toBe(false);
-  expect(rewritten).toContain('| "立場" | "権限" |\n| --- | --- |\n');
-  expect(rewritten).toContain('| "Admin" | "承認可" |\n');
+  expect(rewritten).toContain('| "立場" => "権限" |\n| --- => --- |\n');
+  expect(rewritten).toContain('| "Admin" => "承認可" |\n');
 
-  // second --check passes with 0 unformatted
   const checkAfter = await formatSpecs(file, { check: true });
   expect(checkAfter).toEqual({
     files: 1,
@@ -128,16 +125,16 @@ test("formatSpecs formats unaligned pipe tables and BOM/CRLF inputs to canonical
 
 test.each([
   {
-    block: '[[acceptance_criteria #accept]] "Acceptance"\nscenarios = "keep this note"\n[scenario] "Review"\ngiven = "draft"\nwhen = "review"\nthen = "approved"\n',
-    code: "JIKU_INVALID_TYPE", line: 3,
+    block:
+      '[[acceptance_criteria #accept]] "Acceptance"\nscenarios = "keep this note"\n[scenario] "Review"\ngiven = "draft"\nwhen = "review"\nthen = "approved"\n',
+    code: "JIKU_INVALID_TYPE",
+    line: 3,
   },
   {
-    block: '[[diagram #d]] "Diagram"\nsource = "flowchart LR"\n[node #A] "First"\n[node #A] "Second"\n',
-    code: "JIKU_DUPLICATE_KEY", line: 5,
-  },
-  {
-    block: '[[links #l]] "Links"\nitems = "typo"\n[link] "Reference"\nhref = "https://example.com"\n',
-    code: "JIKU_INVALID_TYPE", line: 3,
+    block:
+      '[[api_operation #api]] "API"\nmethod = GET\npath = "/x"\n[response "200"] "OK"\n[response "200"] "Dup"\n',
+    code: "JIKU_DUPLICATE_KEY",
+    line: 6,
   },
 ])("formatSpecs keeps the original on $code", async ({ block, code, line }) => {
   const file = join(dir, "invalid.jiku");
@@ -145,7 +142,9 @@ test.each([
   await writeFile(file, source);
   const result = await formatSpecs(file);
   expect(result.changed).toEqual([]);
-  expect(result.diagnostics.map((d) => [d.code, d.span?.start.line])).toEqual([[code, line]]);
+  expect(result.diagnostics.map((d) => [d.code, d.span?.start.line])).toEqual([
+    [code, line],
+  ]);
   expect(await readFile(file, "utf8")).toBe(source);
 });
 
@@ -153,7 +152,8 @@ test("formatSpecs reports syntax errors without overwriting invalid files and pr
   const bad = join(dir, "BAD.jiku");
   const good = join(dir, "GOOD.jiku");
   const badSource = '[spec BAD] "壊れた"\nversion = 01\n';
-  const goodSource = '[spec GOOD] "正常"\n[[markdown #m]] "M"\nbody = "ok"';
+  const goodSource =
+    '[spec GOOD] "正常"\n[[decision_table #m]] "M"\n| "k" => "v" |\n| --- => --- |\n| "a" => "b" |';
   await writeFile(bad, badSource, "utf8");
   await writeFile(good, goodSource, "utf8");
   const result = await formatSpecs(dir);
@@ -175,7 +175,7 @@ test.skipIf(process.platform === "win32")(
     const linkPath = join(dir, "LINK.jiku");
     await writeFile(
       good,
-      '[spec GOOD] "正常"\n[[markdown #m]] "M"\nbody = "ok"',
+      '[spec GOOD] "正常"\n[[decision_table #m]] "M"\n| "k" => "v" |\n| --- => --- |\n| "a" => "b" |',
     );
     await symlink(good, linkPath);
 
@@ -206,11 +206,11 @@ test("formatSpecs formats every file from several inputs once", async () => {
   const second = join(dir, "B.jiku");
   await writeFile(
     first,
-    '[spec A] "設計"\r\n[[markdown #body]] "概要"\r\nbody = "内容"\r\n',
+    '[spec A] "設計"\r\n[[decision_table #body]] "概要"\r\n| "k" => "v" |\r\n| --- => --- |\r\n| "a" => "b" |\r\n',
   );
   await writeFile(
     second,
-    '[spec B] "要件"\r\n[[markdown #body]] "概要"\r\nbody = "内容"\r\n',
+    '[spec B] "要件"\r\n[[decision_table #body]] "概要"\r\n| "k" => "v" |\r\n| --- => --- |\r\n| "a" => "b" |\r\n',
   );
   const result = await formatSpecs([first, dir]);
   expect(result.files).toBe(2);
@@ -220,10 +220,12 @@ test("formatSpecs formats every file from several inputs once", async () => {
 
 test("formatSpecs only writes canonical documents that fit the input limit", async () => {
   const file = join(dir, "limit.jiku");
-  const prefix = '[spec A] "A"\n[[table #t]] "T"\n| "col" |\n| --- |\n| "';
-  const suffix = '" |\n';
-  const canonicalOverhead = formatSpecJiku(parseSpecJiku(prefix + suffix)).length
-    - prefix.length - suffix.length;
+  const prefix =
+    '[spec A] "A"\n[[decision_table #t]] "T"\n| "col" => "out" |\n| --- => --- |\n| "';
+  const suffix = '" => "ok" |\n';
+  const canonicalOverhead =
+    formatSpecJiku(parseSpecJiku(prefix + "a" + suffix)).length -
+    (prefix.length + 1 + suffix.length);
   expect(canonicalOverhead).toBeGreaterThan(0);
   const input = (length: number) =>
     prefix + "a".repeat(length - prefix.length - suffix.length) + suffix;
@@ -248,12 +250,12 @@ test("formatSpecs keeps // comments", async () => {
   const file = join(dir, "NOTE.jiku");
   await writeFile(
     file,
-    '// owner: team-a\n[spec NOTE] "注記"\nversion=1 // bump on release\n\n[[markdown #body]] "本文"\nbody = "x"\n',
+    '// owner: team-a\n[spec NOTE] "注記"\nversion=1 // bump on release\n\n[[decision_table #body]] "本文"\n| "k" => "v" |\n| --- => --- |\n| "a" => "b" |\n',
     "utf8",
   );
   expect((await formatSpecs(dir)).changed).toEqual([file]);
   expect(await readFile(file, "utf8")).toBe(
-    '// owner: team-a\n[spec NOTE] "注記"\nversion = 1 // bump on release\n\n[[markdown #body]] "本文"\nbody = """markdown\nx\n"""\n',
+    '// owner: team-a\n[spec NOTE] "注記"\nversion = 1 // bump on release\n\n[[decision_table #body]] "本文"\n| "k" => "v" |\n| --- => --- |\n| "a" => "b" |\n',
   );
   expect((await formatSpecs(dir, { check: true })).unformatted).toEqual([]);
 });
@@ -261,18 +263,23 @@ test("formatSpecs keeps // comments", async () => {
 test.each([
   '[transitions] { guard = "管理者のみ" }',
   '[transitions] { guard = ? "承認者を確認" }',
-  '[transitions #group]',
+  "[transitions #group]",
   '[transitions "group"]',
   '[transitions] "審査"',
-])("formatSpecs preserves the original source for an invalid edge section header %s", async (header) => {
-  const file = join(dir, "states.jiku");
-  const source = `[spec S] "S"\n[[state_transitions #states]] "States"\n${header}\ndraft -> approved : "承認"\n`;
-  await writeFile(file, source);
-  const result = await formatSpecs(file);
-  expect(result.diagnostics.map(d => d.code)).toContain("JIKU_UNEXPECTED_SECTION");
-  expect(result.changed).toEqual([]);
-  expect(await readFile(file, "utf8")).toBe(source);
-});
+])(
+  "formatSpecs preserves the original source for an invalid edge section header %s",
+  async (header) => {
+    const file = join(dir, "states.jiku");
+    const source = `[spec S] "S"\n[[state_transitions #states]] "States"\n${header}\ndraft -> approved : "承認"\n`;
+    await writeFile(file, source);
+    const result = await formatSpecs(file);
+    expect(result.diagnostics.map((d) => d.code)).toContain(
+      "JIKU_UNEXPECTED_SECTION",
+    );
+    expect(result.changed).toEqual([]);
+    expect(await readFile(file, "utf8")).toBe(source);
+  },
+);
 
 test("formatSpecs preserves an acceptance case with an unsupported title", async () => {
   const file = join(dir, "case.jiku");
@@ -288,10 +295,12 @@ expected = "成功"
 `;
   await writeFile(file, source);
   const result = await formatSpecs(file);
-  expect(result.diagnostics).toMatchObject([{
-    code: "JIKU_UNEXPECTED_SECTION",
-    path: "blocks.0.scenarios.0.cases.0",
-  }]);
+  expect(result.diagnostics).toMatchObject([
+    {
+      code: "JIKU_UNEXPECTED_SECTION",
+      path: "blocks.0.scenarios.0.cases.0",
+    },
+  ]);
   expect(result.changed).toEqual([]);
   expect(await readFile(file, "utf8")).toBe(source);
 });

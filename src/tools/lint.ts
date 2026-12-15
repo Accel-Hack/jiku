@@ -137,10 +137,7 @@ export function lintSources(
   const crossPageWarnings =
     pageList.length > 1 &&
     pageList.some(
-      (p) =>
-        p.crossPage &&
-        (p.crossPage.glossaryAvoids.length > 0 ||
-          p.crossPage.acceptanceBlocks.length > 0),
+      (p) => p.crossPage && p.crossPage.acceptanceBlocks.length > 0,
     )
       ? inspectCrossPageLintDiagnostics(pageList.map((p) => p.crossPage))
       : {};

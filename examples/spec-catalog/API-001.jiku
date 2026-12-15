@@ -68,7 +68,7 @@ content."application/json".example = {
 }
 
 [response "403"] "承認権限なし"
-error_ref = &ERR-001#EXP_FORBIDDEN
+error_ref = &RULE-001#approval
 content."application/json".schema = {
   type = "object",
   properties = {
@@ -82,7 +82,7 @@ content."application/json".example = {
 }
 
 [response "409"] "版または状態が不一致"
-error_ref = &ERR-001#EXP_CONFLICT
+error_ref = &RULE-001#approval
 content."application/json".schema = {
   type = "object",
   properties = {
@@ -94,40 +94,3 @@ content."application/json".schema = {
 content."application/json".example = {
   code = "EXP_CONFLICT",
 }
-
-[[code_tabs #examples]] "呼び出し例"
-
-[tab] "curl"
-language = bash
-caption = "ログイン済みの割当担当者のセッションで送信する"
-code = """bash
-curl -X POST https://api.example.test/expenses/a0d43052-324c-4e93-b21a-71add2d932c8/approve \
-  -H 'Content-Type: application/json' \
-  -d '{"expected_version": 3}'
-
-"""
-
-[tab] "TypeScript"
-language = ts
-caption = "409 が返った場合は最新の申請を再取得して確認する"
-code = """ts
-const response = await fetch(
-  "/expenses/a0d43052-324c-4e93-b21a-71add2d932c8/approve",
-  {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ expected_version: 3 }),
-  },
-);
-
-"""
-
-[[links #related]] "関連する仕様"
-
-[link] "条件付き更新の対象カラム" { href = &DB-001#approval-write }
-[link] "権限判定" { href = &RULE-001#approval }
-[link] "呼び出し元の画面" { href = &UI-001#actions }
-
-[[links #catalog]] "仕様書カタログ"
-
-[link] "12種類の仕様書一覧" { href = &CATALOG }

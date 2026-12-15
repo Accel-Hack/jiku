@@ -1,9 +1,4 @@
 import * as v from "valibot";
-import {
-  hasOnlyValidMarkdownImages,
-  specAssetFilenamePattern,
-  specAssetMaxFilenameLength,
-} from "./markdown-images";
 import { isExtendedReference, specKeyPattern, specReference } from "./spec-uri";
 
 const maxBlockEntries = 200;
@@ -13,45 +8,7 @@ export const text = v.pipe(
   v.nonEmpty("空の文字列は使えません。"),
   v.check((s) => s.trim().length > 0),
 );
-export const markdownBody = v.pipe(
-  text,
-  v.check(
-    (body) => hasOnlyValidMarkdownImages(body),
-    "Markdown 内の画像はアップロード済みアセット（![代替文](asset:ファイル名.png) 形式、空でない代替文、128 文字以内の PNG/JPEG/WebP/SVG）のみ指定できます。",
-  ),
-);
 
-import { disallowedHtmlMockTagSource } from "./html-mock-policy";
-export { disallowedHtmlMockTagSource };
-const disallowedHtmlMockTagCheckPattern = new RegExp(
-  `<\\s*${disallowedHtmlMockTagSource}\\b`,
-  "i",
-);
-
-export const htmlMockSource = v.pipe(
-  text,
-  v.description(
-    "sandbox 付き iframe 内で描画する HTML / CSS モックソース（meta / base タグ不可）。",
-  ),
-  v.check(
-    (s) => !disallowedHtmlMockTagCheckPattern.test(s),
-    "HTML モックに meta / base タグは記述できません。",
-  ),
-);
-export const specAssetFilename = v.pipe(
-  text,
-  v.description(
-    "アップロード済み画像アセットのファイル名（英数字始まりの .png / .jpg / .jpeg / .webp / .svg、128 文字以内）。",
-  ),
-  v.maxLength(
-    specAssetMaxFilenameLength,
-    `画像ファイル名は ${specAssetMaxFilenameLength} 文字以内で指定してください。`,
-  ),
-  v.regex(
-    specAssetFilenamePattern,
-    "画像ファイル名は英数字始まりの .png / .jpg / .jpeg / .webp / .svg を指定してください。",
-  ),
-);
 export const id = v.pipe(
   text,
   v.description("英字始まりの識別子（半角英数字・ハイフン・下線）。"),
@@ -79,7 +36,6 @@ export const extendedRef = v.pipe(
 );
 export const strings = v.array(text);
 export const nonemptyStrings = v.pipe(strings, v.minLength(1));
-export const positiveInteger = v.pipe(v.number(), v.integer(), v.minValue(1));
 
 export function unique<T>(values: readonly T[]) {
   return new Set(values).size === values.length;
@@ -173,8 +129,6 @@ export function entries<T extends v.GenericSchema>(
   return v.pipe(v.array(schema), v.minLength(1), v.maxLength(maxLength));
 }
 
-export const percent = v.pipe(v.number(), v.minValue(0), v.maxValue(100));
-
 export const reservedObjectKeys = new Set([
   "__proto__",
   "prototype",
@@ -229,4 +183,3 @@ export const jsonValue = v.pipe(
     "JSON で表現できる値を指定してください。",
   ),
 );
-

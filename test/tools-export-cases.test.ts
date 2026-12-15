@@ -101,7 +101,7 @@ test("formatTestOracleJson replaces unpaired UTF-16 surrogates with U+FFFD", () 
   const bundle = exportCasesFromSources([
     {
       file: "surrogate.jiku",
-      source: `[spec SUR-1] "title"\nversion = 1\n\n[[markdown #m]] "x"\nbody = "y"\n`,
+      source: `[spec SUR-1] "title"\nversion = 1\n\n[[decision_table #r]] "x"\n| "k" => "v" |\n| --- => --- |\n| "a" => "b" |\n`,
     },
   ]);
   expect(bundle.diagnostics).toEqual([]);

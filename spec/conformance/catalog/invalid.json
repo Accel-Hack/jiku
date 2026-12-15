@@ -5,6 +5,51 @@
   "description": "Language-agnostic Jiku v1.0 Layer 3 catalog validation, orphan section, edge, pipe table, allowTbd, and security constraint diagnostic fixtures.",
   "cases": [
     {
+      "id": "l2-unresolved-tbd",
+      "description": "Unresolved TBD in strict mode (allowTbd: false).",
+      "allowTbd": false,
+      "input": "[spec TBD-1] \"未決\"\nversion = 1\n\n[[decision_table #r]] \"ルール\"\n| \"k\" => \"v\" |\n| --- => --- |\n| \"a\" => ? \"TBD\" |\n",
+      "expectedCodes": [
+        "JIKU_UNRESOLVED_TBD"
+      ]
+    },
+    {
+      "id": "l2-unknown-section",
+      "description": "Unsupported section kind inside api_operation block.",
+      "allowTbd": false,
+      "input": "[spec SEC-1] \"不正セクション\"\nversion = 1\n\n[[api_operation #a]] \"API\"\nmethod = GET\npath = \"/x\"\n[bogus] \"X\"\n[response \"200\"] \"OK\"\n",
+      "expectedCodes": [
+        "JIKU_UNKNOWN_SECTION"
+      ]
+    },
+    {
+      "id": "l2-security-code-traversal",
+      "description": "code:// reference rejects .. traversal.",
+      "allowTbd": false,
+      "input": "[spec SEC-CODE] \"危険パス\"\nversion = 1\n\n[[acceptance_criteria #ac]] \"受入\"\n[scenario] \"S\"\ngiven = \"g\"\nwhen = \"w\"\nthen = \"t\"\nref = \"code://../secret.ts\"\n",
+      "expectedCodes": [
+        "JIKU_SCHEMA_INVALID"
+      ]
+    },
+    {
+      "id": "l2-security-code-encoded-traversal",
+      "description": "code:// reference rejects percent-encoded %2e traversal.",
+      "allowTbd": false,
+      "input": "[spec SEC-CODE-ENC] \"危険パス\"\nversion = 1\n\n[[acceptance_criteria #ac]] \"受入\"\n[scenario] \"S\"\ngiven = \"g\"\nwhen = \"w\"\nthen = \"t\"\nref = \"code://%2e%2e/secret.ts\"\n",
+      "expectedCodes": [
+        "JIKU_SCHEMA_INVALID"
+      ]
+    },
+    {
+      "id": "l2-ref-invalid-segment",
+      "description": "ref:// reference rejects path traversal or extra path levels.",
+      "allowTbd": false,
+      "input": "[spec SEC-REF] \"不正ref\"\nversion = 1\n\n[[acceptance_criteria #ac]] \"受入\"\n[scenario] \"S\"\ngiven = \"g\"\nwhen = \"w\"\nthen = \"t\"\nref = \"ref://a/b/c\"\n",
+      "expectedCodes": [
+        "JIKU_SCHEMA_INVALID"
+      ]
+    },
+    {
       "id": "l2-missing-header",
       "description": "Document without [spec KEY] header.",
       "allowTbd": false,
@@ -14,28 +59,10 @@
       ]
     },
     {
-      "id": "l2-unresolved-tbd",
-      "description": "Unresolved TBD in strict mode (allowTbd: false).",
-      "allowTbd": false,
-      "input": "[spec I1] \"T\"\n[[open_questions #q]] \"Q\"\n[question] \"Q?\"\nstatus = open\ninterim = ? \"later\"\n",
-      "expectedCodes": [
-        "JIKU_UNRESOLVED_TBD"
-      ]
-    },
-    {
       "id": "l2-allow-tbd-required",
       "description": "TBD in required field still fails schema validation when allowTbd: true because the property is omitted.",
       "allowTbd": true,
       "input": "[spec I2] \"T\"\n[[markdown #m]] \"M\"\nbody = ? \"todo\"\n",
-      "expectedCodes": [
-        "JIKU_SCHEMA_INVALID"
-      ]
-    },
-    {
-      "id": "l2-allow-tbd-table-cell",
-      "description": "TBD inside table cell shrinks row length under allowTbd: true, failing schema validation.",
-      "allowTbd": true,
-      "input": "[spec I3] \"T\"\n[[table #t]] \"T\"\n| \"A\" | \"B\" |\n| --- | --- |\n| \"1\" | ? |\n",
       "expectedCodes": [
         "JIKU_SCHEMA_INVALID"
       ]
@@ -68,15 +95,6 @@
       ]
     },
     {
-      "id": "l2-table-property",
-      "description": "Table columns and rows must be written as a pipe table, not as properties.",
-      "allowTbd": false,
-      "input": "[spec I7] \"T\"\n[[table #t]] \"T\"\ncolumns = [\"A\"]\nrows = \"bad\"\n",
-      "expectedCodes": [
-        "JIKU_TABLE_PROPERTY"
-      ]
-    },
-    {
       "id": "l2-mode-mismatch",
       "description": "Logical [entity] used inside physical data_model.",
       "allowTbd": false,
@@ -104,30 +122,12 @@
       ]
     },
     {
-      "id": "l2-unknown-section",
-      "description": "Unsupported section kind inside links block.",
-      "allowTbd": false,
-      "input": "[spec I11] \"T\"\n[[links #l]] \"L\"\n[unknown] \"x\"\n",
-      "expectedCodes": [
-        "JIKU_UNKNOWN_SECTION"
-      ]
-    },
-    {
       "id": "l2-response-status",
       "description": "api_operation [response] missing status key.",
       "allowTbd": false,
       "input": "[spec I12] \"T\"\n[[api_operation #a]] \"A\"\nmethod = GET\npath = \"/x\"\n[response] \"OK\"\n",
       "expectedCodes": [
         "JIKU_RESPONSE_STATUS"
-      ]
-    },
-    {
-      "id": "l2-hotspot-tuple",
-      "description": "screen_flow hotspot tuple with invalid arity (3).",
-      "allowTbd": false,
-      "input": "[spec I13] \"T\"\n[[screen_flow #s]] \"S\"\n[screen #a] \"A\"\n[screen #b] \"B\"\n[transitions]\na -> b : \"go\" { hotspot = (1, 2, 3) }\n",
-      "expectedCodes": [
-        "JIKU_HOTSPOT_TUPLE"
       ]
     },
     {
@@ -149,84 +149,12 @@
       ]
     },
     {
-      "id": "l2-orphan-alert",
-      "description": "[alert] declared before any [target].",
-      "allowTbd": false,
-      "input": "[spec I16] \"T\"\n[[slo_targets #s]] \"S\"\n[alert]\nmetric = \"m\"\n",
-      "expectedCodes": [
-        "JIKU_ORPHAN_ALERT"
-      ]
-    },
-    {
-      "id": "l2-orphan-report-field",
-      "description": "[field] declared before any [section] in report_layout.",
-      "allowTbd": false,
-      "input": "[spec I17] \"T\"\n[[report_layout #r]] \"R\"\n[field #f1] \"F\"\nsource = \"x\"\n",
-      "expectedCodes": [
-        "JIKU_ORPHAN_REPORT_FIELD"
-      ]
-    },
-    {
-      "id": "l2-orphan-mock-action",
-      "description": "[mock_action] declared before any [screen].",
-      "allowTbd": false,
-      "input": "[spec I18] \"T\"\n[[screen_flow #s]] \"S\"\n[mock_action] \"Click\"\ngoto = a\n",
-      "expectedCodes": [
-        "JIKU_ORPHAN_MOCK_ACTION"
-      ]
-    },
-    {
-      "id": "l2-orphan-job-step",
-      "description": "[step] declared without matching parent [job].",
-      "allowTbd": false,
-      "input": "[spec I19] \"T\"\n[[job_flow #j]] \"J\"\n[step #missing.s1] \"Step\"\n",
-      "expectedCodes": [
-        "JIKU_ORPHAN_JOB_STEP"
-      ]
-    },
-    {
-      "id": "l2-orphan-env-node",
-      "description": "[node] declared before any [env] in environments mode.",
-      "allowTbd": false,
-      "input": "[spec I20] \"T\"\n[[architecture #a]] \"A\"\nmode = environments\n[node #n1] \"N\"\n",
-      "expectedCodes": [
-        "JIKU_ORPHAN_ENV_NODE"
-      ]
-    },
-    {
-      "id": "l2-orphan-env-conn",
-      "description": "[connections] declared before any [env] in environments mode.",
-      "allowTbd": false,
-      "input": "[spec I21] \"T\"\n[[architecture #a]] \"A\"\nmode = environments\n[connections]\na -> b : \"HTTPS\"\n",
-      "expectedCodes": [
-        "JIKU_ORPHAN_ENV_CONN"
-      ]
-    },
-    {
       "id": "l2-state-edge-event",
       "description": "state_transitions edge missing event label.",
       "allowTbd": false,
       "input": "[spec I22] \"T\"\n[[state_transitions #s]] \"S\"\na -> b\n",
       "expectedCodes": [
         "JIKU_STATE_EDGE_EVENT"
-      ]
-    },
-    {
-      "id": "l2-table-pipe-arrow",
-      "description": "=> operator forbidden in table block pipe row.",
-      "allowTbd": false,
-      "input": "[spec I23] \"T\"\n[[table #t]] \"T\"\n| \"A\" => \"B\" |\n| --- => --- |\n",
-      "expectedCodes": [
-        "JIKU_TABLE_PIPE_ARROW"
-      ]
-    },
-    {
-      "id": "l2-table-pipe-attrs",
-      "description": "Trailing attributes forbidden in table block pipe row.",
-      "allowTbd": false,
-      "input": "[spec I24] \"T\"\n[[table #t]] \"T\"\n| \"A\" |\n| --- |\n| \"1\" | { note = \"x\" }\n",
-      "expectedCodes": [
-        "JIKU_TABLE_PIPE_ATTRS"
       ]
     },
     {
@@ -266,57 +194,12 @@
       ]
     },
     {
-      "id": "l2-security-code-traversal",
-      "description": "code:// reference rejects .. traversal.",
-      "allowTbd": false,
-      "input": "[spec I29] \"T\"\n[[links #l]] \"L\"\n[link] \"Bad\"\nhref = &code:../secret.ts\n",
-      "expectedCodes": [
-        "JIKU_SCHEMA_INVALID"
-      ]
-    },
-    {
-      "id": "l2-security-code-encoded-traversal",
-      "description": "code:// reference rejects percent-encoded %2e traversal.",
-      "allowTbd": false,
-      "input": "[spec I30] \"T\"\n[[links #l]] \"L\"\n[link] \"Bad\"\nhref = &code:src/%2e%2e/secret.ts\n",
-      "expectedCodes": [
-        "JIKU_SCHEMA_INVALID"
-      ]
-    },
-    {
-      "id": "l2-ref-invalid-segment",
-      "description": "ref:// reference rejects path traversal or extra path levels.",
-      "allowTbd": false,
-      "input": "[spec I30a] \"T\"\n[[links #l]] \"L\"\n[link] \"Bad\"\nhref = \"ref://a/b/c\"\n",
-      "expectedCodes": [
-        "JIKU_SCHEMA_INVALID"
-      ]
-    },
-    {
       "id": "l2-ref-disallowed-in-spec-only-field",
       "description": "decision_record.superseded_by accepts only spec://, not ref://.",
       "allowTbd": false,
       "input": "[spec I30b] \"T\"\n[[decision_record #adr]] \"ADR\"\nstatus = superseded\ncontext = \"Old\"\ndecision = \"Replaced\"\nsuperseded_by = \"ref://external-doc\"\n",
       "expectedCodes": [
         "JIKU_SCHEMA_INVALID"
-      ]
-    },
-    {
-      "id": "l2-job-and-match-any",
-      "description": "A match attribute cannot reverse an AND join.",
-      "allowTbd": false,
-      "input": "[spec A] \"A\"\n[[job_flow #jobs]] \"Jobs\"\n[job #a] \"A\"\n[job #b] \"B\"\n[job #c] \"C\"\n[triggers]\na & b -> c { match = any }\n",
-      "expectedCodes": [
-        "JIKU_CONFLICTING_ATTR"
-      ]
-    },
-    {
-      "id": "l2-job-or-match-all",
-      "description": "A match attribute cannot reverse an OR join.",
-      "allowTbd": false,
-      "input": "[spec A] \"A\"\n[[job_flow #jobs]] \"Jobs\"\n[job #a] \"A\"\n[job #b] \"B\"\n[job #c] \"C\"\n[triggers]\na | b -> c { match = all }\n",
-      "expectedCodes": [
-        "JIKU_CONFLICTING_ATTR"
       ]
     },
     {
@@ -356,15 +239,6 @@
       ]
     },
     {
-      "id": "l2-legacy-section-alias",
-      "description": "Legacy [item] aliases are unknown sections in links.",
-      "allowTbd": false,
-      "input": "[spec I9] \"T\"\n[[links #l]] \"L\"\n\n[item] \"A\"\nhref = \"https://example.com\"\n",
-      "expectedCodes": [
-        "JIKU_UNKNOWN_SECTION"
-      ]
-    },
-    {
       "id": "l2-extension-uppercase",
       "description": "Extension types must be lowercase after x-.",
       "allowTbd": false,
@@ -383,55 +257,10 @@
       ]
     },
     {
-      "id": "l2-removed-open_questions-item",
-      "description": "open_questions rejects the removed [item] section.",
-      "allowTbd": false,
-      "input": "[spec A] \"A\"\n[[open_questions #b]] \"Block\"\n[item] \"Entry\"\n",
-      "expectedCodes": [
-        "JIKU_UNKNOWN_SECTION"
-      ]
-    },
-    {
-      "id": "l2-removed-glossary_items-item",
-      "description": "glossary_items rejects the removed [item] section.",
-      "allowTbd": false,
-      "input": "[spec A] \"A\"\n[[glossary_items #b]] \"Block\"\n[item] \"Entry\"\n",
-      "expectedCodes": [
-        "JIKU_UNKNOWN_SECTION"
-      ]
-    },
-    {
-      "id": "l2-removed-config_definitions-item",
-      "description": "config_definitions rejects the removed [item] section.",
-      "allowTbd": false,
-      "input": "[spec A] \"A\"\n[[config_definitions #b]] \"Block\"\n[item] \"Entry\"\n",
-      "expectedCodes": [
-        "JIKU_UNKNOWN_SECTION"
-      ]
-    },
-    {
-      "id": "l2-removed-requirements-item",
-      "description": "requirements rejects the removed [item] section.",
-      "allowTbd": false,
-      "input": "[spec A] \"A\"\n[[requirements #b]] \"Block\"\n[item] \"Entry\"\n",
-      "expectedCodes": [
-        "JIKU_UNKNOWN_SECTION"
-      ]
-    },
-    {
       "id": "l2-removed-api_operation-parameter",
       "description": "api_operation rejects the removed [parameter] section.",
       "allowTbd": false,
       "input": "[spec A] \"A\"\n[[api_operation #b]] \"Block\"\n[parameter] \"Entry\"\n",
-      "expectedCodes": [
-        "JIKU_UNKNOWN_SECTION"
-      ]
-    },
-    {
-      "id": "l2-removed-architecture-environment",
-      "description": "architecture rejects the removed [environment] section.",
-      "allowTbd": false,
-      "input": "[spec A] \"A\"\n[[architecture #b]] \"Block\"\n[environment] \"Entry\"\n",
       "expectedCodes": [
         "JIKU_UNKNOWN_SECTION"
       ]
@@ -446,102 +275,12 @@
       ]
     },
     {
-      "id": "l2-list-type-with-section",
-      "description": "list type with section",
-      "allowTbd": false,
-      "input": "[spec A] \"A\"\n[[links #l]] \"Links\"\nitems = \"typo\"\n[link] \"Reference\"\nhref = \"https://example.com\"\n",
-      "expectedCodes": [
-        "JIKU_INVALID_TYPE"
-      ]
-    },
-    {
-      "id": "l2-diagram-node-duplicate",
-      "description": "diagram node duplicate",
-      "allowTbd": false,
-      "input": "[spec A] \"A\"\n[[diagram #d]] \"Graph\"\nsource = \"flowchart LR\\nA --> B\"\n[node #A] \"First\"\n[node \"A\"] \"Second\"\n",
-      "expectedCodes": [
-        "JIKU_DUPLICATE_KEY"
-      ]
-    },
-    {
-      "id": "l2-diagram-edge-property-duplicate",
-      "description": "diagram edge property duplicate",
-      "allowTbd": false,
-      "input": "[spec A] \"A\"\n[[diagram #d]] \"Graph\"\nsource = \"flowchart LR\\nA --> B\"\nedges.route.summary = \"First\"\n[edge #route] \"Second\"\n",
-      "expectedCodes": [
-        "JIKU_DUPLICATE_KEY"
-      ]
-    },
-    {
-      "id": "l2-diagram-map-conflict",
-      "description": "diagram map conflict",
-      "allowTbd": false,
-      "input": "[spec A] \"A\"\n[[diagram #d]] \"Graph\"\nsource = \"flowchart LR\\nA --> B\"\nnodes = []\n[node #A] \"First\"\n",
-      "expectedCodes": [
-        "JIKU_PATH_CONFLICT"
-      ]
-    },
-    {
-      "id": "l2-embedded-timing",
-      "description": "timing drawing rejects invalid geometry or references",
-      "allowTbd": false,
-      "input": "[spec EMB] \"Example\"\n[[embedded_diagram #drawing]] \"Drawing\"\nmode = timing\nunit = us\nstep = 5\n[signal] \"RESET\"\nwave = \"..1\"\n",
-      "expectedCodes": [
-        "JIKU_SCHEMA_INVALID"
-      ]
-    },
-    {
-      "id": "l2-embedded-bits",
-      "description": "bits drawing rejects invalid geometry or references",
-      "allowTbd": false,
-      "input": "[spec EMB] \"Example\"\n[[embedded_diagram #drawing]] \"Drawing\"\nmode = bits\nkind = register\nwidth = 8\n[field] \"EN\"\nlsb = 0\nmsb = 8\n",
-      "expectedCodes": [
-        "JIKU_SCHEMA_INVALID"
-      ]
-    },
-    {
-      "id": "l2-embedded-execution",
-      "description": "execution drawing rejects invalid geometry or references",
-      "allowTbd": false,
-      "input": "[spec EMB] \"Example\"\n[[embedded_diagram #drawing]] \"Drawing\"\nmode = execution\nunit = us\n[lane] \"ISR\"\nkind = isr\ndeadline = 8\nspans = [{ start = 2, end = 2, state = running }]\n",
-      "expectedCodes": [
-        "JIKU_SCHEMA_INVALID"
-      ]
-    },
-    {
-      "id": "l2-embedded-memory",
-      "description": "memory drawing rejects invalid geometry or references",
-      "allowTbd": false,
-      "input": "[spec EMB] \"Example\"\n[[embedded_diagram #drawing]] \"Drawing\"\nmode = memory\nbase_address = \"0xFFFFFFFE\"\nsize = 2\n[region] \"Last\"\nstart = \"0xFFFFFFFF\"\nsize = 2\n",
-      "expectedCodes": [
-        "JIKU_SCHEMA_INVALID"
-      ]
-    },
-    {
-      "id": "l2-embedded-communication",
-      "description": "communication drawing rejects invalid geometry or references",
-      "allowTbd": false,
-      "input": "[spec EMB] \"Example\"\n[[embedded_diagram #drawing]] \"Drawing\"\nmode = communication\n[actor] \"A\"\nkind = task\n[channel] \"Q\"\nkind = queue\nwriters = [\"A\"]\nreaders = [\"B\"]\npayload = \"sample\"\ncapacity = 1\non_full = block\n",
-      "expectedCodes": [
-        "JIKU_SCHEMA_INVALID"
-      ]
-    },
-    {
       "id": "l2_invalid_orphan_state_in_multi",
       "description": "[state] before [axis] in multi-axis state_transitions emits JIKU_ORPHAN_STATE",
       "input": "[spec INV-S] \"孤立state\"\n[[state_transitions #st]] \"状態\"\nmode = multi\n[state #draft] \"下書き\"\n[axis #a] \"A\"\ndraft -> done : \"完了\"\n[axis #b] \"B\"\nx -> y : \"次\"\n",
       "allowTbd": false,
       "expectedCodes": [
         "JIKU_ORPHAN_STATE"
-      ]
-    },
-    {
-      "id": "l2_invalid_crud_access_property",
-      "description": "direct access = [...] assignment in crud_matrix emits JIKU_CRUD_ACCESS_PROPERTY",
-      "input": "[spec INV-C] \"配列CRUD\"\n[[crud_matrix #m]] \"CRUD\"\n[resource #r] \"R\"\n[function #f] \"F\"\naccess = [{ resource = r, operations = [\"R\"] }]\n",
-      "allowTbd": false,
-      "expectedCodes": [
-        "JIKU_CRUD_ACCESS_PROPERTY"
       ]
     },
     {
@@ -617,15 +356,6 @@
       ]
     },
     {
-      "id": "l2-invalid-job-list-item",
-      "description": "Validate job-list-item before appending child sections",
-      "allowTbd": false,
-      "input": "[spec A] \"A\"\n[[job_flow #j]] \"Jobs\"\njobs = [null]\n[job #one] \"One\"\n",
-      "expectedCodes": [
-        "JIKU_INVALID_TYPE"
-      ]
-    },
-    {
       "id": "l2-invalid-response-map",
       "description": "Preserve the diagnostic for a malformed response map with a status section",
       "allowTbd": false,
@@ -675,114 +405,6 @@
       "description": "html fields property rejects non-field_definitions block ID",
       "allowTbd": false,
       "input": "[spec A] \"A\"\n[[markdown #note]] \"Note\"\nbody = \"hello\"\n[[html #mock]] \"Mock\"\nfields = note\nsource = \"<div>ok</div>\"\n",
-      "expectedCodes": [
-        "JIKU_SCHEMA_INVALID"
-      ]
-    },
-    {
-      "id": "l2-screen-layout-non-rectangular-area",
-      "description": "screen_layout rejects L-shaped non-rectangular regions in areas",
-      "allowTbd": false,
-      "input": "[spec A] \"A\"\n[[field_definitions #f]] \"F\"\n[field #a] \"A\" { type = \"string\", required = true }\n[[screen_layout #l]] \"L\"\nfields = f\nareas = [\"head head\", \"head side\"]\n[region #head] \"H\" { kind = header }\nitems = [a]\n[region #side] \"S\" { kind = sidebar }\nitems = [a]\n",
-      "expectedCodes": [
-        "JIKU_SCHEMA_INVALID"
-      ]
-    },
-    {
-      "id": "l2-screen-layout-unbound",
-      "description": "screen_layout without fields must be paired with field_definitions in split_view",
-      "allowTbd": false,
-      "input": "[spec A] \"A\"\n[[screen_layout #l]] \"L\"\nareas = [\"main\"]\n[region #main] \"M\" { kind = form }\nitems = [a]\n",
-      "expectedCodes": [
-        "JIKU_SCHEMA_INVALID"
-      ]
-    },
-    {
-      "id": "l2-screen-layout-span-exceeds-cols",
-      "description": "screen_layout rejects item span larger than region cols",
-      "allowTbd": false,
-      "input": "[spec A] \"A\"\n[[field_definitions #f]] \"F\"\n[field #a] \"A\" { type = \"string\", required = true }\n[[screen_layout #l]] \"L\"\nfields = f\nareas = [\"main\"]\n[region #main] \"M\" { kind = form, cols = 2 }\nitems = [{ field = a, span = 3 }]\n",
-      "expectedCodes": [
-        "JIKU_SCHEMA_INVALID"
-      ]
-    },
-    {
-      "id": "l2-screen-layout-invalid-items-type",
-      "description": "screen_layout rejects non-array items property",
-      "allowTbd": false,
-      "input": "[spec A] \"A\"\n[[field_definitions #f]] \"F\"\n[field #a] \"A\" { type = \"string\", required = true }\n[[screen_layout #l]] \"L\"\nfields = f\nareas = [\"main\"]\n[region #main] \"M\" { kind = form }\nitems = true\n",
-      "expectedCodes": [
-        "JIKU_INVALID_TYPE"
-      ]
-    },
-    {
-      "id": "l2-screen-layout-reserved-area-id",
-      "description": "screen_layout rejects CSS reserved grid/global keywords as area IDs",
-      "allowTbd": false,
-      "input": "[spec A] \"A\"\n[[field_definitions #f]] \"F\"\n[field #a] \"A\" { type = \"string\", required = true }\n[[screen_layout #l]] \"L\"\nfields = f\nareas = [\"auto span\"]\n[region #auto] \"Auto\" { kind = form }\nitems = [a]\n[region #span] \"Span\" { kind = sidebar }\nitems = [a]\n",
-      "expectedCodes": [
-        "JIKU_SCHEMA_INVALID"
-      ]
-    },
-    {
-      "id": "l2-screen-layout-regions-property",
-      "description": "screen_layout rejects direct regions property assignment in favor of [region #id] sections",
-      "allowTbd": false,
-      "input": "[spec A] \"A\"\n[[field_definitions #f]] \"F\"\n[field #a] \"A\" { type = \"string\", required = true }\n[[screen_layout #l]] \"L\"\nfields = f\nareas = [\"main\"]\nregions = [{ id = main, title = \"M\", kind = form, items = [a] }]\n",
-      "expectedCodes": [
-        "JIKU_SCREEN_LAYOUT_REGIONS_PROPERTY"
-      ]
-    },
-    {
-      "id": "l2-screen-layout-redundant-item-object",
-      "description": "screen_layout rejects { field = id } objects without span or note (use bare field ID)",
-      "allowTbd": false,
-      "input": "[spec A] \"A\"\n[[field_definitions #f]] \"F\"\n[field #a] \"A\" { type = \"string\", required = true }\n[[screen_layout #l]] \"L\"\nfields = f\nareas = [\"main\"]\n[region #main] \"M\" { kind = form }\nitems = [{ field = a }]\n",
-      "expectedCodes": [
-        "JIKU_INVALID_TYPE"
-      ]
-    },
-    {
-      "id": "l2-screen-layout-custom-meta",
-      "description": "screen_layout kind = custom rejects meta tags in HTML source",
-      "allowTbd": false,
-      "input": "[spec A] \"A\"\n[[field_definitions #f]] \"F\"\n[field #a] \"A\" { type = \"string\", required = true }\n[[screen_layout #l]] \"L\"\nfields = f\nareas = [\"slot\"]\n[region #slot] \"Slot\" { kind = custom }\nsource = \"<meta charset=\\\"utf-8\\\"><div data-field-id=\\\"a\\\">A</div>\"\n",
-      "expectedCodes": [
-        "JIKU_SCHEMA_INVALID"
-      ]
-    },
-    {
-      "id": "l2-screen-layout-custom-with-items",
-      "description": "screen_layout kind = custom rejects items property",
-      "allowTbd": false,
-      "input": "[spec A] \"A\"\n[[field_definitions #f]] \"F\"\n[field #a] \"A\" { type = \"string\", required = true }\n[[screen_layout #l]] \"L\"\nfields = f\nareas = [\"slot\"]\n[region #slot] \"Slot\" { kind = custom }\nsource = \"<div data-field-id=\\\"a\\\">A</div>\"\nitems = [a]\n",
-      "expectedCodes": [
-        "JIKU_SCHEMA_INVALID"
-      ]
-    },
-    {
-      "id": "l2-screen-layout-standard-with-source",
-      "description": "screen_layout standard region rejects source property",
-      "allowTbd": false,
-      "input": "[spec A] \"A\"\n[[field_definitions #f]] \"F\"\n[field #a] \"A\" { type = \"string\", required = true }\n[[screen_layout #l]] \"L\"\nfields = f\nareas = [\"main\"]\n[region #main] \"M\" { kind = form }\nitems = [a]\nsource = \"<div>no</div>\"\n",
-      "expectedCodes": [
-        "JIKU_SCHEMA_INVALID"
-      ]
-    },
-    {
-      "id": "l2-screen-layout-custom-height-range",
-      "description": "screen_layout kind = custom rejects display.height outside 40..2000",
-      "allowTbd": false,
-      "input": "[spec A] \"A\"\n[[field_definitions #f]] \"F\"\n[field #a] \"A\" { type = \"string\", required = true }\n[[screen_layout #l]] \"L\"\nfields = f\nareas = [\"slot\"]\n[region #slot] \"Slot\" { kind = custom }\ndisplay.height = 10\nsource = \"<div data-field-id=\\\"a\\\">A</div>\"\n",
-      "expectedCodes": [
-        "JIKU_SCHEMA_INVALID"
-      ]
-    },
-    {
-      "id": "l2-screen-layout-custom-bare-height",
-      "description": "screen_layout kind = custom rejects bare height outside display.*",
-      "allowTbd": false,
-      "input": "[spec A] \"A\"\n[[field_definitions #f]] \"F\"\n[field #a] \"A\" { type = \"string\", required = true }\n[[screen_layout #l]] \"L\"\nfields = f\nareas = [\"slot\"]\n[region #slot] \"Slot\" { kind = custom, height = 160 }\nsource = \"<div data-field-id=\\\"a\\\">A</div>\"\n",
       "expectedCodes": [
         "JIKU_SCHEMA_INVALID"
       ]

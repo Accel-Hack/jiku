@@ -8,7 +8,6 @@ import {
   type SqlDdlDialect,
 } from "@jiku-lang/jiku/exporters";
 import {
-  importMarkdownToSpec,
   importOpenApiToSpec,
   importSqlDdlToSpec,
 } from "@jiku-lang/jiku/importers";
@@ -16,9 +15,6 @@ import { parseJikuInput } from "@jiku-lang/jiku/spec-blocks";
 import { specKeyPattern } from "@jiku-lang/jiku/spec-uri";
 import packageJson from "../package.json";
 import { buildSpecDiffHtml } from "./diff-report";
-import { writePlaygroundFile } from "./playground";
-import { renderFile } from "./render";
-import { buildSpecSite } from "./site";
 import { getBlock, listBlocks, removeBlock, setBlock } from "./tools/block";
 import { checkCodeReferences } from "./tools/code-refs";
 import {
@@ -73,17 +69,14 @@ const HELP_TEXT = `jiku ${packageJson.version} — Jiku 仕様言語 統合 CLI
   jiku <command> [options] [args...]
 
 コマンド:
-  lint [--partial] [--check-code-refs] [--format text|json] [paths...]  仕様ページの検証・参照検査・設計品質 lint
-  fmt [--check] [--format text|json] [paths...]                         Layer 2 正規形への整形（--check で差分検証）
+  lint [--partial] [--check-code-refs] [--format text|json] [paths...]  仕様ページの検証・参照検査・論理検証 lint
+  fmt [--check] [--format text|json] [paths...]                         正規形への整形（--check で差分検証）
   diff <before> <after> [--format text|markdown|json|html] [-o <file>]  ファイル／ディレクトリ間の意味・行動・ビジュアル差分
   diff --git <base>..<head> [paths...] [--format ...] [-o <file>]       Git リビジョン間の意味・行動・ビジュアル差分
-  tbd [--strict] [--format text|json] [paths...]                        未確定の ? リテラルと未決質問の一覧（--strict で CI ゲート）
-  import [markdown|openapi|sql] <file> [--spec-key <KEY>] [-o <file>]   Markdown（埋め込み jiku 含む）/ OpenAPI / SQL DDL から取り込み
+  tbd [--strict] [--format text|json] [paths...]                        未確定の ? リテラル一覧（--strict で CI ゲート）
+  import [openapi|sql] <file> [--spec-key <KEY>] [-o <file>]            OpenAPI / SQL DDL から取り込み
   export <openapi|sql> [paths...] [-o <file>] [--format json|yaml]      OpenAPI 3.1 / SQL DDL 契約エクスポート
   drift <--openapi <file>|--sql <file>> [paths...] [--format text|json] 外部 OpenAPI / SQL DDL との契約ドリフト検出
-  build [paths...] [--out <dir>] [--title <title>]                      複数ページの静的ドキュメントサイト生成
-  playground [-o <file>] [--title <title>]                              オフライン動作する単体ブラウザ Playground HTML を生成
-  render <in.jiku> <out.html> [--show-source]                           単体 HTML 出力
   convert <file.jiku|file.json> [-o <out>]                              .jiku ⇔ SpecDocument JSON 変換
   export-cases [--format json] [paths...]                               実装テスト用テストオラクル JSON 抽出
   block <list|get|set|remove> ...                                       ブロック単位の参照・更新・削除
@@ -478,90 +471,6 @@ export async function runCli(
         return strict && report.totalCount > 0 ? 1 : 0;
       }
 
-      case "build": {
-        let outDir: string | undefined;
-        let title: string | undefined;
-        let showSource = false;
-        const positional: string[] = [];
-        for (let i = 0; i < rest.length; i += 1) {
-          const arg = rest[i]!;
-          if (arg === "--out" || arg === "-o") {
-            outDir = rest[++i];
-            if (!outDir) {
-              io.stderr("--out には出力ディレクトリを指定してください。\n");
-              return 2;
-            }
-          } else if (arg.startsWith("--out=")) {
-            outDir = arg.slice("--out=".length);
-          } else if (arg === "--title") {
-            title = rest[++i];
-            if (!title) {
-              io.stderr("--title にはサイト名を指定してください。\n");
-              return 2;
-            }
-          } else if (arg.startsWith("--title=")) {
-            title = arg.slice("--title=".length);
-          } else if (arg === "--show-source") {
-            showSource = true;
-          } else if (arg.startsWith("-")) {
-            io.stderr(`未知のオプションです: ${arg}\n`);
-            return 2;
-          } else {
-            positional.push(arg);
-          }
-        }
-        const resolved = resolveDefaultInputs(positional, cwd);
-        if (!resolved) {
-          io.stderr("入力ファイルまたはディレクトリを指定するか、jiku.json を配置してください。\n");
-          return 2;
-        }
-        const targetOutDir = outDir
-          ? resolve(cwd, outDir)
-          : resolved.outDir ?? resolve(cwd, "dist");
-        const built = await buildSpecSite(resolved.inputs, targetOutDir, {
-          title,
-          showSource,
-        });
-        io.stdout(
-          `${built.pages.length} ページを ${built.outDir} にビルドしました（index: ${built.indexHtml}）。\n`,
-        );
-        return 0;
-      }
-
-      case "render": {
-        let showSource = false;
-        let diagramTonePrefix: string | undefined;
-        const positional: string[] = [];
-        for (let i = 0; i < rest.length; i += 1) {
-          const arg = rest[i]!;
-          if (arg === "--show-source") {
-            showSource = true;
-          } else if (arg === "--tone-prefix") {
-            diagramTonePrefix = rest[++i];
-            if (!diagramTonePrefix) {
-              io.stderr("--tone-prefix には接頭辞を指定してください。\n");
-              return 2;
-            }
-          } else if (arg.startsWith("--tone-prefix=")) {
-            diagramTonePrefix = arg.slice("--tone-prefix=".length);
-          } else if (arg.startsWith("-")) {
-            io.stderr(`未知のオプションです: ${arg}\n`);
-            return 2;
-          } else {
-            positional.push(arg);
-          }
-        }
-        if (positional.length !== 2) {
-          io.stderr("使い方: jiku render <input.jiku> <output.html> [--show-source] [--tone-prefix <prefix>]\n");
-          return 2;
-        }
-        await renderFile(resolve(cwd, positional[0]!), resolve(cwd, positional[1]!), {
-          showSource,
-          diagramTonePrefix,
-        });
-        return 0;
-      }
-
       case "convert": {
         let outFile: string | undefined;
         const positional: string[] = [];
@@ -625,7 +534,7 @@ export async function runCli(
       case "block": {
         const [sub, fileArg, idArg, sourceArg] = rest;
         if (!sub || !fileArg) {
-          io.stderr("使い方: jiku block <list|get|set|remove> <file.jiku> [blockId] [blockJiku]\n");
+          io.stderr("使い方: jiku block <list|get|set|remove> <file.jiku> [blockId] [blockJson]\n");
           return 2;
         }
         const file = resolve(cwd, fileArg);
@@ -645,10 +554,10 @@ export async function runCli(
         }
         if (sub === "set") {
           if (!idArg || !sourceArg) {
-            io.stderr("使い方: jiku block set <file.jiku> <blockId> <blockJiku>\n");
+            io.stderr("使い方: jiku block set <file.jiku> <blockId> <blockJson>\n");
             return 2;
           }
-          await setBlock(file, idArg, { body: sourceArg });
+          await setBlock(file, idArg, { block: JSON.parse(sourceArg) });
           return 0;
         }
         if (sub === "remove") {
@@ -677,7 +586,7 @@ export async function runCli(
         if (!existsSync(configPath)) {
           await writeFile(
             configPath,
-            `${JSON.stringify({ inputs: ["./specs"], outDir: "./dist" }, null, 2)}\n`,
+            `${JSON.stringify({ inputs: ["./specs"] }, null, 2)}\n`,
             "utf8",
           );
           created.push(configPath);
@@ -689,10 +598,14 @@ export async function runCli(
 version = 1
 doc_status = draft
 
-[[markdown #overview]] "概要"
-body = """markdown
-Jiku 仕様プロジェクトの最初のページです。
-"""
+[[state_transitions #lifecycle]] "注文ステータス"
+mode = single
+initial = draft
+terminal = [completed, cancelled]
+
+[transitions]
+draft -> completed : "確定"
+draft -> cancelled : "キャンセル"
 
 [[decision_table #rules]] "判定ルール例"
 hit_policy = unique
@@ -715,19 +628,15 @@ condition_domains."会員区分" = ["有料", "無料"]
       }
 
       case "import": {
-        let kind: "markdown" | "openapi" | "sql" | undefined;
+        let kind: "openapi" | "sql" | undefined;
         let outFile: string | undefined;
         let specKey: string | undefined;
         let title: string | undefined;
-        let extractJikuBlocks = true;
         const positional: string[] = [];
 
         const firstArg = rest[0];
         let startIdx = 0;
-        if (firstArg === "markdown" || firstArg === "md") {
-          kind = "markdown";
-          startIdx = 1;
-        } else if (firstArg === "openapi") {
+        if (firstArg === "openapi") {
           kind = "openapi";
           startIdx = 1;
         } else if (firstArg === "sql") {
@@ -761,10 +670,6 @@ condition_domains."会員区分" = ["有料", "無料"]
             }
           } else if (arg.startsWith("--title=")) {
             title = arg.slice("--title=".length);
-          } else if (arg === "--extract-jiku-blocks") {
-            extractJikuBlocks = true;
-          } else if (arg === "--no-extract-jiku-blocks") {
-            extractJikuBlocks = false;
           } else if (arg === "--") {
             positional.push(...rest.slice(i + 1));
             break;
@@ -778,7 +683,7 @@ condition_domains."会員区分" = ["有料", "無料"]
 
         if (positional.length !== 1) {
           io.stderr(
-            "使い方: jiku import [markdown|openapi|sql] <file> [--spec-key <KEY>] [--title <title>] [--no-extract-jiku-blocks] [-o <out.jiku>]\n",
+            "使い方: jiku import [openapi|sql] <file> [--spec-key <KEY>] [--title <title>] [-o <out.jiku>]\n",
           );
           return 2;
         }
@@ -791,12 +696,11 @@ condition_domains."会員区分" = ["有料", "無料"]
         const inputPath = resolve(cwd, positional[0]!);
         const ext = extname(inputPath).toLowerCase();
         if (!kind) {
-          if (ext === ".md" || ext === ".markdown") kind = "markdown";
-          else if (ext === ".sql" || ext === ".ddl") kind = "sql";
+          if (ext === ".sql" || ext === ".ddl") kind = "sql";
           else if (ext === ".yaml" || ext === ".yml" || ext === ".json") kind = "openapi";
           else {
             io.stderr(
-              `拡張子「${ext || "(なし)"}」から形式を判別できません。markdown / openapi / sql を明示してください。\n`,
+              `拡張子「${ext || "(なし)"}」から形式を判別できません。openapi / sql を明示してください。\n`,
             );
             return 2;
           }
@@ -810,21 +714,15 @@ condition_domains."会員区分" = ["有料", "無料"]
         const effectiveSpecKey = specKey ?? (derivedKey || "SPEC-IMPORT");
         const source = await readUtf8File(inputPath);
         const imported =
-          kind === "markdown"
-            ? importMarkdownToSpec(source, {
+          kind === "openapi"
+            ? importOpenApiToSpec(source, {
                 specKey: effectiveSpecKey,
                 title,
-                extractJikuBlocks,
               })
-            : kind === "openapi"
-              ? importOpenApiToSpec(source, {
-                  specKey: effectiveSpecKey,
-                  title,
-                })
-              : importSqlDdlToSpec(source, {
-                  specKey: effectiveSpecKey,
-                  title,
-                });
+            : importSqlDdlToSpec(source, {
+                specKey: effectiveSpecKey,
+                title,
+              });
 
         for (const w of imported.warnings) {
           io.stderr(`警告: ${w}\n`);
@@ -964,38 +862,6 @@ condition_domains."会員区分" = ["有料", "無料"]
           io.stdout(formatDriftReportText(report));
         }
         return report.hasDrift ? 1 : 0;
-      }
-
-      case "playground": {
-        let outFile = "jiku-playground.html";
-        let title: string | undefined;
-        for (let i = 0; i < rest.length; i += 1) {
-          const arg = rest[i]!;
-          if (arg === "-o" || arg === "--out") {
-            const next = rest[++i];
-            if (!next) {
-              io.stderr("-o には出力ファイルパスを指定してください。\n");
-              return 2;
-            }
-            outFile = next;
-          } else if (arg === "--title") {
-            title = rest[++i];
-            if (!title) {
-              io.stderr("--title にはタイトルを指定してください。\n");
-              return 2;
-            }
-          } else if (arg.startsWith("-")) {
-            io.stderr(`未知のオプションです: ${arg}\n`);
-            return 2;
-          } else {
-            outFile = arg;
-          }
-        }
-        const built = await writePlaygroundFile(resolve(cwd, outFile), { title });
-        io.stdout(
-          `Playground を生成しました: ${built.outFile} (${built.bundleBytes} bytes)\n`,
-        );
-        return 0;
       }
 
       case "lsp": {

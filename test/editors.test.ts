@@ -20,12 +20,12 @@ beforeAll(() => {
 });
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
-const brokenRef = `[spec A] "頁"\nversion = 1\n\n[[markdown #body]] "本文"\nbody = "[欠](spec://A#none)"\n`;
-const unformatted = `[spec A]   "頁"\nversion=1\n\n[[markdown #body]] "本文"\nbody = "x"\n`;
+const brokenRef = `[spec A] "頁"\nversion = 1\n\n[[acceptance_criteria #body]] "本文"\n[scenario] "S"\ngiven = "g"\nwhen = "w"\nthen = "t"\nref = &A#none\n`;
+const unformatted = `[spec A]   "頁"\nversion=1\n\n[[decision_table #body]] "本文"\n|"k"=>"v"|\n|---=>---|\n|"a"=>"b"|\n`;
 
 test("the client finds the server in the jiku repository, an installed package, or the setting", () => {
   expect(findServer([root], undefined)).toBe(server);
-  expect(findRenderer(server)).toBe(join(root, "src/render.tsx"));
+  expect(findRenderer(server)).toBe(join(root, "src/visual/preview.ts"));
   const project = join(dir, "project");
   const installed = join(project, "node_modules/@jiku-lang/jiku/src/tools/lsp.ts");
   mkdirSync(join(installed, ".."), { recursive: true });
@@ -83,7 +83,6 @@ test("TextMate grammar, VS Code snippets, and pure Layer 1 Tree-sitter grammar a
     if (!obj || typeof obj !== "object") return;
     for (const key of ["match", "begin", "end"]) {
       if (typeof obj[key] === "string") {
-        // JS RegExp check (stripping Oniguruma-only syntax if any; ours are standard)
         expect(() => new RegExp(obj[key])).not.toThrow();
       }
     }
@@ -108,7 +107,7 @@ test("TextMate grammar, VS Code snippets, and pure Layer 1 Tree-sitter grammar a
   for (const [name, def] of Object.entries<any>(snippets)) {
     const expanded = expandSnippet(def.body);
     const fullDoc = expanded.trimStart().startsWith("[spec ")
-      ? `${expanded}\n[[markdown #m]] "本文"\nbody = "ok"\n`
+      ? `${expanded}\n[[decision_table #m]] "本文"\n| "k" => "v" |\n| --- => --- |\n| "a" => "b" |\n`
       : `[spec SNIP-1] "スニペット検証"\nversion = 1\n\n${expanded}\n`;
     const validated = validateSpecJiku(fullDoc, { allowTbd: false });
     expect(
@@ -168,7 +167,7 @@ test("renderPreviewHtml renders valid Jiku source into standalone HTML", async (
     "bun",
     renderer,
     join(dir, "P.jiku"),
-    '[spec PREV-1] "ライブプレビュー"\nversion = 1\n\n[[markdown #intro]] "概要"\nbody = "プレビュー本文"\n',
+    '[spec PREV-1] "ライブプレビュー"\nversion = 1\n\n[[decision_table #intro]] "概要"\n| "条件" => "結果" |\n| --- => --- |\n| "A" => "プレビュー本文" |\n',
   );
   expect(html).toContain("<!doctype html>");
   expect(html).toContain("ライブプレビュー");
@@ -327,9 +326,9 @@ test("the VS Code extension wires documents, diagnostics, formatting, LSP intell
   expect(syms[0].children[0].name).toBe("本文");
 
   const hover = await providers.hover.provideHover(doc, { line: 3, character: 4 });
-  expect(hover.contents.value).toContain("markdown");
+  expect(hover.contents.value).toContain("acceptance_criteria");
 
-  const renameEdit = await providers.rename.provideRenameEdits(doc, { line: 3, character: 12 }, "intro");
+  const renameEdit = await providers.rename.provideRenameEdits(doc, { line: 3, character: 23 }, "intro");
   expect(renameEdit.edits[0].newText).toBe("intro");
 
   // Formatting
@@ -401,6 +400,6 @@ vim.cmd("qa!")
   expect(out.error).toBeUndefined();
   expect(out.filetype).toBe("jiku");
   expect(out.syntax).toBe("jiku");
-  expect(out.diagnostics).toEqual([{ lnum: 4, severity: 1, code: "JIKU_REF_NOT_FOUND", source: "jiku" }]);
+  expect(out.diagnostics).toEqual([{ lnum: 8, severity: 1, code: "JIKU_REF_NOT_FOUND", source: "jiku" }]);
   expect(out.formatted.slice(0, 2)).toEqual(['[spec A] "頁"', "version = 1"]);
 }, 60_000);

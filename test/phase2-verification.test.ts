@@ -404,9 +404,17 @@ CREATE INDEX "idx_orders_user" ON "orders" ("user_id");
       const spec = `[spec SYM-1] "Symbols"
 version = 1
 
-[[links #impl]] "Implementation"
-[link] "Exists" { href = &code:shipping.ts#symbol:ShippingService.calcFee }
-[link] "Missing" { href = &code:shipping.ts#symbol:deletedHelper }
+[[acceptance_criteria #impl]] "Implementation"
+[scenario] "Exists"
+given = "g"
+when = "w"
+then = "t"
+ref = &code:shipping.ts#symbol:ShippingService.calcFee
+
+[case #c1]
+input.k = "a"
+expected = "ok"
+requirement_ref = &code:shipping.ts#symbol:deletedHelper
 `;
       const diags = checkCodeReferences([{ file: "sym.jiku", source: spec }], {
         codeRoot: dir,

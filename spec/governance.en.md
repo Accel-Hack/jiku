@@ -74,14 +74,10 @@ The following notations, accepted before the public release, have been removed.
 | Removed notation | Write instead | Diagnostic after removal |
 | --- | --- | --- |
 | `[spec #KEY]` | `[spec KEY]` | `JIKU_PARSE_SPEC_KEY` |
-| `table` with `columns = [...]`, `rows = [...]`, `row [...]`, or `[rows]` | Pipe table with a separator row | `JIKU_TABLE_PROPERTY` / `JIKU_PARSE_STATEMENT` / `JIKU_UNKNOWN_SECTION` |
 | `decision_table` with `conditions = [...]`, `outcome_columns = [...]`, `[...] => [...]`, or `[rules]` | Pipe decision table with `=>` | `JIKU_DECISION_PROPERTY` / `JIKU_PARSE_TRAILING_TOKENS` / `JIKU_UNKNOWN_SECTION` |
-| `[item]` aliases in links, questions, glossary, settings, and requirements | `[link]`, `[question]`, `[term]`, `[config]`, or `[req]` | `JIKU_UNKNOWN_SECTION` |
-| `[parameter]` or `[environment]` | `[param]` or `[env]` | `JIKU_UNKNOWN_SECTION` |
+| `[parameter]` (`api_operation`) | `[param]` | `JIKU_UNKNOWN_SECTION` |
 | `perm role = level` (`permission_matrix`) | `permissions.<role> = <level>` | `JIKU_PARSE_STATEMENT` |
-| `crud res : CRU` (`crud_matrix`) | `access.<resource> = CRU` | `JIKU_PARSE_STATEMENT` |
 | `state name "desc"` (`state_transitions`) | `[state #name \| "name"] "desc"` | `JIKU_PARSE_STATEMENT` |
-| `[journeys]` / `journey #id "title" : a -> b` (`screen_flow`) | `[journey #id] "title" { steps = [a, b] }` | `JIKU_UNKNOWN_SECTION` / `JIKU_PARSE_EDGE_ARROW` |
 | `col`, `index`, `fk`, `pk` (physical `data_model`) | 4-column pipe table, `[index #name]`, `[fk]`, `primary_key` | `JIKU_PARSE_STATEMENT` / `JIKU_PARSE_EDGE_ARROW` / `JIKU_LEX_UNEXPECTED_CHAR` / `JIKU_SCHEMA_INVALID` |
 | `a (1) -- (0..*) b : "title"` (logical `data_model`) | `a -- b : "title" { from_count = "1", to_count = "0..*" }` | `JIKU_PARSE_EDGE_ARROW` |
 

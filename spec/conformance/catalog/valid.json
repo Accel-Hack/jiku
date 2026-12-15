@@ -7,120 +7,85 @@
     {
       "id": "l2-implicit-version-and-metadata",
       "description": "Omitting version defaults to 1; nullable page metadata and doc_status validate and round-trip.",
-      "input": "[spec META-1] \"Metadata\"\ntype = constitution\ngroup_key = null\nparent_key = null\nsort_order = 10\ndoc_status = active\nsource_commit = \"abc1234\"\n\n[[markdown #intro]] \"Intro\"\nbody = \"Hello\"\n",
+      "input": "[spec META-1] \"メタ\"\ndoc_status = active\ngroup_key = null\n\n[[decision_table #r]] \"ルール\"\n| \"k\" => \"v\" |\n| --- => --- |\n| \"a\" => \"b\" |\n",
       "allowTbd": false,
       "expectedDocument": {
         "version": 1,
         "spec_key": "META-1",
-        "type": "constitution",
         "group_key": null,
-        "parent_key": null,
-        "sort_order": 10,
         "doc_status": "active",
-        "source_commit": "abc1234",
-        "title": "Metadata",
+        "title": "メタ",
         "blocks": [
           {
-            "id": "intro",
-            "title": "Intro",
-            "type": "markdown",
-            "body": "Hello"
+            "id": "r",
+            "title": "ルール",
+            "type": "decision_table",
+            "conditions": [
+              "k"
+            ],
+            "outcome_columns": [
+              "v"
+            ],
+            "rules": [
+              {
+                "values": [
+                  "a"
+                ],
+                "outcomes": [
+                  "b"
+                ]
+              }
+            ]
           }
         ]
       }
     },
     {
-      "id": "l2-ref-resolution-and-asset-key",
-      "description": "Resolves &SPEC, &spec://, &code:, &https://, and strips asset: prefix only for leaf key asset.",
-      "input": "[spec REF-1] \"Refs\"\n[[image #img]] \"Shot\"\nasset = &asset:shot.png\nalt = \"Screenshot\"\n\n[[links #lnk]] \"Links\"\n[link] \"Spec\"\nhref = &OTHER-1#blk\n[link] \"ExplicitSpec\"\nhref = &spec://OTHER-2#blk.item\n[link] \"Code\"\nhref = &code:src/app.ts#L1-L5\n[link] \"Web\"\nhref = &https://example.com/docs\n\n[[table #tbl]] \"AssetInCell\"\n| \"Col\" |\n| --- |\n| &asset:shot.png |\n",
+      "id": "l2-ref-resolution-and-code-uri",
+      "description": "Resolves &SPEC, &spec://, &code:, and ref:// URI strings in standard blocks.",
+      "input": "[spec REF-1] \"参照\"\nversion = 1\n\n[[acceptance_criteria #ac]] \"受入\"\n[scenario] \"S\"\ngiven = \"g\"\nwhen = \"w\"\nthen = \"t\"\nref = &OTHER#rules\n\n[case #c1]\ninput.k = \"a\"\nexpected = \"ok\"\nrequirement_ref = &code:src/app.ts#L1-L10\n\n[case #c2]\ninput.k = \"b\"\nexpected = \"ok\"\nrequirement_ref = \"ref://fee-table/sheet1#rates\"\n",
       "allowTbd": false,
       "expectedDocument": {
         "version": 1,
         "spec_key": "REF-1",
-        "title": "Refs",
+        "title": "参照",
         "blocks": [
           {
-            "id": "img",
-            "title": "Shot",
-            "type": "image",
-            "asset": "shot.png",
-            "alt": "Screenshot"
-          },
-          {
-            "id": "lnk",
-            "title": "Links",
-            "type": "links",
-            "items": [
+            "id": "ac",
+            "title": "受入",
+            "type": "acceptance_criteria",
+            "scenarios": [
               {
-                "title": "Spec",
-                "href": "spec://OTHER-1#blk"
-              },
-              {
-                "title": "ExplicitSpec",
-                "href": "spec://OTHER-2#blk.item"
-              },
-              {
-                "title": "Code",
-                "href": "code://src/app.ts#L1-L5"
-              },
-              {
-                "title": "Web",
-                "href": "https://example.com/docs"
+                "title": "S",
+                "cases": [
+                  {
+                    "id": "c1",
+                    "inputs": [
+                      {
+                        "name": "k",
+                        "value": "a"
+                      }
+                    ],
+                    "expected": "ok",
+                    "requirement_ref": "code://src/app.ts#L1-L10"
+                  },
+                  {
+                    "id": "c2",
+                    "inputs": [
+                      {
+                        "name": "k",
+                        "value": "b"
+                      }
+                    ],
+                    "expected": "ok",
+                    "requirement_ref": "ref://fee-table/sheet1#rates"
+                  }
+                ],
+                "given": "g",
+                "when": "w",
+                "then": "t",
+                "ref": "spec://OTHER#rules"
               }
-            ]
-          },
-          {
-            "id": "tbl",
-            "title": "AssetInCell",
-            "type": "table",
-            "columns": [
-              "Col"
-            ],
-            "rows": [
-              [
-                "asset:shot.png"
-              ]
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "id": "l2-ref-uri-string-and-legacy-literal",
-      "description": "Accepts ref:// URI strings in reference fields while keeping existing &ref:... literal resolution unchanged.",
-      "input": "[spec REF-2] \"ExternalRefs\"\n[[links #lnk]] \"Links\"\n[link] \"FeeTable\"\nhref = \"ref://fee-table\"\n[link] \"FeeSheetAnchor\"\nhref = \"ref://fee-table/sheet1#rates.pro\"\n\n[[table #fees]] \"Fees\"\n| \"Evidence\" |\n| --- |\n| &ref:fee-table |\n",
-      "allowTbd": false,
-      "expectedDocument": {
-        "version": 1,
-        "spec_key": "REF-2",
-        "title": "ExternalRefs",
-        "blocks": [
-          {
-            "id": "lnk",
-            "title": "Links",
-            "type": "links",
-            "items": [
-              {
-                "title": "FeeTable",
-                "href": "ref://fee-table"
-              },
-              {
-                "title": "FeeSheetAnchor",
-                "href": "ref://fee-table/sheet1#rates.pro"
-              }
-            ]
-          },
-          {
-            "id": "fees",
-            "title": "Fees",
-            "type": "table",
-            "columns": [
-              "Evidence"
-            ],
-            "rows": [
-              [
-                "spec://ref:fee-table"
-              ]
             ]
           }
         ]
@@ -129,255 +94,110 @@
     {
       "id": "l2-allow-tbd-optional",
       "description": "allowTbd: true collects TBD items and omits optional TBD properties while passing schema validation.",
-      "input": "[spec TBD-1] \"Draft\"\n[[open_questions #q]] \"Questions\"\n[question] \"Who approves?\"\nstatus = open\ninterim = ? \"Confirm next week\"\n",
+      "input": "[spec TBD-OPT] \"未決\"\nversion = 1\n\n[[decision_table #r]] \"ルール\"\ndescription = ? \"説明は後で書く\"\n| \"k\" => \"v\" |\n| --- => --- |\n| \"a\" => \"b\" |\n",
       "allowTbd": true,
-      "expectedTbdPaths": [
-        "blocks.0.items.0.interim"
-      ],
       "expectedDocument": {
         "version": 1,
-        "spec_key": "TBD-1",
-        "title": "Draft",
+        "spec_key": "TBD-OPT",
+        "title": "未決",
         "blocks": [
           {
-            "id": "q",
-            "title": "Questions",
-            "type": "open_questions",
-            "items": [
+            "id": "r",
+            "title": "ルール",
+            "type": "decision_table",
+            "conditions": [
+              "k"
+            ],
+            "outcome_columns": [
+              "v"
+            ],
+            "rules": [
               {
-                "question": "Who approves?",
-                "status": "open"
+                "values": [
+                  "a"
+                ],
+                "outcomes": [
+                  "b"
+                ]
               }
             ]
           }
         ]
-      }
+      },
+      "expectedTbdCount": 1
     },
     {
-      "id": "l2-mode-inference-and-shorthands",
-      "description": "Infers data_model physical/logical modes with pipe columns and undirected -- edges, hotspot 2/4/5 tuples, and architecture logical vs environments edge labels.",
-      "input": "[spec SH-1] \"Shorthands\"\n[[data_model #phys]] \"Physical\"\n[table #users] \"Users table\"\nprimary_key = [id]\n| \"name\" | \"type\" | \"nullable\" | \"description\" |\n| --- | --- | --- | --- |\n| id | uuid | false | \"ID\" |\n\n[[data_model #log]] \"Logical\"\n[entity #user] \"User\"\n[entity #order] \"Order\"\n[relations]\nuser -- order : \"places\" { from_count = \"1\", to_count = \"0..*\" }\n\n[[screen_flow #sf]] \"Flow\"\n[screen #a] \"A\"\n[screen #b] \"B\"\n[transitions]\na -> b : \"go2\" { hotspot = (10, 20) }\na -> b : \"go4\" { hotspot = (10, 20, 30, 40) }\na -> b : \"go5\" { hotspot = (10, 20, 30, 40, \"Btn\") }\n\n[[architecture #arch_log]] \"LogicalArch\"\n[node #n1] \"N1\"\n[node #n2] \"N2\"\n[connections]\nn1 -> n2 : \"calls\"\n\n[[architecture #arch_env]] \"EnvArch\"\n[env] \"prod\"\n[node #e1] \"E1\"\n[node #e2] \"E2\"\n[connections]\ne1 -> e2 : \"HTTPS\"\n",
+      "id": "l2-data-model-modes-and-rbac",
+      "description": "Infers data_model physical/logical modes with pipe columns and undirected -- edges, plus permission_matrix.",
+      "input": "[spec DM-RBAC] \"モデルと権限\"\nversion = 1\n\n[[data_model #phys]] \"物理\"\n[table #users]\nprimary_key = [id]\n| \"name\" | \"type\" | \"nullable\" | \"description\" |\n| --- | --- | --- | --- |\n| id | uuid | false | null |\n\n[[data_model #log]] \"論理\"\nmode = logical\n[entity #user] \"ユーザー\"\n[entity #order] \"注文\"\n[relations]\nuser -- order : \"注文する\" { from_count = \"1\", to_count = \"0..*\" }\n\n[[permission_matrix #rbac]] \"権限\"\n[role #admin] \"管理者\"\n[action] \"実行\"\npermissions.admin = allow\n",
       "allowTbd": false,
       "expectedDocument": {
         "version": 1,
-        "spec_key": "SH-1",
-        "title": "Shorthands",
+        "spec_key": "DM-RBAC",
+        "title": "モデルと権限",
         "blocks": [
           {
             "id": "phys",
-            "title": "Physical",
+            "title": "物理",
             "type": "data_model",
             "mode": "physical",
             "tables": [
               {
                 "name": "users",
-                "description": "Users table",
-                "primary_key": [
-                  "id"
-                ],
                 "columns": [
                   {
                     "name": "id",
                     "type": "uuid",
-                    "nullable": false,
-                    "description": "ID"
+                    "nullable": false
                   }
+                ],
+                "primary_key": [
+                  "id"
                 ]
               }
             ]
           },
           {
             "id": "log",
-            "title": "Logical",
+            "title": "論理",
             "type": "data_model",
             "mode": "logical",
             "entities": [
               {
                 "id": "user",
-                "title": "User"
+                "title": "ユーザー"
               },
               {
                 "id": "order",
-                "title": "Order"
+                "title": "注文"
               }
             ],
             "relations": [
               {
                 "from": "user",
                 "to": "order",
+                "title": "注文する",
                 "from_count": "1",
-                "to_count": "0..*",
-                "title": "places"
+                "to_count": "0..*"
               }
             ]
           },
           {
-            "id": "sf",
-            "title": "Flow",
-            "type": "screen_flow",
-            "screens": [
+            "id": "rbac",
+            "title": "権限",
+            "type": "permission_matrix",
+            "roles": [
               {
-                "id": "a",
-                "title": "A"
-              },
-              {
-                "id": "b",
-                "title": "B"
+                "id": "admin",
+                "title": "管理者"
               }
             ],
-            "transitions": [
+            "actions": [
               {
-                "from": "a",
-                "to": "b",
-                "condition": "go2",
-                "hotspot": {
-                  "x": 10,
-                  "y": 20
+                "action": "実行",
+                "permissions": {
+                  "admin": "allow"
                 }
-              },
-              {
-                "from": "a",
-                "to": "b",
-                "condition": "go4",
-                "hotspot": {
-                  "x": 10,
-                  "y": 20,
-                  "width": 30,
-                  "height": 40
-                }
-              },
-              {
-                "from": "a",
-                "to": "b",
-                "condition": "go5",
-                "hotspot": {
-                  "x": 10,
-                  "y": 20,
-                  "width": 30,
-                  "height": 40,
-                  "title": "Btn"
-                }
-              }
-            ]
-          },
-          {
-            "id": "arch_log",
-            "title": "LogicalArch",
-            "type": "architecture",
-            "mode": "logical",
-            "nodes": [
-              {
-                "id": "n1",
-                "title": "N1"
-              },
-              {
-                "id": "n2",
-                "title": "N2"
-              }
-            ],
-            "connections": [
-              {
-                "from": "n1",
-                "to": "n2",
-                "title": "calls"
-              }
-            ]
-          },
-          {
-            "id": "arch_env",
-            "title": "EnvArch",
-            "type": "architecture",
-            "mode": "environments",
-            "environments": [
-              {
-                "title": "prod",
-                "nodes": [
-                  {
-                    "id": "e1",
-                    "title": "E1"
-                  },
-                  {
-                    "id": "e2",
-                    "title": "E2"
-                  }
-                ],
-                "connections": [
-                  {
-                    "from": "e1",
-                    "to": "e2",
-                    "protocol": "HTTPS"
-                  }
-                ]
-              }
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "id": "l2-ac-input-and-job-step-dot-id",
-      "description": "Expands acceptance_criteria input.* properties and attaches job_flow [step #job.step] by job ID.",
-      "input": "[spec AC-1] \"AC\"\n[[acceptance_criteria #ac]] \"Criteria\"\n[scenario] \"Login\"\ngiven = \"Registered user\"\nwhen = \"Submits form\"\nthen = \"Signed in\"\n[case #c1]\ninput.\"email\" = \"a@example.com\"\ninput.remember = true\nexpected = \"200 OK\"\n\n[[job_flow #jf]] \"Jobs\"\n[job #j1] \"First\"\n[job #j2] \"Second\"\n[step #j1.s1] \"AttachedToFirst\"\ninputs = \"orders\"\noutputs = \"staging\"\ncommit_unit = \"tenant\"\nrestart_key = \"date\"\nexit_codes = [\"0 ok\"]\n",
-      "allowTbd": false,
-      "expectedDocument": {
-        "version": 1,
-        "spec_key": "AC-1",
-        "title": "AC",
-        "blocks": [
-          {
-            "id": "ac",
-            "title": "Criteria",
-            "type": "acceptance_criteria",
-            "scenarios": [
-              {
-                "title": "Login",
-                "given": "Registered user",
-                "when": "Submits form",
-                "then": "Signed in",
-                "cases": [
-                  {
-                    "id": "c1",
-                    "inputs": [
-                      {
-                        "name": "email",
-                        "value": "a@example.com"
-                      },
-                      {
-                        "name": "remember",
-                        "value": true
-                      }
-                    ],
-                    "expected": "200 OK"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "id": "jf",
-            "title": "Jobs",
-            "type": "job_flow",
-            "jobs": [
-              {
-                "id": "j1",
-                "title": "First",
-                "steps": [
-                  {
-                    "id": "s1",
-                    "title": "AttachedToFirst",
-                    "inputs": "orders",
-                    "outputs": "staging",
-                    "commit_unit": "tenant",
-                    "restart_key": "date",
-                    "exit_codes": [
-                      "0 ok"
-                    ]
-                  }
-                ]
-              },
-              {
-                "id": "j2",
-                "title": "Second"
               }
             ]
           }
@@ -453,468 +273,6 @@
       }
     },
     {
-      "id": "l2-embedded-timing",
-      "description": "timing drawing round trip",
-      "allowTbd": false,
-      "input": "[spec EMB] \"Example\"\n[[embedded_diagram #drawing]] \"Drawing\"\nmode = timing\nunit = us\nstep = 5\n[signal] \"RESET\"\nwave = \"0.1\"\n",
-      "expectedDocument": {
-        "version": 1,
-        "spec_key": "EMB",
-        "title": "Example",
-        "blocks": [
-          {
-            "id": "drawing",
-            "title": "Drawing",
-            "type": "embedded_diagram",
-            "mode": "timing",
-            "unit": "us",
-            "step": 5,
-            "signals": [
-              {
-                "name": "RESET",
-                "wave": "0.1"
-              }
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "id": "l2-embedded-bits",
-      "description": "bits drawing round trip",
-      "allowTbd": false,
-      "input": "[spec EMB] \"Example\"\n[[embedded_diagram #drawing]] \"Drawing\"\nmode = bits\nkind = register\nwidth = 8\n[field] \"EN\"\nlsb = 0\nmsb = 0\n",
-      "expectedDocument": {
-        "version": 1,
-        "spec_key": "EMB",
-        "title": "Example",
-        "blocks": [
-          {
-            "id": "drawing",
-            "title": "Drawing",
-            "type": "embedded_diagram",
-            "mode": "bits",
-            "kind": "register",
-            "width": 8,
-            "fields": [
-              {
-                "name": "EN",
-                "lsb": 0,
-                "msb": 0
-              }
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "id": "l2-embedded-execution",
-      "description": "execution drawing round trip",
-      "allowTbd": false,
-      "input": "[spec EMB] \"Example\"\n[[embedded_diagram #drawing]] \"Drawing\"\nmode = execution\nunit = us\n[lane] \"ISR\"\nkind = isr\ndeadline = 8\nspans = [{ start = 2, end = 8, state = running }]\n",
-      "expectedDocument": {
-        "version": 1,
-        "spec_key": "EMB",
-        "title": "Example",
-        "blocks": [
-          {
-            "id": "drawing",
-            "title": "Drawing",
-            "type": "embedded_diagram",
-            "mode": "execution",
-            "unit": "us",
-            "lanes": [
-              {
-                "name": "ISR",
-                "kind": "isr",
-                "deadline": 8,
-                "spans": [
-                  {
-                    "start": 2,
-                    "end": 8,
-                    "state": "running"
-                  }
-                ]
-              }
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "id": "l2-embedded-memory",
-      "description": "memory drawing round trip",
-      "allowTbd": false,
-      "input": "[spec EMB] \"Example\"\n[[embedded_diagram #drawing]] \"Drawing\"\nmode = memory\nbase_address = \"0xFFFFFFFE\"\nsize = 2\n[region] \"Last\"\nstart = \"0xFFFFFFFF\"\nsize = 1\n",
-      "expectedDocument": {
-        "version": 1,
-        "spec_key": "EMB",
-        "title": "Example",
-        "blocks": [
-          {
-            "id": "drawing",
-            "title": "Drawing",
-            "type": "embedded_diagram",
-            "mode": "memory",
-            "base_address": "0xFFFFFFFE",
-            "size": 2,
-            "regions": [
-              {
-                "name": "Last",
-                "start": "0xFFFFFFFF",
-                "size": 1
-              }
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "id": "l2-embedded-communication",
-      "description": "communication drawing round trip",
-      "allowTbd": false,
-      "input": "[spec EMB] \"Example\"\n[[embedded_diagram #drawing]] \"Drawing\"\nmode = communication\n[actor] \"A\"\nkind = task\n[channel] \"Q\"\nkind = queue\nwriters = [\"A\"]\nreaders = [\"A\"]\npayload = \"sample\"\ncapacity = 1\non_full = block\n",
-      "expectedDocument": {
-        "version": 1,
-        "spec_key": "EMB",
-        "title": "Example",
-        "blocks": [
-          {
-            "id": "drawing",
-            "title": "Drawing",
-            "type": "embedded_diagram",
-            "mode": "communication",
-            "actors": [
-              {
-                "name": "A",
-                "kind": "task"
-              }
-            ],
-            "channels": [
-              {
-                "name": "Q",
-                "kind": "queue",
-                "writers": [
-                  "A"
-                ],
-                "readers": [
-                  "A"
-                ],
-                "payload": "sample",
-                "capacity": 1,
-                "on_full": "block"
-              }
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "id": "l2_valid_generic_flow_and_matrices",
-      "description": "state_transitions [state], screen_flow [journey], crud_matrix access.<res>, permission_matrix permissions.<role>",
-      "input": "[spec FLOW-MAT-1] \"汎用構文の遷移とマトリクス\"\nversion = 1\n\n[[state_transitions #st]] \"多軸状態\"\nmode = multi\n\n[axis #order] \"注文\"\ninitial = draft\nterminal = [done]\n* -> draft : \"作成\"\ndraft -> done : \"完了\"\n\n[state #draft] \"下書き\"\n[state #done] \"完了\"\n\n[axis #pay] \"決済\"\ninitial = unpaid\nunpaid -> paid : \"支払\"\n\n[state \"unpaid\"] \"未払\"\n\n[[screen_flow #sf]] \"画面\"\n[screen #s1] \"入力\"\n[screen #s2] \"完了\"\n\n[transitions]\ns1 -> s2 : \"送信\"\n\n[journey #main] \"基本経路\" { steps = [s1, s2] }\n\n[[crud_matrix #crud]] \"CRUD\"\n[resource #orders] \"注文\"\n[function #create] \"作成\"\naccess.orders = CR\n\n[[permission_matrix #perm]] \"権限\"\n[role #admin] \"管理者\"\n[action] \"承認\"\npermissions.admin = allow\n",
-      "allowTbd": false,
-      "expectedDocument": {
-        "version": 1,
-        "spec_key": "FLOW-MAT-1",
-        "title": "汎用構文の遷移とマトリクス",
-        "blocks": [
-          {
-            "id": "st",
-            "title": "多軸状態",
-            "type": "state_transitions",
-            "mode": "multi",
-            "axes": [
-              {
-                "id": "order",
-                "title": "注文",
-                "initial": "draft",
-                "terminal": [
-                  "done"
-                ],
-                "states": [
-                  {
-                    "name": "draft",
-                    "description": "下書き"
-                  },
-                  {
-                    "name": "done",
-                    "description": "完了"
-                  }
-                ],
-                "creation_transitions": [
-                  {
-                    "event": "作成",
-                    "to": "draft"
-                  }
-                ],
-                "transitions": [
-                  {
-                    "from": "draft",
-                    "event": "完了",
-                    "to": "done"
-                  }
-                ]
-              },
-              {
-                "id": "pay",
-                "title": "決済",
-                "initial": "unpaid",
-                "states": [
-                  {
-                    "name": "unpaid",
-                    "description": "未払"
-                  }
-                ],
-                "transitions": [
-                  {
-                    "from": "unpaid",
-                    "event": "支払",
-                    "to": "paid"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "id": "sf",
-            "title": "画面",
-            "type": "screen_flow",
-            "screens": [
-              {
-                "id": "s1",
-                "title": "入力"
-              },
-              {
-                "id": "s2",
-                "title": "完了"
-              }
-            ],
-            "transitions": [
-              {
-                "from": "s1",
-                "to": "s2",
-                "condition": "送信"
-              }
-            ],
-            "journeys": [
-              {
-                "id": "main",
-                "title": "基本経路",
-                "steps": [
-                  "s1",
-                  "s2"
-                ]
-              }
-            ]
-          },
-          {
-            "id": "crud",
-            "title": "CRUD",
-            "type": "crud_matrix",
-            "resources": [
-              {
-                "id": "orders",
-                "title": "注文"
-              }
-            ],
-            "functions": [
-              {
-                "id": "create",
-                "title": "作成",
-                "access": [
-                  {
-                    "resource": "orders",
-                    "operations": [
-                      "C",
-                      "R"
-                    ]
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "id": "perm",
-            "title": "権限",
-            "type": "permission_matrix",
-            "roles": [
-              {
-                "id": "admin",
-                "title": "管理者"
-              }
-            ],
-            "actions": [
-              {
-                "action": "承認",
-                "permissions": {
-                  "admin": "allow"
-                }
-              }
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "id": "l2-html-fields-binding",
-      "description": "html block bound to a same-page field_definitions block via fields",
-      "allowTbd": false,
-      "input": "[spec HTML-F-1] \"HTML 項目バインド\"\nversion = 1\n\n[[field_definitions #form_fields]] \"入力項目\"\n\n[field #email] \"メールアドレス\"\ntype = \"email\"\nrequired = true\n\n[[html #mock]] \"画面モック\"\nfields = form_fields\nsource = \"\"\"html\n<label data-field-id=\"email\">メールアドレス</label>\n\"\"\"\n",
-      "expectedDocument": {
-        "version": 1,
-        "spec_key": "HTML-F-1",
-        "title": "HTML 項目バインド",
-        "blocks": [
-          {
-            "id": "form_fields",
-            "title": "入力項目",
-            "type": "field_definitions",
-            "fields": [
-              {
-                "id": "email",
-                "name": "メールアドレス",
-                "type": "email",
-                "required": true
-              }
-            ]
-          },
-          {
-            "id": "mock",
-            "title": "画面モック",
-            "type": "html",
-            "fields": "form_fields",
-            "source": "<label data-field-id=\"email\">メールアドレス</label>"
-          }
-        ]
-      }
-    },
-    {
-      "id": "l2-screen-layout-roundtrip",
-      "description": "screen_layout block with areas, regions, shorthand field symbol items, and span/note objects",
-      "allowTbd": false,
-      "input": "[spec SL-1] \"画面レイアウト\"\nversion = 1\n\n[[field_definitions #f]] \"項目\"\n[field #email] \"メール\" { type = \"email\", required = true }\n[field #reason] \"理由\" { type = \"textarea\", required = false }\n\n[[screen_layout #layout]] \"フォーム\"\ndisplay.numbering = by_region\nfields = f\nareas = [\"main\"]\n\n[region #main] \"入力\" { kind = form, cols = 2, align = stretch }\nitems = [email, { field = reason, span = 2, note = \"補足\" }]\n",
-      "expectedDocument": {
-        "version": 1,
-        "spec_key": "SL-1",
-        "title": "画面レイアウト",
-        "blocks": [
-          {
-            "id": "f",
-            "title": "項目",
-            "type": "field_definitions",
-            "fields": [
-              {
-                "id": "email",
-                "name": "メール",
-                "type": "email",
-                "required": true
-              },
-              {
-                "id": "reason",
-                "name": "理由",
-                "type": "textarea",
-                "required": false
-              }
-            ]
-          },
-          {
-            "id": "layout",
-            "title": "フォーム",
-            "type": "screen_layout",
-            "display": {
-              "numbering": "by_region"
-            },
-            "fields": "f",
-            "areas": [
-              "main"
-            ],
-            "regions": [
-              {
-                "id": "main",
-                "title": "入力",
-                "kind": "form",
-                "cols": 2,
-                "align": "stretch",
-                "items": [
-                  {
-                    "field": "email"
-                  },
-                  {
-                    "field": "reason",
-                    "span": 2,
-                    "note": "補足"
-                  }
-                ]
-              }
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "id": "l2-screen-layout-custom-region",
-      "description": "screen_layout mixing a standard region and a kind = custom local HTML slot with optional display.height",
-      "allowTbd": false,
-      "input": "[spec SL-2] \"局所HTMLスロット\"\nversion = 1\n\n[[field_definitions #f]] \"項目\"\n[field #room] \"会議室\" { type = \"select\", required = true }\n[field #slot] \"時間帯\" { type = \"string\", required = true }\n\n[[screen_layout #layout]] \"予約\"\nfields = f\nareas = [\"side calendar\"]\n\n[region #side] \"条件\" { kind = sidebar }\nitems = [room]\n\n[region #calendar] \"カレンダー\" { kind = custom }\ndisplay.height = 160\nsource = \"\"\"html\n<div data-field-id=\"slot\">14:00</div>\n\"\"\"\n",
-      "expectedDocument": {
-        "version": 1,
-        "spec_key": "SL-2",
-        "title": "局所HTMLスロット",
-        "blocks": [
-          {
-            "id": "f",
-            "title": "項目",
-            "type": "field_definitions",
-            "fields": [
-              {
-                "id": "room",
-                "name": "会議室",
-                "type": "select",
-                "required": true
-              },
-              {
-                "id": "slot",
-                "name": "時間帯",
-                "type": "string",
-                "required": true
-              }
-            ]
-          },
-          {
-            "id": "layout",
-            "title": "予約",
-            "type": "screen_layout",
-            "fields": "f",
-            "areas": [
-              "side calendar"
-            ],
-            "regions": [
-              {
-                "id": "side",
-                "title": "条件",
-                "kind": "sidebar",
-                "items": [
-                  {
-                    "field": "room"
-                  }
-                ]
-              },
-              {
-                "id": "calendar",
-                "title": "カレンダー",
-                "kind": "custom",
-                "display": {
-                  "height": 160
-                },
-                "source": "<div data-field-id=\"slot\">14:00</div>"
-              }
-            ]
-          }
-        ]
-      }
-    },
-    {
       "id": "l2-decision-table-domains-and-multivalue",
       "description": "decision_table accepts condition_domains and multi-value list cells and round-trips canonically",
       "allowTbd": false,
@@ -930,23 +288,53 @@
             "type": "decision_table",
             "hit_policy": "unique",
             "condition_domains": {
-              "会員": ["ゴールド", "シルバー", "一般"],
-              "金額": ["5000円以上", "5000円未満"]
+              "会員": [
+                "ゴールド",
+                "シルバー",
+                "一般"
+              ],
+              "金額": [
+                "5000円以上",
+                "5000円未満"
+              ]
             },
-            "conditions": ["会員", "金額"],
-            "outcome_columns": ["送料"],
+            "conditions": [
+              "会員",
+              "金額"
+            ],
+            "outcome_columns": [
+              "送料"
+            ],
             "rules": [
               {
-                "values": [["ゴールド", "シルバー"], "*"],
-                "outcomes": ["無料"]
+                "values": [
+                  [
+                    "ゴールド",
+                    "シルバー"
+                  ],
+                  "*"
+                ],
+                "outcomes": [
+                  "無料"
+                ]
               },
               {
-                "values": ["一般", "5000円以上"],
-                "outcomes": ["無料"]
+                "values": [
+                  "一般",
+                  "5000円以上"
+                ],
+                "outcomes": [
+                  "無料"
+                ]
               },
               {
-                "values": ["一般", "5000円未満"],
-                "outcomes": ["550円"]
+                "values": [
+                  "一般",
+                  "5000円未満"
+                ],
+                "outcomes": [
+                  "550円"
+                ]
               }
             ]
           }
@@ -979,7 +367,9 @@
                 "id": "order",
                 "title": "注文",
                 "initial": "draft",
-                "terminal": ["completed"],
+                "terminal": [
+                  "completed"
+                ],
                 "transitions": [
                   {
                     "from": "draft",
@@ -987,7 +377,9 @@
                     "event": "完了",
                     "requires": {
                       "axes": {
-                        "payment": ["paid"]
+                        "payment": [
+                          "paid"
+                        ]
                       }
                     }
                   }
@@ -997,7 +389,9 @@
                 "id": "payment",
                 "title": "決済",
                 "initial": "unpaid",
-                "terminal": ["paid"],
+                "terminal": [
+                  "paid"
+                ],
                 "transitions": [
                   {
                     "from": "unpaid",
@@ -1013,8 +407,12 @@
                 "description": "未決済で完了してはならない",
                 "forbid": {
                   "axes": {
-                    "order": ["completed"],
-                    "payment": ["unpaid"]
+                    "order": [
+                      "completed"
+                    ],
+                    "payment": [
+                      "unpaid"
+                    ]
                   }
                 }
               }

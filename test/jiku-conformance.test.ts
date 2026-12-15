@@ -270,10 +270,10 @@ describe("Jiku v1.0 language-agnostic conformance suite: catalog/lint", () => {
   const normalize = (warnings: object[]) =>
     warnings.map((w) => JSON.parse(sortKey(w))).sort((a, b) => (sortKey(a) < sortKey(b) ? -1 : 1));
 
-  test("declares specVersion 1.0 and covers all 21 rules", () => {
+  test("declares specVersion 1.0 and covers all 12 rules", () => {
     expect(suite.specVersion).toBe("1.0");
     const rules = new Set(suite.cases.flatMap((c) => c.expectedWarnings.map((w) => w.rule)));
-    expect(rules.size).toBe(21);
+    expect(rules.size).toBe(12);
   });
 
   for (const c of suite.cases) {
@@ -592,10 +592,9 @@ test("spec/document.schema.json matches generated documentJsonSchema", () => {
   expect(onDisk).toBe(`${JSON.stringify(documentJsonSchema, null, 2)}\n`);
 });
 
-test("blockManifest partitions every standard block into base, software, and embedded packs", () => {
+test("blockManifest partitions every standard block into core and contracts packs", () => {
   const manifestTypes = blockManifest.map((entry) => entry.type).sort();
   expect(manifestTypes).toEqual([...specBlockTypes].sort());
-  expect(blockTypesByPack("base").length).toBe(15);
-  expect(blockTypesByPack("software").length).toBe(24);
-  expect(blockTypesByPack("embedded").length).toBe(1);
+  expect(blockTypesByPack("core").length).toBe(4);
+  expect(blockTypesByPack("contracts").length).toBe(2);
 });

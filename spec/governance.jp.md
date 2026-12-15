@@ -63,8 +63,8 @@ MUST・MUST NOT・SHOULD の要件には、文書ごとの接頭辞と連番で 
 3. **Layer 1 AST Semantic Diff**: 本書第 3 節に従い、`spec/conformance/core/diff.json` の全ケースで差分結果（`JikuSemanticDiff`）全体が期待値と一致すること（**MUST**）。配列の要素順も比較対象です。
 4. **Layer 2/3 Spec Validator**: Layer 1 Core Parser に加えて [lowering.md](./lowering.jp.md) の全変換・スキーマ・不変条件検証および `spec/conformance/catalog/valid.json` / `catalog/invalid.json` を満たし、`allowTbd: false` 時に未決 `?` を `JIKU_UNRESOLVED_TBD` で拒否すること（**MUST**）。
 5. **Layer 2 3-way Merge**: Spec Validator に加えて本書第 4 節に従い、`spec/conformance/protocol/merge.json` の全ケースで、マージ結果の正規形 `.jiku` と競合一覧（要素順を含む）が期待値と一致すること（**MUST**）。
-6. **Layer 3 Design Lint**: Spec Validator に加えて [lowering.md 第 6 節](./lowering.jp.md#6-設計品質-lint-ルール全-21-種) に従い、`spec/conformance/catalog/lint.json` の全ケースで警告の集合が期待値と一致すること（**MUST**）。警告の順序と `message` の文面は比較しません。
-7. **Renderer**: Spec Validator に加えて本書[第 6 節](#6-表示renderer要件)の MUST 要件をすべて満たすこと（**MUST**）。参照実装の確認テストは `test/renderer-profile.test.tsx` です。
+6. **Layer 3 Design Lint**: Spec Validator に加えて [lowering.md 第 6 節](./lowering.jp.md#6-設計品質-lint-ルール全-12-種) に従い、`spec/conformance/catalog/lint.json` の全ケースで警告の集合が期待値と一致すること（**MUST**）。警告の順序と `message` の文面は比較しません。
+7. **Renderer**: Spec Validator に加えて本書[第 6 節](#6-表示renderer要件)の MUST 要件をすべて満たすこと（**MUST**）。
 8. **Tooling**: Spec Validator に加えて [tooling.md](./tooling.jp.md) の MUST 要件をすべて満たすこと（**MUST**）。整形ツールは Layer 1 Canonical Formatter、検査ツールは Layer 3 Design Lint にも準拠します。参照実装の確認テストは `test/tools-fmt.test.ts`・`test/tools-lint.test.ts` と、ネイティブ lint との互換性テスト `native/test/compatibility.ts` です。
 
 ---
@@ -77,9 +77,9 @@ MUST・MUST NOT・SHOULD の要件には、文書ごとの接頭辞と連番で 
 | --- | --- | --- |
 | 言語仕様バージョン | `v1.0`（`spec/conformance/**/*.json` の `specVersion: "1.0"`） | 文法・正規形・AST・コンフォーマンス契約の版 |
 | 文書スキーマバージョン | `version = 1`（`JIKU_FORMAT_VERSION`） | `.jiku` / `SpecDocument` JSON 内に記録するデータモデル版 |
-| リファレンス実装パッケージ | `package.json` の `version`（semver） | TypeScript ライブラリ／レンダラー／CLI の配布版（`0.x` 期間中も文書は `version = 1` 準拠） |
+| リファレンス実装パッケージ | `package.json` の `version`（semver） | TypeScript ライブラリ／CLI の配布版（文書は `version = 1` 準拠） |
 
-- **後方互換な追加（`v1.x`）**: 既存有効文書を壊さない任意フィールド・新ブロック種別・新 `service` ID・新 lint 警告の追加は `version = 1` のまま導入できます。
+- **後方互換な追加（`v1.x`）**: 既存有効文書を壊さない任意フィールド・新ブロック種別・新 lint 警告の追加は `version = 1` のまま導入できます。
 - **破壊的変更（`v2.0` / `version = 2`）**: 既存有効文書の構文拒否、正規形の非互換変更、または必須スキーマの変更を行う場合は、仕様のメジャー版および文書 `version` を上げる必要があります（**MUST**）。
 - **未知の `version` 値**: Layer 2 バリデータは `version !== 1` を `JIKU_SCHEMA_INVALID` で拒否します（**MUST**）。
 
@@ -92,14 +92,10 @@ MUST・MUST NOT・SHOULD の要件には、文書ごとの接頭辞と連番で 
 | 削除した記法 | 書き方 | 削除後の診断 |
 | --- | --- | --- |
 | `[spec #KEY]` | `[spec KEY]` | `JIKU_PARSE_SPEC_KEY` |
-| `table` の `columns = [...]`・`rows = [...]`・`row [...]`・`[rows]` | パイプ表 `\| "列" \|` ＋ `\| --- \|` | `JIKU_TABLE_PROPERTY` / `JIKU_PARSE_STATEMENT` / `JIKU_UNKNOWN_SECTION` |
 | `decision_table` の `conditions = [...]`・`outcome_columns = [...]`・`[...] => [...]`・`[rules]` | パイプ判定表 `\| "条件" => "結果" \|` | `JIKU_DECISION_PROPERTY` / `JIKU_PARSE_TRAILING_TOKENS` / `JIKU_UNKNOWN_SECTION` |
-| `[item]` 別名（`links`, `open_questions`, `glossary_items`, `config_definitions`, `requirements`） | `[link]`, `[question]`, `[term]`, `[config]`, `[req]` | `JIKU_UNKNOWN_SECTION` |
-| `[parameter]` / `[environment]` | `[param]` / `[env]` | `JIKU_UNKNOWN_SECTION` |
+| `[parameter]`（`api_operation`） | `[param]` | `JIKU_UNKNOWN_SECTION` |
 | `perm role = level`（`permission_matrix`） | `permissions.<role> = <level>` | `JIKU_PARSE_STATEMENT` |
-| `crud res : CRU`（`crud_matrix`） | `access.<resource> = CRU` | `JIKU_PARSE_STATEMENT` |
 | `state name "説明"`（`state_transitions`） | `[state #name \| "name"] "説明"` | `JIKU_PARSE_STATEMENT` |
-| `[journeys]` / `journey #id "名称" : a -> b`（`screen_flow`） | `[journey #id] "名称" { steps = [a, b] }` | `JIKU_UNKNOWN_SECTION` / `JIKU_PARSE_EDGE_ARROW` |
 | `col`・`index`・`fk`・`pk`（物理 `data_model`） | 4 列パイプ表・`[index #name]`・`[fk]`・`primary_key` | `JIKU_PARSE_STATEMENT` / `JIKU_PARSE_EDGE_ARROW` / `JIKU_LEX_UNEXPECTED_CHAR` / `JIKU_SCHEMA_INVALID` |
 | `a (1) -- (0..*) b : "関連"`（論理 `data_model`） | `a -- b : "関連" { from_count = "1", to_count = "0..*" }` | `JIKU_PARSE_EDGE_ARROW` |
 
@@ -108,9 +104,9 @@ MUST・MUST NOT・SHOULD の要件には、文書ごとの接頭辞と連番で 
 ### 2.3 拡張性（カスタムブロック・未知属性）
 
 - **Core Layer 1** はスキーマ非依存であり、任意の `[[custom_type #id]]`、任意の `[section]`、任意のプロパティキーを受理します（**MUST**）。独自 DSL やプロジェクト固有ブロックは Layer 1 の上に構築できます。
-- **Layer 2（標準 40 ブロック）** はタイプミスと仕様漏れを早期検出するため、すべてのオブジェクトを閉じたオブジェクト（未定義キーを許さない）として検証し、未知のブロック種別・未知のセクション・未定義プロパティをエラー（`JIKU_SCHEMA_INVALID` / `JIKU_UNKNOWN_SECTION` / `JIKU_UNEXPECTED_SECTION`）として拒否します（**MUST**）。
+- **Layer 2（標準 6 ブロック）** はタイプミスと仕様漏れを早期検出するため、すべてのオブジェクトを閉じたオブジェクト（未定義キーを許さない）として検証し、未知のブロック種別・未知のセクション・未定義プロパティをエラー（`JIKU_SCHEMA_INVALID` / `JIKU_UNKNOWN_SECTION` / `JIKU_UNEXPECTED_SECTION`）として拒否します（**MUST**）。
 - **拡張ブロック（`x-`）**: 標準にないブロックは、`x-` で始まる種別名で書けます。ドット区切りで組織やプロジェクトの名前空間を付けられます（例: `[[x-acme.gantt #plan]]`）。種別名は `^x-[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)*$` に一致しなければなりません（**MUST**）。
-  - Layer 2 は拡張ブロックの内容を検証せず、属性を `properties`、子セクションを `sections` として JSON に保持します（写像は [lowering.md 第 4.5 節](./lowering.jp.md#45-拡張ブロックx-)）。拡張ブロック 1 件ごとに警告 `JIKU_EXTENSION_BLOCK` を 1 件報告します（**MUST**）。
+  - Layer 2 は拡張ブロックの内容を検証せず、属性を `properties`、子セクションを `sections` として JSON に保持します（写像は [lowering.md 第 4.3 節](./lowering.jp.md#43-拡張ブロックx-)）。拡張ブロック 1 件ごとに警告 `JIKU_EXTENSION_BLOCK` を 1 件報告します（**MUST**）。
   - 拡張ブロックに書けるのはプロパティ文と、種類付きのセクション（`[kind ...]`）だけです。それ以外の文は `JIKU_UNEXPECTED_STATEMENT`、種類のないセクションは `JIKU_UNEXPECTED_SECTION` です。
   - 拡張ブロックの値は参照・アセットとして扱いません。参照の実在検証、影響範囲、lint、要素単位のマージの対象外です（マージではブロック全体を 1 単位として競合を判定します）。
   - レンダラーは拡張ブロックを省略してはならず（[第 6 節](#6-表示renderer要件) R-2）、専用の表示がなければ見出しと内容をそのまま示します。

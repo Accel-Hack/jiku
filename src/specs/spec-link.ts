@@ -40,7 +40,6 @@ export {
   specUriScheme,
 };
 
-// Historical rows can contain incomplete blocks until a repair is approved.
 function storedItems<T>(items: readonly T[] | undefined) {
   return Array.isArray(items) ? items.filter((item) => item != null) : [];
 }
@@ -65,30 +64,12 @@ export function itemTargets(
           label: `${t.name}.${c.name}`,
         })),
       ]);
-    case "field_definitions":
-      return storedItems(block.fields).flatMap((f) =>
-        f.id ? [{ id: f.id, label: f.name }] : [],
-      );
     case "acceptance_criteria":
       return storedItems(block.scenarios).flatMap((scenario) =>
         storedItems(scenario.cases).map((c) => ({
           id: c.id,
           label: `${scenario.title} / ${c.id}`,
         })),
-      );
-    case "requirements":
-      return storedItems(block.items).map((r) => ({ id: r.id, label: r.goal }));
-    case "architecture":
-      if (block.mode === "logical") {
-        return storedItems(block.nodes).map((n) => ({
-          id: n.id,
-          label: n.title,
-        }));
-      }
-      return [];
-    case "report_layout":
-      return storedItems(block.sections).flatMap((s) =>
-        storedItems(s.fields).map((f) => ({ id: f.id, label: f.title })),
       );
     case "state_transitions":
       return [
@@ -103,24 +84,6 @@ export function itemTargets(
           label: flag.title,
         })),
       ];
-    case "screen_flow":
-      return storedItems(block.screens).map((screen) => ({
-        id: screen.id,
-        label: screen.title,
-      }));
-    case "screen_layout":
-      return storedItems(block.regions).map((region) => ({
-        id: region.id,
-        label: region.title,
-      }));
-    case "data_flow":
-      if (block.mode === "pipeline") {
-        return storedItems(block.stages).map((s) => ({
-          id: s.id,
-          label: s.title,
-        }));
-      }
-      return [];
     default:
       return [];
   }
