@@ -13,7 +13,7 @@ import {
   diffSpecBehavior,
   extractSpecTestOracle,
 } from "@jiku-lang/jiku/logic";
-import { DocumentSections } from "@jiku-lang/jiku/renderer";
+import { DocumentSections, SpecVisualDiffView } from "@jiku-lang/jiku/renderer";
 import {
   diffSpecJiku,
   formatSpecJikuSource,
@@ -431,18 +431,6 @@ function PlaygroundApp({ locale }: { locale: Locale }) {
     }
   };
 
-  const formatStateSnapshot = (
-    snapshot: Readonly<Record<string, string | null>>,
-    loc: Locale,
-  ): string => {
-    const uncreated = loc === "ja" ? "未作成" : "(uncreated)";
-    const entries = Object.entries(snapshot);
-    if (entries.length === 1 && entries[0]?.[0] === "main") {
-      return entries[0][1] ?? uncreated;
-    }
-    return entries.map(([axis, state]) => `${axis}=${state ?? uncreated}`).join(", ");
-  };
-
   const handleImportKindChange = (kind: ImportKind) => {
     setImportKind(kind);
     setImportText(IMPORT_SAMPLES[kind][locale]);
@@ -492,8 +480,16 @@ function PlaygroundApp({ locale }: { locale: Locale }) {
   const handleTryDiffDemo = useCallback(() => {
     const before =
       locale === "ja"
-        ? `[spec DIFF-DEMO] "送料・承認ルール変更デモ"
+        ? `[spec DIFF-DEMO] "送料・承認・権限変更デモ"
 version = 1
+
+[[state_transitions #states]] "申請ステータス"
+mode = single
+initial = "下書き"
+terminal = ["承認済み"]
+"下書き" -> "申請中" : "申請者が提出"
+"申請中" -> "承認済み" : "担当者が承認"
+"申請中" -> "差し戻し" : "担当者が差し戻す"
 
 [[decision_table #shipping]] "送料判定"
 hit_policy = unique
@@ -505,16 +501,22 @@ condition_domains."金額" = ["5000円以上", "5000円未満"]
 | "無料" | "5000円以上" => "無料" |
 | "無料" | "5000円未満" => "550円" |
 
-[[state_transitions #states]] "申請ステータス"
-mode = single
-initial = "下書き"
-terminal = ["承認済み"]
-"下書き" -> "申請中" : "申請者が提出"
-"申請中" -> "承認済み" : "担当者が承認"
-"申請中" -> "差し戻し" : "担当者が差し戻す"
+[[permission_matrix #perms]] "承認権限"
+[role #member] "一般メンバー"
+[role #approver] "承認者"
+[action] "差し戻し再提出" { resource = "claim", permissions.member = deny, permissions.approver = allow }
+[action] "承認" { resource = "claim", permissions.member = deny, permissions.approver = allow }
 `
-        : `[spec DIFF-DEMO] "Shipping & Approval Change Demo"
+        : `[spec DIFF-DEMO] "Shipping, Workflow & Permissions Demo"
 version = 1
+
+[[state_transitions #states]] "Approval Status"
+mode = single
+initial = "Draft"
+terminal = ["Approved"]
+"Draft" -> "Pending" : "Employee submits"
+"Pending" -> "Approved" : "Approver approves"
+"Pending" -> "Returned" : "Approver returns"
 
 [[decision_table #shipping]] "Shipping Fee"
 hit_policy = unique
@@ -526,22 +528,34 @@ condition_domains.Total = [">= $50", "< $50"]
 | "free" | ">= $50" => "Free" |
 | "free" | "< $50" => "$5" |
 
-[[state_transitions #states]] "Approval Status"
-mode = single
-initial = "Draft"
-terminal = ["Approved"]
-"Draft" -> "Pending" : "Employee submits"
-"Pending" -> "Approved" : "Approver approves"
-"Pending" -> "Returned" : "Approver returns"
+[[permission_matrix #perms]] "Approval Permissions"
+[role #member] "Member"
+[role #approver] "Approver"
+[action] "Resubmit claim" { resource = "claim", permissions.member = deny, permissions.approver = allow }
+[action] "Approve claim" { resource = "claim", permissions.member = deny, permissions.approver = allow }
 `;
     const after =
       locale === "ja"
         ? before
             .replace('"550円"', '"700円"')
-            .concat('"差し戻し" -> "申請中" : "申請者が修正して再提出"\n')
+            .replace(
+              '"申請中" -> "差し戻し" : "担当者が差し戻す"',
+              '"申請中" -> "差し戻し" : "担当者が差し戻す"\n"差し戻し" -> "申請中" : "申請者が修正して再提出"',
+            )
+            .replace(
+              '[action] "差し戻し再提出" { resource = "claim", permissions.member = deny, permissions.approver = allow }',
+              '[action] "差し戻し再提出" { resource = "claim", permissions.member = allow, permissions.approver = allow }',
+            )
         : before
             .replace('"$5"', '"$7"')
-            .concat('"Returned" -> "Pending" : "Employee edits and resubmits"\n');
+            .replace(
+              '"Pending" -> "Returned" : "Approver returns"',
+              '"Pending" -> "Returned" : "Approver returns"\n"Returned" -> "Pending" : "Employee edits and resubmits"',
+            )
+            .replace(
+              '[action] "Resubmit claim" { resource = "claim", permissions.member = deny, permissions.approver = allow }',
+              '[action] "Resubmit claim" { resource = "claim", permissions.member = allow, permissions.approver = allow }',
+            );
     setBaselineSource(before);
     setSource(after);
     setSelectedPreset("__custom__");
@@ -611,7 +625,13 @@ terminal = ["Approved"]
 
   const liveDiff = useMemo(() => {
     if (baselineSource === source) {
-      return { hasChanges: false, semantic: null, behavior: null };
+      return {
+        hasChanges: false,
+        semantic: null,
+        behavior: null,
+        beforeDocument: undefined,
+        afterDocument: undefined,
+      };
     }
     try {
       const semantic = diffSpecJiku(baselineSource, source);
@@ -635,9 +655,17 @@ terminal = ["Approved"]
         hasChanges: hasSemantic || hasBehavior,
         semantic,
         behavior,
+        beforeDocument: baseRes.document,
+        afterDocument: evaluation.document,
       };
     } catch {
-      return { hasChanges: false, semantic: null, behavior: null };
+      return {
+        hasChanges: false,
+        semantic: null,
+        behavior: null,
+        beforeDocument: undefined,
+        afterDocument: undefined,
+      };
     }
   }, [baselineSource, source, evaluation.document]);
 
@@ -1202,8 +1230,8 @@ terminal = ["Approved"]
                     onClick={handleTryDiffDemo}
                   >
                     {locale === "ja"
-                      ? "変更デモを読み込む（送料変更＋デッドロック解消）"
-                      : "Load diff demo (fee change + deadlock fix)"}
+                      ? "ビジュアル差分デモを読み込む（遷移図＋送料＋権限）"
+                      : "Load visual diff demo (diagram + fee + perms)"}
                   </button>
                   <button
                     type="button"
@@ -1241,174 +1269,35 @@ terminal = ["Approved"]
                     </span>
                     <p>
                       {locale === "ja"
-                        ? "左のエディタで判定表の結果や状態遷移を編集すると、どの具体入力の振る舞いが変わったかをリアルタイムに計算します（コメントや空白の変更は無視されます）。"
-                        : "Edit any decision table rule, state transition, or permission on the left to see exact affected inputs and deadlock deltas live (comments and whitespace changes are ignored)."}
+                        ? "左のエディタで状態遷移・判定表・権限・本文を編集すると、ハイライト付き SVG 遷移図・具体入力差分・権限マトリクスとしてリアルタイム描画します（コメントや空白の変更は無視されます）。"
+                        : "Edit any state transition, decision table, permission, or block on the left to render live highlighted SVG diagrams, affected inputs, and permission matrices (comments and whitespace changes are ignored)."}
                     </p>
                   </div>
                 ) : (
-                  <>
-                    {liveDiff.behavior &&
-                      liveDiff.behavior.decisionTables.map((dt) => (
-                        <div className="pg-diag-group" key={`dt-${dt.blockId}`}>
-                          <h3>
-                            {locale === "ja"
-                              ? `判定表の振る舞い差分 (#${dt.blockId})`
-                              : `Decision Table Behavioral Diff (#${dt.blockId})`}
-                          </h3>
-                          {dt.changedOutcomes.length > 0 && (
-                            <div className="pg-diff-table-wrap">
-                              <table className="pg-diff-table">
-                                <thead>
-                                  <tr>
-                                    <th>{locale === "ja" ? "影響を受ける具体入力" : "Affected Input"}</th>
-                                    <th>{locale === "ja" ? "変更前" : "Before"}</th>
-                                    <th>{locale === "ja" ? "変更後" : "After"}</th>
-                                  </tr>
-                                </thead>
-                                <tbody>
-                                  {dt.changedOutcomes.slice(0, 12).map((row, idx) => (
-                                    <tr key={`chg-${idx}`}>
-                                      <td>
-                                        {row.inputs
-                                          .map((v, i) =>
-                                            dt.conditionLabels[i]
-                                              ? `${dt.conditionLabels[i]}=${v}`
-                                              : v,
-                                          )
-                                          .join(", ")}
-                                      </td>
-                                      <td>
-                                        {row.beforeOutcomes.map((o) => o.join(" / ")).join(" ; ")}
-                                      </td>
-                                      <td>
-                                        <strong>
-                                          {row.afterOutcomes.map((o) => o.join(" / ")).join(" ; ")}
-                                        </strong>
-                                      </td>
-                                    </tr>
-                                  ))}
-                                </tbody>
-                              </table>
-                            </div>
-                          )}
-                          {(dt.newlyCovered.length > 0 ||
-                            dt.newlyUncovered.length > 0 ||
-                            dt.addedConflicts.length > 0) && (
-                            <ul className="pg-diag-list">
-                              {dt.newlyCovered.slice(0, 5).map((item, idx) => (
-                                <li key={`cov-${idx}`} className="pg-diag-item pg-diff-good">
-                                  {locale === "ja" ? "新規カバー: " : "Newly covered: "}
-                                  <code>{item.inputs.join(", ")}</code> →{" "}
-                                  <strong>
-                                    {item.afterOutcomes.map((o) => o.join(" / ")).join(" ; ")}
-                                  </strong>
-                                </li>
-                              ))}
-                              {dt.newlyUncovered.slice(0, 5).map((item, idx) => (
-                                <li key={`uncov-${idx}`} className="pg-diag-item pg-diag-warning">
-                                  {locale === "ja" ? "未カバー化: " : "Newly uncovered: "}
-                                  <code>{item.inputs.join(", ")}</code>
-                                </li>
-                              ))}
-                              {dt.addedConflicts.slice(0, 5).map((c, idx) => (
-                                <li key={`conf-${idx}`} className="pg-diag-item pg-diag-error">
-                                  {locale === "ja"
-                                    ? `新規ルール衝突 (${c.policy}): 行 #${c.rowA + 1} / #${c.rowB + 1}（入力例: ${c.witness.join(", ")}）`
-                                    : `New rule conflict (${c.policy}): rows #${c.rowA + 1} / #${c.rowB + 1} (witness: ${c.witness.join(", ")})`}
-                                </li>
-                              ))}
-                            </ul>
-                          )}
-                        </div>
-                      ))}
-
-                    {liveDiff.behavior &&
-                      liveDiff.behavior.stateMachines.map((st) => (
-                        <div className="pg-diag-group" key={`st-${st.blockId}`}>
-                          <h3>
-                            {locale === "ja"
-                              ? `状態遷移の振る舞い差分 (#${st.blockId})`
-                              : `State Machine Behavioral Diff (#${st.blockId})`}
-                          </h3>
-                          <ul className="pg-diag-list">
-                            {st.resolvedInvariantViolations.map((inv, idx) => (
-                              <li key={`inv-res-${idx}`} className="pg-diag-item pg-diff-good">
-                                {locale === "ja"
-                                  ? `不変条件違反を解消 (#${inv.invariantId}): `
-                                  : `Invariant violation fixed (#${inv.invariantId}): `}
-                                <code>{formatStateSnapshot(inv.snapshot, locale)}</code>
-                              </li>
-                            ))}
-                            {st.newlyViolatedInvariants.map((inv, idx) => (
-                              <li key={`inv-new-${idx}`} className="pg-diag-item pg-diag-error">
-                                {locale === "ja"
-                                  ? `新規不変条件違反 (#${inv.invariantId}): `
-                                  : `New invariant violation (#${inv.invariantId}): `}
-                                <code>{formatStateSnapshot(inv.snapshot, locale)}</code>
-                              </li>
-                            ))}
-                            {st.resolvedDeadlocks.map((snap, idx) => (
-                              <li key={`res-${idx}`} className="pg-diag-item pg-diff-good">
-                                {locale === "ja" ? "デッドロック解消: " : "Deadlock resolved: "}
-                                <code>{formatStateSnapshot(snap, locale)}</code>
-                              </li>
-                            ))}
-                            {st.newlyDeadlocked.map((snap, idx) => (
-                              <li key={`dl-${idx}`} className="pg-diag-item pg-diag-error">
-                                {locale === "ja" ? "新規デッドロック発生: " : "New deadlock introduced: "}
-                                <code>{formatStateSnapshot(snap, locale)}</code>
-                              </li>
-                            ))}
-                            {st.addedTransitions.map((t, idx) => (
-                              <li key={`add-${idx}`} className="pg-diag-item pg-diff-good">
-                                + <code>{`${t.from ?? "*"} —(${t.event})→ ${t.to}`}</code>
-                              </li>
-                            ))}
-                            {st.removedTransitions.map((t, idx) => (
-                              <li key={`rem-${idx}`} className="pg-diag-item pg-diag-warning">
-                                - <code>{`${t.from ?? "*"} —(${t.event})→ ${t.to}`}</code>
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      ))}
-
-                    {liveDiff.behavior &&
-                      liveDiff.behavior.permissionMatrices.map((pm) => (
-                        <div className="pg-diag-group" key={`pm-${pm.blockId}`}>
-                          <h3>
-                            {locale === "ja"
-                              ? `権限表の差分 (#${pm.blockId})`
-                              : `Permission Matrix Diff (#${pm.blockId})`}
-                          </h3>
-                          <ul className="pg-diag-list">
-                            {pm.changes.slice(0, 10).map((ch, idx) => (
-                              <li key={`perm-${idx}`} className="pg-diag-item">
-                                <code>{ch.roleId}</code> / {ch.action}:{" "}
-                                {ch.beforeLevel ?? "—"} → <strong>{ch.afterLevel ?? "—"}</strong>
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      ))}
-
-                    {liveDiff.semantic && liveDiff.semantic.blockChanges.length > 0 && (
-                      <div className="pg-diag-group">
-                        <h3>
-                          {locale === "ja"
-                            ? `構造・意味差分（ブロック ${liveDiff.semantic.blockChanges.length} 件）`
-                            : `Semantic AST Diff (${liveDiff.semantic.blockChanges.length} block(s))`}
-                        </h3>
-                        <ul className="pg-diag-list">
-                          {liveDiff.semantic.blockChanges.map((blk) => (
-                            <li key={blk.id} className="pg-diag-item">
-                              <code>#{blk.id}</code> ({blk.type}): <strong>{blk.action}</strong>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-                  </>
+                  <div className="spec-document jiku-embed-surface">
+                    <SpecVisualDiffView
+                      locale={locale}
+                      resources={RESOURCES}
+                      pages={[
+                        {
+                          specKey:
+                            liveDiff.afterDocument?.spec_key ??
+                            liveDiff.beforeDocument?.spec_key ??
+                            "SPEC",
+                          action: "modified",
+                          beforeTitle: liveDiff.beforeDocument?.title,
+                          afterTitle: liveDiff.afterDocument?.title,
+                          beforeDocument: liveDiff.beforeDocument,
+                          afterDocument: liveDiff.afterDocument,
+                          headerChanges: liveDiff.semantic?.headerChanges,
+                          blockOrderChanged: liveDiff.semantic?.blockOrderChanged,
+                          blockChanges: liveDiff.semantic?.blockChanges,
+                          tbdChanges: liveDiff.semantic?.tbdChanges,
+                          behavior: liveDiff.behavior ?? undefined,
+                        },
+                      ]}
+                    />
+                  </div>
                 )}
               </div>
             )}

@@ -15,6 +15,7 @@ import {
 import { parseSpecJiku } from "@jiku-lang/jiku/spec-blocks";
 import { specKeyPattern } from "@jiku-lang/jiku/spec-uri";
 import packageJson from "../package.json";
+import { buildSpecDiffHtml } from "./diff-report";
 import { writePlaygroundFile } from "./playground";
 import { renderFile } from "./render";
 import { buildSpecSite } from "./site";
@@ -31,11 +32,12 @@ import {
   formatToolReportJson,
 } from "./tools/diagnostics";
 import {
-  diffGitRevisionRange,
-  diffSpecPaths,
+  diffSpecSources,
   formatSpecDiffJson,
   formatSpecDiffMarkdown,
   formatSpecDiffText,
+  loadGitDiffSources,
+  loadSpecDiffSources,
 } from "./tools/diff";
 import {
   detectOpenApiDrift,
@@ -73,8 +75,8 @@ const HELP_TEXT = `jiku ${packageJson.version} — Jiku 仕様言語 統合 CLI
 コマンド:
   lint [--partial] [--check-code-refs] [--format text|json] [paths...]  仕様ページの検証・参照検査・設計品質 lint
   fmt [--check] [--format text|json] [paths...]                         Layer 2 正規形への整形（--check で差分検証）
-  diff <before> <after> [--format text|markdown|json]                   ファイル／ディレクトリ間の意味・行動差分
-  diff --git <base>..<head> [paths...] [--format ...]                   Git リビジョン間の意味・行動差分
+  diff <before> <after> [--format text|markdown|json|html] [-o <file>]  ファイル／ディレクトリ間の意味・行動・ビジュアル差分
+  diff --git <base>..<head> [paths...] [--format ...] [-o <file>]       Git リビジョン間の意味・行動・ビジュアル差分
   tbd [--strict] [--format text|json] [paths...]                        未確定の ? リテラルと未決質問の一覧（--strict で CI ゲート）
   import [markdown|openapi|sql] <file> [--spec-key <KEY>] [-o <file>]   Markdown（埋め込み jiku 含む）/ OpenAPI / SQL DDL から取り込み
   export <openapi|sql> [paths...] [-o <file>] [--format json|yaml]      OpenAPI 3.1 / SQL DDL 契約エクスポート
@@ -309,7 +311,9 @@ export async function runCli(
 
       case "diff": {
         let gitRange: string | undefined;
-        let format: "text" | "markdown" | "json" = "text";
+        let format: "text" | "markdown" | "json" | "html" = "text";
+        let outFile: string | undefined;
+        let title: string | undefined;
         const positional: string[] = [];
         for (let i = 0; i < rest.length; i += 1) {
           const arg = rest[i]!;
@@ -323,18 +327,47 @@ export async function runCli(
             gitRange = arg.slice("--git=".length);
           } else if (arg === "--format") {
             const next = rest[++i];
-            if (next !== "text" && next !== "markdown" && next !== "json") {
+            if (
+              next !== "text" &&
+              next !== "markdown" &&
+              next !== "json" &&
+              next !== "html"
+            ) {
               io.stderr(`不正な --format 値です: ${next ?? "(未指定)"}\n`);
               return 2;
             }
             format = next;
           } else if (arg.startsWith("--format=")) {
             const val = arg.slice("--format=".length);
-            if (val !== "text" && val !== "markdown" && val !== "json") {
+            if (
+              val !== "text" &&
+              val !== "markdown" &&
+              val !== "json" &&
+              val !== "html"
+            ) {
               io.stderr(`不正な --format 値です: ${val}\n`);
               return 2;
             }
             format = val;
+          } else if (arg === "-o" || arg === "--out") {
+            outFile = rest[++i];
+            if (!outFile) {
+              io.stderr("-o には出力ファイルパスを指定してください。\n");
+              return 2;
+            }
+          } else if (arg.startsWith("--out=")) {
+            outFile = arg.slice("--out=".length);
+          } else if (arg === "--title") {
+            title = rest[++i];
+            if (!title) {
+              io.stderr("--title にはタイトルを指定してください。\n");
+              return 2;
+            }
+          } else if (arg.startsWith("--title=")) {
+            title = arg.slice("--title=".length);
+          } else if (arg === "--") {
+            positional.push(...rest.slice(i + 1));
+            break;
           } else if (arg.startsWith("-")) {
             io.stderr(`未知のオプションです: ${arg}\n`);
             return 2;
@@ -342,7 +375,7 @@ export async function runCli(
             positional.push(arg);
           }
         }
-        const diff = gitRange
+        const loaded = gitRange
           ? (() => {
               const resolved = resolveDefaultInputs(positional, cwd);
               if (!resolved) {
@@ -350,27 +383,52 @@ export async function runCli(
                   "diff --git の対象ディレクトリまたはファイルを指定するか、jiku.json を配置してください。",
                 );
               }
-              return diffGitRevisionRange(gitRange, resolved.inputs, cwd);
+              return loadGitDiffSources(gitRange, resolved.inputs, cwd);
             })()
           : await (async () => {
               if (positional.length !== 2) {
                 return null;
               }
-              return diffSpecPaths(
+              return loadSpecDiffSources(
                 resolve(cwd, positional[0]!),
                 resolve(cwd, positional[1]!),
               );
             })();
-        if (!diff) {
-          io.stderr("使い方: jiku diff <before> <after> [--format text|markdown|json]\n");
+        if (!loaded) {
+          io.stderr(
+            "使い方: jiku diff <before> <after> [--format text|markdown|json|html] [-o <file>]\n",
+          );
           return 2;
         }
+        const diff = diffSpecSources(loaded.before, loaded.after);
+        let output: string;
         if (format === "json") {
-          io.stdout(`${formatSpecDiffJson(diff)}\n`);
+          output = `${formatSpecDiffJson(diff)}\n`;
         } else if (format === "markdown") {
-          io.stdout(formatSpecDiffMarkdown(diff));
+          output = formatSpecDiffMarkdown(diff);
+        } else if (format === "html") {
+          const subtitle = gitRange
+            ? `git ${gitRange}`
+            : `${positional[0]} → ${positional[1]}`;
+          const built = await buildSpecDiffHtml(
+            diff,
+            loaded.before,
+            loaded.after,
+            { title, subtitle },
+          );
+          output = built.html;
         } else {
-          io.stdout(formatSpecDiffText(diff));
+          output = formatSpecDiffText(diff);
+        }
+        if (outFile) {
+          const outPath = resolve(cwd, outFile);
+          await mkdir(dirname(outPath), { recursive: true });
+          await writeFile(outPath, output, "utf8");
+          io.stdout(
+            `差分レポート（${format}）を ${outPath} に出力しました（変更ページ ${diff.pages.length} 件）。\n`,
+          );
+        } else {
+          io.stdout(output);
         }
         return 0;
       }

@@ -34,8 +34,8 @@
 自然言語の Markdown に LLM で「矛盾を探して」と尋ねるチェックは確率的で、静かな見落としや実行ごとのブレを防げません。Jiku は人間が手書きする新マークアップではなく、**自然言語・既存契約（Markdown / OpenAPI / SQL / コード）と決定論的検証・提示レイヤーをつなぐ仕様 IR** です。
 
 - **0 トークン決定論的検証と反例ステップ再生。** チューリング完全な式言語を入れずに、多軸状態遷移のデッドロック・到達不能・禁止状態 `[invariant #id]` 違反を BFS モデル検査で検出し、最短の反例トレースを図表上でステップ再生できます。判定表のルール衝突（`unique` / `any`）・閉ドメイン網羅漏れ、受入ケースとの仕様内クロス実行、テストオラクルの実コードリプレイまで決定論的に完結します。[設計判断と検証モデル](spec/rationale.jp.md)
-- **生コードを読まずに判断できる提示体験（Behavioral Diff & 対話型ビュー）。** 人間が生の構文 diff を 1 行ずつ追う代わりに、`jiku diff --format markdown` は「どの具体入力の結果がどう変わったか」「どのデッドロックが解消／発生したか」を PR 向けテーブルで自動提示します。同じ原稿から What-If 判定シミュレーター・状態遷移シミュレーター・反例再生付き HTML を生成できます。
-- **複数人・複数 AI エージェントでも衝突せずに並走編集できる。** インデント 0・1 事実 1 行・正規形・不変 `#id`・要素レベル 3-Way マージを採用しているため、複数メンバーや複数 AI エージェントが同じ仕様書を同時に編集・改題・並べ替えしても、空白ズレのコンフリクトや参照リンク切れを起こさず安全に統合できます。
+- **レンダリングしやすい ＝ 人が見やすく、差分もビジュアル描画できる。** 人間が生ソースや生 diff を 1 行ずつ追う代わりに、`jiku diff --format html -o diff.html` は状態遷移図上の追加／削除遷移・デッドロックや不変条件違反の増減・影響を受ける具体入力テーブル・Role × Action 権限差分マトリクスをオフライン HTML に直接ハイライト描画します（PR 本文向けの `jiku diff --format markdown` や、What-If シミュレーター・反例再生付き仕様 HTML にも対応）。
+- **AI が書きやすく、複数人・複数 AI でも衝突せずにマージできる。** インデント 0・1 事実 1 行・1 記法正規形・不変 `#id`・要素レベル 3-Way マージを採用しているため、AI が曖昧さなく生成でき、複数メンバーや複数エージェントが同じ仕様書を並走編集・改題・並べ替えしても、空白ズレのコンフリクトや参照リンク切れを起こさず安全に統合できます。
 - **既存の Markdown・OpenAPI・SQL DDL・コードと双方向ブリッジ。** 全面書き換えは不要です。既存の Markdown 文書に ```` ```jiku ```` ブロックを部分埋め込みして `jiku import` で取り込み、OpenAPI 3.1・SQL DDL・テストオラクルを出力し、`jiku drift` と `code://` 行範囲検証で実装との乖離を検知できます。
 
 ### 既存の Markdown から段階導入する（部分埋め込み）
@@ -43,10 +43,11 @@
 普段どおり自然言語の Markdown で仕様を書き、壊れやすい業務ルール（状態遷移・判定表・権限など）だけを ```` ```jiku ```` フェンスで書けば、`jiku import` が本文と検証可能な構造ブロックをそのまま統合します。
 
 ```sh
-bun x jiku import docs/order-spec.md -o specs/ORDER.jiku   # 埋め込み ```jiku ブロックを検証済みブロックへ自動昇格
-bun x jiku lint --check-code-refs specs/                    # 0 トークンモデル検査・判定表検査・code:// 実体検査
-bun x jiku diff --git main..HEAD --format markdown specs/   # 具体入力つきの振る舞い差分（PR レビュー用）
-bun x jiku drift --openapi openapi.json specs/              # OpenAPI / SQL DDL との契約ドリフト検知
+bun x jiku import docs/order-spec.md -o specs/ORDER.jiku             # 埋め込み ```jiku ブロックを検証済みブロックへ自動昇格
+bun x jiku lint --check-code-refs specs/                              # 0 トークンモデル検査・判定表検査・code:// 実体検査
+bun x jiku diff --git main..HEAD --format html -o diff.html specs/    # 図表・判定表・権限表のビジュアル差分 HTML（オフライン完結）
+bun x jiku diff --git main..HEAD --format markdown specs/             # PR 本文に貼れる具体入力つきの振る舞い差分 Markdown
+bun x jiku drift --openapi openapi.json specs/                        # OpenAPI / SQL DDL との契約ドリフト検知
 ```
 
 ### 既存の標準形式との役割分担

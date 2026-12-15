@@ -466,6 +466,65 @@ forbid.axes.payment = [unpaid]
     expect(formatSpecDiffMarkdown(regDiff)).toContain("新規不変条件違反 `#no_unpaid_ship`");
     expect(formatSpecDiffText(regDiff)).toContain("新規不変条件違反 #no_unpaid_ship");
   });
+
+  test("jiku diff --format html renders standalone visual diff HTML to stdout or -o file", async () => {
+    const beforePath = join(dir, "v1.jiku");
+    const afterPath = join(dir, "v2.jiku");
+    const before = `[spec CHECK] "承認と送料"
+version = 1
+
+[[state_transitions #wf]] "状態"
+mode = single
+initial = "下書き"
+terminal = ["承認済み"]
+"下書き" -> "申請中" : "提出"
+"申請中" -> "承認済み" : "承認"
+"申請中" -> "差し戻し" : "差し戻す"
+
+[[decision_table #fee]] "送料"
+hit_policy = unique
+| "会員" => "送料" |
+| --- => --- |
+| "無料" => "550円" |
+`;
+    const after = before
+      .replace('"550円"', '"700円"')
+      .replace(
+        '"申請中" -> "差し戻し" : "差し戻す"',
+        '"申請中" -> "差し戻し" : "差し戻す"\n"差し戻し" -> "申請中" : "再提出"',
+      );
+    await writeFile(beforePath, before);
+    await writeFile(afterPath, after);
+
+    // 1. stdout output
+    const stdoutRes = await invokeCli(["diff", beforePath, afterPath, "--format", "html"]);
+    expect(stdoutRes.code).toBe(0);
+    expect(stdoutRes.stdout.startsWith("<!doctype html>")).toBe(true);
+    expect(stdoutRes.stdout).toContain('data-diff-status="added"');
+    expect(stdoutRes.stdout).toContain('data-diff-status="deadlock-resolved"');
+    expect(stdoutRes.stdout).toContain("700円");
+
+    // 2. -o file output with nested dir + custom --title
+    const fileRes = await invokeCli([
+      "diff",
+      beforePath,
+      afterPath,
+      "--format",
+      "html",
+      "--title",
+      "PR Visual Diff",
+      "-o",
+      "reports/diff.html",
+    ]);
+    expect(fileRes.code).toBe(0);
+    expect(fileRes.stdout).toContain("差分レポート（html）");
+    const htmlPath = join(dir, "reports/diff.html");
+    expect(existsSync(htmlPath)).toBe(true);
+    const html = readFileSync(htmlPath, "utf8");
+    expect(html).toContain("<title>PR Visual Diff</title>");
+    expect(html).toContain("Content-Security-Policy");
+  });
 });
+
 
 

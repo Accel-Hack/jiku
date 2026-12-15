@@ -170,8 +170,8 @@ export function HomePage({
 
   const installSnippet =
     locale === "ja"
-      ? `bun add github:Accel-Hack/jiku\n\n# 既存 Markdown（埋め込み jiku 含む）/ OpenAPI / SQL の取込・0 トークン検証・振る舞い差分\nbun x jiku import docs/order-spec.md -o specs/ORDER.jiku\nbun x jiku lint --check-code-refs specs/\nbun x jiku diff --git main..HEAD --format markdown specs/\nbun x jiku tbd --strict specs/\nbun x jiku export openapi -o openapi.json specs/\nbun x jiku build --out ./dist specs/`
-      : `bun add github:Accel-Hack/jiku\n\n# Import Markdown (with embedded jiku) / OpenAPI / SQL, verify in 0 tokens, and diff behavior\nbun x jiku import docs/order-spec.md -o specs/ORDER.jiku\nbun x jiku lint --check-code-refs specs/\nbun x jiku diff --git main..HEAD --format markdown specs/\nbun x jiku tbd --strict specs/\nbun x jiku export openapi -o openapi.json specs/\nbun x jiku build --out ./dist specs/`;
+      ? `bun add github:Accel-Hack/jiku\n\n# 既存 Markdown（埋め込み jiku 含む）/ OpenAPI / SQL の取込・0 トークン検証・ビジュアル差分 HTML\nbun x jiku import docs/order-spec.md -o specs/ORDER.jiku\nbun x jiku lint --check-code-refs specs/\nbun x jiku diff --git main..HEAD --format html -o diff.html specs/\nbun x jiku diff --git main..HEAD --format markdown specs/\nbun x jiku tbd --strict specs/\nbun x jiku build --out ./dist specs/`
+      : `bun add github:Accel-Hack/jiku\n\n# Import Markdown (with embedded jiku) / OpenAPI / SQL, verify in 0 tokens, and render visual HTML diffs\nbun x jiku import docs/order-spec.md -o specs/ORDER.jiku\nbun x jiku lint --check-code-refs specs/\nbun x jiku diff --git main..HEAD --format html -o diff.html specs/\nbun x jiku diff --git main..HEAD --format markdown specs/\nbun x jiku tbd --strict specs/\nbun x jiku build --out ./dist specs/`;
 
   const tsSnippet =
     locale === "ja"

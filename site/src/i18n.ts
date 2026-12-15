@@ -533,11 +533,11 @@ export const SITE_COPY = {
           docSlug: "lowering",
         },
         {
-          title: "統合 jiku CLI・取込・振る舞い差分・静的サイト",
-          entry: "jiku import · lint · diff · tbd · build · playground",
+          title: "統合 jiku CLI・取込・ビジュアル差分 HTML・静的サイト",
+          entry: "jiku import · lint · diff --format html · tbd · build",
           description:
-            "既存 Markdown（埋め込み ```jiku 含む）／OpenAPI／SQL の取り込み、具体例つき Git 振る舞い差分、tbd --strict ゲート、検索付き HTML サイト、単体 Playground を生成。",
-          code: "bun x jiku diff --git main..HEAD --format markdown",
+            "既存 Markdown（埋め込み ```jiku 含む）／OpenAPI／SQL の取り込み、図表・判定表・権限表のビジュアル差分 HTML と PR 向け Markdown 行動差分、tbd --strict ゲート、静的 HTML サイトを生成。",
+          code: "bun x jiku diff --git main..HEAD --format html -o diff.html",
           docSlug: "ci-integration",
         },
         {
@@ -880,11 +880,11 @@ export const SITE_COPY = {
           docSlug: "lowering",
         },
         {
-          title: "Unified jiku CLI, Import, Diff & Static Site",
-          entry: "jiku import · lint · diff · tbd · build · playground",
+          title: "Unified jiku CLI, Import, Visual Diff HTML & Static Site",
+          entry: "jiku import · lint · diff --format html · tbd · build",
           description:
-            "Import Markdown (with embedded ```jiku blocks), OpenAPI, or SQL DDL; run concrete behavioral Git diffs, tbd --strict CI gates, searchable multi-page HTML sites, and offline Playgrounds.",
-          code: "bun x jiku diff --git main..HEAD --format markdown",
+            "Import Markdown (with embedded ```jiku blocks), OpenAPI, or SQL DDL; generate standalone visual HTML diffs (SVG + tables + matrices) and PR Markdown behavioral diffs, tbd --strict CI gates, and searchable multi-page HTML sites.",
+          code: "bun x jiku diff --git main..HEAD --format html -o diff.html",
           docSlug: "ci-integration",
         },
         {
