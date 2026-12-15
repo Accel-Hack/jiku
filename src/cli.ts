@@ -1,11 +1,18 @@
 #!/usr/bin/env bun
 import { existsSync } from "node:fs";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import {
+  exportSpecToOpenApi,
+  exportSpecToSqlDdl,
+  type SqlDdlDialect,
+} from "@jiku-lang/jiku/exporters";
+import { parseSpecJiku } from "@jiku-lang/jiku/spec-blocks";
 import packageJson from "../package.json";
 import { renderFile } from "./render";
 import { buildSpecSite } from "./site";
 import { getBlock, listBlocks, removeBlock, setBlock } from "./tools/block";
+import { checkCodeReferences } from "./tools/code-refs";
 import {
   findJikuConfig,
   JIKU_CONFIG_FILENAME,
@@ -23,8 +30,15 @@ import {
   formatSpecDiffMarkdown,
   formatSpecDiffText,
 } from "./tools/diff";
+import {
+  detectOpenApiDrift,
+  detectSqlDdlDrift,
+  formatDriftReportJson,
+  formatDriftReportText,
+} from "./tools/drift";
 import { exportCases, formatTestOracleJson } from "./tools/export-cases";
 import { formatSpecs } from "./tools/fmt";
+import { listJikuInputs, readUtf8File } from "./tools/inputs";
 import { lintSpecs } from "./tools/lint";
 import { runLanguageServer } from "./tools/lsp";
 import {
@@ -50,18 +64,20 @@ const HELP_TEXT = `jiku ${packageJson.version} — Jiku 仕様言語 統合 CLI
   jiku <command> [options] [args...]
 
 コマンド:
-  lint [--partial] [--format text|json] [paths...]        仕様ページの検証・参照検査・設計品質 lint
-  fmt [--check] [--format text|json] [paths...]           Layer 2 正規形への整形（--check で差分検証）
-  diff <before> <after> [--format text|markdown|json]     ファイル／ディレクトリ間の意味・行動差分
-  diff --git <base>..<head> [paths...] [--format ...]     Git リビジョン間の意味・行動差分
-  tbd [--strict] [--format text|json] [paths...]          未確定の ? リテラルと未決質問の一覧（--strict で CI ゲート）
-  build [paths...] [--out <dir>] [--title <title>]        複数ページの静的ドキュメントサイト生成
-  render <in.jiku> <out.html> [--show-source]             単体 HTML 出力
-  convert <file.jiku|file.json> [-o <out>]                .jiku ⇔ SpecDocument JSON 変換
-  export-cases [--format json] [paths...]                 実装テスト用テストオラクル JSON 抽出
-  block <list|get|set|remove> ...                         ブロック単位の参照・更新・削除
-  init [dir]                                              jiku.json と雛形仕様ページを生成
-  lsp                                                     Language Server Protocol サーバー起動
+  lint [--partial] [--check-code-refs] [--format text|json] [paths...]  仕様ページの検証・参照検査・設計品質 lint
+  fmt [--check] [--format text|json] [paths...]                         Layer 2 正規形への整形（--check で差分検証）
+  diff <before> <after> [--format text|markdown|json]                   ファイル／ディレクトリ間の意味・行動差分
+  diff --git <base>..<head> [paths...] [--format ...]                   Git リビジョン間の意味・行動差分
+  tbd [--strict] [--format text|json] [paths...]                        未確定の ? リテラルと未決質問の一覧（--strict で CI ゲート）
+  export <openapi|sql> [paths...] [-o <file>] [--format json|yaml]      OpenAPI 3.1 / SQL DDL 契約エクスポート
+  drift <--openapi <file>|--sql <file>> [paths...] [--format text|json] 外部 OpenAPI / SQL DDL との契約ドリフト検出
+  build [paths...] [--out <dir>] [--title <title>]                      複数ページの静的ドキュメントサイト生成
+  render <in.jiku> <out.html> [--show-source]                           単体 HTML 出力
+  convert <file.jiku|file.json> [-o <out>]                              .jiku ⇔ SpecDocument JSON 変換
+  export-cases [--format json] [paths...]                               実装テスト用テストオラクル JSON 抽出
+  block <list|get|set|remove> ...                                       ブロック単位の参照・更新・削除
+  init [dir]                                                            jiku.json と雛形仕様ページを生成
+  lsp                                                                   Language Server Protocol サーバー起動
 
 共通オプション:
   -h, --help      このヘルプを表示して終了（終了ステータス 0）
@@ -71,16 +87,32 @@ const HELP_TEXT = `jiku ${packageJson.version} — Jiku 仕様言語 統合 CLI
 function resolveDefaultInputs(
   positional: readonly string[],
   cwd: string,
-): { inputs: string[]; outDir?: string } | null {
-  if (positional.length > 0) {
-    return { inputs: positional.map((p) => resolve(cwd, p)) };
-  }
+): {
+  inputs: string[];
+  outDir?: string;
+  codeRoot?: string;
+  checkCodeRefs?: boolean;
+} | null {
   const cfgPath = findJikuConfig(cwd);
-  if (!cfgPath) return null;
-  const loaded = loadJikuConfig(cfgPath);
+  const loaded = cfgPath ? loadJikuConfig(cfgPath) : undefined;
+  if (positional.length > 0) {
+    return {
+      inputs: positional.map((p) => resolve(cwd, p)),
+      ...(loaded?.resolvedOutDir ? { outDir: loaded.resolvedOutDir } : {}),
+      ...(loaded?.resolvedCodeRoot ? { codeRoot: loaded.resolvedCodeRoot } : {}),
+      ...(loaded?.config.checkCodeRefs !== undefined
+        ? { checkCodeRefs: loaded.config.checkCodeRefs }
+        : {}),
+    };
+  }
+  if (!loaded) return null;
   return {
     inputs: loaded.resolvedInputs,
     ...(loaded.resolvedOutDir ? { outDir: loaded.resolvedOutDir } : {}),
+    ...(loaded.resolvedCodeRoot ? { codeRoot: loaded.resolvedCodeRoot } : {}),
+    ...(loaded.config.checkCodeRefs !== undefined
+      ? { checkCodeRefs: loaded.config.checkCodeRefs }
+      : {}),
   };
 }
 
@@ -118,12 +150,24 @@ export async function runCli(
     switch (command) {
       case "lint": {
         let partial = false;
+        let checkCodeRefsFlag: boolean | undefined;
+        let codeRootFlag: string | undefined;
         let format: "text" | "json" = "text";
         const positional: string[] = [];
         for (let i = 0; i < rest.length; i += 1) {
           const arg = rest[i]!;
           if (arg === "--partial") {
             partial = true;
+          } else if (arg === "--check-code-refs") {
+            checkCodeRefsFlag = true;
+          } else if (arg === "--code-root") {
+            codeRootFlag = rest[++i];
+            if (!codeRootFlag) {
+              io.stderr("--code-root にはディレクトリを指定してください。\n");
+              return 2;
+            }
+          } else if (arg.startsWith("--code-root=")) {
+            codeRootFlag = arg.slice("--code-root=".length);
           } else if (arg === "--format") {
             const next = rest[++i];
             if (next !== "text" && next !== "json") {
@@ -154,19 +198,43 @@ export async function runCli(
           return 2;
         }
         const res = await lintSpecs(resolved.inputs, { partial });
+        const shouldCheckCode = checkCodeRefsFlag ?? resolved.checkCodeRefs ?? false;
+        const diagnostics = [...res.diagnostics];
+        const errors = [...res.errors];
+        const warnings = [...res.warnings];
+        if (shouldCheckCode) {
+          const files = await listJikuInputs(resolved.inputs);
+          const loadedSources: { file: string; source: string }[] = [];
+          for (const file of files) {
+            try {
+              loadedSources.push({ file, source: await readUtf8File(file) });
+            } catch {
+              // Read errors are already reported by lintSpecs.
+            }
+          }
+          const codeRoot = codeRootFlag
+            ? resolve(cwd, codeRootFlag)
+            : resolved.codeRoot ?? cwd;
+          const codeDiags = checkCodeReferences(loadedSources, { codeRoot });
+          for (const d of codeDiags) {
+            diagnostics.push(d);
+            if (d.severity === "error") errors.push(`${d.file}: ${d.message}`);
+            else warnings.push(`${d.file}: ${d.message}`);
+          }
+        }
         if (format === "json") {
           io.stdout(
-            `${formatToolReportJson({ version: 1, files: res.files, diagnostics: res.diagnostics })}\n`,
+            `${formatToolReportJson({ version: 1, files: res.files, diagnostics })}\n`,
           );
         } else {
-          for (const d of res.diagnostics) {
+          for (const d of diagnostics) {
             io.stderr(`${formatToolDiagnosticText(d)}\n`);
           }
           io.stdout(
-            `${res.files} ファイル、エラー ${res.errors.length} 件、警告 ${res.warnings.length} 件\n`,
+            `${res.files} ファイル、エラー ${errors.length} 件、警告 ${warnings.length} 件\n`,
           );
         }
-        return res.errors.length > 0 ? 1 : 0;
+        return errors.length > 0 ? 1 : 0;
       }
 
       case "fmt": {
@@ -577,6 +645,126 @@ condition_domains."会員区分" = ["有料", "無料"]
             : "すでに初期化済みです（既存ファイルは上書きしませんでした）。\n",
         );
         return 0;
+      }
+
+      case "export": {
+        const [target, ...exportRest] = rest;
+        if (target !== "openapi" && target !== "sql") {
+          io.stderr("使い方: jiku export <openapi|sql> [paths...] [-o <file>] [--format json|yaml] [--dialect postgres|mysql|sqlite]\n");
+          return 2;
+        }
+        let outFile: string | undefined;
+        let format: "json" | "yaml" = "json";
+        let dialect: SqlDdlDialect = "postgres";
+        let title: string | undefined;
+        const positional: string[] = [];
+        for (let i = 0; i < exportRest.length; i += 1) {
+          const arg = exportRest[i]!;
+          if (arg === "-o" || arg === "--out") {
+            outFile = exportRest[++i];
+            if (!outFile) {
+              io.stderr("-o には出力ファイルパスを指定してください。\n");
+              return 2;
+            }
+          } else if (arg === "--format") {
+            const next = exportRest[++i];
+            if (next !== "json" && next !== "yaml") {
+              io.stderr(`不正な --format 値です: ${next ?? "(未指定)"}\n`);
+              return 2;
+            }
+            format = next;
+          } else if (arg === "--dialect") {
+            const next = exportRest[++i];
+            if (next !== "postgres" && next !== "mysql" && next !== "sqlite") {
+              io.stderr(`不正な --dialect 値です: ${next ?? "(未指定)"}\n`);
+              return 2;
+            }
+            dialect = next;
+          } else if (arg === "--title") {
+            title = exportRest[++i];
+          } else if (arg.startsWith("-")) {
+            io.stderr(`未知のオプションです: ${arg}\n`);
+            return 2;
+          } else {
+            positional.push(arg);
+          }
+        }
+        const resolved = resolveDefaultInputs(positional, cwd);
+        if (!resolved) {
+          io.stderr("入力ファイルまたはディレクトリを指定するか、jiku.json を配置してください。\n");
+          return 2;
+        }
+        const files = await listJikuInputs(resolved.inputs);
+        const docs = await Promise.all(
+          files.map(async (f) => parseSpecJiku(await readUtf8File(f))),
+        );
+        const output =
+          target === "openapi"
+            ? exportSpecToOpenApi(docs, { format, title }).text
+            : exportSpecToSqlDdl(docs, { dialect }).sql;
+        if (outFile) {
+          await writeFile(resolve(cwd, outFile), output, "utf8");
+        } else {
+          io.stdout(output);
+        }
+        return 0;
+      }
+
+      case "drift": {
+        let openApiFile: string | undefined;
+        let sqlFile: string | undefined;
+        let format: "text" | "json" = "text";
+        const positional: string[] = [];
+        for (let i = 0; i < rest.length; i += 1) {
+          const arg = rest[i]!;
+          if (arg === "--openapi") {
+            openApiFile = rest[++i];
+            if (!openApiFile) {
+              io.stderr("--openapi には OpenAPI ファイルパスを指定してください。\n");
+              return 2;
+            }
+          } else if (arg === "--sql") {
+            sqlFile = rest[++i];
+            if (!sqlFile) {
+              io.stderr("--sql には SQL DDL ファイルパスを指定してください。\n");
+              return 2;
+            }
+          } else if (arg === "--format") {
+            const next = rest[++i];
+            if (next !== "text" && next !== "json") {
+              io.stderr(`不正な --format 値です: ${next ?? "(未指定)"}\n`);
+              return 2;
+            }
+            format = next;
+          } else if (arg.startsWith("-")) {
+            io.stderr(`未知のオプションです: ${arg}\n`);
+            return 2;
+          } else {
+            positional.push(arg);
+          }
+        }
+        if (Boolean(openApiFile) === Boolean(sqlFile)) {
+          io.stderr("使い方: jiku drift <--openapi <file>|--sql <file>> [paths...] [--format text|json]\n");
+          return 2;
+        }
+        const resolved = resolveDefaultInputs(positional, cwd);
+        if (!resolved) {
+          io.stderr("入力ファイルまたはディレクトリを指定するか、jiku.json を配置してください。\n");
+          return 2;
+        }
+        const files = await listJikuInputs(resolved.inputs);
+        const docs = await Promise.all(
+          files.map(async (f) => parseSpecJiku(await readUtf8File(f))),
+        );
+        const report = openApiFile
+          ? detectOpenApiDrift(docs, await readFile(resolve(cwd, openApiFile), "utf8"))
+          : detectSqlDdlDrift(docs, await readFile(resolve(cwd, sqlFile!), "utf8"));
+        if (format === "json") {
+          io.stdout(`${formatDriftReportJson(report)}\n`);
+        } else {
+          io.stdout(formatDriftReportText(report));
+        }
+        return report.hasDrift ? 1 : 0;
       }
 
       case "lsp": {

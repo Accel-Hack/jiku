@@ -744,6 +744,34 @@ export const mutants: readonly Mutant[] = [
     from: '  return JSON.stringify(value).replaceAll("<", "\\\\u003c");',
     to: "  return JSON.stringify(value);",
   },
+  {
+    id: "bridge-openapi-drift-missing",
+    rule: "detectOpenApiDrift reports response_mismatch when a spec response status is missing from OpenAPI.",
+    file: "src/tools/drift.ts",
+    from: "      if (!actualStatuses.has(status)) {",
+    to: "      if (false) {",
+  },
+  {
+    id: "bridge-sql-drift-nullable",
+    rule: "detectSqlDdlDrift reports column_mismatch when SQL DDL column nullability diverges from the spec.",
+    file: "src/tools/drift.ts",
+    from: "      if (sc.nullable !== ac.nullable) {",
+    to: "      if (false) {",
+  },
+  {
+    id: "bridge-oracle-negative-reject",
+    rule: "verifyStateMachineImplementation fails when an implementation allows a negative blocked transition.",
+    file: "src/tools/oracle-runner.ts",
+    from: "    if (res.ok) {",
+    to: "    if (false) {",
+  },
+  {
+    id: "bridge-code-ref-line-bounds",
+    rule: "checkCodeReferences reports JIKU_CODE_REF_OUT_OF_RANGE when a code:// line reference exceeds the target file length.",
+    file: "src/tools/code-refs.ts",
+    from: "        (maxLine !== undefined && maxLine > lines)",
+    to: "        false",
+  },
 ];
 
 const root = resolve(import.meta.dir, "..");

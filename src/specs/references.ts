@@ -8,6 +8,7 @@ import {
   parseSpecReference,
   type SpecReference,
 } from "./spec-link";
+import { type CodeReference, parseCodeReference } from "./spec-uri";
 
 function markdownLinks(body: string) {
   if (!mayContainMarkdownLink(body)) return [];
@@ -281,4 +282,19 @@ export function collectExternalReferencesByBlock(
 
 export function externalReferences(document: Pick<SpecDocument, "blocks">) {
   return collectExternalReferences(document).map(({ href }) => href);
+}
+
+/** Collects every valid `code://` reference appearing across a spec document. */
+export function collectCodeReferences(
+  document: Pick<SpecDocument, "blocks">,
+): CodeReference[] {
+  const references = new Map<string, CodeReference>();
+  for (const block of document.blocks) {
+    for (const href of cachedBlockLinks(block)) {
+      if (!href) continue;
+      const reference = parseCodeReference(href);
+      if (reference) references.set(href, reference);
+    }
+  }
+  return [...references.values()];
 }
