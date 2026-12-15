@@ -24,6 +24,7 @@ export type Layer =
   | "catalog-index"
   | "adapter"
   | "tools"
+  | "visual"
   | "ui"
   | "renderer"
   | "app";
@@ -46,10 +47,12 @@ export const allowedDependencies: Record<Layer, readonly Layer[]> = {
   ],
   adapter: ["catalog-index", "catalog-software", "protocol", "core", "leaf"],
   tools: ["adapter", "catalog-index", "protocol", "core", "leaf"],
+  visual: ["tools", "adapter", "catalog-index", "protocol", "core", "leaf"],
   ui: [],
   renderer: ["catalog-index", "protocol", "registry", "ui", "leaf"],
   app: [
     "renderer",
+    "visual",
     "tools",
     "adapter",
     "catalog-index",
@@ -112,6 +115,7 @@ export function layerOf(file: string): Layer {
   if (file.startsWith("src/core/")) return "core";
   if (file === "src/text.ts" || file === "src/diagram-style.ts") return "leaf";
   if (
+    file.startsWith("src/packs/") ||
     file.startsWith("src/specs/jiku/") ||
     file.startsWith("src/specs/importers/") ||
     file.startsWith("src/specs/exporters/") ||
@@ -128,6 +132,7 @@ export function layerOf(file: string): Layer {
     return mapped;
   }
   if (file.startsWith("src/tools/")) return "tools";
+  if (file.startsWith("src/visual/")) return "visual";
   if (file.startsWith("src/ui/")) return "ui";
   if (file.startsWith("src/renderer/")) return "renderer";
   return "app";

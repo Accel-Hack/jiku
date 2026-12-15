@@ -1,9 +1,11 @@
+import type { JikuPackRegistry } from "../specs/jiku/pack-registry";
 import type { JikuToolDiagnostic } from "./diagnostics";
 import type { ExtensionBlockValidator } from "./extension-validators";
 import { listJikuInputs, readUtf8File } from "./inputs";
 import {
   inspectCrossPageLintDiagnostics,
   inspectLintPageDiagnostics,
+  type InspectLintPageOptions,
   type LintPageResult,
 } from "./lint-page";
 
@@ -44,13 +46,19 @@ export type LintOptions = {
    * `JIKU_EXTENSION_BLOCK` warning contract remains untouched.
    */
   extensionValidators?: Readonly<Record<string, ExtensionBlockValidator>>;
+  /** Optional `JikuPackRegistry` providing first-class custom block packs. */
+  registry?: JikuPackRegistry;
 };
 
 /** One member of the input set: its text, or why it could not be read. */
 export type LintSource = { file: string; source: string } | { file: string; readError: unknown };
 
 /** Checks one page on its own; the language server passes a memoized one. */
-export type LintPageInspector = (source: string, file?: string) => LintPageResult;
+export type LintPageInspector = (
+  source: string,
+  file?: string,
+  options?: InspectLintPageOptions,
+) => LintPageResult;
 
 export async function lintSpecs(
   paths: string | readonly string[],
@@ -82,6 +90,9 @@ export function lintSources(
   const errorDiagnostics: JikuToolDiagnostic[] = [];
   const warningDiagnostics: JikuToolDiagnostic[] = [];
   const targetFiles = options.targetFiles;
+  const inspectOptions: InspectLintPageOptions | undefined = options.registry
+    ? { registry: options.registry }
+    : undefined;
   for (const entry of sources) {
     const { file } = entry;
     const isTarget = !targetFiles || targetFiles.has(file);
@@ -94,7 +105,9 @@ export function lintSources(
       continue;
     }
     const { source } = entry;
-    const page = inspect(source, file);
+    const page = inspectOptions
+      ? inspect(source, file, inspectOptions)
+      : inspect(source, file);
     if (!page.ok) {
       if (isTarget) {
         errors.push(`${file}: ${page.message}`);
@@ -137,6 +150,10 @@ export function lintSources(
     for (const warning of page.warnings) {
       warnings.push(`${file}: ${warning.message}`);
       warningDiagnostics.push({ file, ...warning, severity: "warning" });
+    }
+    for (const packErr of page.packErrors ?? []) {
+      errors.push(`${file}: ${packErr.message}`);
+      errorDiagnostics.push({ file, ...packErr, severity: "error" });
     }
     for (const warning of crossPageWarnings[page.key] ?? []) {
       warnings.push(`${file}: ${warning.message}`);

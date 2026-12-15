@@ -1,9 +1,16 @@
 import { emitEmbedded, lowerEmbedded } from "./embedded";
+import { blockManifestByType } from "../../block-manifest";
 import {
+  type Block,
   isExtensionBlock,
   isExtensionBlockType,
   type SpecBlock,
 } from "../../document";
+import {
+  emitGenericPackBlock,
+  type JikuPackRegistry,
+  lowerGenericPackBlock,
+} from "../pack-registry";
 import type {
   JikuBlockNode,
   JikuPipeRowStatement,
@@ -753,8 +760,18 @@ export function jikuBlockToJs(
   node: JikuBlockNode,
   ctx: JikuConvertContext,
   blockIndex: number,
+  registry?: JikuPackRegistry,
 ): Record<string, unknown> {
   const basePath = `blocks.${blockIndex}`;
+  const packDef = registry?.get(node.type);
+  if (packDef) {
+    if (packDef.lower) {
+      return packDef.lower(node, ctx, basePath);
+    }
+    if (!blockManifestByType.has(node.type as Block["type"])) {
+      return lowerGenericPackBlock(node, ctx, basePath);
+    }
+  }
   if (isExtensionBlockType(node.type)) {
     return jikuToExtensionBlock(node, ctx, basePath);
   }
@@ -911,7 +928,19 @@ function emitMediaContent(
   }
 }
 
-export function blockToJikuNode(block: SpecBlock): JikuBlockNode {
+export function blockToJikuNode(
+  block: SpecBlock,
+  registry?: JikuPackRegistry,
+): JikuBlockNode {
+  const packDef = registry?.get(block.type);
+  if (packDef) {
+    if (packDef.emit) {
+      return packDef.emit(block as Record<string, unknown>);
+    }
+    if (!blockManifestByType.has(block.type as Block["type"])) {
+      return emitGenericPackBlock(block as Record<string, unknown>);
+    }
+  }
   if (isExtensionBlock(block)) return extensionBlockToJiku(block);
   switch (block.type) {
     case "state_transitions":

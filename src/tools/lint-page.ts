@@ -2,7 +2,9 @@ import {
   formatJikuDiagnostic,
   validateJikuInput,
 } from "@jiku-lang/jiku/spec-blocks";
+import { blockManifestByType } from "@jiku-lang/jiku/block-manifest";
 import type {
+  Block,
   BlockOf,
   ExtensionBlock,
   SpecDocument,
@@ -22,7 +24,12 @@ import {
 } from "@jiku-lang/jiku/asset";
 import { blockAnchors } from "@jiku-lang/jiku/spec-link";
 import { collectSpecReferences } from "@jiku-lang/jiku/references";
+import type { JikuPackRegistry } from "../specs/jiku/pack-registry";
 import type { JikuDiagnostic, JikuSpan } from "../core/types";
+
+export type InspectLintPageOptions = {
+  registry?: JikuPackRegistry;
+};
 
 /** One page-level finding, before the file name is attached. */
 export type LintPageDiagnostic = Pick<
@@ -52,6 +59,7 @@ export type LintPageResult =
       anchorSet?: ReadonlySet<string>;
       references: LintPageReference[];
       warnings: LintPageDiagnostic[];
+      packErrors?: LintPageDiagnostic[];
       crossPage: CrossPageLintPageInput;
       extensionBlocks?: LintPageExtensionBlock[];
     }
@@ -220,10 +228,13 @@ function resolveWarningSpan(
 export function inspectLintPageDiagnostics(
   source: string,
   file?: string,
+  options?: InspectLintPageOptions,
 ): LintPageResult {
+  const registry = options?.registry;
   const validated = validateJikuInput(source, {
     allowTbd: false,
     ...(file ? { filePath: file } : {}),
+    ...(registry ? { registry } : {}),
   });
   if (!validated.valid || !validated.document) {
     const errors = validated.diagnostics.filter((d) => d.severity === "error");
@@ -268,12 +279,25 @@ export function inspectLintPageDiagnostics(
     }
   }
 
+  // Filter out custom pack blocks (those registered in `registry` that are not built-in
+  // standard blocks) before calling built-in exhaustive block analyzers.
+  const builtInBlocks = registry
+    ? page.blocks.filter(
+        (b) => !registry.has(b.type) || blockManifestByType.has(b.type as Block["type"]),
+      )
+    : page.blocks;
+  const builtInPage: SpecDocument =
+    builtInBlocks.length === page.blocks.length
+      ? page
+      : { ...page, blocks: builtInBlocks };
+
   const {
     warnings: softMessages,
     missingFields,
     lintWarnings,
-  } = collectSpecSoftWarnings(page);
+  } = collectSpecSoftWarnings(builtInPage);
   const warnings: LintPageDiagnostic[] = [];
+  const packErrors: LintPageDiagnostic[] = [];
   const missing =
     missingFields.length > 0 && softMessages.length > lintWarnings.length
       ? softMessages[0]
@@ -305,9 +329,9 @@ export function inspectLintPageDiagnostics(
       ...(span ? { span } : {}),
     });
   }
-  const images = collectSpecImageAssets(page).length;
+  const images = collectSpecImageAssets(builtInPage).length;
   if (images > recommendedMaxSpecImageAssets) {
-    const firstImageBlock = page.blocks.find(
+    const firstImageBlock = builtInPage.blocks.find(
       (b) =>
         b.type === "image" ||
         (b.type === "screen_flow" && b.screens.some((s) => Boolean(s.asset))) ||
@@ -340,7 +364,7 @@ export function inspectLintPageDiagnostics(
   const lineStarts = computeLineStarts(normalizedSource);
   const searchCursorByHref = new Map<string, number>();
 
-  const references: LintPageReference[] = collectSpecReferences(page).map(
+  const references: LintPageReference[] = collectSpecReferences(builtInPage).map(
     (ref) => {
       const queued = literalSpansByHref.get(ref.href);
       if (queued && queued.length > 0) {
@@ -361,23 +385,70 @@ export function inspectLintPageDiagnostics(
     },
   );
 
-  const anchors = page.blocks.flatMap(blockAnchors);
+  const anchorList = page.blocks.flatMap(blockAnchors);
+  const anchorSet = new Set(anchorList);
+
+  if (registry) {
+    for (const block of page.blocks) {
+      const def = registry.get(block.type);
+      if (!def) continue;
+      const bSpan = blockSpans[block.id];
+      if (def.lint) {
+        for (const diag of def.lint(block as Record<string, unknown>, page)) {
+          const item: LintPageDiagnostic = {
+            code: diag.code ?? "JIKU_EXTENSION_INVALID",
+            severity: diag.severity ?? "warning",
+            message: diag.message,
+            ...(diag.path ? { path: diag.path } : {}),
+            ...(diag.span ?? bSpan ? { span: diag.span ?? bSpan } : {}),
+          };
+          if (item.severity === "error") packErrors.push(item);
+          else warnings.push(item);
+        }
+      }
+      if (def.anchors) {
+        for (const extraAnchor of def.anchors(block as Record<string, unknown>)) {
+          if (!anchorSet.has(extraAnchor)) {
+            anchorSet.add(extraAnchor);
+            anchorList.push(extraAnchor);
+          }
+        }
+      }
+      if (def.references) {
+        for (const extraRef of def.references(block as Record<string, unknown>)) {
+          const queued = literalSpansByHref.get(extraRef.href);
+          const span =
+            extraRef.span ??
+            (queued && queued.length > 0 ? queued.shift() : undefined) ??
+            bSpan ??
+            headerSpan;
+          references.push({
+            key: extraRef.key,
+            ...(extraRef.anchor ? { anchor: extraRef.anchor } : {}),
+            href: extraRef.href,
+            ...(span ? { span } : {}),
+          });
+        }
+      }
+    }
+  }
+
   const crossPage: CrossPageLintPageInput = {
     spec_key: page.spec_key,
-    decisionTables: page.blocks.filter(
+    decisionTables: builtInPage.blocks.filter(
       (b): b is BlockOf<"decision_table"> => b.type === "decision_table",
     ),
-    acceptanceBlocks: page.blocks.filter(
+    acceptanceBlocks: builtInPage.blocks.filter(
       (b): b is BlockOf<"acceptance_criteria"> =>
         b.type === "acceptance_criteria",
     ),
-    glossaryAvoids: extractGlossaryAvoidEntries(page.blocks),
-    proseBlocks: extractProseBlocks(page.blocks),
+    glossaryAvoids: extractGlossaryAvoidEntries(builtInPage.blocks),
+    proseBlocks: extractProseBlocks(builtInPage.blocks),
     spans: crossPageSpans,
   };
   const extensionBlocks: LintPageExtensionBlock[] = [];
   for (const block of page.blocks) {
-    if (isExtensionBlock(block)) {
+    if (isExtensionBlock(block) && !registry?.has(block.type)) {
       const span = blockSpans[block.id];
       extensionBlocks.push({ block, ...(span ? { span } : {}) });
     }
@@ -386,10 +457,11 @@ export function inspectLintPageDiagnostics(
     ok: true,
     key: page.spec_key,
     ...(headerSpan ? { headerSpan } : {}),
-    anchors,
-    anchorSet: new Set(anchors),
+    anchors: anchorList,
+    anchorSet,
     references,
     warnings,
+    ...(packErrors.length > 0 ? { packErrors } : {}),
     crossPage,
     ...(extensionBlocks.length > 0 ? { extensionBlocks } : {}),
   };

@@ -70,6 +70,7 @@ export {
   JIKU_FILE_EXTENSION,
   JIKU_FORMAT_VERSION,
   JIKU_MEDIA_TYPE,
+  type FormatSpecJikuOptions,
   type JikuValidationResult,
   type MarkdownJikuOptions,
   type ValidateSpecJikuOptions,
