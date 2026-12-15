@@ -27,11 +27,13 @@ ref = "ref://ok/guide"
     expect(first).toEqual(second);
     expect(first).not.toBe(second);
     expect(first[0]?.href).toBe("ref://ok/guide");
+    expect(first[0]).toBe(second[0]);
 
-    const refsSrc = readFileSync(resolve(root, "src/specs/references.ts"), "utf8");
-    expect(refsSrc).toContain(
-      "if (cached && cached.blocksRef === document.blocks) return [...cached.result];",
-    );
+    const mutatedDoc = doc as { blocks: typeof doc.blocks };
+    mutatedDoc.blocks = [...doc.blocks];
+    const third = collectExternalReferences(doc);
+    expect(third).toEqual(first);
+    expect(third[0]).not.toBe(first[0]);
   });
 
   test("attachJikuComments handles nested spans and transferJikuComments keeps fast-path and two-pointer scan", () => {
