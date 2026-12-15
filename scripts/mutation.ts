@@ -772,6 +772,34 @@ export const mutants: readonly Mutant[] = [
     from: "        (maxLine !== undefined && maxLine > lines)",
     to: "        false",
   },
+  {
+    id: "plugin-renderer-custom-dispatch",
+    rule: "DocumentView dispatches registered Layer 4 extensionRenderers for matching x- extension blocks.",
+    file: "src/renderer/components/document-view.tsx",
+    from: "  const custom = extensionRenderers?.[block.type];",
+    to: "  const custom = undefined;",
+  },
+  {
+    id: "plugin-validator-emit",
+    rule: "lintSources runs registered Layer 4 extensionValidators and reports JIKU_EXTENSION_INVALID diagnostics.",
+    file: "src/tools/lint.ts",
+    from: "    if (options.extensionValidators && page.extensionBlocks) {",
+    to: "    if (false && options.extensionValidators && page.extensionBlocks) {",
+  },
+  {
+    id: "playground-csp-hash",
+    rule: "buildPlaygroundHtml embeds the exact SHA-256 hash of the inline playground bundle in script-src CSP.",
+    file: "src/playground.tsx",
+    from: "    `script-src 'sha256-${scriptSha256}'`,",
+    to: "    `script-src 'sha256-invalid'`,",
+  },
+  {
+    id: "playground-title-escape",
+    rule: "buildPlaygroundHtml escapes HTML special characters in options.title so tags cannot inject into <title> or <h1>.",
+    file: "src/playground.tsx",
+    from: '    .replaceAll("<", "&lt;")',
+    to: '    .replaceAll("<", "<")',
+  },
 ];
 
 const root = resolve(import.meta.dir, "..");

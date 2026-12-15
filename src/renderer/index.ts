@@ -8,6 +8,7 @@ export {
   DocumentSections,
   DocumentView,
   type DocumentResources,
+  type ExtensionBlockRenderer,
 } from "./components/document-view";
 export { DocumentReaderContext } from "./components/reader-links";
 export {

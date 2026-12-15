@@ -10,6 +10,7 @@
   },
   "exports": {
     "./cli": "./src/cli.ts",
+    "./playground": "./src/playground.tsx",
     "./site": "./src/site.tsx",
     "./core": "./src/core/index.ts",
     "./spec-blocks": "./src/specs/jiku/index.ts",
@@ -83,6 +84,7 @@
     "./tools/diff": "./src/tools/diff.ts",
     "./tools/drift": "./src/tools/drift.ts",
     "./tools/export-cases": "./src/tools/export-cases.ts",
+    "./tools/extension-validators": "./src/tools/extension-validators.ts",
     "./tools/fmt": "./src/tools/fmt.ts",
     "./tools/lint": "./src/tools/lint.ts",
     "./tools/lint-page": "./src/tools/lint-page.ts",

@@ -98,6 +98,7 @@
 | `JIKU_FMT_WRITE` | error | 整形結果を書き込めない（第 5 節） |
 | `JIKU_CODE_REF_NOT_FOUND` | warning / error | Layer 4 の明示的な実体検査オプション有効時、`code://` の参照先ファイルが存在しない |
 | `JIKU_CODE_REF_OUT_OF_RANGE` | warning / error | Layer 4 の明示的な実体検査オプション有効時、`code://` の行番号が対象ファイルの行数を超える |
+| `JIKU_EXTENSION_INVALID` | error / warning | Layer 4 の `x-` 拡張ブロック検証プラグイン（`extensionValidators`）が規約違反を検出した |
 
 ページを Layer 2 として検証できない場合は、検証で得た `severity` が `"error"` の診断をすべて報告します（`JIKU_PARSE_*`・`JIKU_SCHEMA_INVALID` など）。
 
