@@ -18,3 +18,11 @@ On Windows, append `.exe` to the binary name.
 Add `--format json` to print the report of [tooling section 3.3](../spec/tooling.en.md#33-json-report) on one line of standard output, with a stable code for each diagnostic. The exit status is the same as in text form.
 
 Add `--partial` when the input is only part of a project, such as a single page pulled from it. References to pages outside the input are not reported; missing anchors on pages in the input still are ([references section 7](../spec/references.en.md#7-projects-and-resolution-rules) rule 4).
+
+## Pure Rust Layer 1 core library (`jiku-core`)
+
+`native/jiku-core` is a zero-dependency pure Rust implementation of Jiku Layer 1 (lexer, parser, comment preservation, canonical formatter, and semantic AST diff). It passes the full language-agnostic Layer 1 conformance suite (`spec/conformance/core/{valid,invalid,diff}.json`).
+
+```sh
+cargo test --locked --manifest-path native/Cargo.toml -p jiku-core
+```
