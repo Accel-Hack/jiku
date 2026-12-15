@@ -394,6 +394,11 @@ export type StateMachineInvariantViolation = {
   trace: StateMachineTraceStep[];
 };
 
+export type StateMachineDeadlockWitness = {
+  snapshot: Record<string, string | null>;
+  trace: StateMachineTraceStep[];
+};
+
 export type StateMachineAnalysisOptions = {
   maxStates?: number;
   fixedFlags?: Record<string, boolean>;
@@ -408,6 +413,7 @@ export type StateMachineAnalysis = {
   reachableTransitions: StateMachineTransitionKey[];
   unreachableTransitions: StateMachineTransitionKey[];
   deadlockSnapshots: Record<string, string | null>[];
+  deadlockTraces: StateMachineDeadlockWitness[];
   invariantViolations: StateMachineInvariantViolation[];
   coveringTraces: Record<string, StateMachineTraceStep[]>;
 };
@@ -603,6 +609,7 @@ function exploreStateMachine(
   const firedKeys = new Set<string>();
   const coveringTraces: Record<string, StateMachineTraceStep[]> = {};
   const deadlockSnapshots: Record<string, string | null>[] = [];
+  const deadlockTraces: StateMachineDeadlockWitness[] = [];
   const invariantViolations: StateMachineInvariantViolation[] = [];
   const violatedInvariantIds = new Set<string>();
   const negativeCases: StateMachineNegativeCase[] = [];
@@ -718,7 +725,12 @@ function exploreStateMachine(
         return axis.terminal.length > 0 && !axis.terminal.includes(value);
       });
       if (anyNonTerminal) {
-        deadlockSnapshots.push({ ...current.axes });
+        const snapshot = { ...current.axes };
+        deadlockSnapshots.push(snapshot);
+        deadlockTraces.push({
+          snapshot,
+          trace: [...current.trace],
+        });
       }
     }
   }
@@ -752,6 +764,7 @@ function exploreStateMachine(
       reachableTransitions,
       unreachableTransitions,
       deadlockSnapshots,
+      deadlockTraces,
       invariantViolations,
       coveringTraces,
     },
@@ -1316,6 +1329,8 @@ export type DecisionTableBehaviorDiffOptions = {
 export type DecisionTableBehaviorDiff = {
   blockId: string;
   blockTitle: string;
+  conditionLabels: string[];
+  outcomeLabels: string[];
   comparable: boolean;
   reason?: "condition_count_changed" | "no_concrete_choices" | "combination_limit_exceeded";
   totalCombinations: number;
@@ -1343,6 +1358,8 @@ export function diffDecisionTableBehavior(
   after: DecisionTableBlock,
   options: DecisionTableBehaviorDiffOptions = {},
 ): DecisionTableBehaviorDiff {
+  const conditionLabels = [...after.conditions];
+  const outcomeLabels = [...(after.outcome_columns ?? ["結果"])];
   const beforeConflicts = detectDecisionTableConflicts(before);
   const afterConflicts = detectDecisionTableConflicts(after);
   const conflictSig = (c: DecisionTableConflict) =>
@@ -1360,6 +1377,8 @@ export function diffDecisionTableBehavior(
     return {
       blockId: after.id,
       blockTitle: after.title,
+      conditionLabels,
+      outcomeLabels,
       comparable: false,
       reason: "condition_count_changed",
       totalCombinations: 0,
@@ -1388,6 +1407,8 @@ export function diffDecisionTableBehavior(
     return {
       blockId: after.id,
       blockTitle: after.title,
+      conditionLabels,
+      outcomeLabels,
       comparable: false,
       reason: "no_concrete_choices",
       totalCombinations: 0,
@@ -1410,6 +1431,8 @@ export function diffDecisionTableBehavior(
       return {
         blockId: after.id,
         blockTitle: after.title,
+        conditionLabels,
+        outcomeLabels,
         comparable: false,
         reason: "combination_limit_exceeded",
         totalCombinations: total,
@@ -1461,6 +1484,8 @@ export function diffDecisionTableBehavior(
   return {
     blockId: after.id,
     blockTitle: after.title,
+    conditionLabels,
+    outcomeLabels,
     comparable: true,
     totalCombinations: total,
     changedOutcomes,
@@ -1483,6 +1508,8 @@ export type StateMachineBehaviorDiff = {
   resolvedUnreachableTransitions: StateMachineTransitionKey[];
   newlyDeadlocked: Record<string, string | null>[];
   resolvedDeadlocks: Record<string, string | null>[];
+  newlyViolatedInvariants: StateMachineInvariantViolation[];
+  resolvedInvariantViolations: StateMachineInvariantViolation[];
 };
 
 function canonicalSnapshotKey(snapshot: Record<string, string | null>): string {
@@ -1554,6 +1581,19 @@ export function diffStateMachineBehavior(
     (s) => !nextDeadlocks.has(canonicalSnapshotKey(s)),
   );
 
+  const prevViolatedIds = new Set(
+    prev.invariantViolations.map((v) => v.invariantId),
+  );
+  const nextViolatedIds = new Set(
+    next.invariantViolations.map((v) => v.invariantId),
+  );
+  const newlyViolatedInvariants = next.invariantViolations.filter(
+    (v) => !prevViolatedIds.has(v.invariantId),
+  );
+  const resolvedInvariantViolations = prev.invariantViolations.filter(
+    (v) => !nextViolatedIds.has(v.invariantId),
+  );
+
   return {
     blockId: after.id,
     blockTitle: after.title,
@@ -1566,6 +1606,8 @@ export function diffStateMachineBehavior(
     resolvedUnreachableTransitions,
     newlyDeadlocked,
     resolvedDeadlocks,
+    newlyViolatedInvariants,
+    resolvedInvariantViolations,
   };
 }
 
@@ -1722,7 +1764,9 @@ export function diffSpecBehavior(
         diff.newlyUnreachableTransitions.length > 0 ||
         diff.resolvedUnreachableTransitions.length > 0 ||
         diff.newlyDeadlocked.length > 0 ||
-        diff.resolvedDeadlocks.length > 0
+        diff.resolvedDeadlocks.length > 0 ||
+        diff.newlyViolatedInvariants.length > 0 ||
+        diff.resolvedInvariantViolations.length > 0
       ) {
         stateMachines.push(diff);
       }

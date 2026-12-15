@@ -7,34 +7,48 @@
   </picture>
 </p>
 
-Jiku is a text format for writing specifications. You can describe a workflow in prose, record its approval rules in a decision table, and draw its state transitions from the same `.jiku` file. Render the file as HTML to share the specification with someone who needs to read the diagrams.
-
-[Language specification](spec/grammar.en.md) · [Layer architecture](spec/layers.en.md) · [Writing blocks](spec/blocks.en.md) · [Lowering & catalog](spec/lowering.en.md) · [References](spec/references.en.md) · [Tooling](spec/tooling.en.md) · [Internationalization](spec/i18n.en.md) · [Design decisions](spec/rationale.en.md) · [Specification changelog](spec/CHANGELOG.en.md) · [Migration guide](spec/migration.en.md) · [Conformance](spec/governance.en.md) · [Review guide](docs/layer-review-guide.en.md) · [Example catalog](examples/spec-catalog/README.en.md)
+<p align="center">Jiku is an open-source verifiable specification format (Spec IR) that pairs natural-language rationale with declarative business rules—delivering <strong>0-token deterministic verification, interactive review views, and conflict-free concurrent editing</strong> for teams and AI agents.</p>
 
 <p align="center">
-  <a href="examples/hello-jiku.en.jiku">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="assets/adoption-dark.en.svg">
-      <img src="assets/adoption.en.svg" width="312" alt="Using Jiku? Yes → Great! Not yet → Try Jiku. → Installed → Great!">
-    </picture>
-  </a>
+  <a href="https://jiku-lang.com/en/">Official Site & Playground</a> ·
+  <a href="spec/grammar.en.md">Language specification</a> ·
+  <a href="spec/layers.en.md">Layer architecture</a> ·
+  <a href="spec/blocks.en.md">Writing blocks</a> ·
+  <a href="spec/lowering.en.md">Lowering & catalog</a> ·
+  <a href="spec/references.en.md">References</a> ·
+  <a href="spec/tooling.en.md">Tooling</a> ·
+  <a href="spec/i18n.en.md">Internationalization</a> ·
+  <a href="spec/rationale.en.md">Design decisions</a> ·
+  <a href="spec/CHANGELOG.en.md">Specification changelog</a> ·
+  <a href="spec/migration.en.md">Migration guide</a> ·
+  <a href="spec/governance.en.md">Conformance</a> ·
+  <a href="docs/layer-review-guide.en.md">Review guide</a> ·
+  <a href="examples/spec-catalog/README.en.md">Example catalog</a>
 </p>
 
-## Why Jiku?
+## Why Jiku in the LLM era?
 
-Suppose an employee can now edit an expense claim that was returned for changes and resubmit it. In a state transition block, the change takes one line.
+Now that models can generate pages of Markdown and thousands of lines of code in seconds, the bottleneck is no longer writing text—it is **verifying logic deterministically, reviewing behavioral impact without squinting at raw syntax diffs, and letting multiple people and AI agents edit the same specification concurrently without merge conflicts**.
 
-```diff
-+ "Returned" -> "Pending" : "Employee edits and resubmits the claim"
+Asking an LLM to "check this Markdown for contradictions" is probabilistic, burns tokens, and silently misses edge cases. Rather than asking humans to hand-author a brand-new markup language, Jiku acts as a **verifiable intermediate representation (Spec IR)** between natural language, existing contracts (Markdown, OpenAPI, SQL DDL, code), and deterministic tooling:
+
+- **0-token deterministic verification & counterexample replay.** Without embedding a Turing-complete expression language, Jiku runs BFS model checking on single- and multi-axis state machines (catching deadlocks, unreachable transitions, and forbidden `[invariant #id]` violations with shortest counterexample traces), detects decision-table conflicts (`unique`/`any`) and closed-domain coverage gaps, cross-checks acceptance cases, and replays extracted test oracles directly against live code. [Design rationale](spec/rationale.en.md)
+- **Review behavior, not raw syntax.** Humans rarely want to read raw text diffs line-by-line. `jiku diff --format markdown` turns spec changes into concrete PR review tables showing which exact inputs changed outcomes and which deadlocks were resolved or introduced—while rendered HTML equips every spec with What-If decision simulators, conflict inspectors, and interactive counterexample step replay on SVG diagrams.
+- **Built for concurrent multi-person & multi-agent editing.** Zero-indent framing, one-fact-per-line canonical formatting, immutable `#id` anchors, and element-level 3-way merge mean multiple engineers and AI agents can edit rules, rename headings, and reorganize sections in parallel without whitespace merge conflicts or broken cross-links.
+- **Bidirectional bridge with Markdown, OpenAPI, SQL DDL, and code.** No big-bang rewrite required. Embed ```` ```jiku ```` blocks for fragile rules inside existing Markdown files and lift them with `jiku import`; export deterministic OpenAPI 3.1, SQL DDL, and test oracles; and catch contract drift via `jiku drift` and `code://` line-range verification.
+
+### Adopt incrementally from existing Markdown
+
+Keep writing prose in standard Markdown and drop ```` ```jiku ```` blocks only around state machines, decision tables, or permission rules. `jiku import` lifts embedded Jiku blocks into first-class verified blocks alongside your Markdown sections:
+
+```sh
+bun x jiku import docs/order-spec.md -o specs/ORDER.jiku   # lift embedded ```jiku blocks from Markdown
+bun x jiku lint --check-code-refs specs/                    # 0-token model check, decision-table & code:// check
+bun x jiku diff --git main..HEAD --format markdown specs/   # PR-ready behavioral diff with concrete examples
+bun x jiku drift --openapi openapi.json specs/              # detect drift against OpenAPI / SQL DDL
 ```
 
-A reviewer can read the new rule in a Git diff. Someone checking the approval workflow can follow the new arrow in the rendered diagram. The surrounding states and approval conditions live on the same page. [Expense claim workflow (Japanese)](examples/spec-catalog/WF-001.jiku)
-
-- **Explain a rule alongside its rationale.** Write the background in Markdown, list conditions and outcomes in a decision table, and use arrows for changes of state.
-- **Keep links through edits.** A block has a stable ID such as `#states`. It keeps its incoming links when you change its heading or move it. The diff tool can identify both edits.
-- **Review a draft.** Mark a pending decision with a note such as `? "Confirm the resubmission deadline"`. Format the source and lint related pages together to find unresolved values and broken references. [References and unresolved values](spec/references.en.md)
-
-### Choosing a format
+### How Jiku fits alongside standard formats
 
 <picture>
   <source media="(max-width: 600px)" srcset="assets/readme-formats-mobile.en.png">
@@ -42,18 +56,16 @@ A reviewer can read the new rule in a Git diff. Someone checking the approval wo
 </picture>
 
 <details>
-<summary>Examples, use cases, and format specifications</summary>
+<summary>Roles, bridges, and format specifications</summary>
 
-- **JSON**<br>
-  Add an object such as `{"from":"Returned","to":"Pending","event":"Resubmit"}` to an array. The application schema defines the keys. Exchange structured data with an API or another tool. [JSON specification](https://www.rfc-editor.org/rfc/rfc8259)
-- **Markdown**<br>
-  Write “Employees can edit and resubmit returned claims,” followed by the rationale and examples. Explain the reasoning behind a decision. [CommonMark specification](https://spec.commonmark.org/0.31.2/)
-- **YAML**<br>
-  Add a transition to a list and group its `from`, `to`, and `event` keys by indentation. Edit a structure defined by a consuming tool, such as a CI system. [YAML specification](https://yaml.org/spec/1.2.2/)
-- **TOML**<br>
-  Add a `[[transitions]]` entry with `from`, `to`, and `event` keys. Organize application or developer-tool settings. [TOML specification](https://toml.io/en/v1.1.0)
-- **Jiku**<br>
-  Add the arrow above. The block defines what its source, destination, and event mean. Review business rules in Git and share the same source as diagrams and tables. [Block reference](spec/blocks.en.md)
+- **Markdown (Narrative prose & rationale)**<br>
+  Best for explaining background and trade-offs, but business logic cannot be mechanically verified. In Jiku, Markdown blocks live side-by-side with formal blocks—and `jiku import` converts existing `.md` files (including embedded ```` ```jiku ```` fences) directly. [CommonMark specification](https://spec.commonmark.org/0.31.2/)
+- **OpenAPI & SQL DDL (Runtime API & database contracts)**<br>
+  Standard exchange formats consumed by code generators and databases. Jiku imports and exports both and detects contract drift with `jiku drift`.
+- **JSON / YAML / TOML (Data exchange & config)**<br>
+  Indentation-sensitive merges and implicit coercion (YAML), missing `null` and single-line inline tables (TOML), or lack of comments (JSON) create friction when teams and AI agents edit specifications concurrently. Every Jiku page lowers losslessly to schema-validated JSON at Layer 2. [JSON](https://www.rfc-editor.org/rfc/rfc8259) · [YAML](https://yaml.org/spec/1.2.2/) · [TOML](https://toml.io/en/v1.1.0)
+- **Jiku (Verifiable Spec IR)**<br>
+  Bridges prose and verifiable contracts—delivering conflict-free concurrent editing, 0-token model checking, concrete behavioral diffs, executable test oracles, and interactive HTML review views from one source. [Block reference](spec/blocks.en.md)
 
 </details>
 
@@ -67,44 +79,98 @@ bun add github:Accel-Hack/jiku
 
 To pin a revision, use `github:Accel-Hack/jiku#<commit-sha>`.
 
-## Render your first diagram
+## Try in 30 seconds: 0-token verification, test oracles & interactive HTML
 
-The [hello example](examples/hello-jiku.en.jiku) contains this flowchart. Edit a label or change an arrow, then render it again to see the result.
+[verify-quickstart.en.jiku](examples/verify-quickstart.en.jiku) combines Markdown rationale, a closed-domain decision table, a multi-axis state machine with a forbidden-state `[invariant]`, and cross-checked acceptance cases. Remove `requires.axes.payment = [captured]` from `confirmed -> shipped` and the model checker immediately catches the shortest counterexample trace for shipping an unpaid order.
 
 ```jiku
-[spec HELLO-EN] "Using Jiku?"
+[spec VERIFY-QUICKSTART-EN] "Verifiable Order & Shipping Specification"
 version = 1
 
-[[diagram #adoption]] "Getting started with Jiku"
-source = """mermaid
-flowchart TD
-  ask{"Using Jiku?"}
-  ask -->|Yes| great["Great!"]
-  ask -->|Not yet| install["Try Jiku."]
-  install -->|Installed| great
+[[markdown #background]] "Rationale"
+body = """markdown
+Keep human context in Markdown while encoding fragile business logic—shipping rules and cross-axis order/payment invariants—as declarative blocks that Jiku verifies in 0 tokens.
 """
+
+[[decision_table #shipping]] "Shipping Fee Rules"
+hit_policy = unique
+condition_domains.Tier = ["pro", "free"]
+condition_domains."Order Total" = [">= $50", "< $50"]
+| "Tier" | "Order Total" => "Shipping" |
+| --- | --- => --- |
+| "pro" | "*" => "Free" |
+| "free" | ">= $50" => "Free" |
+| "free" | "< $50" => "$5" |
+
+[[state_transitions #lifecycle]] "Order & Payment Lifecycle"
+mode = multi
+
+[axis #order] "Order"
+initial = draft
+terminal = [shipped]
+draft -> confirmed : "Confirm order"
+confirmed -> shipped : "Ship order" { requires.axes.payment = [captured] }
+
+[axis #payment] "Payment"
+initial = unpaid
+terminal = [captured]
+unpaid -> captured : "Capture payment" { requires.axes.order = [confirmed] }
+
+[invariant #no_unpaid_ship] "Never ship an unpaid order"
+forbid.axes.order = [shipped]
+forbid.axes.payment = [unpaid]
+
+[[acceptance_criteria #ac]] "Acceptance Criteria (Cross-Checked)"
+
+[scenario] "Shipping fee by tier and order total"
+given = "Customer tier and order total are known"
+when = "Shipping fee is evaluated"
+then = "Outcome matches the shipping decision table"
+ref = &VERIFY-QUICKSTART-EN#shipping
+
+[case #AC-1]
+input.Tier = "pro"
+input."Order Total" = "< $50"
+expected = "Free"
+
+[case #AC-2]
+input.Tier = "free"
+input."Order Total" = "< $50"
+expected = "$5"
 ```
 
-With Bun 1.4.3, run the following commands. Open `hello-jiku.html` in a browser to read the diagram and its source offline.
+With Bun 1.4.3, run the following commands to verify the spec, extract test oracles, and render an offline interactive HTML page with What-If simulators and counterexample replay (for a minimal flowchart example, see [hello-jiku.en.jiku](examples/hello-jiku.en.jiku)):
 
 ```sh
 git clone https://github.com/Accel-Hack/jiku.git
 cd jiku
 bun install --frozen-lockfile
-bun run render:spec examples/hello-jiku.en.jiku hello-jiku.html --show-source
+bun run jiku lint examples/verify-quickstart.en.jiku
+bun run jiku export-cases examples/verify-quickstart.en.jiku
+bun run jiku render examples/verify-quickstart.en.jiku verify-quickstart.html --show-source
 ```
 
-## Read a specification in code
+## Verify specs and replay test oracles in TypeScript
 
 ```ts
+import { extractSpecTestOracle } from "@jiku-lang/jiku/logic";
 import { parseSpecJiku } from "@jiku-lang/jiku/spec-blocks";
+import { assertSpecOraclePassed, runSpecOracleSuite } from "@jiku-lang/jiku/tools/oracle-runner";
 
-const source = await Bun.file("examples/hello-jiku.en.jiku").text();
+const source = await Bun.file("examples/verify-quickstart.en.jiku").text();
 const page = parseSpecJiku(source);
-console.log(page.blocks[0]?.id); // adoption
+const oracle = extractSpecTestOracle(page);
+
+assertSpecOraclePassed(
+  runSpecOracleSuite(oracle, {
+    decisionTables: {
+      shipping: ([tier, amount]) => (tier === "pro" || amount === ">= $50" ? ["Free"] : ["$5"]),
+    },
+  }),
+);
 ```
 
-The [authoring catalog](examples/authoring-catalog.jiku) shows all 40 block types. The [Layer 2 specification](spec/lowering.en.md) describes how they map to JSON, and the [conformance specification](spec/governance.en.md) defines compatibility.
+The [authoring catalog](examples/authoring-catalog.jiku) shows all 40 block types, [WF-001.jiku](examples/spec-catalog/WF-001.jiku) demonstrates a 12-document cross-linked catalog, [spec/lowering.en.md](spec/lowering.en.md) describes how blocks map to JSON, and [spec/governance.en.md](spec/governance.en.md) defines compatibility.
 
 <picture>
   <source media="(max-width: 600px)" srcset="assets/readme-packages-mobile.en.png">
@@ -115,15 +181,17 @@ The [authoring catalog](examples/authoring-catalog.jiku) shows all 40 block type
 <summary>Package names, APIs, and editor setup</summary>
 
 - **Parse, format, or compare syntax trees**<br>
-  `parseJikuCore`, `formatJikuCore`, and `diffJikuAst` from `@jiku-lang/jiku/core`. [Grammar](spec/grammar.en.md) · [Conformance fixtures](spec/conformance/)
-- **Validate a page, write it back, or merge two revisions with a common ancestor**<br>
-  `validateSpecJiku` and `formatSpecJiku` from `@jiku-lang/jiku/spec-blocks`, and merge utilities from `@jiku-lang/jiku/merge`. [JSON Schema](spec/document.schema.json)
-- **Display a page in React**<br>
-  Pass the page and its image and link resolvers to `DocumentView` from `@jiku-lang/jiku/renderer`.
-- **Check, format, or convert files in bulk**<br>
-  Use `lintSpecs`, `formatSpecs`, and `convertSpec` from `@jiku-lang/jiku/tools/lint`, `/fmt`, and `/convert` under the same tools prefix. A [standalone linter](native/README.en.md) is also available.
-- **Get diagnostics and formatting in an editor**<br>
-  Run `bun run lsp` as a language server over standard input and output. It reports diagnostics while you type and formats the whole page on request. VS Code and Neovim setup: [editors/](editors/README.en.md)
+  `parseJikuCore`, `formatJikuCore`, and `diffJikuAst` from `@jiku-lang/jiku/core`, plus the zero-dependency pure Rust crate `native/jiku-core`. [Grammar](spec/grammar.en.md) · [Conformance fixtures](spec/conformance/)
+- **Validate a page, write it back, or 3-way merge concurrent edits**<br>
+  `validateSpecJiku` and `formatSpecJiku` from `@jiku-lang/jiku/spec-blocks`, and element-level 3-way merge utilities from `@jiku-lang/jiku/merge`. [JSON Schema](spec/document.schema.json)
+- **Run declarative logic checks, behavioral diffs, and test oracles**<br>
+  `analyzeStateMachine`, `detectDecisionTableConflicts`, `diffSpecBehavior`, and `extractSpecTestOracle` from `@jiku-lang/jiku/logic`, plus `@jiku-lang/jiku/tools/oracle-runner`.
+- **Bridge Markdown, OpenAPI 3.1, SQL DDL, and `code://` references**<br>
+  `@jiku-lang/jiku/importers` (with embedded ```` ```jiku ```` extraction), `@jiku-lang/jiku/exporters`, `@jiku-lang/jiku/tools/drift`, and `@jiku-lang/jiku/tools/code-refs`.
+- **Display interactive verified pages in React**<br>
+  Pass the page and resolvers to `DocumentView` from `@jiku-lang/jiku/renderer` (includes model-check summaries, counterexample step replay, What-If simulators, and conflict inspectors).
+- **Unified CLI, LSP, and editor setup**<br>
+  `jiku lint` / `fmt` / `diff` / `tbd` / `import` / `export` / `drift` / `export-cases` / `build` / `playground` / `lsp`. [Tooling](spec/tooling.en.md) · [Standalone Rust linter](native/README.en.md) · [VS Code & Neovim](editors/README.en.md)
 
 </details>
 

@@ -13,8 +13,10 @@ import {
   serializeJsonForScript,
 } from "../../inspector-model";
 import {
+  analyzeStateMachine,
   buildStateMachineModel,
   collectConditionChoices,
+  detectDecisionTableConflicts,
   detectDecisionTableGaps,
   isDecisionWildcard,
 } from "../../simulators";
@@ -368,13 +370,15 @@ function StateFlagsTable({
 export function DecisionTable({ block }: { block: BlockOf<"decision_table"> }) {
   const outcomeHeaders = block.outcome_columns ?? ["結果"];
   const hasReason = block.rules.some((rule) => rule.reason !== undefined);
-  const { choices, gaps, decisionPayload } = useMemo(() => {
+  const { choices, gaps, conflicts, decisionPayload } = useMemo(() => {
     const nextChoices = collectConditionChoices(block);
     const nextGaps = detectDecisionTableGaps(block);
+    const nextConflicts = detectDecisionTableConflicts(block);
     const headers = block.outcome_columns ?? ["結果"];
     return {
       choices: nextChoices,
       gaps: nextGaps,
+      conflicts: nextConflicts,
       decisionPayload: {
         conditions: block.conditions,
         outcomeColumns: headers,
@@ -391,6 +395,14 @@ export function DecisionTable({ block }: { block: BlockOf<"decision_table"> }) {
           reason: rule.reason ?? "",
         })),
         gaps: nextGaps,
+        conflicts: nextConflicts.slice(0, 8).map((c) => ({
+          rowA: c.rowA,
+          rowB: c.rowB,
+          policy: c.policy,
+          witness: c.witness,
+          outcomesA: c.outcomesA,
+          outcomesB: c.outcomesB,
+        })),
       },
     };
   }, [block]);
@@ -407,18 +419,34 @@ export function DecisionTable({ block }: { block: BlockOf<"decision_table"> }) {
         }}
       />
       {block.description && <p>{block.description}</p>}
-      {block.hit_policy && (
+      {(block.hit_policy || conflicts.length > 0) && (
         <div className="state-meta">
-          <span>
-            <span className="spec-badge subtle">適用ルール</span>{" "}
-            {decisionHitPolicyLabels[block.hit_policy]}
-          </span>
+          {block.hit_policy && (
+            <span>
+              <span className="spec-badge subtle">適用ルール</span>{" "}
+              {decisionHitPolicyLabels[block.hit_policy]}
+            </span>
+          )}
+          {conflicts.length > 0 && (
+            <span className="spec-badge dt-conflict-badge" data-dt-conflict-badge="">
+              ルール衝突 {conflicts.length} 件
+            </span>
+          )}
         </div>
       )}
       <div className="dt-simulator-bar" data-dt-toolbar="" hidden>
         <div className="dt-simulator-head">
           <span className="dt-simulator-title">What-If 判定シミュレーター</span>
           <div className="dt-simulator-actions">
+            {conflicts.length > 0 && (
+              <Button
+                type="button"
+                className="filter-pill dt-conflict-btn"
+                data-dt-load-conflict=""
+              >
+                ルール衝突 {conflicts.length} 件を確認
+              </Button>
+            )}
             {gaps.checked &&
               (gaps.uncoveredCount > 0 ? (
                 <Button
@@ -576,6 +604,47 @@ function StateInvariantsTable({
   );
 }
 
+type StateCounterexampleItem = {
+  id: string;
+  kind: "invariant" | "deadlock";
+  label: string;
+  snapshot: Record<string, string | null>;
+  trace: {
+    axisId: string;
+    kind: "create" | "transition";
+    from: string | null;
+    to: string;
+    event: string;
+  }[];
+};
+
+function formatCounterexampleSnapshot(
+  snapshot: Readonly<Record<string, string | null>>,
+  axisTitles: ReadonlyMap<string, string>,
+  multiAxis: boolean,
+): string {
+  if (!multiAxis) {
+    return snapshot.main ?? "未作成";
+  }
+  return Object.entries(snapshot)
+    .map(([axisId, state]) => `${axisTitles.get(axisId) ?? axisId}=${state ?? "未作成"}`)
+    .join(" / ");
+}
+
+function formatCounterexampleTrace(
+  trace: readonly StateCounterexampleItem["trace"][number][],
+  axisTitles: ReadonlyMap<string, string>,
+  multiAxis: boolean,
+): string {
+  if (trace.length === 0) return "初期状態で発生";
+  return trace
+    .map((step) => {
+      const prefix = multiAxis ? `[${axisTitles.get(step.axisId) ?? step.axisId}] ` : "";
+      return `${prefix}${step.from ?? "未作成"} —(${step.event})→ ${step.to}`;
+    })
+    .join(" → ");
+}
+
 export function StateTransitions({
   block,
   resolveLink,
@@ -585,7 +654,6 @@ export function StateTransitions({
 }) {
   const diagramStyle = useDiagramStyle();
   const defaultView = block.display?.view ?? "diagram";
-  const simModel = useMemo(() => buildStateMachineModel(block), [block]);
   const axisTitles = useMemo(
     () =>
       new Map(
@@ -599,6 +667,54 @@ export function StateTransitions({
     () => new Map((block.flags ?? []).map((flag) => [flag.id, flag.title])),
     [block.flags],
   );
+  const { simModel, analysis, counterexamples, simPayload } = useMemo(() => {
+    const model = buildStateMachineModel(block);
+    const nextAnalysis = analyzeStateMachine(block);
+    const items: StateCounterexampleItem[] = [];
+    for (const v of nextAnalysis.invariantViolations.slice(0, 4)) {
+      const snapLabel = formatCounterexampleSnapshot(
+        v.snapshot,
+        axisTitles,
+        model.multiAxis,
+      );
+      items.push({
+        id: `inv:${v.invariantId}`,
+        kind: "invariant",
+        label: `不変条件違反 #${v.invariantId}${v.description ? `（${v.description}）` : ""} — 到達状態: ${snapLabel}`,
+        snapshot: v.snapshot,
+        trace: v.trace,
+      });
+    }
+    for (let i = 0; i < Math.min(4, nextAnalysis.deadlockTraces.length); i += 1) {
+      const d = nextAnalysis.deadlockTraces[i]!;
+      const snapLabel = formatCounterexampleSnapshot(
+        d.snapshot,
+        axisTitles,
+        model.multiAxis,
+      );
+      items.push({
+        id: `deadlock:${i}`,
+        kind: "deadlock",
+        label: `デッドロック（出口遷移なし）— 停止状態: ${snapLabel}`,
+        snapshot: d.snapshot,
+        trace: d.trace,
+      });
+    }
+    return {
+      simModel: model,
+      analysis: nextAnalysis,
+      counterexamples: items,
+      simPayload: {
+        ...model,
+        verification: {
+          reachableStateCount: nextAnalysis.reachableStateCount,
+          truncated: nextAnalysis.truncated,
+          unreachableTransitionCount: nextAnalysis.unreachableTransitions.length,
+          counterexamples: items,
+        },
+      },
+    };
+  }, [block, axisTitles]);
   const singleGraph = useMemo(
     () =>
       block.mode === "multi"
@@ -625,6 +741,11 @@ export function StateTransitions({
       ["main", renderStateTransitionsToSvgTemplate(block, diagramStyle) ?? ""],
     ]);
   }, [block, diagramStyle]);
+  const totalVerificationIssues =
+    analysis.invariantViolations.length +
+    analysis.deadlockTraces.length +
+    analysis.unreachableTransitions.length;
+  const hasVerificationIssues = totalVerificationIssues > 0;
   return createElement(
     "jiku-state-simulator",
     {
@@ -637,9 +758,70 @@ export function StateTransitions({
         data-state-sim-model=""
         // biome-ignore lint/security/noDangerouslySetInnerHtml: serializeJsonForScript escapes <, >, and line separators.
         dangerouslySetInnerHTML={{
-          __html: serializeJsonForScript(simModel),
+          __html: serializeJsonForScript(simPayload),
         }}
       />
+      <div
+        className={
+          hasVerificationIssues
+            ? "state-verify-strip state-verify-has-issues"
+            : "state-verify-strip state-verify-clean"
+        }
+        data-state-verify=""
+      >
+        <div className="state-verify-summary">
+          <span
+            className={
+              hasVerificationIssues
+                ? "spec-badge state-verify-badge-warn"
+                : "spec-badge progress-done"
+            }
+          >
+            {hasVerificationIssues
+              ? `モデル検査で ${totalVerificationIssues} 件の検出`
+              : "モデル検査済"}
+          </span>
+          <span className="state-verify-counts">
+            到達状態 {analysis.reachableStateCount}
+            {analysis.truncated ? "+" : ""} 件 · デッドロック{" "}
+            {analysis.deadlockTraces.length} 件 · 不変条件違反{" "}
+            {analysis.invariantViolations.length} 件
+            {analysis.unreachableTransitions.length > 0
+              ? ` · 到達不能遷移 ${analysis.unreachableTransitions.length} 件`
+              : ""}
+          </span>
+        </div>
+        {counterexamples.length > 0 && (
+          <ul className="state-verify-list">
+            {counterexamples.map((item, idx) => (
+              <li
+                key={item.id}
+                className={`state-verify-issue state-verify-issue-${item.kind}`}
+              >
+                <div className="state-verify-issue-head">
+                  <strong>{item.label}</strong>
+                  <Button
+                    type="button"
+                    className="filter-pill state-replay-trigger"
+                    data-state-replay-idx={String(idx)}
+                    hidden
+                  >
+                    反例をステップ再生
+                  </Button>
+                </div>
+                <div className="state-verify-trace">
+                  反例経路:{" "}
+                  {formatCounterexampleTrace(
+                    item.trace,
+                    axisTitles,
+                    simModel.multiAxis,
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
       <div
         className="interactive-toolbar state-sim-toolbar"
         data-state-toolbar=""
@@ -677,6 +859,13 @@ export function StateTransitions({
         </Button>
       </div>
       <div className="state-sim-panel" data-state-sim-panel="" hidden>
+        <div
+          className="state-sim-replay-bar"
+          data-state-replay-bar=""
+          role="region"
+          aria-label="反例トレース再生"
+          hidden
+        />
         <div className="state-sim-axes" data-state-axes-bar="" />
         {simModel.flags.length > 0 && (
           <div className="state-sim-flags" data-state-flags-bar="" />

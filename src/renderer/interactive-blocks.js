@@ -3359,6 +3359,7 @@
       currentByAxis = {};
       flags = {};
       history = [];
+      activeReplay = null;
 
       connectedCallback() {
         const script = this.querySelector(
@@ -3373,6 +3374,9 @@
         }
         const toolbar = this.querySelector("[data-state-toolbar]");
         if (toolbar) toolbar.hidden = false;
+        for (const btn of this.querySelectorAll("[data-state-replay-idx]")) {
+          btn.hidden = false;
+        }
         this.resetState();
         this.applyView(this.dataset.defaultView || "diagram");
         this.addEventListener("click", this.handleClick);
@@ -3391,12 +3395,51 @@
         this.currentByAxis = {};
         this.flags = {};
         this.history = [];
+        this.activeReplay = null;
         if (!this.model) return;
         for (const axis of this.model.axes ?? []) {
           this.currentByAxis[axis.id] = axis.initial ?? null;
         }
         for (const flag of this.model.flags ?? []) {
           this.flags[flag.id] = Boolean(flag.defaultValue);
+        }
+        this.renderSim();
+      }
+
+      applyReplayStep(index, stepIndex) {
+        const item = this.model?.verification?.counterexamples?.[index];
+        if (!item || !this.model) return;
+        const trace = Array.isArray(item.trace) ? item.trace : [];
+        const clamped = Math.max(0, Math.min(trace.length, stepIndex));
+        const axisMap = new Map(
+          (this.model.axes ?? []).map((a) => [a.id, a]),
+        );
+        this.currentByAxis = {};
+        this.flags = {};
+        this.history = [];
+        for (const axis of this.model.axes ?? []) {
+          this.currentByAxis[axis.id] =
+            (axis.creations?.length ?? 0) > 0 ? null : (axis.initial ?? null);
+        }
+        for (const flag of this.model.flags ?? []) {
+          this.flags[flag.id] = Boolean(flag.defaultValue);
+        }
+        for (let i = 0; i < clamped; i++) {
+          const step = trace[i];
+          if (!step) continue;
+          const axis = axisMap.get(step.axisId);
+          const prev = this.currentByAxis[step.axisId] ?? null;
+          this.currentByAxis[step.axisId] = step.to;
+          this.history.push({
+            axisTitle: axis?.title ?? step.axisId,
+            from: prev,
+            event: step.event,
+            to: step.to,
+          });
+        }
+        this.activeReplay = { index, item, step: clamped };
+        if (this.currentView !== "simulator") {
+          this.applyView("simulator");
         }
         this.renderSim();
       }
@@ -3424,6 +3467,46 @@
 
       handleClick = (event) => {
         if (!(event.target instanceof Element)) return;
+        const replayTrigger = event.target.closest("[data-state-replay-idx]");
+        if (replayTrigger && this.contains(replayTrigger)) {
+          const idx = Number(replayTrigger.dataset.stateReplayIdx);
+          const item = this.model?.verification?.counterexamples?.[idx];
+          if (item) {
+            const total = Array.isArray(item.trace) ? item.trace.length : 0;
+            this.applyReplayStep(idx, total);
+          }
+          return;
+        }
+        const replayStepBtn = event.target.closest("[data-state-replay-step]");
+        if (replayStepBtn && this.contains(replayStepBtn) && this.activeReplay) {
+          this.applyReplayStep(
+            this.activeReplay.index,
+            Number(replayStepBtn.dataset.stateReplayStep),
+          );
+          return;
+        }
+        const replayPrev = event.target.closest("[data-state-replay-prev]");
+        if (replayPrev && this.contains(replayPrev) && this.activeReplay) {
+          this.applyReplayStep(
+            this.activeReplay.index,
+            this.activeReplay.step - 1,
+          );
+          return;
+        }
+        const replayNext = event.target.closest("[data-state-replay-next]");
+        if (replayNext && this.contains(replayNext) && this.activeReplay) {
+          this.applyReplayStep(
+            this.activeReplay.index,
+            this.activeReplay.step + 1,
+          );
+          return;
+        }
+        const replayExit = event.target.closest("[data-state-replay-exit]");
+        if (replayExit && this.contains(replayExit)) {
+          this.activeReplay = null;
+          this.renderSim();
+          return;
+        }
         const viewBtn = event.target.closest("[data-state-view-btn]");
         if (viewBtn && this.contains(viewBtn)) {
           this.applyView(viewBtn.dataset.stateViewBtn || "diagram");
@@ -3438,6 +3521,7 @@
         if (flagBtn && this.contains(flagBtn)) {
           const id = flagBtn.dataset.stateFlagToggle;
           if (id) {
+            this.activeReplay = null;
             this.flags[id] = !this.flags[id];
             this.renderSim();
           }
@@ -3450,6 +3534,7 @@
           const evName = actBtn.dataset.event ?? "";
           const axis = (this.model?.axes ?? []).find((a) => a.id === axisId);
           if (!axis || !to) return;
+          this.activeReplay = null;
           const prev = this.currentByAxis[axisId] ?? null;
           this.currentByAxis[axisId] = to;
           this.history.push({
@@ -3492,10 +3577,83 @@
 
       renderSim() {
         if (!this.model) return;
+        const replayBar = this.querySelector("[data-state-replay-bar]");
         const axesBar = this.querySelector("[data-state-axes-bar]");
         const flagsBar = this.querySelector("[data-state-flags-bar]");
         const actionsBox = this.querySelector("[data-state-actions]");
         const historyBox = this.querySelector("[data-state-history]");
+
+        if (replayBar) {
+          replayBar.textContent = "";
+          if (!this.activeReplay) {
+            replayBar.hidden = true;
+          } else {
+            replayBar.hidden = false;
+            const { item, step } = this.activeReplay;
+            const trace = Array.isArray(item.trace) ? item.trace : [];
+            const atEnd = step >= trace.length;
+            replayBar.dataset.replayKind = item.kind;
+            replayBar.dataset.replayFault = atEnd ? "true" : "false";
+
+            const head = document.createElement("div");
+            head.className = "state-sim-replay-head";
+            const title = document.createElement("strong");
+            title.textContent = `反例ステップ再生（${step} / ${trace.length}）: ${item.label}`;
+            const controls = document.createElement("div");
+            controls.className = "state-sim-replay-controls";
+
+            const prevBtn = document.createElement("button");
+            prevBtn.type = "button";
+            prevBtn.className = "toolbar-button";
+            prevBtn.dataset.stateReplayPrev = "";
+            prevBtn.disabled = step <= 0;
+            prevBtn.textContent = "← 前へ";
+
+            const nextBtn = document.createElement("button");
+            nextBtn.type = "button";
+            nextBtn.className = "toolbar-button";
+            nextBtn.dataset.stateReplayNext = "";
+            nextBtn.disabled = step >= trace.length;
+            nextBtn.textContent = "次へ →";
+
+            const exitBtn = document.createElement("button");
+            exitBtn.type = "button";
+            exitBtn.className = "toolbar-button";
+            exitBtn.dataset.stateReplayExit = "";
+            exitBtn.textContent = "再生を終了";
+
+            controls.append(prevBtn, nextBtn, exitBtn);
+            head.append(title, controls);
+
+            const stepsRow = document.createElement("div");
+            stepsRow.className = "state-sim-replay-steps";
+            const initPill = document.createElement("button");
+            initPill.type = "button";
+            initPill.className = "filter-pill";
+            initPill.dataset.stateReplayStep = "0";
+            initPill.setAttribute("aria-pressed", String(step === 0));
+            initPill.textContent = "0. 初期状態";
+            stepsRow.append(initPill);
+
+            trace.forEach((tr, idx) => {
+              const btn = document.createElement("button");
+              btn.type = "button";
+              btn.className = "filter-pill";
+              btn.dataset.stateReplayStep = String(idx + 1);
+              btn.setAttribute("aria-pressed", String(step === idx + 1));
+              const endMark =
+                idx + 1 === trace.length
+                  ? item.kind === "invariant"
+                    ? " [違反]"
+                    : " [停止]"
+                  : "";
+              btn.textContent = `${idx + 1}. ${tr.event} → ${tr.to}${endMark}`;
+              stepsRow.append(btn);
+            });
+
+            replayBar.append(head, stepsRow);
+          }
+        }
 
         if (axesBar) {
           axesBar.textContent = "";
@@ -3634,6 +3792,11 @@
 
       syncSvgHighlight = () => {
         const isSim = this.currentView === "simulator";
+        const isFaultEnd = Boolean(
+          isSim &&
+            this.activeReplay &&
+            this.activeReplay.step >= (this.activeReplay.item.trace?.length ?? 0),
+        );
         for (const wrap of this.querySelectorAll("[data-state-axis-id]")) {
           const axisId = wrap.dataset.stateAxisId ?? "";
           const activeState = isSim
@@ -3645,8 +3808,11 @@
             const name = node.getAttribute("data-state-name");
             if (activeState && name === activeState) {
               node.setAttribute("data-sim-current", "true");
+              if (isFaultEnd) node.setAttribute("data-sim-fault", "true");
+              else node.removeAttribute("data-sim-fault");
             } else {
               node.removeAttribute("data-sim-current");
+              node.removeAttribute("data-sim-fault");
             }
           }
         }
@@ -3659,6 +3825,8 @@
     class extends HTMLElement {
       model = null;
       selected = [];
+      conflictCursor = 0;
+      gapCursor = 0;
 
       connectedCallback() {
         const script = this.querySelector(
@@ -3710,9 +3878,31 @@
           this.evaluate();
           return;
         }
+        const loadConflict = event.target.closest("[data-dt-load-conflict]");
+        if (loadConflict && this.contains(loadConflict)) {
+          const conflicts = this.model?.conflicts;
+          if (!Array.isArray(conflicts) || conflicts.length === 0) return;
+          const item = conflicts[this.conflictCursor % conflicts.length];
+          this.conflictCursor = (this.conflictCursor + 1) % conflicts.length;
+          if (!Array.isArray(item?.witness)) return;
+          this.selected = item.witness.map((v, idx) => {
+            const raw = String(v ?? "").trim();
+            if (raw && raw !== "*") return raw;
+            const firstBtn = this.querySelector(
+              `button[data-dt-cond="${idx}"][data-dt-val]:not([data-dt-val=""])`,
+            );
+            return firstBtn?.dataset.dtVal ?? "";
+          });
+          this.syncPills();
+          this.evaluate();
+          return;
+        }
         const loadGap = event.target.closest("[data-dt-load-gap]");
         if (loadGap && this.contains(loadGap)) {
-          const sample = this.model?.gaps?.sampleUncovered?.[0];
+          const samples = this.model?.gaps?.sampleUncovered;
+          if (!Array.isArray(samples) || samples.length === 0) return;
+          const sample = samples[this.gapCursor % samples.length];
+          this.gapCursor = (this.gapCursor + 1) % samples.length;
           if (!Array.isArray(sample)) return;
           this.selected = sample.map((v) => String(v ?? ""));
           this.syncPills();

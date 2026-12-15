@@ -294,3 +294,95 @@ test("長い見出しの ID は 100 文字、タイトルは 200 文字で切り
   expect(result.document.blocks[0]?.title).toHaveLength(200);
   expect(result.warnings).toHaveLength(1);
 });
+
+test("extractJikuBlocks: true で Markdown 内の埋め込み jiku ブロックを検証済みブロックへ昇格し、不正ブロックは警告して本文に残す", () => {
+  const md = [
+    "# 注文キャンセル仕様",
+    "",
+    "自然言語で背景を残しつつ、重要な業務ルールだけ埋め込む。",
+    "",
+    "## 状態遷移",
+    "",
+    `${fence}jiku`,
+    '[[state_transitions #order_states]] "注文ステータス"',
+    "mode = single",
+    'initial = "受付済"',
+    'terminal = ["出荷完了", "キャンセル済"]',
+    '"受付済" -> "出荷完了" : "出荷"',
+    '"受付済" -> "キャンセル済" : "キャンセル"',
+    fence,
+    "",
+    "## 送料ルール",
+    "",
+    "補足の散文。",
+    "",
+    `${fence}jiku`,
+    '[[decision_table #fee]] "送料"',
+    "hit_policy = unique",
+    '| "会員" => "送料" |',
+    "| --- => --- |",
+    '| "無料" => "550円" |',
+    fence,
+    "",
+    "## 不正な埋め込み",
+    "",
+    `${fence}jiku`,
+    '[[unknown_block #bad]] "壊れた例"',
+    "x = 1",
+    fence,
+  ].join("\n");
+
+  // Default (extractJikuBlocks omitted) keeps everything as markdown blocks
+  const plain = importMarkdownToSpec(md, { specKey: "ORDER-MD" });
+  expect(plain.document.blocks.every((b) => b.type === "markdown")).toBe(true);
+
+  // With extractJikuBlocks: true, valid embedded blocks become first-class blocks
+  const lifted = importMarkdownToSpec(md, {
+    specKey: "ORDER-MD",
+    extractJikuBlocks: true,
+  });
+  expect(lifted.document.blocks.map((b) => [b.id, b.type])).toEqual([
+    ["intro", "markdown"],
+    ["order_states", "state_transitions"],
+    ["sec-2", "markdown"],
+    ["fee", "decision_table"],
+    ["sec-3", "markdown"],
+  ]);
+  expect(lifted.warnings.some((w) => w.includes("埋め込み jiku ブロック"))).toBe(true);
+  expect(parseSpecJiku(lifted.jiku)).toEqual(lifted.document);
+});
+
+test("extractJikuBlocks: true でも見出しアンカーが昇格ブロック ID またはリネーム後 ID を正しく指す", () => {
+  const md = [
+    "# 注文仕様",
+    "",
+    "詳細は [Lifecycle](#lifecycle) と [Order States](#order-states) を参照。",
+    "",
+    "## Lifecycle",
+    "",
+    `${fence}jiku`,
+    '[[state_transitions #order-states]] "注文ステータス"',
+    "mode = single",
+    'initial = "draft"',
+    'terminal = ["done"]',
+    '"draft" -> "done" : "完了"',
+    fence,
+    "",
+    "## Order States",
+    "",
+    "この見出しは lifted ブロックの #order-states と ID が衝突するため -notes へ退避される。",
+  ].join("\n");
+
+  const result = importMarkdownToSpec(md, {
+    specKey: "ORD-ANCHOR",
+    extractJikuBlocks: true,
+  });
+  const blockIds = result.document.blocks.map((b) => b.id);
+  expect(blockIds).toEqual(["intro", "order-states", "order-states-notes"]);
+  const intro = bodyOf(result, "intro");
+  expect(intro).toContain("[Lifecycle](spec://ORD-ANCHOR#order-states)");
+  expect(intro).toContain("[Order States](spec://ORD-ANCHOR#order-states-notes)");
+  expect(parseSpecJiku(result.jiku)).toEqual(result.document);
+});
+
+

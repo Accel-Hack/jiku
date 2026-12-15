@@ -4379,6 +4379,112 @@
     stroke: var(--accent) !important;
     stroke-width: 2.6 !important;
   }
+  .diagram svg.diagram-svg [data-sim-fault="true"] {
+    filter: drop-shadow(0 0 8px rgba(185, 28, 28, 0.55));
+  }
+  .diagram svg.diagram-svg [data-sim-fault="true"] rect,
+  .diagram svg.diagram-svg [data-sim-fault="true"] path {
+    stroke: #b91c1c !important;
+    stroke-width: 3 !important;
+  }
+  .state-verify-strip {
+    margin: 8px 0 12px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: var(--theme-surface-subtle, #fcfdf9);
+    display: grid;
+    gap: 8px;
+    font-size: var(--text-ui);
+  }
+  .state-verify-has-issues {
+    border-color: #d8a2a2;
+    background: #fef6f6;
+  }
+  .state-verify-summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+  }
+  .state-verify-badge-warn {
+    border-color: #d68585;
+    background: #fde8e8;
+    color: #8b1e1e;
+  }
+  .state-verify-counts {
+    color: var(--quiet);
+    font-size: 0.82rem;
+    overflow-wrap: anywhere;
+  }
+  .state-verify-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 6px;
+  }
+  .state-verify-issue {
+    padding: 8px 10px;
+    border-radius: 6px;
+    border: 1px solid #e2b4b4;
+    background: #fff;
+    display: grid;
+    gap: 4px;
+    overflow-wrap: anywhere;
+  }
+  .state-verify-issue-deadlock {
+    border-color: #dfc08a;
+  }
+  .state-verify-issue-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 10px;
+  }
+  .state-verify-trace {
+    font-family: var(--mono, monospace);
+    font-size: 0.78rem;
+    color: var(--quiet);
+    overflow-wrap: anywhere;
+  }
+  .state-replay-trigger {
+    border-color: #c77b7b;
+    background: #fdf0f0;
+    color: #8b1e1e;
+  }
+  .state-sim-replay-bar {
+    padding: 10px 12px;
+    border-radius: 6px;
+    border: 1px solid #d5b47c;
+    background: #fdf9ee;
+    display: grid;
+    gap: 8px;
+    font-size: var(--text-ui);
+  }
+  .state-sim-replay-bar[data-replay-fault="true"] {
+    border-color: #d68585;
+    background: #fef2f2;
+  }
+  .state-sim-replay-bar[hidden] {
+    display: none;
+  }
+  .state-sim-replay-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 10px;
+    overflow-wrap: anywhere;
+  }
+  .state-sim-replay-controls,
+  .state-sim-replay-steps {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
 
   .dt-simulator-bar {
     margin: 10px 0 12px;
@@ -4409,6 +4515,12 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 6px;
+  }
+  .dt-conflict-badge,
+  .dt-conflict-btn {
+    border-color: #d68585;
+    background: #fde8e8;
+    color: #8b1e1e;
   }
   .dt-gap-btn {
     border-color: #d5b47c;
@@ -4697,6 +4809,7 @@
   @media print {
     .state-sim-toolbar,
     .state-sim-panel,
+    .state-replay-trigger,
     .dt-simulator-bar,
     .ac-cases-toolbar,
     .ac-case-preview,

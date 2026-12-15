@@ -19,6 +19,7 @@
       "@jiku-lang/jiku/document": ["../src/specs/document.ts"],
       "@jiku-lang/jiku/spec-link": ["../src/specs/spec-link.ts"],
       "@jiku-lang/jiku/spec-blocks": ["../src/specs/jiku/index.ts"],
+      "@jiku-lang/jiku/importers": ["../src/specs/importers.ts"],
       "@jiku-lang/jiku/importers/markdown": ["../src/specs/importers/markdown.ts"],
       "@jiku-lang/jiku/block-labels": ["../src/specs/block-labels.ts"],
       "@jiku-lang/jiku/block-manifest": ["../src/specs/block-manifest.ts"],

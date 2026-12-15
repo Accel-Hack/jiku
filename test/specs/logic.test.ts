@@ -1048,5 +1048,112 @@ body = "顧客向けの user 設定"
       ["ng", "glossary_avoid_term", "user"],
     ]);
   });
+
+  test("analyzeStateMachine records shortest BFS counterexample traces in deadlockTraces and DecisionTableBehaviorDiff preserves column labels", () => {
+    const doc = parseSpecJiku(`[spec DL-1] "デッドロック反例"
+version = 1
+
+[[state_transitions #wf]] "承認フロー"
+mode = single
+initial = "下書き"
+terminal = ["承認済み"]
+"下書き" -> "申請中" : "申請者が提出"
+"申請中" -> "承認済み" : "承認"
+"申請中" -> "差し戻し" : "差し戻す"
+`);
+    const st = doc.blocks[0] as BlockOf<"state_transitions">;
+    const analysis = analyzeStateMachine(st);
+    expect(analysis.deadlockSnapshots).toEqual([{ main: "差し戻し" }]);
+    expect(analysis.deadlockTraces).toHaveLength(1);
+    expect(analysis.deadlockTraces[0]!.snapshot).toEqual({ main: "差し戻し" });
+    expect(analysis.deadlockTraces[0]!.trace.map((s) => `${s.from}->${s.to}:${s.event}`)).toEqual([
+      "下書き->申請中:申請者が提出",
+      "申請中->差し戻し:差し戻す",
+    ]);
+
+    const dtBefore = parseSpecJiku(`[spec DT-L] "送料"
+version = 1
+[[decision_table #fee]] "送料"
+hit_policy = unique
+| "会員区分" => "送料" |
+| --- => --- |
+| "無料" => "550円" |
+`).blocks[0] as BlockOf<"decision_table">;
+    const dtAfter = parseSpecJiku(`[spec DT-L] "送料"
+version = 1
+[[decision_table #fee]] "送料"
+hit_policy = unique
+| "会員区分" => "送料" |
+| --- => --- |
+| "無料" => "700円" |
+`).blocks[0] as BlockOf<"decision_table">;
+    const diff = diffDecisionTableBehavior(dtBefore, dtAfter);
+    expect(diff.conditionLabels).toEqual(["会員区分"]);
+    expect(diff.outcomeLabels).toEqual(["送料"]);
+    expect(diff.changedOutcomes).toEqual([
+      { inputs: ["無料"], beforeOutcomes: [["550円"]], afterOutcomes: [["700円"]] },
+    ]);
+  });
+
+  test("diffStateMachineBehavior and diffSpecBehavior detect introduced and resolved invariant violations", () => {
+    const brokenDoc = parseSpecJiku(`[spec INV-DIFF] "注文と決済"
+version = 1
+
+[[state_transitions #lifecycle]] "注文・決済ライフサイクル"
+mode = multi
+
+[axis #order] "注文"
+initial = draft
+terminal = [shipped]
+draft -> confirmed : "注文確定"
+confirmed -> shipped : "出荷確定"
+
+[axis #payment] "決済"
+initial = unpaid
+terminal = [captured]
+unpaid -> captured : "決済確定" { requires.axes.order = [confirmed] }
+
+[invariant #no_unpaid_ship] "未決済出荷禁止"
+forbid.axes.order = [shipped]
+forbid.axes.payment = [unpaid]
+`);
+    const fixedDoc = parseSpecJiku(`[spec INV-DIFF] "注文と決済"
+version = 1
+
+[[state_transitions #lifecycle]] "注文・決済ライフサイクル"
+mode = multi
+
+[axis #order] "注文"
+initial = draft
+terminal = [shipped]
+draft -> confirmed : "注文確定"
+confirmed -> shipped : "出荷確定" { requires.axes.payment = [captured] }
+
+[axis #payment] "決済"
+initial = unpaid
+terminal = [captured]
+unpaid -> captured : "決済確定" { requires.axes.order = [confirmed] }
+
+[invariant #no_unpaid_ship] "未決済出荷禁止"
+forbid.axes.order = [shipped]
+forbid.axes.payment = [unpaid]
+`);
+
+    const fixDiff = diffSpecBehavior(brokenDoc, fixedDoc);
+    expect(fixDiff.stateMachines).toHaveLength(1);
+    expect(
+      fixDiff.stateMachines[0]!.resolvedInvariantViolations.map((v) => v.invariantId),
+    ).toEqual(["no_unpaid_ship"]);
+    expect(fixDiff.stateMachines[0]!.newlyViolatedInvariants).toEqual([]);
+
+    const regDiff = diffSpecBehavior(fixedDoc, brokenDoc);
+    expect(regDiff.stateMachines).toHaveLength(1);
+    expect(
+      regDiff.stateMachines[0]!.newlyViolatedInvariants.map((v) => v.invariantId),
+    ).toEqual(["no_unpaid_ship"]);
+    expect(regDiff.stateMachines[0]!.resolvedInvariantViolations).toEqual([]);
+  });
 });
+
+
 
