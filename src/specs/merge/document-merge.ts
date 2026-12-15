@@ -6,6 +6,7 @@ import {
   type PageMetadataKey,
   pageMetadataFields,
   pageMetadataKeys,
+  type SpecBlock,
   type SpecDocument,
   specDocumentIssues,
 } from "../document";
@@ -16,6 +17,20 @@ import {
   resolveThreeWayOrder,
   tryMergeStructuredBlock,
 } from "./block-merge";
+
+export type CustomBlockMerger = (
+  base: SpecBlock,
+  proposal: SpecBlock,
+  current: SpecBlock,
+) => { merged: SpecBlock; hasConflict: boolean; detail?: string[] } | null;
+
+export type MergeSpecOptions = {
+  mergeBlock?: CustomBlockMerger;
+  isCustomBlock?: (block: SpecBlock) => boolean;
+  validateBlock?: (
+    block: SpecBlock,
+  ) => readonly { path: string; message: string }[];
+};
 
 const defaultedPageMetadataKeys = pageMetadataKeys.filter(hasPageMetadataDefault);
 
@@ -94,6 +109,53 @@ export function equalSpecDocument(
   return equalValue(a && withPageDefaults(a), b && withPageDefaults(b));
 }
 
+function documentIssuesWithOptions(
+  doc: SpecDocument,
+  options?: MergeSpecOptions,
+): { path: string; message: string }[] {
+  if (!options?.isCustomBlock) {
+    return specDocumentIssues(doc);
+  }
+  const builtInBlocks: SpecBlock[] = [];
+  const customBlocks: SpecBlock[] = [];
+  const seenIds = new Set<string>();
+  const issues: { path: string; message: string }[] = [];
+  for (const block of doc.blocks) {
+    if (seenIds.has(block.id)) {
+      issues.push({ path: "blocks", message: "ブロック ID が重複しています。" });
+    }
+    seenIds.add(block.id);
+    if (options.isCustomBlock(block)) {
+      customBlocks.push(block);
+    } else {
+      builtInBlocks.push(block);
+    }
+  }
+  if (customBlocks.length === 0) {
+    return specDocumentIssues(doc);
+  }
+  const metaProbe: SpecDocument = {
+    ...doc,
+    blocks:
+      builtInBlocks.length > 0
+        ? builtInBlocks
+        : [
+            {
+              type: "x-jiku.probe" as `x-${string}`,
+              id: "probe",
+              title: "probe",
+            },
+          ],
+  };
+  issues.push(...specDocumentIssues(metaProbe));
+  if (options.validateBlock) {
+    for (const block of customBlocks) {
+      issues.push(...options.validateBlock(block));
+    }
+  }
+  return issues;
+}
+
 function collectMergeConflicts(
   original: ReadonlyMap<string, SpecDocument["blocks"][number]>,
   proposed: ReadonlyMap<string, SpecDocument["blocks"][number]>,
@@ -102,6 +164,7 @@ function collectMergeConflicts(
   draftFields: ReturnType<typeof withPageDefaults>,
   liveFields: ReturnType<typeof withPageDefaults>,
   orderConflict: boolean,
+  options?: MergeSpecOptions,
 ): {
   conflicts: SpecMergeConflict[];
   mergedBlocks: Map<string, SpecDocument["blocks"][number]>;
@@ -122,13 +185,28 @@ function collectMergeConflicts(
     const prop = proposed.get(id);
     const curr = live.get(id);
     if (!diverged(orig, prop, curr)) continue;
+    if (orig && prop && curr && options?.mergeBlock) {
+      const custom = options.mergeBlock(orig, prop, curr);
+      if (custom) {
+        mergedBlocks.set(id, custom.merged);
+        if (custom.hasConflict) {
+          conflicts.push(
+            custom.detail?.length
+              ? { kind: "block", blockId: id, detail: custom.detail }
+              : { kind: "block", blockId: id },
+          );
+        }
+        continue;
+      }
+    }
     if (
       orig &&
       prop &&
       curr &&
       !isExtensionBlock(orig) &&
       !isExtensionBlock(prop) &&
-      !isExtensionBlock(curr)
+      !isExtensionBlock(curr) &&
+      !options?.isCustomBlock?.(orig)
     ) {
       const structured = tryMergeStructuredBlock(orig, prop, curr);
       if (structured) {
@@ -192,9 +270,10 @@ export function mergeSpecDocuments(
   base: SpecDocument | null,
   proposal: SpecDocument,
   current: SpecDocument | null,
+  options?: MergeSpecOptions,
 ): SpecMergeResult {
-  const merged = mergePageCandidate(base, proposal, current);
-  if (specDocumentIssues(merged.result).length > 0) {
+  const merged = mergePageCandidate(base, proposal, current, options);
+  if (documentIssuesWithOptions(merged.result, options).length > 0) {
     merged.conflicts.push({ kind: "invalid-result" });
   }
   return merged;
@@ -204,6 +283,7 @@ function mergePageCandidate(
   base: SpecDocument | null,
   proposal: SpecDocument,
   current: SpecDocument | null,
+  options?: MergeSpecOptions,
 ): SpecMergeResult {
   if (current && equalSpecDocument(proposal, current))
     return { result: current, conflicts: [] };
@@ -216,8 +296,8 @@ function mergePageCandidate(
     return { result: proposal, conflicts };
   }
   if (
-    (base && specDocumentIssues(base).length) ||
-    specDocumentIssues(current).length
+    (base && documentIssuesWithOptions(base, options).length) ||
+    documentIssuesWithOptions(current, options).length
   ) {
     return { result: proposal, conflicts: [{ kind: "invalid-source" }] };
   }
@@ -236,6 +316,7 @@ function mergePageCandidate(
     draftFields,
     liveFields,
     order.conflict,
+    options,
   );
   return {
     conflicts,

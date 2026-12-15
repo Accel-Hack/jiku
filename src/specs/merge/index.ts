@@ -9,6 +9,7 @@ export {
 } from "./block-merge";
 export {
   availableMergeActions,
+  type CustomBlockMerger,
   defaultPageMetadata,
   equalSpecDocument,
   hasOutsideConflictEdits,
@@ -17,6 +18,7 @@ export {
   type MergeCandidatePage,
   type MergeResolutionAction,
   mergeResolutionActions,
+  type MergeSpecOptions,
   mergeSpecDocuments,
   type SpecMergeConflict,
   type SpecMergePageField,

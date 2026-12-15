@@ -15,6 +15,11 @@ import { blockManifestByType } from "../block-manifest";
 import { specKeyPattern } from "../spec-uri";
 import { jikuBlockToJs, blockToJikuNode } from "./blocks/generic";
 import {
+  type JikuBlockDefinition,
+  type JikuPackRegistry,
+  validatePackBlock,
+} from "./pack-registry";
+import {
   type JikuRefItem,
   type JikuTbdItem,
   addConvertError,
@@ -73,6 +78,8 @@ export type ValidateSpecJikuOptions = {
   implicitSpecKey?: string;
   /** Fallback `title` when `allowMissingHeader` is true and no `[spec ...]` header is present. */
   implicitTitle?: string;
+  /** Optional `JikuPackRegistry` providing first-class custom block definitions. */
+  registry?: JikuPackRegistry;
 };
 
 export type MarkdownJikuOptions = {
@@ -80,6 +87,11 @@ export type MarkdownJikuOptions = {
   filePath?: string;
   specKey?: string;
   title?: string;
+  registry?: JikuPackRegistry;
+};
+
+export type FormatSpecJikuOptions = {
+  registry?: JikuPackRegistry;
 };
 
 /** Derives a valid `spec_key` from a file path (e.g. `docs/shipping-rules.md` -> `shipping-rules`). */
@@ -189,9 +201,11 @@ export function validateSpecJiku(
     rawDoc.version = JIKU_FORMAT_VERSION;
   }
 
-  rawDoc.blocks = parsed.ast.blocks.map((block, index) =>
-    jikuBlockToJs(block, ctx, index),
+  const registry = options?.registry;
+  const rawBlocks = parsed.ast.blocks.map((block, index) =>
+    jikuBlockToJs(block, ctx, index, registry),
   );
+  rawDoc.blocks = rawBlocks;
 
   // Stop before Valibot if syntax or structural conversion already produced errors.
   const hasPreErrors = ctx.diagnostics.some((d) => d.severity === "error");
@@ -206,29 +220,203 @@ export function validateSpecJiku(
     };
   }
 
-  const schemaResult = v.safeParse(documentSchema, rawDoc);
-  if (!schemaResult.success) {
+  const hasCustomPackBlocks =
+    registry !== undefined &&
+    rawBlocks.some((blk) => {
+      const t = typeof blk.type === "string" ? blk.type : "";
+      return registry.has(t) && !blockManifestByType.has(t as Block["type"]);
+    });
+
+  if (!hasCustomPackBlocks) {
+    const schemaResult = v.safeParse(documentSchema, rawDoc);
+    if (!schemaResult.success) {
+      const described = describeSpecDocumentValidationIssues(
+        schemaResult.issues,
+        rawDoc,
+      );
+      for (const item of described.entries) {
+        const span = lookupNearestSpan(ctx.spanMap, item.path);
+        ctx.diagnostics.push({
+          code: "JIKU_SCHEMA_INVALID",
+          severity: "error",
+          message: item.message,
+          path: item.path,
+          ...(span ? { span } : {}),
+        });
+      }
+      if (described.hintLine) {
+        ctx.diagnostics.push({
+          code: "JIKU_SCHEMA_HINT",
+          severity: "info",
+          message: described.hintLine,
+        });
+      }
+      return {
+        valid: false,
+        ast: parsed.ast,
+        diagnostics: ctx.diagnostics,
+        tbdItems: ctx.tbdItems,
+        references: ctx.references,
+        spanMap: ctx.spanMap,
+      };
+    }
+
+    if (registry) {
+      const specKey = schemaResult.output.spec_key;
+      for (let i = 0; i < schemaResult.output.blocks.length; i += 1) {
+        const blk = schemaResult.output.blocks[i]!;
+        const def = registry.get(blk.type);
+        if (def?.validate) {
+          const packRes = validatePackBlock(
+            def,
+            blk as Record<string, unknown>,
+            {
+              specKey,
+              blockIndex: i,
+              basePath: `blocks.${i}`,
+              spanMap: ctx.spanMap,
+            },
+          );
+          ctx.diagnostics.push(...packRes.diagnostics);
+        }
+      }
+      if (ctx.diagnostics.some((d) => d.severity === "error")) {
+        return {
+          valid: false,
+          ast: parsed.ast,
+          diagnostics: ctx.diagnostics,
+          tbdItems: ctx.tbdItems,
+          references: ctx.references,
+          spanMap: ctx.spanMap,
+        };
+      }
+    }
+
+    return {
+      valid: true,
+      document: schemaResult.output,
+      ast: parsed.ast,
+      diagnostics: ctx.diagnostics,
+      tbdItems: ctx.tbdItems,
+      references: ctx.references,
+      spanMap: ctx.spanMap,
+    };
+  }
+
+  // Mixed or custom-pack-only document: validate built-in blocks & page metadata via
+  // documentSchema and custom pack blocks via their registered JikuBlockDefinition.
+  const builtInEntries: Array<{ index: number; block: Record<string, unknown> }> = [];
+  const packEntries: Array<{
+    index: number;
+    block: Record<string, unknown>;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    def: JikuBlockDefinition<any>;
+  }> = [];
+
+  const seenIds = new Set<string>();
+  for (let i = 0; i < rawBlocks.length; i += 1) {
+    const blk = rawBlocks[i]!;
+    const id = typeof blk.id === "string" ? blk.id : "";
+    if (id) {
+      if (seenIds.has(id)) {
+        const path = `blocks.${i}`;
+        ctx.diagnostics.push({
+          code: "JIKU_SCHEMA_INVALID",
+          severity: "error",
+          message: "ブロック ID が重複しています。",
+          path,
+          ...(lookupNearestSpan(ctx.spanMap, path)
+            ? { span: lookupNearestSpan(ctx.spanMap, path) }
+            : {}),
+        });
+      } else {
+        seenIds.add(id);
+      }
+    }
+    const typeName = typeof blk.type === "string" ? blk.type : "";
+    const def = registry?.get(typeName);
+    if (def && !blockManifestByType.has(typeName as Block["type"])) {
+      packEntries.push({ index: i, block: blk, def });
+    } else {
+      builtInEntries.push({ index: i, block: blk });
+    }
+  }
+
+  const metaProbeDoc: Record<string, unknown> = {
+    ...rawDoc,
+    blocks:
+      builtInEntries.length > 0
+        ? builtInEntries.map((e) => e.block)
+        : [
+            {
+              type: "x-jiku.probe",
+              id: "probe",
+              title: "probe",
+            },
+          ],
+  };
+
+  const metaResult = v.safeParse(documentSchema, metaProbeDoc);
+  if (!metaResult.success) {
     const described = describeSpecDocumentValidationIssues(
-      schemaResult.issues,
-      rawDoc,
+      metaResult.issues,
+      metaProbeDoc,
     );
     for (const item of described.entries) {
-      const span = lookupNearestSpan(ctx.spanMap, item.path);
+      const remappedPath = item.path.replace(/^blocks\.(\d+)/, (_, n) => {
+        const orig = builtInEntries[Number(n)]?.index;
+        return orig !== undefined ? `blocks.${orig}` : `blocks.${n}`;
+      });
+      const span = lookupNearestSpan(ctx.spanMap, remappedPath);
       ctx.diagnostics.push({
         code: "JIKU_SCHEMA_INVALID",
         severity: "error",
         message: item.message,
-        path: item.path,
+        path: remappedPath,
         ...(span ? { span } : {}),
       });
     }
-    if (described.hintLine) {
-      ctx.diagnostics.push({
-        code: "JIKU_SCHEMA_HINT",
-        severity: "info",
-        message: described.hintLine,
-      });
+  }
+
+  const specKey =
+    typeof rawDoc.spec_key === "string" ? rawDoc.spec_key : "SPEC-DOC";
+  const validatedByIndex = new Map<number, SpecBlock>();
+
+  if (metaResult.success && builtInEntries.length > 0) {
+    for (let i = 0; i < builtInEntries.length; i += 1) {
+      const origIndex = builtInEntries[i]!.index;
+      const outBlock = metaResult.output.blocks[i]!;
+      validatedByIndex.set(origIndex, outBlock);
+      const def = registry?.get(outBlock.type);
+      if (def?.validate) {
+        const res = validatePackBlock(def, outBlock as Record<string, unknown>, {
+          specKey,
+          blockIndex: origIndex,
+          basePath: `blocks.${origIndex}`,
+          spanMap: ctx.spanMap,
+        });
+        ctx.diagnostics.push(...res.diagnostics);
+      }
     }
+  }
+
+  for (const entry of packEntries) {
+    const res = validatePackBlock(entry.def, entry.block, {
+      specKey,
+      blockIndex: entry.index,
+      basePath: `blocks.${entry.index}`,
+      spanMap: ctx.spanMap,
+    });
+    ctx.diagnostics.push(...res.diagnostics);
+    if (res.valid) {
+      validatedByIndex.set(entry.index, res.value as unknown as SpecBlock);
+    }
+  }
+
+  if (
+    !metaResult.success ||
+    ctx.diagnostics.some((d) => d.severity === "error")
+  ) {
     return {
       valid: false,
       ast: parsed.ast,
@@ -239,9 +427,18 @@ export function validateSpecJiku(
     };
   }
 
+  const assembledBlocks: SpecBlock[] = [];
+  for (let i = 0; i < rawBlocks.length; i += 1) {
+    const blk = validatedByIndex.get(i);
+    if (blk) assembledBlocks.push(blk);
+  }
+
   return {
     valid: true,
-    document: schemaResult.output,
+    document: {
+      ...metaResult.output,
+      blocks: assembledBlocks,
+    },
     ast: parsed.ast,
     diagnostics: ctx.diagnostics,
     tbdItems: ctx.tbdItems,
@@ -263,8 +460,11 @@ export class JikuSpecError extends Error {
   }
 }
 
-function validateForFormat(source: string) {
-  const result = validateSpecJiku(source, { allowTbd: false });
+function validateForFormat(source: string, registry?: JikuPackRegistry) {
+  const result = validateSpecJiku(source, {
+    allowTbd: false,
+    ...(registry ? { registry } : {}),
+  });
   if (!result.valid || !result.document || !result.ast) {
     throw new JikuSpecError(
       result.diagnostics.filter((d) => d.severity === "error"),
@@ -278,8 +478,11 @@ function validateForFormat(source: string) {
   return { document: result.document, ast: result.ast };
 }
 
-export function parseSpecJiku(source: string): SpecDocument {
-  return validateForFormat(source).document;
+export function parseSpecJiku(
+  source: string,
+  options?: FormatSpecJikuOptions,
+): SpecDocument {
+  return validateForFormat(source, options?.registry).document;
 }
 
 function encodePageMetadata(key: PageMetadataKey, value: unknown): JikuValue {
@@ -294,7 +497,10 @@ function encodePageMetadata(key: PageMetadataKey, value: unknown): JikuValue {
   }
 }
 
-export function specDocumentToJikuAst(doc: SpecDocument): JikuDocumentAst {
+export function specDocumentToJikuAst(
+  doc: SpecDocument,
+  registry?: JikuPackRegistry,
+): JikuDocumentAst {
   const properties: JikuPropertyStatement[] = [
     prop("version", { kind: "number", value: doc.version }),
   ];
@@ -309,7 +515,7 @@ export function specDocumentToJikuAst(doc: SpecDocument): JikuDocumentAst {
       title: doc.title,
     },
     properties,
-    blocks: doc.blocks.map(blockToJikuNode),
+    blocks: doc.blocks.map((block) => blockToJikuNode(block, registry)),
   };
 }
 
@@ -328,23 +534,32 @@ function formatCanonicalAst(ast: JikuDocumentAst): string {
 }
 
 /** Canonical `.jiku` for a document. `SpecDocument` has no comments. */
-export function formatSpecJiku(doc: SpecDocument): string {
-  return formatCanonicalAst(specDocumentToJikuAst(doc));
+export function formatSpecJiku(
+  doc: SpecDocument,
+  options?: FormatSpecJikuOptions,
+): string {
+  return formatCanonicalAst(specDocumentToJikuAst(doc, options?.registry));
 }
 
 /**
  * Canonical `.jiku` for a source file, keeping its `//` comments. This is what
  * `jiku fmt` writes.
  */
-export function formatSpecJikuSource(source: string): string {
-  const { document, ast } = validateForFormat(source);
-  const canonical = specDocumentToJikuAst(document);
+export function formatSpecJikuSource(
+  source: string,
+  options?: FormatSpecJikuOptions,
+): string {
+  const { document, ast } = validateForFormat(source, options?.registry);
+  const canonical = specDocumentToJikuAst(document, options?.registry);
   transferJikuComments(ast, canonical);
   return formatCanonicalAst(canonical);
 }
 
-export function formatBlockJiku(block: SpecBlock): string {
-  return formatJikuBlockNode(blockToJikuNode(block));
+export function formatBlockJiku(
+  block: SpecBlock,
+  options?: FormatSpecJikuOptions,
+): string {
+  return formatJikuBlockNode(blockToJikuNode(block, options?.registry));
 }
 
 const orderedSpecPropertyGroup: JikuOrderedPropertyClassifier = (
@@ -367,11 +582,32 @@ const orderedSpecPropertyGroup: JikuOrderedPropertyClassifier = (
 export function diffSpecJiku(
   beforeSource: string,
   afterSource: string,
+  options?: FormatSpecJikuOptions,
 ): JikuSemanticDiff {
   const before = parseJikuCore(beforeSource);
   const after = parseJikuCore(afterSource);
+  if (!options?.registry) {
+    return diffJikuAst(before.ast, after.ast, {
+      orderedPropertyGroup: orderedSpecPropertyGroup,
+    });
+  }
+  const registry = options.registry;
+  const classifier: JikuOrderedPropertyClassifier = (context, stmt) => {
+    const builtIn = orderedSpecPropertyGroup(context, stmt);
+    if (builtIn !== undefined) return builtIn;
+    if (context.sectionKind === undefined || stmt.key.length < 2) return undefined;
+    const rules = registry.get(context.blockType)?.orderedProperties;
+    if (!rules) return undefined;
+    const prefix = stmt.key[0];
+    return rules.some(
+      (rule) =>
+        rule.sectionKind === context.sectionKind && rule.prefix === prefix,
+    )
+      ? prefix
+      : undefined;
+  };
   return diffJikuAst(before.ast, after.ast, {
-    orderedPropertyGroup: orderedSpecPropertyGroup,
+    orderedPropertyGroup: classifier,
   });
 }
 
@@ -456,6 +692,7 @@ export function validateMarkdownJiku(
     allowMissingHeader: true,
     implicitSpecKey: specKey,
     implicitTitle: title,
+    ...(options?.registry ? { registry: options.registry } : {}),
   });
   return remapValidationResultFromMarkdown(rawResult, extracted.sourceMap);
 }
@@ -549,6 +786,7 @@ export function formatMarkdownJikuSource(
     allowMissingHeader: true,
     implicitSpecKey: specKey,
     implicitTitle: title,
+    ...(options?.registry ? { registry: options.registry } : {}),
   });
   if (!rawResult.valid || !rawResult.document) {
     const remapped = remapValidationResultFromMarkdown(
@@ -565,7 +803,10 @@ export function formatMarkdownJikuSource(
     );
   }
 
-  const canonical = specDocumentToJikuAst(rawResult.document);
+  const canonical = specDocumentToJikuAst(
+    rawResult.document,
+    options?.registry,
+  );
   transferJikuComments(rawResult.ast, canonical);
 
   const hasExplicitHeader = rawResult.ast.header !== undefined;
@@ -647,7 +888,10 @@ export function validateJikuInput(
   if (options?.filePath && isMarkdownFilePath(options.filePath)) {
     return validateMarkdownJiku(source, options);
   }
-  return validateSpecJiku(source, { allowTbd: Boolean(options?.allowTbd) });
+  return validateSpecJiku(source, {
+    allowTbd: Boolean(options?.allowTbd),
+    ...(options?.registry ? { registry: options.registry } : {}),
+  });
 }
 
 /** Strictly parses either a `.jiku` file or a Markdown file with embedded ` ```jiku ` blocks. */
@@ -677,5 +921,8 @@ export function formatJikuInput(
   if (options?.filePath && isMarkdownFilePath(options.filePath)) {
     return formatMarkdownJikuSource(source, options);
   }
-  return formatSpecJikuSource(source);
+  return formatSpecJikuSource(
+    source,
+    options?.registry ? { registry: options.registry } : undefined,
+  );
 }

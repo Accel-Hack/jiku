@@ -14,6 +14,7 @@ export type JikuProjectConfig = {
   outDir?: string;
   codeRoot?: string;
   checkCodeRefs?: boolean;
+  packs?: string[];
 };
 
 export type LoadedJikuConfig = {
@@ -35,6 +36,7 @@ const allowedKeys = new Set([
   "outDir",
   "codeRoot",
   "checkCodeRefs",
+  "packs",
 ]);
 
 function validateConfigObject(
@@ -82,6 +84,19 @@ function validateConfigObject(
       throw new Error(`${configPath}: "checkCodeRefs" は真偽値で指定してください。`);
     }
     out.checkCodeRefs = raw.checkCodeRefs;
+  }
+  if (raw.packs !== undefined) {
+    if (!Array.isArray(raw.packs)) {
+      throw new Error(`${configPath}: "packs" は文字列配列で指定してください。`);
+    }
+    const packs: string[] = [];
+    for (const item of raw.packs) {
+      if (typeof item !== "string" || item.trim().length === 0) {
+        throw new Error(`${configPath}: "packs" の要素は空でない文字列で指定してください。`);
+      }
+      packs.push(item);
+    }
+    out.packs = packs;
   }
   return out;
 }
