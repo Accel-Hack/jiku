@@ -7,7 +7,11 @@
 import { readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { formatSpecJikuSource } from "@jiku-lang/jiku/spec-blocks";
+import {
+  formatJikuInput,
+  hasEmbeddedJiku,
+  isMarkdownFilePath,
+} from "@jiku-lang/jiku/spec-blocks";
 import type { JikuSpan } from "../core/types";
 import { resolveProjectInputPaths } from "./config";
 import type { JikuToolDiagnostic } from "./diagnostics";
@@ -149,11 +153,11 @@ class SavedFiles {
     const cached = this.byDir.get(dirname(file))?.get(file);
     if (cached && "source" in cached.entry && cached.entry.source === source) {
       if (!cached.inspected) {
-        cached.inspected = inspectLintPageDiagnostics(source);
+        cached.inspected = inspectLintPageDiagnostics(source, file);
       }
       return cached.inspected;
     }
-    return inspectLintPageDiagnostics(source);
+    return inspectLintPageDiagnostics(source, file);
   }
 
   /** Removes entries for files that no longer exist in `dir`. */
@@ -183,13 +187,27 @@ class SavedFiles {
   }
 }
 
-/** Direct `.jiku` files of a directory in UTF-16 order (tooling.md 4.1). */
+/** Direct `.jiku` and Jiku-embedded `.md` files of a directory in UTF-16 order (tooling.md 4.1). */
 function directoryInputs(dir: string): string[] {
   try {
-    return readdirSync(dir, { withFileTypes: true })
-      .filter((entry) => entry.isFile() && entry.name.endsWith(".jiku"))
-      .map((entry) => join(dir, entry.name))
-      .sort();
+    const matched: string[] = [];
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (!entry.isFile()) continue;
+      const full = join(dir, entry.name);
+      if (entry.name.endsWith(".jiku")) {
+        matched.push(full);
+        continue;
+      }
+      if (isMarkdownFilePath(entry.name)) {
+        try {
+          const text = utf8Decoder.decode(readFileSync(full));
+          if (hasEmbeddedJiku(text)) matched.push(full);
+        } catch {
+          // Skip non-UTF-8 or unreadable Markdown files.
+        }
+      }
+    }
+    return matched.sort();
   } catch {
     return [];
   }
@@ -464,12 +482,12 @@ export class JikuLanguageServer {
       if (file === self && source === text) {
         const cached = this.openInspected.get(uri);
         if (cached && cached.text === source) return cached.result;
-        const result = inspectLintPageDiagnostics(source);
+        const result = inspectLintPageDiagnostics(source, file);
         this.openInspected.set(uri, { text: source, result });
         return result;
       }
       if (file) return this.saved.inspect(file, source);
-      return inspectLintPageDiagnostics(source);
+      return inspectLintPageDiagnostics(source, file);
     };
   }
 
@@ -552,9 +570,10 @@ export class JikuLanguageServer {
   private format(uri: string) {
     const text = this.open.get(uri);
     if (text === undefined) return [];
+    const targetPath = filePath(uri) ?? uri;
     let formatted: string;
     try {
-      formatted = formatSpecJikuSource(text);
+      formatted = formatJikuInput(text, { filePath: targetPath });
     } catch {
       return [];
     }

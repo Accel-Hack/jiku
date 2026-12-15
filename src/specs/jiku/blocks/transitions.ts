@@ -642,7 +642,7 @@ function parseScreenEdge(
       out.to = stmt.to.value;
     }
   } else if (stmt.to.kind === "ref") {
-    const resolved = resolveJikuRef(stmt.to.value, false);
+    const resolved = resolveJikuRef(stmt.to.value, false, ctx.currentSpecKey);
     ctx.references.push({
       path: `${path}.to_ref`,
       raw: `&${stmt.to.value}`,

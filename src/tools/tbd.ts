@@ -1,4 +1,4 @@
-import { validateSpecJiku } from "@jiku-lang/jiku/spec-blocks";
+import { validateJikuInput } from "@jiku-lang/jiku/spec-blocks";
 import { listJikuInputs, readUtf8File } from "./inputs";
 
 export type TbdLiteralFinding = {
@@ -47,7 +47,10 @@ export function collectProjectTbdsFromSources(
   const errors: string[] = [];
 
   for (const entry of sources) {
-    const validated = validateSpecJiku(entry.source, { allowTbd: true });
+    const validated = validateJikuInput(entry.source, {
+      allowTbd: true,
+      filePath: entry.file,
+    });
     const specKey =
       validated.ast.header?.specKey ?? validated.document?.spec_key ?? entry.file;
 

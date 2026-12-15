@@ -20,7 +20,9 @@ A reference can be a JSON string (`"spec://REV-001#roles"`, `"ref://fee-table"`)
 
 ```mermaid
 flowchart TD
-  IN["&raw"] --> A{"Starts with asset:<br/>and key=asset?"}
+  IN["&raw"] --> L{"Starts with #?"}
+  L -->|Yes| RL["spec://<spec_key>#<anchor>"]
+  L -->|No| A{"Starts with asset:<br/>and key=asset?"}
   A -->|Yes| RA["<filename>"]
   A -->|No| B{"Starts with code:?"}
   B -->|Yes| RB["code://<path>"]
@@ -31,6 +33,7 @@ flowchart TD
 
 | `raw` starts with | Resolved string | Example |
 | --- | --- | --- |
+| `#` | `"spec://"` + current document `spec_key` + `raw` (same-document shorthand) | `&#shipping-fee` → `"spec://ORDER#shipping-fee"` |
 | `asset:` | The filename without `asset:`, only when the final property name is `asset`. For any other property keep `"asset:..."`. | `asset = &asset:ui.png` → `"ui.png"` |
 | `code:` | `"code://"` followed by `raw` from its sixth character | `&code:src/a.ts#L10` → `"code://src/a.ts#L10"` |
 | `http://` / `https://` (case-insensitive) | `raw` unchanged | `&https://example.com` → `"https://example.com"` |

@@ -1,7 +1,7 @@
 import { readFileSync, statSync } from "node:fs";
 import { relative, resolve } from "node:path";
 import { collectCodeReferences } from "@jiku-lang/jiku/references";
-import { validateSpecJiku } from "@jiku-lang/jiku/spec-blocks";
+import { validateJikuInput } from "@jiku-lang/jiku/spec-blocks";
 import type { JikuSpan } from "../core/types";
 import type { JikuToolDiagnostic } from "./diagnostics";
 
@@ -61,7 +61,10 @@ export function checkCodeReferences(
   const lineCountCache = new Map<string, number | null>();
 
   for (const entry of sources) {
-    const validated = validateSpecJiku(entry.source, { allowTbd: false });
+    const validated = validateJikuInput(entry.source, {
+      allowTbd: false,
+      filePath: entry.file,
+    });
     if (!validated.valid || !validated.document) continue;
 
     const literalSpanByHref = new Map<string, JikuSpan>();

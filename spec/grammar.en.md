@@ -141,7 +141,7 @@ FenceLang     := [^ \t\n]+ ;                       (* Optional language hint, e.
 FenceBody     := ( [^\n]* "\n" )* ;                (* Lines not matching the closing fence. *)
 FenceClose    := (* Start at column zero with exactly N double quotes followed only by optional horizontal whitespace. *) ;
 
-RefLiteral    := "&" IdentStart RefBodyChar* ;     (* An ampersand without a following IdentStart is the binary AND operator. *)
+RefLiteral    := "&" ( IdentStart | "#" IdentStart ) RefBodyChar* ; (* Any other ampersand is the binary AND operator. *)
 RefBodyChar   := [^\u0000-\u0020\u007F,\]}){|"'] ; (* Any character except C0 controls, space, DEL, or the listed delimiters. *)
 
 Dash2         := "--" ;                            (* Undirected edge operator. *)
@@ -175,7 +175,7 @@ After skipping blank lines, the top-level parser applies the following rules in 
 - A `\uXXXX` escape consumes four hex digits. The reference implementation uses `String.fromCharCode` per UTF-16 unit. It accepts paired and isolated surrogates. Implementations using UTF-8 strings should combine valid pairs into scalar values and document whether isolated surrogates are preserved or rejected.
 - Numbers use finite binary64. Accept `-0` and format it as `0`. Overflow such as `1e309` gives `JIKU_PARSE_NUMBER`. Underflow such as `1e-400` is accepted as zero. Layer 2 integer fields require safe integers in the range ±(2^53 − 1).
 - Quoted single-line strings reject unescaped U+0000–U+001F with `JIKU_LEX_CONTROL_CHAR`. DEL in strings and C0 in raw fences are lexically valid. Layer 2 can warn about embedded invisible characters.
-- Only ASCII space and tab are horizontal whitespace. Non-ASCII spaces such as U+00A0 and U+3000 produce `JIKU_LEX_UNEXPECTED_CHAR` outside literals, and can be part of a reference body. In a join write `a & b -> c`. Without a space after the ampersand, `&b` starts a reference.
+- Only ASCII space and tab are horizontal whitespace. Non-ASCII spaces such as U+00A0 and U+3000 produce `JIKU_LEX_UNEXPECTED_CHAR` outside literals, and can be part of a reference body. In a join write `a & b -> c`. Without a space after the ampersand, `&b` or `&#id` starts a reference.
 - `JikuSpan` uses one-based lines and columns and zero-based offsets in the normalized source. The TypeScript implementation counts UTF-16 units. Invalid fixtures use ASCII before the reported position to aid cross-language testing.
 
 | Limit | Measurement | Diagnostic |

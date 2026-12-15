@@ -26,6 +26,18 @@ export {
   lexJiku,
 } from "./lexer";
 export { attachJikuComments, transferJikuComments } from "./comments";
+export {
+  extractEmbeddedJiku,
+  hasEmbeddedJiku,
+  isMarkdownFilePath,
+  remapJikuAstFromMarkdown,
+  remapSpanFromMarkdown,
+  replaceMarkdownJikuFences,
+  type ExtractedMarkdownJiku,
+  type MarkdownJikuFence,
+  type MarkdownLineMapping,
+  type MarkdownSourceMap,
+} from "./markdown-embed";
 export { parseJikuCore } from "./parser";
 export {
   JIKU_EDGE_OPERATORS,

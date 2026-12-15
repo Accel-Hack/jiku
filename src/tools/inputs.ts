@@ -1,5 +1,6 @@
 import { readdir, readFile, realpath, stat } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
+import { hasEmbeddedJiku, isMarkdownFilePath } from "@jiku-lang/jiku/core";
 
 export async function readUtf8File(file: string): Promise<string> {
   const bytes = await readFile(file);
@@ -19,10 +20,24 @@ async function listJikuInput(path: string) {
   if (!input.isDirectory())
     throw new Error(`${path}: ファイルまたはディレクトリを指定してください。`);
   const entries = await readdir(path, { withFileTypes: true });
-  return entries
-    .filter((entry) => entry.isFile() && entry.name.endsWith(".jiku"))
-    .map((entry) => join(path, entry.name))
-    .sort();
+  const matched: string[] = [];
+  for (const entry of entries) {
+    if (!entry.isFile()) continue;
+    const full = join(path, entry.name);
+    if (entry.name.endsWith(".jiku")) {
+      matched.push(full);
+      continue;
+    }
+    if (isMarkdownFilePath(entry.name)) {
+      try {
+        const text = await readUtf8File(full);
+        if (hasEmbeddedJiku(text)) matched.push(full);
+      } catch {
+        // Ignore unreadable or non-UTF-8 Markdown files during directory discovery.
+      }
+    }
+  }
+  return matched.sort();
 }
 
 /**

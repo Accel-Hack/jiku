@@ -12,6 +12,7 @@ import {
   specDocumentVersion,
 } from "../document";
 import { blockManifestByType } from "../block-manifest";
+import { specKeyPattern } from "../spec-uri";
 import { jikuBlockToJs, blockToJikuNode } from "./blocks/generic";
 import {
   type JikuRefItem,
@@ -27,17 +28,26 @@ import {
 import {
   type JikuOrderedPropertyClassifier,
   type JikuSemanticDiff,
+  type MarkdownJikuFence,
+  type MarkdownSourceMap,
   diffJikuAst,
+  extractEmbeddedJiku,
   formatJikuBlockNode,
   formatJikuCore,
+  isMarkdownFilePath,
   parseJikuCore,
+  remapJikuAstFromMarkdown,
+  remapSpanFromMarkdown,
+  replaceMarkdownJikuFences,
   transferJikuComments,
 } from "../../core";
 import type {
+  JikuBlockNode,
   JikuDiagnostic,
   JikuDocumentAst,
   JikuPropertyStatement,
   JikuSpan,
+  JikuStatement,
   JikuValue,
 } from "../../core/types";
 
@@ -54,6 +64,36 @@ export type JikuValidationResult = {
   references: JikuRefItem[];
   spanMap?: ReadonlyMap<string, JikuSpan>;
 };
+
+export type ValidateSpecJikuOptions = {
+  allowTbd?: boolean;
+  /** Allows headerless Jiku input (used when validating fenced blocks embedded in Markdown). */
+  allowMissingHeader?: boolean;
+  /** Fallback `spec_key` when `allowMissingHeader` is true and no `[spec ...]` header is present. */
+  implicitSpecKey?: string;
+  /** Fallback `title` when `allowMissingHeader` is true and no `[spec ...]` header is present. */
+  implicitTitle?: string;
+};
+
+export type MarkdownJikuOptions = {
+  allowTbd?: boolean;
+  filePath?: string;
+  specKey?: string;
+  title?: string;
+};
+
+/** Derives a valid `spec_key` from a file path (e.g. `docs/shipping-rules.md` -> `shipping-rules`). */
+export function deriveSpecKeyFromPath(filePath?: string): string {
+  if (!filePath) return "SPEC-DOC";
+  const base = filePath.split(/[/\\]/).pop() ?? "";
+  const stem = base.replace(/\.(?:md|markdown|jiku)$/i, "");
+  const cleaned = stem
+    .replace(/[^A-Za-z0-9_-]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  if (!cleaned) return "SPEC-DOC";
+  const candidate = /^[A-Za-z]/.test(cleaned) ? cleaned : `S-${cleaned}`;
+  return specKeyPattern.test(candidate) ? candidate : "SPEC-DOC";
+}
 
 function lookupNearestSpan(
   spanMap: ReadonlyMap<string, JikuSpan>,
@@ -78,7 +118,7 @@ export function formatJikuDiagnostic(d: JikuDiagnostic): string {
 
 export function validateSpecJiku(
   source: string,
-  options?: { allowTbd?: boolean },
+  options?: ValidateSpecJikuOptions,
 ): JikuValidationResult {
   if (source.length > maxSpecJikuLength) {
     const diag: JikuDiagnostic = {
@@ -105,13 +145,28 @@ export function validateSpecJiku(
   recordSpan(ctx, "document", parsed.ast.header?.span ?? parsed.ast.span);
 
   if (!parsed.ast.header) {
-    addConvertError(
-      ctx,
-      "JIKU_MISSING_HEADER",
-      'ファイル先頭に文書ヘッダ（例: [spec REV-001] "タイトル"）を指定してください。',
-      "document",
-      parsed.ast.span,
-    );
+    if (options?.allowMissingHeader) {
+      const implicitKey = options.implicitSpecKey ?? "SPEC-DOC";
+      rawDoc.spec_key = implicitKey;
+      rawDoc.title = options.implicitTitle ?? implicitKey;
+      recordSpan(ctx, "spec_key", parsed.ast.span);
+      recordSpan(ctx, "title", parsed.ast.span);
+      applyEntriesAndProperties(
+        rawDoc,
+        undefined,
+        parsed.ast.properties,
+        ctx,
+        "",
+      );
+    } else {
+      addConvertError(
+        ctx,
+        "JIKU_MISSING_HEADER",
+        'ファイル先頭に文書ヘッダ（例: [spec REV-001] "タイトル"）を指定してください。',
+        "document",
+        parsed.ast.span,
+      );
+    }
   } else {
     rawDoc.spec_key = parsed.ast.header.specKey;
     rawDoc.title = parsed.ast.header.title;
@@ -124,6 +179,10 @@ export function validateSpecJiku(
       ctx,
       "",
     );
+  }
+
+  if (typeof rawDoc.spec_key === "string" && rawDoc.spec_key.length > 0) {
+    ctx.currentSpecKey = rawDoc.spec_key;
   }
 
   if (rawDoc.version === undefined) {
@@ -314,4 +373,309 @@ export function diffSpecJiku(
   return diffJikuAst(before.ast, after.ast, {
     orderedPropertyGroup: orderedSpecPropertyGroup,
   });
+}
+
+function remapValidationResultFromMarkdown(
+  result: JikuValidationResult,
+  sourceMap: MarkdownSourceMap,
+): JikuValidationResult {
+  const remappedSpanMap = result.spanMap
+    ? new Map(
+        [...result.spanMap.entries()].map(([k, span]) => [
+          k,
+          remapSpanFromMarkdown(span, sourceMap),
+        ]),
+      )
+    : undefined;
+  return {
+    ...result,
+    ast: remapJikuAstFromMarkdown(result.ast, sourceMap),
+    diagnostics: result.diagnostics.map((d) =>
+      d.span ? { ...d, span: remapSpanFromMarkdown(d.span, sourceMap) } : d,
+    ),
+    tbdItems: result.tbdItems.map((item) =>
+      item.span
+        ? { ...item, span: remapSpanFromMarkdown(item.span, sourceMap) }
+        : item,
+    ),
+    references: result.references.map((ref) =>
+      ref.span
+        ? { ...ref, span: remapSpanFromMarkdown(ref.span, sourceMap) }
+        : ref,
+    ),
+    ...(remappedSpanMap ? { spanMap: remappedSpanMap } : {}),
+  };
+}
+
+function resolveImplicitMarkdownIdentity(
+  extracted: ReturnType<typeof extractEmbeddedJiku>,
+  options?: MarkdownJikuOptions,
+): { specKey: string; title: string } {
+  const explicitKey = options?.specKey ?? extracted.frontmatterSpecKey;
+  const specKey =
+    explicitKey && specKeyPattern.test(explicitKey)
+      ? explicitKey
+      : deriveSpecKeyFromPath(options?.filePath);
+  const title =
+    options?.title ??
+    extracted.frontmatterTitle ??
+    extracted.firstHeading ??
+    specKey;
+  return { specKey, title };
+}
+
+/**
+ * Extracts and validates all fenced `jiku` code blocks in a Markdown document.
+ * All returned spans (diagnostics, AST, references, spanMap) map directly to
+ * the original Markdown line/column/offset coordinates.
+ */
+export function validateMarkdownJiku(
+  markdown: string,
+  options?: MarkdownJikuOptions,
+): JikuValidationResult {
+  const extracted = extractEmbeddedJiku(markdown);
+  if (!extracted.hasJiku) {
+    return {
+      valid: false,
+      ast: { properties: [], blocks: [] },
+      diagnostics: [
+        {
+          code: "JIKU_MARKDOWN_NO_JIKU",
+          severity: "error",
+          message: "Markdown ファイル内に ```jiku コードブロックが見つかりません。",
+          path: "document",
+        },
+      ],
+      tbdItems: [],
+      references: [],
+    };
+  }
+  const { specKey, title } = resolveImplicitMarkdownIdentity(extracted, options);
+  const rawResult = validateSpecJiku(extracted.combinedSource, {
+    allowTbd: Boolean(options?.allowTbd),
+    allowMissingHeader: true,
+    implicitSpecKey: specKey,
+    implicitTitle: title,
+  });
+  return remapValidationResultFromMarkdown(rawResult, extracted.sourceMap);
+}
+
+function shortenLocalRefsInValue(val: JikuValue, specKey: string): void {
+  const prefix = `${specKey}#`;
+  switch (val.kind) {
+    case "ref":
+      if (val.value.startsWith(prefix)) {
+        val.value = val.value.slice(specKey.length);
+      }
+      break;
+    case "list":
+    case "tuple":
+      for (const item of val.items) shortenLocalRefsInValue(item, specKey);
+      break;
+    case "object":
+      for (const entry of val.entries) shortenLocalRefsInValue(entry.value, specKey);
+      break;
+  }
+}
+
+function shortenLocalRefsInStatement(stmt: JikuStatement, specKey: string): void {
+  const prefix = `${specKey}#`;
+  switch (stmt.kind) {
+    case "property":
+      shortenLocalRefsInValue(stmt.value, specKey);
+      break;
+    case "edge":
+      if (stmt.from.kind === "ref" && stmt.from.value.startsWith(prefix)) {
+        stmt.from.value = stmt.from.value.slice(specKey.length);
+      }
+      if (stmt.to.kind === "ref" && stmt.to.value.startsWith(prefix)) {
+        stmt.to.value = stmt.to.value.slice(specKey.length);
+      }
+      if (stmt.attrs) shortenLocalRefsInValue(stmt.attrs, specKey);
+      break;
+    case "pipe_row":
+      for (const cell of stmt.cells) shortenLocalRefsInValue(cell, specKey);
+      if (stmt.outcomes) {
+        for (const cell of stmt.outcomes) shortenLocalRefsInValue(cell, specKey);
+      }
+      if (stmt.attrs) shortenLocalRefsInValue(stmt.attrs, specKey);
+      break;
+    case "pipe_sep":
+      break;
+  }
+}
+
+function shortenLocalRefsInBlock(block: JikuBlockNode, specKey: string): void {
+  if (block.attrs) shortenLocalRefsInValue(block.attrs, specKey);
+  for (const stmt of block.statements) shortenLocalRefsInStatement(stmt, specKey);
+  for (const section of block.sections) {
+    if (section.attrs) shortenLocalRefsInValue(section.attrs, specKey);
+    for (const stmt of section.statements) {
+      shortenLocalRefsInStatement(stmt, specKey);
+    }
+  }
+}
+
+function findFenceIndexForLine(
+  fences: readonly MarkdownJikuFence[],
+  line: number | undefined,
+): number {
+  if (line === undefined || fences.length === 0) return 0;
+  for (let i = 0; i < fences.length; i += 1) {
+    const f = fences[i]!;
+    if (line >= f.openLine && line <= f.closeLine) return i;
+  }
+  let best = 0;
+  for (let i = 0; i < fences.length; i += 1) {
+    if (fences[i]!.openLine <= line) best = i;
+  }
+  return best;
+}
+
+/**
+ * Formats every fenced `jiku` block inside a Markdown document in-place while
+ * leaving all surrounding Markdown prose, frontmatter, and headings untouched.
+ */
+export function formatMarkdownJikuSource(
+  markdown: string,
+  options?: Omit<MarkdownJikuOptions, "allowTbd">,
+): string {
+  const extracted = extractEmbeddedJiku(markdown);
+  if (!extracted.hasJiku) return markdown;
+
+  const { specKey, title } = resolveImplicitMarkdownIdentity(extracted, options);
+  const rawResult = validateSpecJiku(extracted.combinedSource, {
+    allowTbd: false,
+    allowMissingHeader: true,
+    implicitSpecKey: specKey,
+    implicitTitle: title,
+  });
+  if (!rawResult.valid || !rawResult.document) {
+    const remapped = remapValidationResultFromMarkdown(
+      rawResult,
+      extracted.sourceMap,
+    );
+    throw new JikuSpecError(
+      remapped.diagnostics.filter((d) => d.severity === "error"),
+      remapped.diagnostics.filter(
+        (d) =>
+          d.severity === "error" ||
+          (d.severity === "info" && d.code === "JIKU_SCHEMA_HINT"),
+      ),
+    );
+  }
+
+  const canonical = specDocumentToJikuAst(rawResult.document);
+  transferJikuComments(rawResult.ast, canonical);
+
+  const hasExplicitHeader = rawResult.ast.header !== undefined;
+  if (!hasExplicitHeader) {
+    for (const block of canonical.blocks) {
+      shortenLocalRefsInBlock(block, rawResult.document.spec_key);
+    }
+  }
+
+  const remappedAst = remapJikuAstFromMarkdown(
+    rawResult.ast,
+    extracted.sourceMap,
+  );
+  const headerFenceIdx = hasExplicitHeader
+    ? findFenceIndexForLine(extracted.fences, remappedAst.header?.span?.start.line)
+    : -1;
+
+  const blocksByFence: JikuBlockNode[][] = extracted.fences.map(() => []);
+  for (let i = 0; i < canonical.blocks.length; i += 1) {
+    const fIdx = findFenceIndexForLine(
+      extracted.fences,
+      remappedAst.blocks[i]?.span?.start.line,
+    );
+    blocksByFence[fIdx]!.push(canonical.blocks[i]!);
+  }
+
+  // Only include explicitly written top-level properties when header is omitted.
+  const propsByFence: JikuPropertyStatement[][] = extracted.fences.map(() => []);
+  if (!hasExplicitHeader && remappedAst.properties.length > 0) {
+    const canonicalPropByKey = new Map(
+      canonical.properties.map((p) => [p.key.join("."), p]),
+    );
+    for (const srcProp of remappedAst.properties) {
+      const matched = canonicalPropByKey.get(srcProp.key.join("."));
+      if (!matched) continue;
+      const fIdx = findFenceIndexForLine(
+        extracted.fences,
+        srcProp.span?.start.line,
+      );
+      propsByFence[fIdx]!.push(matched);
+    }
+  }
+
+  const lastFenceIdx = extracted.fences.length - 1;
+  const replacements = extracted.fences.map((fence, fIdx) => {
+    const isHeaderFence = fIdx === headerFenceIdx;
+    const fenceBlocks = blocksByFence[fIdx]!;
+    const fenceProps = isHeaderFence
+      ? canonical.properties
+      : propsByFence[fIdx]!;
+    const trailing =
+      fIdx === lastFenceIdx ? canonical.trailingComments : undefined;
+
+    if (
+      !isHeaderFence &&
+      fenceProps.length === 0 &&
+      fenceBlocks.length === 0 &&
+      !trailing?.length
+    ) {
+      return fence.rawBody;
+    }
+
+    return formatJikuCore({
+      ...(isHeaderFence && canonical.header ? { header: canonical.header } : {}),
+      properties: fenceProps,
+      blocks: fenceBlocks,
+      ...(trailing ? { trailingComments: trailing } : {}),
+    });
+  });
+
+  return replaceMarkdownJikuFences(markdown, extracted.fences, replacements);
+}
+
+/** Validates either a `.jiku` file or a Markdown file with embedded ` ```jiku ` blocks based on `filePath`. */
+export function validateJikuInput(
+  source: string,
+  options?: MarkdownJikuOptions,
+): JikuValidationResult {
+  if (options?.filePath && isMarkdownFilePath(options.filePath)) {
+    return validateMarkdownJiku(source, options);
+  }
+  return validateSpecJiku(source, { allowTbd: Boolean(options?.allowTbd) });
+}
+
+/** Strictly parses either a `.jiku` file or a Markdown file with embedded ` ```jiku ` blocks. */
+export function parseJikuInput(
+  source: string,
+  options?: Omit<MarkdownJikuOptions, "allowTbd">,
+): SpecDocument {
+  const result = validateJikuInput(source, { ...options, allowTbd: false });
+  if (!result.valid || !result.document) {
+    throw new JikuSpecError(
+      result.diagnostics.filter((d) => d.severity === "error"),
+      result.diagnostics.filter(
+        (d) =>
+          d.severity === "error" ||
+          (d.severity === "info" && d.code === "JIKU_SCHEMA_HINT"),
+      ),
+    );
+  }
+  return result.document;
+}
+
+/** Formats either a `.jiku` file or the embedded ` ```jiku ` blocks of a Markdown file. */
+export function formatJikuInput(
+  source: string,
+  options?: Omit<MarkdownJikuOptions, "allowTbd">,
+): string {
+  if (options?.filePath && isMarkdownFilePath(options.filePath)) {
+    return formatMarkdownJikuSource(source, options);
+  }
+  return formatSpecJikuSource(source);
 }

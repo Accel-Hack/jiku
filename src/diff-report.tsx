@@ -10,7 +10,7 @@ import {
   SpecVisualDiffView,
   type VisualDiffPageEntry,
 } from "@jiku-lang/jiku/renderer";
-import { validateSpecJiku } from "@jiku-lang/jiku/spec-blocks";
+import { validateJikuInput } from "@jiku-lang/jiku/spec-blocks";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { DiffSourceEntry, SpecProjectDiffResult } from "./tools/diff";
 
@@ -55,7 +55,10 @@ function parseDocumentsByKey(
 ): Map<string, SpecDocument> {
   const map = new Map<string, SpecDocument>();
   for (const entry of sources) {
-    const res = validateSpecJiku(entry.source, { allowTbd: true });
+    const res = validateJikuInput(entry.source, {
+      allowTbd: true,
+      filePath: entry.file,
+    });
     if (!res.document) continue;
     const key =
       res.ast.header?.specKey ??

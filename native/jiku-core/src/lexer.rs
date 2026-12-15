@@ -512,9 +512,11 @@ pub fn lex_jiku(source: &str) -> LexResult {
             continue;
         }
 
-        // Reference literal (&SPEC#id, &code:..., &asset:...) vs AND operator (&)
+        // Reference literal (&SPEC#id, &#local, &code:..., &asset:...) vs AND operator (&)
         if ch == '&' {
-            if peek!(1).is_some_and(is_ident_start) {
+            if peek!(1).is_some_and(is_ident_start)
+                || (peek!(1) == Some('#') && peek!(2).is_some_and(is_ident_start))
+            {
                 advance!(); // &
                 let mut body = String::new();
                 while idx < len && !is_ref_terminator(chars[idx]) {

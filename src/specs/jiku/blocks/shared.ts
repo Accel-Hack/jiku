@@ -31,15 +31,20 @@ export type JikuConvertContext = {
   references: JikuRefItem[];
   spanMap: Map<string, JikuSpan>;
   allowTbd: boolean;
+  currentSpecKey?: string;
 };
 
-export function createConvertContext(allowTbd = false): JikuConvertContext {
+export function createConvertContext(
+  allowTbd = false,
+  currentSpecKey?: string,
+): JikuConvertContext {
   return {
     diagnostics: [],
     tbdItems: [],
     references: [],
     spanMap: new Map(),
     allowTbd,
+    ...(currentSpecKey ? { currentSpecKey } : {}),
   };
 }
 
@@ -97,7 +102,14 @@ function isValidRefLiteralBody(body: string): boolean {
   return true;
 }
 
-export function resolveJikuRef(raw: string, asAsset = false): string {
+export function resolveJikuRef(
+  raw: string,
+  asAsset = false,
+  currentSpecKey?: string,
+): string {
+  if (raw.startsWith("#")) {
+    return currentSpecKey ? `spec://${currentSpecKey}${raw}` : `spec://${raw}`;
+  }
   if (raw.startsWith("asset:")) {
     return asAsset ? raw.slice("asset:".length) : raw;
   }
@@ -317,7 +329,11 @@ export function jikuValueToJs(
     case "symbol":
       return val.value;
     case "ref": {
-      const resolved = resolveJikuRef(val.value, options?.asAsset ?? false);
+      const resolved = resolveJikuRef(
+        val.value,
+        options?.asAsset ?? false,
+        ctx.currentSpecKey,
+      );
       ctx.references.push({
         path,
         raw: `&${val.value}`,

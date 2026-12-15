@@ -6,7 +6,10 @@ import { diffSpecBehavior, type SpecBehaviorDiff } from "@jiku-lang/jiku/logic";
 import { collectSpecReferences } from "@jiku-lang/jiku/references";
 import {
   diffSpecJiku,
-  validateSpecJiku,
+  extractEmbeddedJiku,
+  hasEmbeddedJiku,
+  isMarkdownFilePath,
+  validateJikuInput,
 } from "@jiku-lang/jiku/spec-blocks";
 import type { JikuSemanticDiff } from "../core/diff";
 import { listJikuInputs, readUtf8File } from "./inputs";
@@ -65,11 +68,19 @@ function hasBehaviorChanges(diff: SpecBehaviorDiff): boolean {
 function parseEntry(entry: DiffSourceEntry): {
   file: string;
   source: string;
+  compareSource: string;
   specKey: string;
   title?: string;
   document?: SpecDocument;
 } {
-  const res = validateSpecJiku(entry.source, { allowTbd: true });
+  const isMd = isMarkdownFilePath(entry.file);
+  const res = validateJikuInput(entry.source, {
+    allowTbd: true,
+    filePath: entry.file,
+  });
+  const compareSource = isMd
+    ? extractEmbeddedJiku(entry.source).combinedSource
+    : entry.source;
   const specKey =
     res.ast.header?.specKey ??
     res.document?.spec_key ??
@@ -77,6 +88,7 @@ function parseEntry(entry: DiffSourceEntry): {
   return {
     file: entry.file,
     source: entry.source,
+    compareSource,
     specKey,
     title: res.ast.header?.title ?? res.document?.title,
     document: res.document,
@@ -84,10 +96,10 @@ function parseEntry(entry: DiffSourceEntry): {
 }
 
 /**
- * Compares two sets of `.jiku` pages by `spec_key`, producing semantic AST
- * diffs (ignoring comments & formatting), Layer 3 behavioral diffs
- * (`decision_table`, `state_transitions`, `permission_matrix`), TBD deltas,
- * and cross-page impacted references.
+ * Compares two sets of `.jiku` / Markdown-embedded Jiku pages by `spec_key`,
+ * producing semantic AST diffs (ignoring comments, prose & formatting),
+ * Layer 3 behavioral diffs (`decision_table`, `state_transitions`,
+ * `permission_matrix`), TBD deltas, and cross-page impacted references.
  */
 export function diffSpecSources(
   beforeSources: readonly DiffSourceEntry[],
@@ -134,7 +146,7 @@ export function diffSpecSources(
     }
     if (!before || !after) continue;
 
-    const semantic = diffSpecJiku(before.source, after.source);
+    const semantic = diffSpecJiku(before.compareSource, after.compareSource);
     let behavior: SpecBehaviorDiff | undefined;
     if (before.document && after.document) {
       const b = diffSpecBehavior(before.document, after.document);
@@ -248,13 +260,13 @@ function listGitJikuAtRev(
         stdio: ["ignore", "pipe", "pipe"],
       });
       for (const name of out.split("\n").map((s) => s.trim()).filter(Boolean)) {
-        if (!name.endsWith(".jiku")) continue;
+        if (!name.endsWith(".jiku") && !isMarkdownFilePath(name)) continue;
         const fullRel = relRoot === "." ? name : `${relRoot.replace(/\/$/, "")}/${name}`;
         files.add(fullRel);
       }
     } catch {
-      // Root may be a single .jiku file or may not exist at this revision.
-      if (relRoot.endsWith(".jiku")) {
+      // Root may be a single .jiku or Markdown file, or may not exist at this revision.
+      if (relRoot.endsWith(".jiku") || isMarkdownFilePath(relRoot)) {
         try {
           execFileSync("git", ["cat-file", "-e", `${rev}:${relRoot}`], {
             cwd,
@@ -277,6 +289,7 @@ function listGitJikuAtRev(
         maxBuffer: 32 * 1024 * 1024,
         stdio: ["ignore", "pipe", "pipe"],
       });
+      if (isMarkdownFilePath(file) && !hasEmbeddedJiku(source)) continue;
       entries.push({ file, source });
     } catch {
       // Skip unreadable blob.

@@ -1,6 +1,6 @@
 import {
   formatJikuDiagnostic,
-  validateSpecJiku,
+  validateJikuInput,
 } from "@jiku-lang/jiku/spec-blocks";
 import type {
   BlockOf,
@@ -217,8 +217,14 @@ function resolveWarningSpan(
  * Page-local checks with stable diagnostic codes. `lintSpecs` and the
  * standalone binary (`native/`) both call this, so their results agree.
  */
-export function inspectLintPageDiagnostics(source: string): LintPageResult {
-  const validated = validateSpecJiku(source, { allowTbd: false });
+export function inspectLintPageDiagnostics(
+  source: string,
+  file?: string,
+): LintPageResult {
+  const validated = validateJikuInput(source, {
+    allowTbd: false,
+    ...(file ? { filePath: file } : {}),
+  });
   if (!validated.valid || !validated.document) {
     const errors = validated.diagnostics.filter((d) => d.severity === "error");
     const shown = validated.diagnostics.filter(
