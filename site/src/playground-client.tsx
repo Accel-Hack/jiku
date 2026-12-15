@@ -11,6 +11,7 @@ import {
   validateSpecJiku,
   type JikuValidationResult,
 } from "@jiku-lang/jiku/spec-blocks";
+import { JikuLoader } from "@jiku-lang/jiku/ui";
 import "@jiku-lang/jiku/renderer/diagrams.js";
 import "@jiku-lang/jiku/renderer/interactive-blocks.js";
 import "@jiku-lang/jiku/renderer/screen-flow.js";
@@ -501,11 +502,18 @@ function PlaygroundApp({ locale }: { locale: Locale }) {
               {activeDoc?.spec_key ? `${activeDoc.spec_key}.jiku` : "spec.jiku"}
             </span>
             <span className="pg-pane-hint">
-              {loadingExample
-                ? "..."
-                : locale === "ja"
-                  ? "Cmd/Ctrl+S で整形"
-                  : "Cmd/Ctrl+S to format"}
+              {loadingExample ? (
+                <JikuLoader
+                  variant="inline"
+                  size={14}
+                  label={copy.loadingExample}
+                  className="pg-inline-loader"
+                />
+              ) : locale === "ja" ? (
+                "Cmd/Ctrl+S で整形"
+              ) : (
+                "Cmd/Ctrl+S to format"
+              )}
             </span>
           </div>
 
@@ -630,6 +638,16 @@ function PlaygroundApp({ locale }: { locale: Locale }) {
           </div>
 
           <div className="pg-output-body">
+            {loadingExample && (
+              <div className="pg-preview-loading-overlay">
+                <JikuLoader
+                  variant="full"
+                  size={76}
+                  label={copy.loadingExample}
+                  phases={copy.loadingPhases}
+                />
+              </div>
+            )}
             {rightTab === "preview" && (
               <div className="pg-preview-scroll" ref={previewContainerRef}>
                 {errorCount > 0 && (

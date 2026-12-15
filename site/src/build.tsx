@@ -178,11 +178,17 @@ export async function buildSite(outDir = DIST_DIR): Promise<{
     readFile(join(REPO_ROOT, "src", "renderer", "document.css"), "utf8"),
   ]);
 
+  const loaderMarker = "/* @jiku-loader:start */";
+  const loaderStart = controlsCss.indexOf(loaderMarker);
+  if (loaderStart < 0) {
+    throw new Error(`Missing ${loaderMarker} marker in src/ui/controls.css`);
+  }
+  const siteCss = [controlsCss.slice(loaderStart), siteCssRaw].join("\n");
   const jikuPreviewCss = [controlsCss, typographyCss, documentCss].join("\n");
 
   const [siteCssHref, jikuPreviewCssHref, siteJsHref, playgroundJsHref] =
     await Promise.all([
-      writeCssAsset(siteCssRaw, versionedDir, "site"),
+      writeCssAsset(siteCss, versionedDir, "site"),
       writeCssAsset(jikuPreviewCss, versionedDir, "jiku-preview"),
       buildBundle(join(SITE_ROOT, "src", "site-client.ts"), versionedDir, "site"),
       buildBundle(

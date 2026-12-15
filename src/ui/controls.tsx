@@ -1,7 +1,8 @@
 import type { ComponentProps, ReactNode } from "react";
 import { Icon, type IconName } from "./icon";
+import { JikuLoader, type JikuLoaderProps } from "./loader";
 
-export { Icon, type IconName };
+export { Icon, type IconName, JikuLoader, type JikuLoaderProps };
 
 type ActionProps = { icon?: IconName };
 

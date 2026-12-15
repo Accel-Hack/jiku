@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
+import { renderToStaticMarkup } from "react-dom/server";
+import { JikuLoader } from "./ui/loader";
 
 export type BuildPlaygroundOptions = {
   title?: string;
@@ -13,6 +15,16 @@ export type BuildPlaygroundResult = {
 };
 
 let cachedClientBundle: string | undefined;
+let cachedUiControlsCss: string | undefined;
+
+async function readUiControlsCss(): Promise<string> {
+  if (cachedUiControlsCss) return cachedUiControlsCss;
+  cachedUiControlsCss = await readFile(
+    join(import.meta.dir, "ui", "controls.css"),
+    "utf8",
+  );
+  return cachedUiControlsCss;
+}
 
 function escapeHtml(text: string): string {
   return text
@@ -229,6 +241,13 @@ body {
 .pg-diag-loc { font-family: ui-monospace, monospace; font-size: 0.75rem; color: var(--muted); }
 .pg-error-box { padding: 0.85rem; border-radius: 8px; border: 1px solid var(--err); color: var(--err); background: var(--surface); }
 .pg-ok-note { color: var(--ok); font-weight: 600; }
+.pg-loading-panel { display: flex; align-items: center; justify-content: center; min-height: 280px; padding: 2rem 1rem; }
+[data-ui-loader] {
+  --jiku-loader-accent: var(--accent);
+  --jiku-loader-muted: var(--muted);
+  --jiku-loader-track: var(--border);
+  --jiku-loader-surface: var(--surface);
+}
 `;
 
 /**
@@ -239,7 +258,23 @@ export async function buildPlaygroundHtml(
   options: BuildPlaygroundOptions = {},
 ): Promise<BuildPlaygroundResult> {
   const title = options.title ?? "Jiku Interactive Playground";
-  const script = await bundlePlaygroundClient();
+  const [script, uiControlsCss] = await Promise.all([
+    bundlePlaygroundClient(),
+    readUiControlsCss(),
+  ]);
+  const inlineStatusLoader = renderToStaticMarkup(
+    <JikuLoader variant="inline" size={14} label="読み込み中..." />,
+  );
+  const previewLoader = renderToStaticMarkup(
+    <div className="pg-loading-panel">
+      <JikuLoader
+        variant="full"
+        size={76}
+        label="Jiku エンジンを読み込み中..."
+        phases={["文章", "判定表", "状態遷移"]}
+      />
+    </div>,
+  );
   const scriptSha256 = createHash("sha256").update(script, "utf8").digest("base64");
   const csp = [
     "default-src 'none'",
@@ -257,12 +292,12 @@ export async function buildPlaygroundHtml(
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="${escapeHtml(csp)}">
 <title>${escapeHtml(title)}</title>
-<style>${PLAYGROUND_CSS}</style>
+<style>${uiControlsCss}\n${PLAYGROUND_CSS}</style>
 </head>
 <body>
 <header class="pg-header">
   <h1>${escapeHtml(title)}</h1>
-  <span id="jiku-pg-status" class="pg-status" aria-live="polite">読み込み中...</span>
+  <span id="jiku-pg-status" class="pg-status" aria-live="polite">${inlineStatusLoader}</span>
   <div class="pg-toolbar">
     <label for="jiku-pg-preset">サンプル:</label>
     <select id="jiku-pg-preset" aria-label="サンプル仕様を選択"></select>
@@ -281,7 +316,7 @@ export async function buildPlaygroundHtml(
       <button type="button" role="tab" data-pg-tab="oracle" aria-selected="false">Test Oracle</button>
       <button type="button" role="tab" data-pg-tab="diff" aria-selected="false">Diff</button>
     </div>
-    <div id="jiku-pg-panel-preview" class="pg-panel" role="tabpanel"></div>
+    <div id="jiku-pg-panel-preview" class="pg-panel" role="tabpanel">${previewLoader}</div>
     <div id="jiku-pg-panel-diagnostics" class="pg-panel" role="tabpanel" hidden></div>
     <div id="jiku-pg-panel-oracle" class="pg-panel" role="tabpanel" hidden><pre id="jiku-pg-oracle-json" class="pg-pre"></pre></div>
     <div id="jiku-pg-panel-diff" class="pg-panel" role="tabpanel" hidden><pre id="jiku-pg-diff-output" class="pg-pre"></pre></div>

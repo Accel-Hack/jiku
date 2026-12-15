@@ -33,7 +33,7 @@ import { formatBlockItemTitle, referenceTitle } from "@jiku-lang/jiku/spec-link"
 import { isDocStatus } from "@jiku-lang/jiku/spec-metadata";
 import { parseSpecJiku } from "@jiku-lang/jiku/spec-blocks";
 import { listBlocks } from "@jiku-lang/jiku/tools/block";
-import { TextArea } from "@jiku-lang/jiku/ui";
+import { JikuLoader, type JikuLoaderProps, TextArea } from "@jiku-lang/jiku/ui";
 
 // Public entry points that this repository itself does not call. Each test
 // pins the behavior that downstream packages rely on.
@@ -141,6 +141,50 @@ test("TextArea renders a textarea marked as a UI input", () => {
   expect(renderToStaticMarkup(<TextArea defaultValue="x" />)).toBe(
     '<textarea data-ui-input="">x</textarea>',
   );
+});
+
+test("JikuLoader renders full and inline Axis & Brackets variants with accessible attributes and unique gradient IDs", () => {
+  const fullProps: JikuLoaderProps = {
+    variant: "full",
+    size: 84,
+    label: "Jiku を読み込み中...",
+    phases: ["文章", "判定表", "状態遷移"],
+  };
+  const both = renderToStaticMarkup(
+    <div>
+      <JikuLoader {...fullProps} />
+      <JikuLoader variant="full" ariaLabel="Loading spec" />
+    </div>,
+  );
+  expect(both).toContain('data-ui-loader="full"');
+  expect(both).toContain('role="status"');
+  expect(both).toContain('aria-live="polite"');
+  expect(both).toContain('width="84"');
+  expect(both).toContain("Jiku を読み込み中...");
+  expect(both).toContain("jiku-loader-phase-1");
+  expect(both).toContain("状態遷移");
+  expect(both).toContain('aria-label="Loading spec"');
+
+  const gradIds = [...both.matchAll(/id="(jiku-loader-spine-[^"]+)"/g)].map(
+    (m) => m[1],
+  );
+  expect(gradIds).toHaveLength(2);
+  expect(gradIds[0]).not.toBe(gradIds[1]);
+
+  const inline = renderToStaticMarkup(
+    <JikuLoader variant="inline" size={14} label="解析中" />,
+  );
+  expect(inline).toContain('data-ui-loader="inline"');
+  expect(inline).toContain('width="14"');
+  expect(inline).toContain("jiku-loader-mini-core");
+  expect(inline).toContain("解析中");
+  expect(inline).not.toContain("aria-label=");
+
+  const hidden = renderToStaticMarkup(
+    <JikuLoader variant="inline" aria-hidden="true" />,
+  );
+  expect(hidden).not.toContain('role="status"');
+  expect(hidden).not.toContain("aria-live=");
 });
 
 let dir = "";
