@@ -2147,7 +2147,7 @@ kbd {
   vertical-align: top;
 }
 
-.doc-table-wrap th {
+.doc-table-wrap thead th {
   background: #eef3fb;
   font-size: 12.5px;
   font-weight: 700;
@@ -3171,6 +3171,7 @@ button.pg-pill {
   --theme-ink-strong: #0e172a;
   --theme-border: #dce4f0;
   --theme-border-strong: #c3d0e4;
+  --theme-border-accent: #8fa9db;
   --theme-text-muted: #566582;
   --theme-link: #2449b9;
   --theme-accent: #2449b9;
@@ -3190,7 +3191,7 @@ button.pg-pill {
   background: var(--surface);
 }
 
-.jiku-embed-surface .scroll table th {
+.jiku-embed-surface .scroll table thead th {
   background: #eef3fb;
   color: var(--ink-strong);
   font-size: 12.5px;

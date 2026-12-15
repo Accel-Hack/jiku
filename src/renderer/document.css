@@ -346,8 +346,8 @@
     overflow: auto;
   }
   section .scroll + .scroll,
-  section .scroll + :is(p, ul, ol, pre, blockquote, aside, h3, h4, h5, h6),
-  section :is(p, ul, ol, pre, blockquote, aside, h3, h4, h5, h6) + .scroll {
+  section .scroll + :is(p, ul, ol, pre, blockquote, aside, h3, h4, h5, h6, dl, figure, div:not([hidden])),
+  section :is(p, ul, ol, pre, blockquote, aside, h3, h4, h5, h6, dl, figure, div:not([hidden])) + .scroll {
     margin-top: 12px;
   }
   table {
@@ -2010,11 +2010,20 @@
     gap: 14px;
   }
   .state-axis,
-  .state-flags {
+  .state-flags,
+  .state-invariants {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;
     min-width: 0;
+  }
+  .state-axis > .scroll,
+  .state-flags > .scroll,
+  .state-invariants > .scroll {
+    margin-top: 0;
+  }
+  [data-state-diagram-part]:not([hidden]) + [data-state-table-part]:not([hidden]) {
+    margin-top: 14px;
   }
   .state-axis {
     scroll-margin-top: 24px;
@@ -2032,7 +2041,8 @@
     outline-offset: -2px;
   }
   .state-axis + .state-axis,
-  .state-flags {
+  .state-flags,
+  .state-invariants {
     padding-top: 14px;
     border-top: 1px solid var(--line);
   }
@@ -2082,7 +2092,9 @@
   .state-meta {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: 8px 18px;
+    margin: 4px 0 12px;
     font-size: var(--text-body);
     color: var(--ink);
   }

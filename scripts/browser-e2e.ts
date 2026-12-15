@@ -316,6 +316,16 @@ async function main() {
               section.querySelector("[data-state-reset]")?.click();
               const axesBar = section.querySelector("[data-state-axes-bar]");
               if (!axesBar?.textContent?.includes("draft")) throw new Error("state simulator reset did not restore draft");
+              section.querySelector("[data-state-view-btn='table']")?.click();
+              await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+              const metas = [...section.querySelectorAll(".state-meta")];
+              if (metas.length === 0) throw new Error("state table view missing .state-meta");
+              for (const meta of metas) {
+                const next = meta.nextElementSibling;
+                if (!next) continue;
+                const gap = next.getBoundingClientRect().top - meta.getBoundingClientRect().bottom;
+                if (gap < 8) throw new Error("state-meta touches following table: gap=" + gap);
+              }
             })()`,
             awaitPromise: true,
           }, sessionId);
