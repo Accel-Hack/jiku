@@ -15,6 +15,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { basename, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseSpecJiku } from "@jiku-lang/jiku/spec-blocks";
+import { writePlaygroundFile } from "../src/playground";
 import { renderFile } from "../src/render";
 import { buildSpecSite } from "../src/site";
 
@@ -516,6 +517,102 @@ forbid.axes.payment = [unpaid]
         }
       } finally {
         await cdp.send("Target.closeTarget", { targetId: siteTargetId });
+      }
+    }
+    // Verify offline strict-CSP interactive playground (buildPlaygroundHtml): PC & mobile layout, live diagnostics, format, oracle, diff
+    const playgroundHtmlPath = join(out, "playground.html");
+    await writePlaygroundFile(playgroundHtmlPath, { title: "Jiku Playground E2E" });
+    {
+      const { targetId: pgTargetId } = await cdp.send("Target.createTarget", { url: "about:blank" });
+      try {
+        const { sessionId } = await cdp.send("Target.attachToTarget", { targetId: pgTargetId, flatten: true });
+        const pgErrors: string[] = [];
+        let loaded!: () => void;
+        let load = new Promise<void>((ok) => (loaded = ok));
+        const off = cdp.on((m) => {
+          if (m.sessionId !== sessionId) return;
+          if (m.method === "Page.loadEventFired") loaded();
+          if (m.method === "Runtime.exceptionThrown")
+            pgErrors.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
+          if (m.method === "Runtime.consoleAPICalled" && m.params.type === "error")
+            pgErrors.push(`console.error: ${m.params.args.map((a: any) => a.value ?? a.description).join(" ")}`);
+          if (m.method === "Log.entryAdded" && m.params.entry.level === "error")
+            pgErrors.push(`${m.params.entry.source}: ${m.params.entry.text}`);
+        });
+        try {
+          for (const domain of ["Page", "Runtime", "Log"]) await cdp.send(`${domain}.enable`, {}, sessionId);
+          for (const vp of viewports) {
+            load = new Promise<void>((ok) => (loaded = ok));
+            await cdp.send(
+              "Emulation.setDeviceMetricsOverride",
+              { width: vp.width, height: vp.height, deviceScaleFactor: vp.mobile ? 2 : 1, mobile: vp.mobile },
+              sessionId,
+            );
+            await cdp.send("Page.navigate", { url: pathToFileURL(playgroundHtmlPath).href }, sessionId);
+            await Promise.race([load, Bun.sleep(30_000).then(() => Promise.reject(new Error("playground did not load")))]);
+            if (pgErrors.length > 0) throw new Error(`playground E2E console/CSP errors at ${vp.name}: ${pgErrors.join("; ")}`);
+            const { exceptionDetails } = await cdp.send("Runtime.evaluate", {
+              expression: `(async () => {
+                await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+                const overflow = document.documentElement.scrollWidth - document.documentElement.clientWidth;
+                if (overflow > 1) throw new Error("playground overflow at ${vp.name}: " + overflow);
+                const status = document.getElementById("jiku-pg-status");
+                if (!status || status.getAttribute("data-valid") !== "true") {
+                  throw new Error("playground initial preset not valid: " + (status?.textContent ?? "missing"));
+                }
+                const blocks = document.querySelectorAll("#jiku-pg-panel-preview [data-block-id]");
+                if (blocks.length < 3) throw new Error("expected >= 3 preview blocks, got " + blocks.length);
+              })()`,
+              awaitPromise: true,
+            }, sessionId);
+            if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
+          }
+          // Interactive workflow check on PC: edit -> live diff -> oracle tab -> format -> error diagnostics
+          const { exceptionDetails: flowErr } = await cdp.send("Runtime.evaluate", {
+            expression: `(() => {
+              const editor = document.getElementById("jiku-pg-editor");
+              const formatBtn = document.getElementById("jiku-pg-format");
+              const oracleTab = document.querySelector('[data-pg-tab="oracle"]');
+              const diffTab = document.querySelector('[data-pg-tab="diff"]');
+              const diagTab = document.querySelector('[data-pg-tab="diagnostics"]');
+              // 1. Check Test Oracle JSON
+              oracleTab.click();
+              const oracle = JSON.parse(document.getElementById("jiku-pg-oracle-json").textContent || "{}");
+              if (!oracle.decisionTables?.length || !oracle.stateMachines?.length) {
+                throw new Error("playground oracle missing decisionTables/stateMachines");
+              }
+              // 2. Edit a rule value and verify behavioral + semantic diff
+              editor.value = editor.value.replace('"550円"', '"700円"');
+              editor.dispatchEvent(new Event("input"));
+              diffTab.click();
+              const diffText = document.getElementById("jiku-pg-diff-output").textContent || "";
+              if (!diffText.includes("Behavioral Diff") || !diffText.includes("700円")) {
+                throw new Error("playground diff did not reflect rule edit: " + diffText.slice(0, 120));
+              }
+              // 3. Test canonical format button
+              editor.value = '[spec FMT]   "整形テスト"\\nversion=1\\n\\n[[markdown #m]]   "本文"\\nbody="ok"\\n';
+              editor.dispatchEvent(new Event("input"));
+              formatBtn.click();
+              if (!editor.value.includes('[spec FMT] "整形テスト"') || !editor.value.includes('version = 1')) {
+                throw new Error("playground format button did not canonicalize: " + editor.value);
+              }
+              // 4. Introduce syntax error and verify Diagnostics tab reports error
+              editor.value = '[spec BROKEN] "壊れた仕様"\\nversion = "not-an-int"\\n';
+              editor.dispatchEvent(new Event("input"));
+              diagTab.click();
+              const diagItems = document.querySelectorAll("#jiku-pg-panel-diagnostics [data-diag-code]");
+              if (diagItems.length === 0) throw new Error("playground diagnostics did not report error");
+            })()`,
+            awaitPromise: true,
+          }, sessionId);
+          if (flowErr) throw new Error(flowErr.exception?.description ?? flowErr.text);
+          if (pgErrors.length > 0) throw new Error(`playground E2E console/CSP errors: ${pgErrors.join("; ")}`);
+          console.log("ok   playground-e2e");
+        } finally {
+          off();
+        }
+      } finally {
+        await cdp.send("Target.closeTarget", { targetId: pgTargetId });
       }
     }
     for (const page of pages) {

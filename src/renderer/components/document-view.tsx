@@ -153,6 +153,11 @@ function LegacyBlockFallback({
   );
 }
 
+export type ExtensionBlockRenderer = (
+  block: ExtensionBlock,
+  resources: DocumentResources,
+) => React.ReactNode;
+
 function ExtensionBlockView({ block }: { block: ExtensionBlock }) {
   const json = (value: unknown) => JSON.stringify(value, null, 2);
   return (
@@ -186,6 +191,32 @@ function ExtensionBlockView({ block }: { block: ExtensionBlock }) {
   );
 }
 
+function renderExtensionBlock(
+  block: ExtensionBlock,
+  resources: DocumentResources,
+  extensionRenderers?: Readonly<Record<string, ExtensionBlockRenderer>>,
+): React.ReactNode {
+  const custom = extensionRenderers?.[block.type];
+  if (custom) {
+    try {
+      const rendered = custom(block, resources);
+      if (rendered !== null && rendered !== undefined) {
+        return (
+          <div
+            className="extension-block extension-block-custom"
+            data-extension-type={block.type}
+          >
+            {rendered}
+          </div>
+        );
+      }
+    } catch {
+      // R-2: a failing extension renderer must safely fall back to the built-in view.
+    }
+  }
+  return <ExtensionBlockView block={block} />;
+}
+
 function withScopedBlockId<T extends { id: string }>(
   block: T,
   itemBlockId: string,
@@ -202,6 +233,7 @@ export function BlockContent({
   documentFieldNumbering,
   fieldNumberingOverride,
   fieldsTargetBlockId,
+  extensionRenderers,
 }: {
   block: SpecBlock;
   resources: DocumentResources;
@@ -211,6 +243,7 @@ export function BlockContent({
   documentFieldNumbering?: DocumentFieldNumbering;
   fieldNumberingOverride?: FieldNumberingPlan | null;
   fieldsTargetBlockId?: string;
+  extensionRenderers?: Readonly<Record<string, ExtensionBlockRenderer>>;
 }) {
   const blockIssues =
     structuralIssues ??
@@ -220,7 +253,9 @@ export function BlockContent({
   if (blockIssues.length > 0) {
     return <LegacyBlockFallback block={specBlock as Block} issues={blockIssues} />;
   }
-  if (isExtensionBlock(specBlock)) return <ExtensionBlockView block={specBlock} />;
+  if (isExtensionBlock(specBlock)) {
+    return renderExtensionBlock(specBlock, resources, extensionRenderers);
+  }
   const block = specBlock;
   const itemBlockId = scopedItemBlockId(block.id, scope);
   const resolvedNumbering =
@@ -726,6 +761,7 @@ export const DocumentView = memo(function DocumentView({
   blockSource,
   diagramStyle = defaultDiagramStyle,
   renderBlockFooter,
+  extensionRenderers,
 }: {
   coverActions?: React.ReactNode;
   spec: SpecDocument;
@@ -733,6 +769,7 @@ export const DocumentView = memo(function DocumentView({
   blockSource?: (block: SpecBlock) => string;
   diagramStyle?: DiagramStyle;
   renderBlockFooter?: (block: SpecBlock) => React.ReactNode;
+  extensionRenderers?: Readonly<Record<string, ExtensionBlockRenderer>>;
 }) {
   const { validSpec } = partitionSpecBlocks(spec);
   return (
@@ -758,6 +795,7 @@ export const DocumentView = memo(function DocumentView({
             blockSource={blockSource}
             diagramStyle={diagramStyle}
             renderBlockFooter={renderBlockFooter}
+            extensionRenderers={extensionRenderers}
           />
         </main>
       </div>
@@ -779,6 +817,7 @@ const DocumentSectionItem = memo(function DocumentSectionItem({
   structuralIssues,
   blockSource,
   renderBlockFooter,
+  extensionRenderers,
 }: {
   block: SpecBlock;
   index: number;
@@ -788,6 +827,7 @@ const DocumentSectionItem = memo(function DocumentSectionItem({
   structuralIssues: readonly { path: string; message: string }[];
   blockSource?: (block: SpecBlock) => string;
   renderBlockFooter?: (block: SpecBlock) => React.ReactNode;
+  extensionRenderers?: Readonly<Record<string, ExtensionBlockRenderer>>;
 }) {
   const rawRecord =
     block && typeof block === "object"
@@ -829,6 +869,7 @@ const DocumentSectionItem = memo(function DocumentSectionItem({
               allBlocks={validBlocks}
               documentFieldNumbering={documentFieldNumbering}
               structuralIssues={structuralIssues}
+              extensionRenderers={extensionRenderers}
             />
           </div>
         </div>
@@ -839,6 +880,7 @@ const DocumentSectionItem = memo(function DocumentSectionItem({
           allBlocks={validBlocks}
           documentFieldNumbering={documentFieldNumbering}
           structuralIssues={structuralIssues}
+          extensionRenderers={extensionRenderers}
         />
       )}
       {renderBlockFooter?.(block)}
@@ -855,6 +897,7 @@ export const DocumentSections = memo(function DocumentSections({
   glossary = emptyGlossary,
   overlayMetrics,
   renderBlockFooter,
+  extensionRenderers,
 }: {
   spec: SpecDocument;
   resources: DocumentResources;
@@ -864,6 +907,7 @@ export const DocumentSections = memo(function DocumentSections({
   glossary?: readonly GlossaryEntry[];
   overlayMetrics?: DocumentOverlayExternalMetrics;
   renderBlockFooter?: (block: SpecBlock) => React.ReactNode;
+  extensionRenderers?: Readonly<Record<string, ExtensionBlockRenderer>>;
 }) {
   const { allBlocks, issuesByIndex, validBlocks, validSpec } = useMemo(
     () => partitionSpecBlocks(spec),
@@ -923,6 +967,7 @@ export const DocumentSections = memo(function DocumentSections({
                   }
                   blockSource={blockSource}
                   renderBlockFooter={renderBlockFooter}
+                  extensionRenderers={extensionRenderers}
                 />
               );
             })}

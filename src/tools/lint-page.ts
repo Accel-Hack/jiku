@@ -2,7 +2,12 @@ import {
   formatJikuDiagnostic,
   validateSpecJiku,
 } from "@jiku-lang/jiku/spec-blocks";
-import type { BlockOf, SpecDocument } from "@jiku-lang/jiku/document";
+import type {
+  BlockOf,
+  ExtensionBlock,
+  SpecDocument,
+} from "@jiku-lang/jiku/document";
+import { isExtensionBlock } from "@jiku-lang/jiku/protocol";
 import {
   collectCrossPageLintWarningsFromSummaries,
   extractGlossaryAvoidEntries,
@@ -33,6 +38,11 @@ export type CrossPageLintPageInput = ProjectLintPageInput & {
   spans?: Record<string, JikuSpan>;
 };
 
+export type LintPageExtensionBlock = {
+  block: ExtensionBlock;
+  span?: JikuSpan;
+};
+
 export type LintPageResult =
   | {
       ok: true;
@@ -43,6 +53,7 @@ export type LintPageResult =
       references: LintPageReference[];
       warnings: LintPageDiagnostic[];
       crossPage: CrossPageLintPageInput;
+      extensionBlocks?: LintPageExtensionBlock[];
     }
   | { ok: false; errors: LintPageDiagnostic[]; message: string };
 
@@ -358,6 +369,13 @@ export function inspectLintPageDiagnostics(source: string): LintPageResult {
     proseBlocks: extractProseBlocks(page.blocks),
     spans: crossPageSpans,
   };
+  const extensionBlocks: LintPageExtensionBlock[] = [];
+  for (const block of page.blocks) {
+    if (isExtensionBlock(block)) {
+      const span = blockSpans[block.id];
+      extensionBlocks.push({ block, ...(span ? { span } : {}) });
+    }
+  }
   return {
     ok: true,
     key: page.spec_key,
@@ -367,6 +385,7 @@ export function inspectLintPageDiagnostics(source: string): LintPageResult {
     references,
     warnings,
     crossPage,
+    ...(extensionBlocks.length > 0 ? { extensionBlocks } : {}),
   };
 }
 

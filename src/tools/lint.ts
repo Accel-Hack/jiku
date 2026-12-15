@@ -1,4 +1,5 @@
 import type { JikuToolDiagnostic } from "./diagnostics";
+import type { ExtensionBlockValidator } from "./extension-validators";
 import { listJikuInputs, readUtf8File } from "./inputs";
 import {
   inspectCrossPageLintDiagnostics,
@@ -37,6 +38,12 @@ export type LintOptions = {
    * still contributes its `spec_key`, duplicate-key ordering, and anchors.
    */
   targetFiles?: ReadonlySet<string>;
+  /**
+   * Optional Layer 4 validators keyed by `x-` extension block type (e.g.
+   * `"x-acme.slo"`). Violations emit `JIKU_EXTENSION_INVALID` while Layer 2's
+   * `JIKU_EXTENSION_BLOCK` warning contract remains untouched.
+   */
+  extensionValidators?: Readonly<Record<string, ExtensionBlockValidator>>;
 };
 
 /** One member of the input set: its text, or why it could not be read. */
@@ -149,6 +156,26 @@ export function lintSources(
           message,
           ...(ref.span ? { span: ref.span } : {}),
         });
+      }
+    }
+    if (options.extensionValidators && page.extensionBlocks) {
+      for (const ext of page.extensionBlocks) {
+        const validator = options.extensionValidators[ext.block.type];
+        if (!validator) continue;
+        for (const issue of validator(ext.block)) {
+          const severity = issue.severity ?? "error";
+          (severity === "error" ? errors : warnings).push(
+            `${file}: ${issue.message}`,
+          );
+          (severity === "error" ? errorDiagnostics : warningDiagnostics).push({
+            file,
+            code: "JIKU_EXTENSION_INVALID",
+            severity,
+            message: issue.message,
+            ...(ext.span ? { span: ext.span } : {}),
+            ...(issue.path ? { path: issue.path } : {}),
+          });
+        }
       }
     }
   }

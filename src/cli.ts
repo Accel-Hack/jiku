@@ -9,6 +9,7 @@ import {
 } from "@jiku-lang/jiku/exporters";
 import { parseSpecJiku } from "@jiku-lang/jiku/spec-blocks";
 import packageJson from "../package.json";
+import { writePlaygroundFile } from "./playground";
 import { renderFile } from "./render";
 import { buildSpecSite } from "./site";
 import { getBlock, listBlocks, removeBlock, setBlock } from "./tools/block";
@@ -72,6 +73,7 @@ const HELP_TEXT = `jiku ${packageJson.version} — Jiku 仕様言語 統合 CLI
   export <openapi|sql> [paths...] [-o <file>] [--format json|yaml]      OpenAPI 3.1 / SQL DDL 契約エクスポート
   drift <--openapi <file>|--sql <file>> [paths...] [--format text|json] 外部 OpenAPI / SQL DDL との契約ドリフト検出
   build [paths...] [--out <dir>] [--title <title>]                      複数ページの静的ドキュメントサイト生成
+  playground [-o <file>] [--title <title>]                              オフライン動作する単体ブラウザ Playground HTML を生成
   render <in.jiku> <out.html> [--show-source]                           単体 HTML 出力
   convert <file.jiku|file.json> [-o <out>]                              .jiku ⇔ SpecDocument JSON 変換
   export-cases [--format json] [paths...]                               実装テスト用テストオラクル JSON 抽出
@@ -765,6 +767,38 @@ condition_domains."会員区分" = ["有料", "無料"]
           io.stdout(formatDriftReportText(report));
         }
         return report.hasDrift ? 1 : 0;
+      }
+
+      case "playground": {
+        let outFile = "jiku-playground.html";
+        let title: string | undefined;
+        for (let i = 0; i < rest.length; i += 1) {
+          const arg = rest[i]!;
+          if (arg === "-o" || arg === "--out") {
+            const next = rest[++i];
+            if (!next) {
+              io.stderr("-o には出力ファイルパスを指定してください。\n");
+              return 2;
+            }
+            outFile = next;
+          } else if (arg === "--title") {
+            title = rest[++i];
+            if (!title) {
+              io.stderr("--title にはタイトルを指定してください。\n");
+              return 2;
+            }
+          } else if (arg.startsWith("-")) {
+            io.stderr(`未知のオプションです: ${arg}\n`);
+            return 2;
+          } else {
+            outFile = arg;
+          }
+        }
+        const built = await writePlaygroundFile(resolve(cwd, outFile), { title });
+        io.stdout(
+          `Playground を生成しました: ${built.outFile} (${built.bundleBytes} bytes)\n`,
+        );
+        return 0;
       }
 
       case "lsp": {

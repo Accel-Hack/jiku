@@ -94,6 +94,7 @@ The `code` of a tool diagnostic is either a language diagnostic code ([grammar s
 | `JIKU_FMT_WRITE` | error | The formatted result cannot be written (section 5) |
 | `JIKU_CODE_REF_NOT_FOUND` | warning / error | When Layer 4 filesystem verification is explicitly enabled, the target file of a `code://` reference does not exist |
 | `JIKU_CODE_REF_OUT_OF_RANGE` | warning / error | When Layer 4 filesystem verification is explicitly enabled, the line range of a `code://` reference exceeds the target file's line count |
+| `JIKU_EXTENSION_INVALID` | error / warning | A Layer 4 `x-` extension block validator plugin (`extensionValidators`) reported a schema or rule violation |
 
 When a page cannot be validated as Layer 2, report every validation diagnostic whose `severity` is `"error"` (`JIKU_PARSE_*`, `JIKU_SCHEMA_INVALID`, and so on).
 
