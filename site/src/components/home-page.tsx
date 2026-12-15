@@ -1,5 +1,7 @@
 import { blockSearchTypeLabels } from "@jiku-lang/jiku/block-labels";
 import { blockManifest } from "@jiku-lang/jiku/block-manifest";
+import { collectSpecLintWarnings } from "@jiku-lang/jiku/lint";
+import { diffSpecBehavior } from "@jiku-lang/jiku/logic";
 import {
   documentNeedsMermaid,
   DocumentSections,
@@ -48,6 +50,114 @@ function RenderedJikuPreview({ doc }: { doc: ParsedSpec }) {
   );
 }
 
+function summarizeBehaviorDelta(
+  beforeDoc: ParsedSpec,
+  afterDoc: ParsedSpec,
+  locale: Locale,
+): string | null {
+  const diff = diffSpecBehavior(beforeDoc, afterDoc);
+  const parts: string[] = [];
+  for (const st of diff.stateMachines) {
+    if (st.addedTransitions.length > 0) {
+      parts.push(
+        locale === "ja"
+          ? `到達可能遷移 +${st.addedTransitions.length}`
+          : `+${st.addedTransitions.length} reachable transition`,
+      );
+    }
+    if (st.resolvedDeadlocks.length > 0) {
+      parts.push(
+        locale === "ja"
+          ? `デッドロック解消 -${st.resolvedDeadlocks.length}`
+          : `deadlocks resolved -${st.resolvedDeadlocks.length}`,
+      );
+    }
+    if (st.newlyDeadlocked.length > 0) {
+      parts.push(
+        locale === "ja"
+          ? `新規デッドロック +${st.newlyDeadlocked.length}`
+          : `+${st.newlyDeadlocked.length} new deadlock`,
+      );
+    }
+    if (st.resolvedInvariantViolations.length > 0) {
+      parts.push(
+        locale === "ja"
+          ? `不変条件違反を解消 -${st.resolvedInvariantViolations.length}`
+          : `invariant violations fixed -${st.resolvedInvariantViolations.length}`,
+      );
+    }
+    if (st.newlyViolatedInvariants.length > 0) {
+      parts.push(
+        locale === "ja"
+          ? `新規不変条件違反 +${st.newlyViolatedInvariants.length}`
+          : `+${st.newlyViolatedInvariants.length} invariant violation`,
+      );
+    }
+  }
+  for (const dt of diff.decisionTables) {
+    if (dt.changedOutcomes.length > 0) {
+      parts.push(
+        locale === "ja"
+          ? `判定結果変更 ${dt.changedOutcomes.length} 件`
+          : `${dt.changedOutcomes.length} outcome change(s)`,
+      );
+    }
+  }
+  return parts.length > 0 ? parts.join(" · ") : null;
+}
+
+function ShowcaseVerifyStrip({
+  doc,
+  altDoc,
+  variant,
+  locale,
+}: {
+  doc: ParsedSpec;
+  altDoc?: ParsedSpec;
+  variant: "before" | "after";
+  locale: Locale;
+}) {
+  const warnings = collectSpecLintWarnings(doc);
+  const delta =
+    variant === "after" && altDoc
+      ? summarizeBehaviorDelta(altDoc, doc, locale)
+      : null;
+
+  return (
+    <div
+      className={
+        warnings.length > 0
+          ? "showcase-verify-bar is-warn"
+          : "showcase-verify-bar is-clean"
+      }
+      data-showcase-verify={variant}
+    >
+      <span className="showcase-verify-pill">
+        {warnings.length > 0
+          ? locale === "ja"
+            ? `0-Token 検証: 警告 ${warnings.length} 件 (${warnings[0]!.rule})`
+            : `0-Token Check: ${warnings.length} issue (${warnings[0]!.rule})`
+          : locale === "ja"
+            ? "0-Token 検証済 · 警告 0 件"
+            : "0-Token Verified · 0 warnings"}
+      </span>
+      {warnings.length > 0 ? (
+        <span className="showcase-verify-detail">{warnings[0]!.message}</span>
+      ) : delta ? (
+        <span className="showcase-verify-detail">
+          {locale === "ja" ? `振る舞い差分: ${delta}` : `Behavioral diff: ${delta}`}
+        </span>
+      ) : (
+        <span className="showcase-verify-detail">
+          {locale === "ja"
+            ? "下のブロックでシミュレーターや反例再生をそのまま操作できます"
+            : "Interact with the live simulator & verification view below"}
+        </span>
+      )}
+    </div>
+  );
+}
+
 export function HomePage({
   locale,
   assets,
@@ -60,8 +170,8 @@ export function HomePage({
 
   const installSnippet =
     locale === "ja"
-      ? `bun add github:Accel-Hack/jiku\n\n# プロジェクト初期化・検証・意味/行動差分・静的サイト生成\nbun x jiku init specs\nbun x jiku lint --check-code-refs\nbun x jiku tbd --strict\nbun x jiku diff --git main..HEAD --format markdown\nbun x jiku export openapi -o openapi.json\nbun x jiku build --out ./dist`
-      : `bun add github:Accel-Hack/jiku\n\n# Initialize, lint, diff, export contracts, and build a docs site\nbun x jiku init specs\nbun x jiku lint --check-code-refs\nbun x jiku tbd --strict\nbun x jiku diff --git main..HEAD --format markdown\nbun x jiku export openapi -o openapi.json\nbun x jiku build --out ./dist`;
+      ? `bun add github:Accel-Hack/jiku\n\n# 既存 Markdown（埋め込み jiku 含む）/ OpenAPI / SQL の取込・0 トークン検証・振る舞い差分\nbun x jiku import docs/order-spec.md -o specs/ORDER.jiku\nbun x jiku lint --check-code-refs specs/\nbun x jiku diff --git main..HEAD --format markdown specs/\nbun x jiku tbd --strict specs/\nbun x jiku export openapi -o openapi.json specs/\nbun x jiku build --out ./dist specs/`
+      : `bun add github:Accel-Hack/jiku\n\n# Import Markdown (with embedded jiku) / OpenAPI / SQL, verify in 0 tokens, and diff behavior\nbun x jiku import docs/order-spec.md -o specs/ORDER.jiku\nbun x jiku lint --check-code-refs specs/\nbun x jiku diff --git main..HEAD --format markdown specs/\nbun x jiku tbd --strict specs/\nbun x jiku export openapi -o openapi.json specs/\nbun x jiku build --out ./dist specs/`;
 
   const tsSnippet =
     locale === "ja"
@@ -126,7 +236,7 @@ export function HomePage({
             </dl>
           </div>
 
-          {/* Interactive Split Showcase powered by real @jiku-lang/jiku/renderer */}
+          {/* Interactive Split Showcase powered by real @jiku-lang/jiku/renderer + logic + lint */}
           <div className="showcase-frame" data-hero-showcase="">
             <div className="showcase-bar">
               <div
@@ -194,7 +304,10 @@ export function HomePage({
                                 defaultChecked
                                 data-diff-toggle={tab.id}
                               />
-                              <span>{copy.hero.previewDiffLabel}</span>
+                              <span>
+                                {tab.diffLabel?.[locale] ??
+                                  copy.hero.previewDiffLabel}
+                              </span>
                             </label>
                           )}
                         </div>
@@ -223,7 +336,7 @@ export function HomePage({
                       </div>
                     </div>
 
-                    {/* Right: Real Jiku Renderer Output */}
+                    {/* Right: Real Jiku Verification + Renderer Output */}
                     <div
                       className="showcase-preview-col"
                       data-showcase-loading={hasDiagrams ? "true" : undefined}
@@ -266,10 +379,21 @@ export function HomePage({
                           </div>
                         )}
                         <div data-diff-variant="after">
+                          <ShowcaseVerifyStrip
+                            doc={doc}
+                            altDoc={altDoc ?? undefined}
+                            variant="after"
+                            locale={locale}
+                          />
                           <RenderedJikuPreview doc={doc} />
                         </div>
                         {altDoc && (
                           <div data-diff-variant="before" hidden>
+                            <ShowcaseVerifyStrip
+                              doc={altDoc}
+                              variant="before"
+                              locale={locale}
+                            />
                             <RenderedJikuPreview doc={altDoc} />
                           </div>
                         )}

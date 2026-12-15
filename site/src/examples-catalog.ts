@@ -17,6 +17,37 @@ export type ExampleEntry = {
 
 export const EXAMPLE_ENTRIES: readonly ExampleEntry[] = [
   {
+    id: "verify-quickstart",
+    sourcePath: "examples/verify-quickstart.jiku",
+    category: "showcase",
+    featured: true,
+    showSource: true,
+    title: {
+      ja: "0 トークン検証クイックスタート（判定表・不変条件・受入照合）",
+      en: "0-Token Verification Quickstart (Japanese)",
+    },
+    summary: {
+      ja: "自然言語の背景説明・閉ドメイン判定表・多軸状態遷移（禁止状態不変条件付き）・受入基準のクロス実行を 1 ページで体験できる代表例。",
+      en: "Prose rationale, closed-domain decision table, multi-axis state machine with safety invariant, and cross-checked acceptance criteria.",
+    },
+    tags: ["decision_table", "state_transitions", "invariant", "acceptance_criteria"],
+  },
+  {
+    id: "verify-quickstart.en",
+    sourcePath: "examples/verify-quickstart.en.jiku",
+    category: "showcase",
+    showSource: true,
+    title: {
+      ja: "0 トークン検証クイックスタート（英語版）",
+      en: "0-Token Verification Quickstart (English)",
+    },
+    summary: {
+      ja: "英語 README 掲載のクイックスタート例。判定表・多軸状態遷移・不変条件・受入照合をソース対照付きで閲覧できます。",
+      en: "The English README verification quickstart with closed domains, multi-axis invariants, and cross-checked acceptance cases.",
+    },
+    tags: ["decision_table", "state_transitions", "invariant", "en"],
+  },
+  {
     id: "jiku-showcase",
     sourcePath: "examples/jiku-showcase.jiku",
     category: "showcase",

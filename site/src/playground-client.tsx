@@ -3,10 +3,19 @@ import {
   exportSpecToSqlDdl,
   type SqlDdlDialect,
 } from "@jiku-lang/jiku/exporters";
+import {
+  importMarkdownToSpec,
+  importOpenApiToSpec,
+  importSqlDdlToSpec,
+} from "@jiku-lang/jiku/importers";
 import { collectSpecLintWarnings } from "@jiku-lang/jiku/lint";
-import { extractSpecTestOracle } from "@jiku-lang/jiku/logic";
+import {
+  diffSpecBehavior,
+  extractSpecTestOracle,
+} from "@jiku-lang/jiku/logic";
 import { DocumentSections } from "@jiku-lang/jiku/renderer";
 import {
+  diffSpecJiku,
   formatSpecJikuSource,
   validateSpecJiku,
   type JikuValidationResult,
@@ -34,9 +43,174 @@ declare global {
   }
 }
 
-type RightTab = "preview" | "diagnostics" | "oracle" | "export" | "json";
+type RightTab =
+  | "preview"
+  | "diagnostics"
+  | "diff"
+  | "import"
+  | "oracle"
+  | "export"
+  | "json";
 type ExportKind = "openapi" | "sql";
+type ImportKind = "markdown" | "openapi" | "sql";
 type OpenApiFormat = "yaml" | "json";
+
+const IMPORT_SAMPLES: Record<ImportKind, Record<Locale, string>> = {
+  markdown: {
+    ja: `# 注文キャンセル仕様（既存 Markdown + 埋め込み jiku）
+
+自然言語で背景を書きつつ、壊れやすい状態遷移と判定表だけを \`\`\`jiku ブロックで埋め込めます。
+
+## 状態遷移ルール
+
+\`\`\`jiku
+[[state_transitions #order_states]] "注文ステータス"
+mode = single
+initial = "受付済"
+terminal = ["出荷完了", "キャンセル済"]
+"受付済" -> "出荷準備中" : "ピッキング開始"
+"受付済" -> "キャンセル済" : "顧客がキャンセル"
+"出荷準備中" -> "出荷完了" : "配送業者へ引渡"
+\`\`\`
+
+## キャンセル手数料
+
+\`\`\`jiku
+[[decision_table #cancel_fee]] "キャンセル手数料"
+hit_policy = unique
+condition_domains."状態" = ["受付済", "出荷準備中"]
+| "状態" => "手数料" |
+| --- => --- |
+| "受付済" => "無料" |
+| "出荷準備中" => "500円" |
+\`\`\`
+`,
+    en: `# Order Cancellation Spec (Markdown + Embedded jiku)
+
+Keep narrative context in standard Markdown and embed \`\`\`jiku fences only where deterministic verification pays off.
+
+## Lifecycle Rules
+
+\`\`\`jiku
+[[state_transitions #order_states]] "Order Status"
+mode = single
+initial = "Accepted"
+terminal = ["Shipped", "Cancelled"]
+"Accepted" -> "Packing" : "Start picking"
+"Accepted" -> "Cancelled" : "Customer cancels"
+"Packing" -> "Shipped" : "Hand off to carrier"
+\`\`\`
+
+## Cancellation Fee
+
+\`\`\`jiku
+[[decision_table #cancel_fee]] "Cancellation Fee"
+hit_policy = unique
+condition_domains.Status = ["Accepted", "Packing"]
+| "Status" => "Fee" |
+| --- => --- |
+| "Accepted" => "Free" |
+| "Packing" => "$5" |
+\`\`\`
+`,
+  },
+  openapi: {
+    ja: `openapi: 3.1.0
+info:
+  title: Orders API
+  version: 1.0.0
+paths:
+  /v1/orders:
+    post:
+      operationId: createOrder
+      summary: 注文を作成する
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [customer_id, total_yen]
+              properties:
+                customer_id:
+                  type: string
+                total_yen:
+                  type: integer
+                  minimum: 1
+            example:
+              customer_id: "cust_01"
+              total_yen: 4800
+      responses:
+        "201":
+          description: 注文作成完了
+        "400":
+          description: 入力エラー
+`,
+    en: `openapi: 3.1.0
+info:
+  title: Orders API
+  version: 1.0.0
+paths:
+  /v1/orders:
+    post:
+      operationId: createOrder
+      summary: Create an order
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [customer_id, total_cents]
+              properties:
+                customer_id:
+                  type: string
+                total_cents:
+                  type: integer
+                  minimum: 1
+            example:
+              customer_id: "cust_01"
+              total_cents: 4800
+      responses:
+        "201":
+          description: Order created
+        "400":
+          description: Validation error
+`,
+  },
+  sql: {
+    ja: `CREATE TABLE customers (
+  id uuid PRIMARY KEY,
+  email varchar(255) NOT NULL UNIQUE
+);
+
+CREATE TABLE orders (
+  id uuid PRIMARY KEY,
+  customer_id uuid NOT NULL REFERENCES customers(id) ON DELETE RESTRICT,
+  status varchar(32) NOT NULL,
+  total_yen integer NOT NULL,
+  created_at timestamptz NOT NULL
+);
+
+CREATE INDEX idx_orders_status ON orders (status);
+`,
+    en: `CREATE TABLE customers (
+  id uuid PRIMARY KEY,
+  email varchar(255) NOT NULL UNIQUE
+);
+
+CREATE TABLE orders (
+  id uuid PRIMARY KEY,
+  customer_id uuid NOT NULL REFERENCES customers(id) ON DELETE RESTRICT,
+  status varchar(32) NOT NULL,
+  total_cents integer NOT NULL,
+  created_at timestamptz NOT NULL
+);
+
+CREATE INDEX idx_orders_status ON orders (status);
+`,
+  },
+};
 
 function encodeBase64Url(text: string): string {
   const bytes = new TextEncoder().encode(text);
@@ -99,19 +273,30 @@ function PlaygroundApp({ locale }: { locale: Locale }) {
   const copy = SITE_COPY[locale].playground;
   const defaultPreset = PLAYGROUND_PRESETS[0]!;
 
-  const [selectedPreset, setSelectedPreset] = useState<string>(defaultPreset.id);
-  const [source, setSource] = useState<string>(() => {
+  const initialSource = useMemo(() => {
     const hash = window.location.hash;
     if (hash.startsWith("#code=")) {
       const decoded = decodeBase64Url(hash.slice("#code=".length));
       if (decoded !== null) return decoded;
     }
     return defaultPreset.source[locale];
-  });
+  }, [defaultPreset, locale]);
+
+  const [selectedPreset, setSelectedPreset] = useState<string>(defaultPreset.id);
+  const [source, setSource] = useState<string>(initialSource);
+  const [baselineSource, setBaselineSource] = useState<string>(initialSource);
   const [rightTab, setRightTab] = useState<RightTab>("preview");
   const [exportKind, setExportKind] = useState<ExportKind>("openapi");
   const [openApiFormat, setOpenApiFormat] = useState<OpenApiFormat>("yaml");
   const [sqlDialect, setSqlDialect] = useState<SqlDdlDialect>("postgres");
+  const [importKind, setImportKind] = useState<ImportKind>("markdown");
+  const [importText, setImportText] = useState<string>(
+    IMPORT_SAMPLES.markdown[locale],
+  );
+  const [importSpecKey, setImportSpecKey] = useState<string>("IMPORT-01");
+  const [extractJikuBlocks, setExtractJikuBlocks] = useState<boolean>(true);
+  const [importError, setImportError] = useState<string>("");
+  const [importWarnings, setImportWarnings] = useState<string[]>([]);
   const [mobilePane, setMobilePane] = useState<"editor" | "output">("editor");
   const [toast, setToast] = useState<string>("");
   const [loadingExample, setLoadingExample] = useState<boolean>(false);
@@ -146,6 +331,7 @@ function PlaygroundApp({ locale }: { locale: Locale }) {
       .then((text) => {
         if (!cancelled) {
           setSource(text);
+          setBaselineSource(text);
           setSelectedPreset("__custom__");
         }
       })
@@ -230,7 +416,9 @@ function PlaygroundApp({ locale }: { locale: Locale }) {
     setSelectedPreset(presetId);
     const found = PLAYGROUND_PRESETS.find((p) => p.id === presetId);
     if (found) {
-      setSource(found.source[locale]);
+      const next = found.source[locale];
+      setSource(next);
+      setBaselineSource(next);
       if (presetId === "lint-demo" || presetId === "invariants-domains") {
         setRightTab("diagnostics");
       } else if (presetId === "api-and-db") {
@@ -242,6 +430,123 @@ function PlaygroundApp({ locale }: { locale: Locale }) {
       }
     }
   };
+
+  const formatStateSnapshot = (
+    snapshot: Readonly<Record<string, string | null>>,
+    loc: Locale,
+  ): string => {
+    const uncreated = loc === "ja" ? "未作成" : "(uncreated)";
+    const entries = Object.entries(snapshot);
+    if (entries.length === 1 && entries[0]?.[0] === "main") {
+      return entries[0][1] ?? uncreated;
+    }
+    return entries.map(([axis, state]) => `${axis}=${state ?? uncreated}`).join(", ");
+  };
+
+  const handleImportKindChange = (kind: ImportKind) => {
+    setImportKind(kind);
+    setImportText(IMPORT_SAMPLES[kind][locale]);
+    setImportError("");
+    setImportWarnings([]);
+  };
+
+  const handleRunImport = useCallback(() => {
+    setImportError("");
+    setImportWarnings([]);
+    const specKey =
+      importSpecKey
+        .trim()
+        .replace(/[^A-Za-z0-9_-]+/g, "-")
+        .replace(/^[^A-Za-z]+/, "") || "IMPORT-01";
+    try {
+      const result =
+        importKind === "markdown"
+          ? importMarkdownToSpec(importText, {
+              specKey,
+              extractJikuBlocks,
+            })
+          : importKind === "openapi"
+            ? importOpenApiToSpec(importText, { specKey })
+            : importSqlDdlToSpec(importText, { specKey });
+      setImportWarnings(result.warnings);
+      setSource(result.jiku);
+      setBaselineSource(result.jiku);
+      setSelectedPreset("__custom__");
+      setRightTab("preview");
+      const warnSuffix =
+        result.warnings.length > 0
+          ? locale === "ja"
+            ? `（警告 ${result.warnings.length} 件）`
+            : ` (${result.warnings.length} warning(s))`
+          : "";
+      showToast(
+        locale === "ja"
+          ? `${result.document.blocks.length} ブロックを取り込みました${warnSuffix}`
+          : `Imported ${result.document.blocks.length} block(s)${warnSuffix}`,
+      );
+    } catch (err) {
+      setImportError(err instanceof Error ? err.message : String(err));
+    }
+  }, [importKind, importText, importSpecKey, extractJikuBlocks, locale, showToast]);
+
+  const handleTryDiffDemo = useCallback(() => {
+    const before =
+      locale === "ja"
+        ? `[spec DIFF-DEMO] "送料・承認ルール変更デモ"
+version = 1
+
+[[decision_table #shipping]] "送料判定"
+hit_policy = unique
+condition_domains."会員" = ["有料", "無料"]
+condition_domains."金額" = ["5000円以上", "5000円未満"]
+| "会員" | "金額" => "送料" |
+| --- | --- => --- |
+| "有料" | "*" => "無料" |
+| "無料" | "5000円以上" => "無料" |
+| "無料" | "5000円未満" => "550円" |
+
+[[state_transitions #states]] "申請ステータス"
+mode = single
+initial = "下書き"
+terminal = ["承認済み"]
+"下書き" -> "申請中" : "申請者が提出"
+"申請中" -> "承認済み" : "担当者が承認"
+"申請中" -> "差し戻し" : "担当者が差し戻す"
+`
+        : `[spec DIFF-DEMO] "Shipping & Approval Change Demo"
+version = 1
+
+[[decision_table #shipping]] "Shipping Fee"
+hit_policy = unique
+condition_domains.Tier = ["pro", "free"]
+condition_domains.Total = [">= $50", "< $50"]
+| "Tier" | "Total" => "Fee" |
+| --- | --- => --- |
+| "pro" | "*" => "Free" |
+| "free" | ">= $50" => "Free" |
+| "free" | "< $50" => "$5" |
+
+[[state_transitions #states]] "Approval Status"
+mode = single
+initial = "Draft"
+terminal = ["Approved"]
+"Draft" -> "Pending" : "Employee submits"
+"Pending" -> "Approved" : "Approver approves"
+"Pending" -> "Returned" : "Approver returns"
+`;
+    const after =
+      locale === "ja"
+        ? before
+            .replace('"550円"', '"700円"')
+            .concat('"差し戻し" -> "申請中" : "申請者が修正して再提出"\n')
+        : before
+            .replace('"$5"', '"$7"')
+            .concat('"Returned" -> "Pending" : "Employee edits and resubmits"\n');
+    setBaselineSource(before);
+    setSource(after);
+    setSelectedPreset("__custom__");
+    setRightTab("diff");
+  }, [locale]);
 
   const handleFormat = useCallback(() => {
     try {
@@ -303,6 +608,67 @@ function PlaygroundApp({ locale }: { locale: Locale }) {
     evaluation.lintWarnings.length;
   const tbdCount = evaluation.tbdItems.length;
   const blockCount = activeDoc?.blocks.length ?? 0;
+
+  const liveDiff = useMemo(() => {
+    if (baselineSource === source) {
+      return { hasChanges: false, semantic: null, behavior: null };
+    }
+    try {
+      const semantic = diffSpecJiku(baselineSource, source);
+      const baseRes = validateSpecJiku(baselineSource, { allowTbd: true });
+      const behavior =
+        baseRes.document && evaluation.document
+          ? diffSpecBehavior(baseRes.document, evaluation.document)
+          : null;
+      const hasSemantic =
+        semantic.headerChanged ||
+        semantic.blockOrderChanged ||
+        semantic.blockChanges.length > 0 ||
+        semantic.tbdChanges.length > 0;
+      const hasBehavior = Boolean(
+        behavior &&
+          (behavior.decisionTables.length > 0 ||
+            behavior.stateMachines.length > 0 ||
+            behavior.permissionMatrices.length > 0),
+      );
+      return {
+        hasChanges: hasSemantic || hasBehavior,
+        semantic,
+        behavior,
+      };
+    } catch {
+      return { hasChanges: false, semantic: null, behavior: null };
+    }
+  }, [baselineSource, source, evaluation.document]);
+
+  const diffBadgeCount = useMemo(() => {
+    if (!liveDiff.hasChanges) return 0;
+    const beh = liveDiff.behavior;
+    const behCount = beh
+      ? beh.decisionTables.reduce(
+          (sum, d) =>
+            sum +
+            d.changedOutcomes.length +
+            d.newlyCovered.length +
+            d.newlyUncovered.length +
+            d.addedConflicts.length,
+          0,
+        ) +
+        beh.stateMachines.reduce(
+          (sum, s) =>
+            sum +
+            s.addedTransitions.length +
+            s.removedTransitions.length +
+            s.newlyDeadlocked.length +
+            s.resolvedDeadlocks.length +
+            s.newlyViolatedInvariants.length +
+            s.resolvedInvariantViolations.length,
+          0,
+        ) +
+        beh.permissionMatrices.reduce((sum, p) => sum + p.changes.length, 0)
+      : 0;
+    return behCount || (liveDiff.semantic?.blockChanges.length ?? 1);
+  }, [liveDiff]);
 
   const jsonOutput = useMemo(
     () => (activeDoc ? JSON.stringify(activeDoc, null, 2) : ""),
@@ -392,7 +758,7 @@ function PlaygroundApp({ locale }: { locale: Locale }) {
               ))}
               {selectedPreset === "__custom__" && (
                 <option value="__custom__">
-                  {locale === "ja" ? "ギャラリーから読込済み" : "Loaded from Gallery"}
+                  {locale === "ja" ? "カスタム / 取り込み済み" : "Custom / Imported"}
                 </option>
               )}
             </select>
@@ -599,6 +965,29 @@ function PlaygroundApp({ locale }: { locale: Locale }) {
               <button
                 type="button"
                 role="tab"
+                id="pg-tab-diff"
+                aria-selected={rightTab === "diff"}
+                className={rightTab === "diff" ? "pg-tab is-active" : "pg-tab"}
+                onClick={() => setRightTab("diff")}
+              >
+                {copy.tabDiff}
+                {diffBadgeCount > 0 && (
+                  <span className="pg-tab-count">{diffBadgeCount}</span>
+                )}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                id="pg-tab-import"
+                aria-selected={rightTab === "import"}
+                className={rightTab === "import" ? "pg-tab is-active" : "pg-tab"}
+                onClick={() => setRightTab("import")}
+              >
+                {copy.tabImport}
+              </button>
+              <button
+                type="button"
+                role="tab"
                 id="pg-tab-oracle"
                 aria-selected={rightTab === "oracle"}
                 className={rightTab === "oracle" ? "pg-tab is-active" : "pg-tab"}
@@ -800,6 +1189,315 @@ function PlaygroundApp({ locale }: { locale: Locale }) {
                     )}
                   </>
                 )}
+              </div>
+            )}
+
+            {rightTab === "diff" && (
+              <div className="pg-diag-scroll" id="pg-diff-panel">
+                <div className="pg-diff-toolbar">
+                  <button
+                    type="button"
+                    id="pg-diff-demo-btn"
+                    className="pg-tool-btn"
+                    onClick={handleTryDiffDemo}
+                  >
+                    {locale === "ja"
+                      ? "変更デモを読み込む（送料変更＋デッドロック解消）"
+                      : "Load diff demo (fee change + deadlock fix)"}
+                  </button>
+                  <button
+                    type="button"
+                    id="pg-diff-snapshot-btn"
+                    className="pg-tool-btn"
+                    onClick={() => {
+                      setBaselineSource(source);
+                      showToast(
+                        locale === "ja"
+                          ? "現在をベースラインに固定しました"
+                          : "Baseline updated to current source",
+                      );
+                    }}
+                  >
+                    {locale === "ja"
+                      ? "現在をベースラインに固定"
+                      : "Set current as baseline"}
+                  </button>
+                  {baselineSource !== source && (
+                    <button
+                      type="button"
+                      id="pg-diff-reset-btn"
+                      className="pg-tool-btn"
+                      onClick={() => setSource(baselineSource)}
+                    >
+                      {locale === "ja" ? "ベースラインに戻す" : "Reset to baseline"}
+                    </button>
+                  )}
+                </div>
+
+                {!liveDiff.hasChanges ? (
+                  <div className="pg-diag-clean">
+                    <span className="pg-pill pg-pill-ok">
+                      {locale === "ja" ? "意味・振る舞い差分なし" : "No semantic or behavioral diff"}
+                    </span>
+                    <p>
+                      {locale === "ja"
+                        ? "左のエディタで判定表の結果や状態遷移を編集すると、どの具体入力の振る舞いが変わったかをリアルタイムに計算します（コメントや空白の変更は無視されます）。"
+                        : "Edit any decision table rule, state transition, or permission on the left to see exact affected inputs and deadlock deltas live (comments and whitespace changes are ignored)."}
+                    </p>
+                  </div>
+                ) : (
+                  <>
+                    {liveDiff.behavior &&
+                      liveDiff.behavior.decisionTables.map((dt) => (
+                        <div className="pg-diag-group" key={`dt-${dt.blockId}`}>
+                          <h3>
+                            {locale === "ja"
+                              ? `判定表の振る舞い差分 (#${dt.blockId})`
+                              : `Decision Table Behavioral Diff (#${dt.blockId})`}
+                          </h3>
+                          {dt.changedOutcomes.length > 0 && (
+                            <div className="pg-diff-table-wrap">
+                              <table className="pg-diff-table">
+                                <thead>
+                                  <tr>
+                                    <th>{locale === "ja" ? "影響を受ける具体入力" : "Affected Input"}</th>
+                                    <th>{locale === "ja" ? "変更前" : "Before"}</th>
+                                    <th>{locale === "ja" ? "変更後" : "After"}</th>
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  {dt.changedOutcomes.slice(0, 12).map((row, idx) => (
+                                    <tr key={`chg-${idx}`}>
+                                      <td>
+                                        {row.inputs
+                                          .map((v, i) =>
+                                            dt.conditionLabels[i]
+                                              ? `${dt.conditionLabels[i]}=${v}`
+                                              : v,
+                                          )
+                                          .join(", ")}
+                                      </td>
+                                      <td>
+                                        {row.beforeOutcomes.map((o) => o.join(" / ")).join(" ; ")}
+                                      </td>
+                                      <td>
+                                        <strong>
+                                          {row.afterOutcomes.map((o) => o.join(" / ")).join(" ; ")}
+                                        </strong>
+                                      </td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+                          )}
+                          {(dt.newlyCovered.length > 0 ||
+                            dt.newlyUncovered.length > 0 ||
+                            dt.addedConflicts.length > 0) && (
+                            <ul className="pg-diag-list">
+                              {dt.newlyCovered.slice(0, 5).map((item, idx) => (
+                                <li key={`cov-${idx}`} className="pg-diag-item pg-diff-good">
+                                  {locale === "ja" ? "新規カバー: " : "Newly covered: "}
+                                  <code>{item.inputs.join(", ")}</code> →{" "}
+                                  <strong>
+                                    {item.afterOutcomes.map((o) => o.join(" / ")).join(" ; ")}
+                                  </strong>
+                                </li>
+                              ))}
+                              {dt.newlyUncovered.slice(0, 5).map((item, idx) => (
+                                <li key={`uncov-${idx}`} className="pg-diag-item pg-diag-warning">
+                                  {locale === "ja" ? "未カバー化: " : "Newly uncovered: "}
+                                  <code>{item.inputs.join(", ")}</code>
+                                </li>
+                              ))}
+                              {dt.addedConflicts.slice(0, 5).map((c, idx) => (
+                                <li key={`conf-${idx}`} className="pg-diag-item pg-diag-error">
+                                  {locale === "ja"
+                                    ? `新規ルール衝突 (${c.policy}): 行 #${c.rowA + 1} / #${c.rowB + 1}（入力例: ${c.witness.join(", ")}）`
+                                    : `New rule conflict (${c.policy}): rows #${c.rowA + 1} / #${c.rowB + 1} (witness: ${c.witness.join(", ")})`}
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+                      ))}
+
+                    {liveDiff.behavior &&
+                      liveDiff.behavior.stateMachines.map((st) => (
+                        <div className="pg-diag-group" key={`st-${st.blockId}`}>
+                          <h3>
+                            {locale === "ja"
+                              ? `状態遷移の振る舞い差分 (#${st.blockId})`
+                              : `State Machine Behavioral Diff (#${st.blockId})`}
+                          </h3>
+                          <ul className="pg-diag-list">
+                            {st.resolvedInvariantViolations.map((inv, idx) => (
+                              <li key={`inv-res-${idx}`} className="pg-diag-item pg-diff-good">
+                                {locale === "ja"
+                                  ? `不変条件違反を解消 (#${inv.invariantId}): `
+                                  : `Invariant violation fixed (#${inv.invariantId}): `}
+                                <code>{formatStateSnapshot(inv.snapshot, locale)}</code>
+                              </li>
+                            ))}
+                            {st.newlyViolatedInvariants.map((inv, idx) => (
+                              <li key={`inv-new-${idx}`} className="pg-diag-item pg-diag-error">
+                                {locale === "ja"
+                                  ? `新規不変条件違反 (#${inv.invariantId}): `
+                                  : `New invariant violation (#${inv.invariantId}): `}
+                                <code>{formatStateSnapshot(inv.snapshot, locale)}</code>
+                              </li>
+                            ))}
+                            {st.resolvedDeadlocks.map((snap, idx) => (
+                              <li key={`res-${idx}`} className="pg-diag-item pg-diff-good">
+                                {locale === "ja" ? "デッドロック解消: " : "Deadlock resolved: "}
+                                <code>{formatStateSnapshot(snap, locale)}</code>
+                              </li>
+                            ))}
+                            {st.newlyDeadlocked.map((snap, idx) => (
+                              <li key={`dl-${idx}`} className="pg-diag-item pg-diag-error">
+                                {locale === "ja" ? "新規デッドロック発生: " : "New deadlock introduced: "}
+                                <code>{formatStateSnapshot(snap, locale)}</code>
+                              </li>
+                            ))}
+                            {st.addedTransitions.map((t, idx) => (
+                              <li key={`add-${idx}`} className="pg-diag-item pg-diff-good">
+                                + <code>{`${t.from ?? "*"} —(${t.event})→ ${t.to}`}</code>
+                              </li>
+                            ))}
+                            {st.removedTransitions.map((t, idx) => (
+                              <li key={`rem-${idx}`} className="pg-diag-item pg-diag-warning">
+                                - <code>{`${t.from ?? "*"} —(${t.event})→ ${t.to}`}</code>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      ))}
+
+                    {liveDiff.behavior &&
+                      liveDiff.behavior.permissionMatrices.map((pm) => (
+                        <div className="pg-diag-group" key={`pm-${pm.blockId}`}>
+                          <h3>
+                            {locale === "ja"
+                              ? `権限表の差分 (#${pm.blockId})`
+                              : `Permission Matrix Diff (#${pm.blockId})`}
+                          </h3>
+                          <ul className="pg-diag-list">
+                            {pm.changes.slice(0, 10).map((ch, idx) => (
+                              <li key={`perm-${idx}`} className="pg-diag-item">
+                                <code>{ch.roleId}</code> / {ch.action}:{" "}
+                                {ch.beforeLevel ?? "—"} → <strong>{ch.afterLevel ?? "—"}</strong>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      ))}
+
+                    {liveDiff.semantic && liveDiff.semantic.blockChanges.length > 0 && (
+                      <div className="pg-diag-group">
+                        <h3>
+                          {locale === "ja"
+                            ? `構造・意味差分（ブロック ${liveDiff.semantic.blockChanges.length} 件）`
+                            : `Semantic AST Diff (${liveDiff.semantic.blockChanges.length} block(s))`}
+                        </h3>
+                        <ul className="pg-diag-list">
+                          {liveDiff.semantic.blockChanges.map((blk) => (
+                            <li key={blk.id} className="pg-diag-item">
+                              <code>#{blk.id}</code> ({blk.type}): <strong>{blk.action}</strong>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+
+            {rightTab === "import" && (
+              <div className="pg-json-wrap" id="pg-import-panel">
+                <div className="pg-json-bar">
+                  <div className="pg-export-controls">
+                    <div
+                      className="pg-seg-group"
+                      role="group"
+                      aria-label={locale === "ja" ? "取り込み形式" : "Import source format"}
+                    >
+                      {(
+                        [
+                          ["markdown", "Markdown (+ ```jiku)"],
+                          ["openapi", "OpenAPI 3.x"],
+                          ["sql", "SQL DDL"],
+                        ] as const
+                      ).map(([kind, label]) => (
+                        <button
+                          key={kind}
+                          type="button"
+                          id={`pg-import-kind-${kind}`}
+                          className={
+                            importKind === kind ? "pg-seg-btn is-active" : "pg-seg-btn"
+                          }
+                          onClick={() => handleImportKindChange(kind)}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                    <label className="pg-import-key-wrap">
+                      <span>spec_key</span>
+                      <input
+                        type="text"
+                        id="pg-import-spec-key"
+                        className="pg-import-key-input"
+                        value={importSpecKey}
+                        onChange={(e) => setImportSpecKey(e.target.value)}
+                      />
+                    </label>
+                    {importKind === "markdown" && (
+                      <label className="pg-import-check">
+                        <input
+                          type="checkbox"
+                          checked={extractJikuBlocks}
+                          onChange={(e) => setExtractJikuBlocks(e.target.checked)}
+                        />
+                        <span>
+                          {locale === "ja"
+                            ? "埋め込み ```jiku を検証ブロックへ昇格"
+                            : "Lift embedded ```jiku blocks"}
+                        </span>
+                      </label>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    id="pg-run-import-btn"
+                    className="pg-tool-btn pg-tool-btn-primary"
+                    onClick={handleRunImport}
+                  >
+                    {locale === "ja"
+                      ? "Jiku へ変換してエディタに反映"
+                      : "Convert to Jiku & Load"}
+                  </button>
+                </div>
+
+                {importError && (
+                  <div className="pg-import-feedback pg-diag-error" role="alert">
+                    {importError}
+                  </div>
+                )}
+                {importWarnings.length > 0 && (
+                  <div className="pg-import-feedback pg-diag-warning" role="status">
+                    {importWarnings.join(" / ")}
+                  </div>
+                )}
+
+                <textarea
+                  id="pg-import-textarea"
+                  className="pg-import-textarea"
+                  value={importText}
+                  spellCheck={false}
+                  aria-label={locale === "ja" ? "取り込み元テキスト" : "Source to import"}
+                  onChange={(e) => setImportText(e.target.value)}
+                />
               </div>
             )}
 

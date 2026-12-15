@@ -52,10 +52,15 @@ describe("jiku-site static build", () => {
         expect(existsSync(join(outDir, "examples-source", `${ex.id}.jiku`))).toBe(true);
       }
 
-      // Homepage contains real Jiku-rendered preview, 40 block manifest items, canonical URL, new ecosystem highlights, and valid asset links
+      // Homepage contains real Jiku-rendered preview, live 0-token verification strips, 40 block manifest items, canonical URL, new ecosystem highlights, and valid asset links
       const homeHtml = await readFile(join(outDir, "index.html"), "utf8");
       expect(homeHtml).toContain('rel="canonical" href="https://jiku-lang.com/"');
       expect(homeHtml).toContain("spec-document jiku-embed-surface");
+      expect(homeHtml).toContain('data-showcase-verify="after"');
+      expect(homeHtml).toContain('data-showcase-verify="before"');
+      expect(homeHtml).toContain("state_deadlock");
+      expect(homeHtml).toContain("state_invariant_violation");
+      expect(homeHtml).toContain("jiku import");
       expect(homeHtml).toContain("state_transitions");
       expect(homeHtml).toContain("embedded_diagram");
       expect(homeHtml).toContain("screen_layout");
@@ -70,6 +75,9 @@ describe("jiku-site static build", () => {
       expect(homeHtml).toContain("図表を描画中...");
 
       const enHomeHtml = await readFile(join(outDir, "en/index.html"), "utf8");
+      expect(enHomeHtml).toContain('data-showcase-verify="after"');
+      expect(enHomeHtml).toContain("0-Token Verified");
+      expect(enHomeHtml).toContain("jiku import");
       expect(enHomeHtml).toContain("Pure Rust");
       expect(enHomeHtml).toContain("@jiku-lang/jiku/exporters");
       expect(enHomeHtml).toContain("/en/docs/ci-integration/");

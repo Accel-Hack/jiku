@@ -1,3 +1,5 @@
+import type { SpecBlock } from "../document";
+import { validateSpecJiku } from "../jiku/document";
 import {
   markdownAssetScheme,
   parseMarkdownAssetUrl,
@@ -20,12 +22,19 @@ export const maxMarkdownLinkMapEntries = 500;
 export type MarkdownImportOptions = ImportSpecOptions & {
   /** Relative link path (as written in the Markdown) to `spec_key`. */
   linkMap?: Readonly<Record<string, string>>;
+  /**
+   * When true, top-level fenced `jiku` code blocks starting with `[[` are
+   * validated and lifted into first-class Jiku blocks alongside surrounding
+   * Markdown prose blocks, enabling incremental adoption inside `.md` files.
+   */
+  extractJikuBlocks?: boolean;
 };
 
 type MdNode = ReturnType<typeof parseSpecMarkdown>["children"][number];
 type AnyNode = {
   type: string;
   depth?: number;
+  lang?: string | null;
   url?: string;
   title?: string | null;
   alt?: string | null;
@@ -272,6 +281,104 @@ export function importMarkdownToSpec(
       : null;
   };
 
+  const skippedHeadings = new Set<AnyNode>(h2Nodes);
+  if (titleNode) skippedHeadings.add(titleNode);
+  const bodyNodes = top.filter((node) => !skippedHeadings.has(node));
+
+  type ExtractedFence = {
+    start: number;
+    end: number;
+    blocks: SpecBlock[];
+  };
+  const extractedFences: ExtractedFence[] = [];
+  const extractedNodes = new Set<AnyNode>();
+  const reservedLiftedIds = new Set<string>();
+  if (options.extractJikuBlocks) {
+    for (const node of top) {
+      if (node.type !== "code") continue;
+      const lang = node.lang?.trim().split(/\s+/)[0]?.toLowerCase();
+      if (lang !== "jiku") continue;
+      const rawValue = node.value?.trim() ?? "";
+      if (!rawValue.startsWith("[[")) continue;
+      const range = offsets(node);
+      if (!range) continue;
+      const envelope = `[spec ${options.specKey}] "Embedded"\nversion = 1\n\n${rawValue}\n`;
+      const res = validateSpecJiku(envelope, { allowTbd: false });
+      if (res.valid && res.document && res.document.blocks.length > 0) {
+        extractedFences.push({
+          start: range.start,
+          end: range.end,
+          blocks: res.document.blocks,
+        });
+        extractedNodes.add(node);
+        for (const blk of res.document.blocks) {
+          reservedLiftedIds.add(blk.id);
+        }
+      } else {
+        const firstErr =
+          res.diagnostics.find((d) => d.severity === "error")?.message ??
+          "構文またはスキーマが不正です";
+        warnings.push(
+          `埋め込み jiku ブロックを検証できなかったため Markdown 本文のまま残しました: ${firstErr}`,
+        );
+      }
+    }
+  }
+
+  // Pre-compute each section's primary emitted block ID so heading anchors
+  // never dangle when a section contains only lifted `jiku` blocks or collides
+  // with a lifted block's `#id`.
+  const sectionAnchorIds = new Map<Section, string>();
+  if (extractedFences.length > 0) {
+    const hasProseInRange = (from: number, to: number): boolean =>
+      bodyNodes.some((node) => {
+        if (extractedNodes.has(node)) return false;
+        if (node.type === "definition" && !isFootnote(node.identifier ?? "")) {
+          return false;
+        }
+        const r = offsets(node);
+        return r !== null && r.start >= from && r.end <= to;
+      });
+    const plannedIds = new Set<string>();
+    for (const section of sections) {
+      const sectionFences = extractedFences.filter(
+        (f) => f.start >= section.bodyStart && f.end <= section.bodyEnd,
+      );
+      if (sectionFences.length === 0) {
+        const id = reservedLiftedIds.has(section.id)
+          ? uniqueId(`${section.id}-notes`, plannedIds)
+          : uniqueId(section.id, plannedIds);
+        sectionAnchorIds.set(section, id);
+        continue;
+      }
+      let cursor = section.bodyStart;
+      let proseCount = 0;
+      let firstId: string | null = null;
+      const reserveProse = (from: number, to: number) => {
+        if (!hasProseInRange(from, to)) return;
+        proseCount += 1;
+        const baseId =
+          proseCount === 1 && !reservedLiftedIds.has(section.id)
+            ? section.id
+            : `${section.id}-notes`;
+        const id = uniqueId(baseId, plannedIds);
+        if (firstId === null) firstId = id;
+      };
+      for (const fence of sectionFences) {
+        reserveProse(cursor, fence.start);
+        for (const lifted of fence.blocks) {
+          const id = plannedIds.has(lifted.id)
+            ? uniqueId(lifted.id, plannedIds)
+            : (plannedIds.add(lifted.id), lifted.id);
+          if (firstId === null) firstId = id;
+        }
+        cursor = fence.end;
+      }
+      reserveProse(cursor, section.bodyEnd);
+      sectionAnchorIds.set(section, firstId ?? section.id);
+    }
+  }
+
   // --- Heading anchors ----------------------------------------------------
   // GitHub de-duplicates repeated anchors with -1, -2 … in document order.
   const anchorTargets = new Map<string, string>();
@@ -290,7 +397,10 @@ export function importMarkdownToSpec(
         node.depth === 2
           ? (sectionByBodyStart.get(range.end) ?? null)
           : sectionAtMonotonic(range.start);
-      if (owner) target = `spec://${options.specKey}#${owner.id}`;
+      if (owner) {
+        const targetId = sectionAnchorIds.get(owner) ?? owner.id;
+        target = `spec://${options.specKey}#${targetId}`;
+      }
     }
     if (!anchorTargets.has(anchor)) anchorTargets.set(anchor, target);
   }
@@ -398,11 +508,7 @@ export function importMarkdownToSpec(
   };
 
   // Headings that become the page title or a block title lose their markup,
-  // so skip descending into those top-level heading nodes directly instead of
-  // checking every AST descendant against all heading ranges.
-  const skippedHeadings = new Set<AnyNode>(h2Nodes);
-  if (titleNode) skippedHeadings.add(titleNode);
-  const bodyNodes = top.filter((node) => !skippedHeadings.has(node));
+  // so `bodyNodes` (computed above) skips descending into them directly.
   walk(bodyNodes, (node, insideLink, insideCell) => {
     const range = offsets(node);
     if (!range) return;
@@ -508,24 +614,67 @@ export function importMarkdownToSpec(
     return out.replace(/^\s*\n/, "").trimEnd();
   };
 
-  const blocks = sections.map((section) => {
-    const body = render(
-      section.bodyStart,
-      section.bodyEnd,
-      section.id === introBlockId && hasIntro ? titleRange : null,
+  const emittedIds = new Set<string>();
+  const blocks: Record<string, unknown>[] = [];
+  for (const section of sections) {
+    const skip = section.id === introBlockId && hasIntro ? titleRange : null;
+    const sectionFences = extractedFences.filter(
+      (f) => f.start >= section.bodyStart && f.end <= section.bodyEnd,
     );
-    if (!body.trim()) {
-      warnings.push(
-        `見出し「${section.title}」の本文が空のため、「${emptyBodyPlaceholder}」を入れました。`,
-      );
+    if (sectionFences.length === 0) {
+      const body = render(section.bodyStart, section.bodyEnd, skip);
+      if (!body.trim()) {
+        warnings.push(
+          `見出し「${section.title}」の本文が空のため、「${emptyBodyPlaceholder}」を入れました。`,
+        );
+      }
+      const id = reservedLiftedIds.has(section.id)
+        ? uniqueId(`${section.id}-notes`, emittedIds)
+        : uniqueId(section.id, emittedIds);
+      blocks.push({
+        id,
+        type: "markdown",
+        title: section.title,
+        body: body.trim() ? body : emptyBodyPlaceholder,
+      });
+      continue;
     }
-    return {
-      id: section.id,
-      type: "markdown",
-      title: section.title,
-      body: body.trim() ? body : emptyBodyPlaceholder,
+
+    let cursor = section.bodyStart;
+    let proseCount = 0;
+    const emitProse = (from: number, to: number) => {
+      const chunk = render(from, to, skip);
+      if (!chunk.trim()) return;
+      proseCount += 1;
+      const baseId =
+        proseCount === 1 && !reservedLiftedIds.has(section.id)
+          ? section.id
+          : `${section.id}-notes`;
+      blocks.push({
+        id: uniqueId(baseId, emittedIds),
+        type: "markdown",
+        title: proseCount === 1 ? section.title : `${section.title}（補足）`,
+        body: chunk,
+      });
     };
-  });
+
+    for (const fence of sectionFences) {
+      emitProse(cursor, fence.start);
+      for (const lifted of fence.blocks) {
+        const id = emittedIds.has(lifted.id)
+          ? uniqueId(lifted.id, emittedIds)
+          : (emittedIds.add(lifted.id), lifted.id);
+        if (id !== lifted.id) {
+          warnings.push(
+            `埋め込み jiku ブロック ID「#${lifted.id}」が重複しているため「#${id}」へリネームしました。`,
+          );
+        }
+        blocks.push({ ...lifted, id });
+      }
+      cursor = fence.end;
+    }
+    emitProse(cursor, section.bodyEnd);
+  }
 
   return finalizeSpecDocument(
     {

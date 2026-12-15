@@ -7,10 +7,11 @@
   </picture>
 </p>
 
-<p align="center">Jiku は、文章・判定表・状態遷移をテキストで書ける仕様書フォーマットです。<br>
-ひとつの <code>.jiku</code> ファイルから、図表を含む HTML を生成できます。</p>
+<p align="center">Jiku は、自然言語の背景説明と「検証できる業務ルール（状態遷移・判定表・権限・API・DB）」を 1 ファイルでつなぎ、<br>
+<strong>0 トークンの決定論的検証・対話型プレビュー・複数人／複数 AI での衝突しない並走編集</strong>を実現するオープンソースの仕様 IR（中間表現）です。</p>
 
 <p align="center">
+  <a href="https://jiku-lang.com">公式ドキュメント & Playground</a> ·
   <a href="spec/grammar.jp.md">言語仕様</a> ·
   <a href="spec/layers.jp.md">レイヤー設計</a> ·
   <a href="spec/blocks.jp.md">ブロックの書き方</a> ·
@@ -26,32 +27,29 @@
   <a href="examples/spec-catalog/README.jp.md">作例集</a>
 </p>
 
-<p align="center">
-  <a href="examples/hello-jiku.jiku">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="assets/adoption-dark.svg">
-      <img src="assets/adoption.svg" width="312" alt="Jiku、導入してる？ してる → 最高。まだ → 導入してください。導入した → 最高。">
-    </picture>
-  </a>
-</p>
+## なぜ LLM 時代に Jiku が要るのか
 
-## なぜ Jiku を作ったのか
+モデルの能力が高まった今、ボトルネックは「仕様やコードを書くこと」ではなく、**「AI と複数人のチームが同時に変更した仕様の矛盾を確実に検出し、生ソースを読まずに意思決定できること」**へ移っています。
 
-仕様を変えたとき、レビューで知りたいのは「これから何ができるようになるのか」です。たとえば、経費申請を差し戻したあと、申請者が修正して再提出できるようにするとします。Jiku の状態遷移ブロックなら、変更はこの1行です。
+自然言語の Markdown に LLM で「矛盾を探して」と尋ねるチェックは確率的で、静かな見落としや実行ごとのブレを防げません。Jiku は人間が手書きする新マークアップではなく、**自然言語・既存契約（Markdown / OpenAPI / SQL / コード）と決定論的検証・提示レイヤーをつなぐ仕様 IR** です。
 
-```diff
-+ "差し戻し" -> "申請中" : "申請者が修正して再提出"
+- **0 トークン決定論的検証と反例ステップ再生。** チューリング完全な式言語を入れずに、多軸状態遷移のデッドロック・到達不能・禁止状態 `[invariant #id]` 違反を BFS モデル検査で検出し、最短の反例トレースを図表上でステップ再生できます。判定表のルール衝突（`unique` / `any`）・閉ドメイン網羅漏れ、受入ケースとの仕様内クロス実行、テストオラクルの実コードリプレイまで決定論的に完結します。[設計判断と検証モデル](spec/rationale.jp.md)
+- **生コードを読まずに判断できる提示体験（Behavioral Diff & 対話型ビュー）。** 人間が生の構文 diff を 1 行ずつ追う代わりに、`jiku diff --format markdown` は「どの具体入力の結果がどう変わったか」「どのデッドロックが解消／発生したか」を PR 向けテーブルで自動提示します。同じ原稿から What-If 判定シミュレーター・状態遷移シミュレーター・反例再生付き HTML を生成できます。
+- **複数人・複数 AI エージェントでも衝突せずに並走編集できる。** インデント 0・1 事実 1 行・正規形・不変 `#id`・要素レベル 3-Way マージを採用しているため、複数メンバーや複数 AI エージェントが同じ仕様書を同時に編集・改題・並べ替えしても、空白ズレのコンフリクトや参照リンク切れを起こさず安全に統合できます。
+- **既存の Markdown・OpenAPI・SQL DDL・コードと双方向ブリッジ。** 全面書き換えは不要です。既存の Markdown 文書に ```` ```jiku ```` ブロックを部分埋め込みして `jiku import` で取り込み、OpenAPI 3.1・SQL DDL・テストオラクルを出力し、`jiku drift` と `code://` 行範囲検証で実装との乖離を検知できます。
+
+### 既存の Markdown から段階導入する（部分埋め込み）
+
+普段どおり自然言語の Markdown で仕様を書き、壊れやすい業務ルール（状態遷移・判定表・権限など）だけを ```` ```jiku ```` フェンスで書けば、`jiku import` が本文と検証可能な構造ブロックをそのまま統合します。
+
+```sh
+bun x jiku import docs/order-spec.md -o specs/ORDER.jiku   # 埋め込み ```jiku ブロックを検証済みブロックへ自動昇格
+bun x jiku lint --check-code-refs specs/                    # 0 トークンモデル検査・判定表検査・code:// 実体検査
+bun x jiku diff --git main..HEAD --format markdown specs/   # 具体入力つきの振る舞い差分（PR レビュー用）
+bun x jiku drift --openapi openapi.json specs/              # OpenAPI / SQL DDL との契約ドリフト検知
 ```
 
-書く人は「どこから、どこへ、何をきっかけに」を1行に記録します。レビューする人は Git でその行を読み、業務の流れを確認したい人は同じ原稿から生成した状態遷移図で矢印をたどれます。この例の前後の状態や承認条件も、ひとつのページに書いてあります。[経費申請の作例](examples/spec-catalog/WF-001.jiku)
-
-- **理由とルールを一緒に読む。** 背景や例外の理由は Markdown の文章で、条件ごとの結果は判定表で、操作による状態の変化は矢印で書きます。読み手は同じページで「なぜ」と「どう動くか」を行き来できます。
-- **編集を重ねても同じ項目を追える。** ブロックには見出しとは別に `#states` のような ID を付けます。見出しを直したり掲載順を変えたりしても、同じ ID を指すリンクは保たれ、差分ツールは改題や移動を識別できます。
-- **下書きからレビューに渡せる。** 人や AI が原稿を編集し、未決の値には `? "再提出の期限を確認"` のように理由を添えられます。フォーマッターで書式を揃え、同じプロジェクトの原稿をまとめて lint にかけると、未決の値や参照先の誤りをレビュー前に見つけられます。[言語仕様](spec/grammar.jp.md)・[参照と未決値の扱い](spec/lowering.jp.md)
-
-### JSON・Markdown・YAML・TOML との使い分け
-
-「差し戻しから再提出できる」という同じ仕様も、誰がどう使うかで書きやすい形は変わります。
+### 既存の標準形式との役割分担
 
 <picture>
   <source media="(max-width: 600px)" srcset="assets/readme-formats-mobile.png">
@@ -59,18 +57,16 @@
 </picture>
 
 <details>
-<summary>各形式の記述例・用途・仕様リンク</summary>
+<summary>各形式の役割・ブリッジ・仕様リンク</summary>
 
-- **JSON**<br>
-  `{"from":"差し戻し","to":"申請中","event":"再提出"}` のようなオブジェクトを配列に加える。キーの意味はアプリのスキーマで定める。API や別のツールに、決めた構造でデータを渡す。[JSON 仕様](https://www.rfc-editor.org/rfc/rfc8259)
-- **Markdown**<br>
-  「申請者は、差し戻された申請を修正して再提出できる」と書き、その下に理由や例を続ける。背景や判断の経緯を文章の流れで読んでもらう。[CommonMark 仕様](https://spec.commonmark.org/0.31.2/)
-- **YAML**<br>
-  遷移のリストに項目を足し、`from`、`to`、`event` をインデントでひとまとまりにする。CI の定義など、受け取るツールが定めた構造を人が編集する。[YAML 仕様](https://yaml.org/spec/1.2.2/)
-- **TOML**<br>
-  `[[transitions]]` で遷移を1件追加し、その下に `from`、`to`、`event` をキーと値で並べる。アプリや開発ツールの設定を項目ごとに整理する。[TOML 仕様](https://toml.io/en/v1.1.0)
-- **Jiku**<br>
-  状態遷移ブロックに上の矢印を1行加える。遷移元・遷移先・イベントの意味はブロックの仕様で決まっている。業務ルールを Git でレビューし、同じ原稿を図表として共有する。[ブロック仕様](spec/blocks.jp.md)
+- **Markdown（自然言語の背景・経緯）**<br>
+  判断理由や文脈を文章で残すのに最適。一方、条件の網羅漏れやデッドロックは機械検証できない。Jiku では `markdown` ブロックとして同居でき、`jiku import` で既存 `.md`（埋め込み ```` ```jiku ```` 含む）から直接取り込めます。[CommonMark 仕様](https://spec.commonmark.org/0.31.2/)
+- **OpenAPI / SQL DDL（API・DB の実装契約）**<br>
+  実装やツールチェーンが直接消費する標準契約。Jiku は双方向インポート・エクスポートと `jiku drift` による乖離検知で同期を保ちます。
+- **JSON / YAML / TOML（機械間データ交換・設定）**<br>
+  インデント依存や暗黙型変換（YAML）、`null` や複数行オブジェクトの制約（TOML）、コメント不可（JSON）により、複数人・複数 AI が仕様を並走編集するには摩擦が大きい。Jiku は Layer 2 で 100% 決定論的に JSON Schema 準拠 JSON へ変換できます。[JSON 仕様](https://www.rfc-editor.org/rfc/rfc8259) · [YAML 仕様](https://yaml.org/spec/1.2.2/) · [TOML 仕様](https://toml.io/en/v1.1.0)
+- **Jiku（検証可能な仕様 IR）**<br>
+  背景説明・状態遷移・判定表・権限・受入基準・API・DB を 1 ファイルにまとめ、複数人／複数 AI の安全なマージ、0 トークン決定論的検証、振る舞い差分、テストオラクル出力、対話型 HTML 提示を担います。[ブロック仕様](spec/blocks.jp.md)
 
 </details>
 
@@ -84,44 +80,98 @@ bun add github:Accel-Hack/jiku
 
 特定の版を使うには `github:Accel-Hack/jiku#<commit-sha>` を指定します。
 
-## この図を手元で描く
+## 30 秒で試す：0 トークン検証・テストオラクル・対話型 HTML
 
-冒頭の図は [hello-jiku.jiku](examples/hello-jiku.jiku) から生成しました。矢印の先やセリフを変えると、そのまま図に反映されます。
+[verify-quickstart.jiku](examples/verify-quickstart.jiku) は、背景説明・閉ドメイン判定表・多軸状態遷移（禁止状態 `[invariant]` 付き）・受入基準を 1 ファイルに収めた作例です。たとえば `confirmed -> shipped` から `requires.axes.payment = [captured]` を外すと、モデル検査が未決済出荷の最短反例トレースを即座に検出します。
 
 ```jiku
-[spec HELLO] "Jiku、導入してる？"
+[spec VERIFY-QUICKSTART] "注文と送料の検証可能な仕様"
 version = 1
 
-[[diagram #adoption]] "Jiku 導入フロー"
-source = """mermaid
-flowchart TD
-  ask{"Jiku、導入してる？"}
-  ask -->|してる| great["最高。"]
-  ask -->|まだ| install["導入してください。"]
-  install -->|導入した| great
+[[markdown #background]] "背景と設計意図"
+body = """markdown
+自然言語で背景を残しつつ、壊れやすい送料ルールと注文・決済の状態制約だけを宣言的ブロックで固定します。
 """
+
+[[decision_table #shipping]] "送料判定ルール"
+hit_policy = unique
+condition_domains."会員区分" = ["有料", "無料"]
+condition_domains."注文金額" = ["5000円以上", "5000円未満"]
+| "会員区分" | "注文金額" => "送料" |
+| --- | --- => --- |
+| "有料" | "*" => "無料" |
+| "無料" | "5000円以上" => "無料" |
+| "無料" | "5000円未満" => "550円" |
+
+[[state_transitions #lifecycle]] "注文・決済ライフサイクル"
+mode = multi
+
+[axis #order] "注文"
+initial = draft
+terminal = [shipped]
+draft -> confirmed : "注文確定"
+confirmed -> shipped : "出荷確定" { requires.axes.payment = [captured] }
+
+[axis #payment] "決済"
+initial = unpaid
+terminal = [captured]
+unpaid -> captured : "決済確定" { requires.axes.order = [confirmed] }
+
+[invariant #no_unpaid_ship] "未決済のまま出荷してはならない"
+forbid.axes.order = [shipped]
+forbid.axes.payment = [unpaid]
+
+[[acceptance_criteria #ac]] "受入基準（判定表と自動照合）"
+
+[scenario] "会員区分と金額に応じた送料"
+given = "会員区分と注文金額が確定している"
+when = "送料を判定する"
+then = "送料判定ルールの結果を返す"
+ref = &VERIFY-QUICKSTART#shipping
+
+[case #AC-1]
+input."会員区分" = "有料"
+input."注文金額" = "5000円未満"
+expected = "無料"
+
+[case #AC-2]
+input."会員区分" = "無料"
+input."注文金額" = "5000円未満"
+expected = "550円"
 ```
 
-Bun 1.4.3 で次のコマンドを実行し、生成された `hello-jiku.html` をブラウザーで開いてください。原稿も一緒に表示され、オフラインで読めます。
+Bun 1.4.3 で次を実行すると、0 トークン検証・テストオラクル抽出・反例再生＆What-If シミュレーター付き HTML の生成まで手元で試せます（最小フローチャート例は [hello-jiku.jiku](examples/hello-jiku.jiku) を参照）。
 
 ```sh
 git clone https://github.com/Accel-Hack/jiku.git
 cd jiku
 bun install --frozen-lockfile
-bun run render:spec examples/hello-jiku.jiku hello-jiku.html --show-source
+bun run jiku lint examples/verify-quickstart.jiku
+bun run jiku export-cases examples/verify-quickstart.jiku
+bun run jiku render examples/verify-quickstart.jiku verify-quickstart.html --show-source
 ```
 
-## コードから読む
+## コードから検証・オラクル実行・差分比較する
 
 ```ts
+import { extractSpecTestOracle } from "@jiku-lang/jiku/logic";
 import { parseSpecJiku } from "@jiku-lang/jiku/spec-blocks";
+import { assertSpecOraclePassed, runSpecOracleSuite } from "@jiku-lang/jiku/tools/oracle-runner";
 
-const source = await Bun.file("examples/hello-jiku.jiku").text();
+const source = await Bun.file("examples/verify-quickstart.jiku").text();
 const page = parseSpecJiku(source);
-console.log(page.blocks[0]?.id); // adoption
+const oracle = extractSpecTestOracle(page);
+
+assertSpecOraclePassed(
+  runSpecOracleSuite(oracle, {
+    decisionTables: {
+      shipping: ([tier, amount]) => (tier === "有料" || amount === "5000円以上" ? ["無料"] : ["550円"]),
+    },
+  }),
+);
 ```
 
-ブロックの ID は見出しを変えたり並べ替えたりしても参照に使えます。各ブロックの記述例は [40 種の作例](examples/authoring-catalog.jiku)、変換と互換性の規則は [Layer 2 変換仕様](spec/lowering.jp.md) と [適合性・運用仕様](spec/governance.jp.md) を参照してください。
+各ブロックの記述例は [40 種の作例](examples/authoring-catalog.jiku)、経費精算の 12 文書相互参照カタログは [WF-001.jiku](examples/spec-catalog/WF-001.jiku)、変換と互換性の規則は [Layer 2 変換仕様](spec/lowering.jp.md) と [適合性・運用仕様](spec/governance.jp.md) を参照してください。
 
 <picture>
   <source media="(max-width: 600px)" srcset="assets/readme-packages-mobile.png">
@@ -131,16 +181,18 @@ console.log(page.blocks[0]?.id); // adoption
 <details>
 <summary>パッケージ名・API・設定例</summary>
 
-- **構文を解析し、整形や変更箇所の比較をする**<br>
-  `@jiku-lang/jiku/core` の `parseJikuCore`、`formatJikuCore`、`diffJikuAst`。[構文と EBNF](spec/grammar.jp.md)・[適合テストデータ](spec/conformance/)
-- **仕様ページを検証し、原稿に戻す**<br>
-  `@jiku-lang/jiku/spec-blocks` の `validateSpecJiku`、`formatSpecJiku`（静的 [JSON Schema](spec/document.schema.json)）。共通の祖先を持つ 2 つの版のマージには `@jiku-lang/jiku/merge`
-- **React で仕様ページを表示する**<br>
-  `@jiku-lang/jiku/renderer` の `DocumentView` にページと画像・リンクの解決関数を渡す
-- **ファイルを一括で検査・整形・変換する**<br>
-  `@jiku-lang/jiku/tools/lint` の `lintSpecs`、同じ `tools/` 配下の `fmt` の `formatSpecs` と `convert` の `convertSpec`。単体で実行できる [ネイティブ lint](native/README.jp.md) も利用可能
-- **エディタで診断と整形を使う**<br>
-  `bun run lsp` を言語サーバーとして起動する（標準入出力で通信）。入力中に診断を表示し、要求に応じてページ全体を整形する。VS Code と Neovim の設定は [editors/](editors/README.jp.md)
+- **構文を解析し、整形や意味論的差分を比較する**<br>
+  `@jiku-lang/jiku/core` の `parseJikuCore`、`formatJikuCore`、`diffJikuAst`、およびゼロ依存・純 Rust 実装 `native/jiku-core`。[構文と EBNF](spec/grammar.jp.md)・[適合テストデータ](spec/conformance/)
+- **仕様ページを検証し、並走編集を 3-Way マージする**<br>
+  `@jiku-lang/jiku/spec-blocks` の `validateSpecJiku`、`formatSpecJiku`（静的 [JSON Schema](spec/document.schema.json)）、`@jiku-lang/jiku/merge` の要素レベル 3-Way マージ
+- **宣言的ロジック検証・振る舞い差分・テストオラクルを動かす**<br>
+  `@jiku-lang/jiku/logic` の `analyzeStateMachine`、`detectDecisionTableConflicts`、`diffSpecBehavior`、`extractSpecTestOracle`、および `@jiku-lang/jiku/tools/oracle-runner`
+- **Markdown / OpenAPI / SQL DDL と双方向ブリッジする**<br>
+  `@jiku-lang/jiku/importers`（埋め込み ```` ```jiku ```` 抽出対応）、`@jiku-lang/jiku/exporters`、`@jiku-lang/jiku/tools/drift`、`@jiku-lang/jiku/tools/code-refs`
+- **React で対話型仕様ページを表示する**<br>
+  `@jiku-lang/jiku/renderer` の `DocumentView`（モデル検査サマリー・反例ステップ再生・What-If シミュレーター・衝突インスペクター内蔵）
+- **統合 CLI・LSP・エディタ連携**<br>
+  `jiku lint` / `fmt` / `diff` / `tbd` / `import` / `export` / `drift` / `export-cases` / `build` / `playground` / `lsp`。[ツール連携仕様](spec/tooling.jp.md)・[ネイティブ lint](native/README.jp.md)・[VS Code / Neovim 設定](editors/README.jp.md)
 
 </details>
 

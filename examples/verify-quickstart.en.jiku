@@ -1,0 +1,53 @@
+[spec VERIFY-QUICKSTART-EN] "Verifiable Order & Shipping Specification"
+version = 1
+
+[[markdown #background]] "Rationale"
+body = """markdown
+Keep human context in Markdown while encoding fragile business logic—shipping rules and cross-axis order/payment invariants—as declarative blocks that Jiku verifies in 0 tokens.
+"""
+
+[[decision_table #shipping]] "Shipping Fee Rules"
+hit_policy = unique
+condition_domains.Tier = ["pro", "free"]
+condition_domains."Order Total" = [">= $50", "< $50"]
+| "Tier" | "Order Total" => "Shipping" |
+| --- | --- => --- |
+| "pro" | "*" => "Free" |
+| "free" | ">= $50" => "Free" |
+| "free" | "< $50" => "$5" |
+
+[[state_transitions #lifecycle]] "Order & Payment Lifecycle"
+mode = multi
+
+[axis #order] "Order"
+initial = draft
+terminal = [shipped]
+draft -> confirmed : "Confirm order"
+confirmed -> shipped : "Ship order" { requires.axes.payment = [captured] }
+
+[axis #payment] "Payment"
+initial = unpaid
+terminal = [captured]
+unpaid -> captured : "Capture payment" { requires.axes.order = [confirmed] }
+
+[invariant #no_unpaid_ship] "Never ship an unpaid order"
+forbid.axes.order = [shipped]
+forbid.axes.payment = [unpaid]
+
+[[acceptance_criteria #ac]] "Acceptance Criteria (Cross-Checked)"
+
+[scenario] "Shipping fee by tier and order total"
+given = "Customer tier and order total are known"
+when = "Shipping fee is evaluated"
+then = "Outcome matches the shipping decision table"
+ref = &VERIFY-QUICKSTART-EN#shipping
+
+[case #AC-1]
+input.Tier = "pro"
+input."Order Total" = "< $50"
+expected = "Free"
+
+[case #AC-2]
+input.Tier = "free"
+input."Order Total" = "< $50"
+expected = "$5"

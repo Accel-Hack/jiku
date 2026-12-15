@@ -302,4 +302,170 @@ doc_status = proposed
     expect(renderRes.code).toBe(0);
     expect(existsSync(join(dir, "single.html"))).toBe(true);
   });
+
+  test("formatSpecDiffMarkdown & formatSpecDiffText print concrete affected inputs, transitions, deadlock deltas, and permission changes", () => {
+    const before = `[spec CHECK] "承認と送料"
+version = 1
+
+[[decision_table #fee]] "送料"
+hit_policy = unique
+| "会員" => "送料" |
+| --- => --- |
+| "無料" => "550円" |
+
+[[state_transitions #wf]] "状態"
+mode = single
+initial = "下書き"
+terminal = ["承認済み"]
+"下書き" -> "申請中" : "提出"
+"申請中" -> "承認済み" : "承認"
+"申請中" -> "差し戻し" : "差し戻す"
+
+[[permission_matrix #perm]] "権限"
+[role #member] "一般"
+[action] "承認" { resource = "claim", permissions.member = deny }
+`;
+    const after = before
+      .replace('"550円"', '"700円"')
+      .replace('"申請中" -> "差し戻し" : "差し戻す"', '"申請中" -> "差し戻し" : "差し戻す"\n"差し戻し" -> "申請中" : "再提出"')
+      .replace("permissions.member = deny", "permissions.member = allow");
+
+    const diff = diffSpecSources(
+      [{ file: "CHECK.jiku", source: before }],
+      [{ file: "CHECK.jiku", source: after }],
+    );
+    const md = formatSpecDiffMarkdown(diff);
+    expect(md).toContain("| 影響を受ける具体入力 | 変更前 | 変更後 |");
+    expect(md).toContain("| 会員=無料 | 550円 | **700円** |");
+    expect(md).toContain("差し戻し —(再提出)→ 申請中");
+    expect(md).toContain("デッドロック解消: `差し戻し`");
+    expect(md).toContain("| `member` | 承認 (claim) | deny | **allow** |");
+
+    const text = formatSpecDiffText(diff);
+    expect(text).toContain("会員=無料 => 550円 -> 700円");
+    expect(text).toContain("遷移追加: 差し戻し —(再提出)→ 申請中");
+    expect(text).toContain("デッドロック解消: 差し戻し");
+    expect(text).toContain("member / 承認 (claim): deny -> allow");
+  });
+
+  test("jiku import bridges Markdown (with embedded ```jiku blocks), OpenAPI, and SQL DDL via CLI", async () => {
+    const mdPath = join(dir, "order.md");
+    await writeFile(
+      mdPath,
+      [
+        "# 注文仕様",
+        "",
+        "背景説明。",
+        "",
+        "## 状態遷移",
+        "",
+        "```jiku",
+        '[[state_transitions #states]] "注文状態"',
+        "mode = single",
+        'initial = "下書き"',
+        'terminal = ["確定"]',
+        '"下書き" -> "確定" : "確定する"',
+        "```",
+      ].join("\n"),
+    );
+
+    const importedMd = await invokeCli(["import", mdPath, "-o", "specs/ORDER.jiku"]);
+    expect(importedMd.code).toBe(0);
+    expect(importedMd.stdout).toContain("2 ブロック");
+    const jikuOut = readFileSync(join(dir, "specs/ORDER.jiku"), "utf8");
+    expect(jikuOut).toContain("[spec ORDER]");
+    expect(jikuOut).toContain("[[state_transitions #states]]");
+
+    // Imported file passes jiku lint cleanly
+    const lintRes = await invokeCli(["lint", "specs/ORDER.jiku"]);
+    expect(lintRes.code).toBe(0);
+
+    // SQL auto-detection + stdout output
+    const sqlPath = join(dir, "schema.sql");
+    await writeFile(
+      sqlPath,
+      "CREATE TABLE items (id uuid PRIMARY KEY, name text NOT NULL);\n",
+    );
+    const importedSql = await invokeCli(["import", sqlPath, "--spec-key", "DB-ITEMS"]);
+    expect(importedSql.code).toBe(0);
+    expect(importedSql.stdout).toContain("[spec DB-ITEMS]");
+    expect(importedSql.stdout).toContain("[[data_model #");
+
+    // OpenAPI YAML auto-detection + stdout output
+    const openapiPath = join(dir, "orders-api.yaml");
+    await writeFile(
+      openapiPath,
+      [
+        "openapi: 3.1.0",
+        "info:",
+        "  title: Orders API",
+        "  version: 1.0.0",
+        "paths:",
+        "  /v1/orders:",
+        "    get:",
+        "      operationId: listOrders",
+        "      summary: List orders",
+        "      responses:",
+        '        "200":',
+        "          description: OK",
+      ].join("\n"),
+    );
+    const importedOpenApi = await invokeCli(["import", openapiPath]);
+    expect(importedOpenApi.code).toBe(0);
+    expect(importedOpenApi.stdout).toContain("[spec ORDERS-API]");
+    expect(importedOpenApi.stdout).toContain("[[api_operation #");
+
+    // Invalid --spec-key returns exit code 2 with empty stdout (tooling.md T-3)
+    const badKey = await invokeCli(["import", sqlPath, "--spec-key", "123invalid"]);
+    expect(badKey.code).toBe(2);
+    expect(badKey.stdout).toBe("");
+
+    // Missing input returns exit code 2 with empty stdout (tooling.md T-3)
+    const badImport = await invokeCli(["import"]);
+    expect(badImport.code).toBe(2);
+    expect(badImport.stdout).toBe("");
+  });
+
+  test("formatSpecDiffMarkdown & formatSpecDiffText report invariant violation deltas", () => {
+    const broken = `[spec GUARD] "注文安全性"
+version = 1
+
+[[state_transitions #lifecycle]] "注文・決済"
+mode = multi
+
+[axis #order] "注文"
+initial = draft
+terminal = [shipped]
+draft -> confirmed : "確定"
+confirmed -> shipped : "出荷"
+
+[axis #payment] "決済"
+initial = unpaid
+terminal = [captured]
+unpaid -> captured : "決済" { requires.axes.order = [confirmed] }
+
+[invariant #no_unpaid_ship] "未決済出荷禁止"
+forbid.axes.order = [shipped]
+forbid.axes.payment = [unpaid]
+`;
+    const fixed = broken.replace(
+      'confirmed -> shipped : "出荷"',
+      'confirmed -> shipped : "出荷" { requires.axes.payment = [captured] }',
+    );
+    const fixDiff = diffSpecSources(
+      [{ file: "GUARD.jiku", source: broken }],
+      [{ file: "GUARD.jiku", source: fixed }],
+    );
+    expect(formatSpecDiffMarkdown(fixDiff)).toContain("不変条件違反解消 `#no_unpaid_ship`");
+    expect(formatSpecDiffText(fixDiff)).toContain("不変条件違反解消 #no_unpaid_ship");
+
+    const regDiff = diffSpecSources(
+      [{ file: "GUARD.jiku", source: fixed }],
+      [{ file: "GUARD.jiku", source: broken }],
+    );
+    expect(formatSpecDiffMarkdown(regDiff)).toContain("新規不変条件違反 `#no_unpaid_ship`");
+    expect(formatSpecDiffText(regDiff)).toContain("新規不変条件違反 #no_unpaid_ship");
+  });
 });
+
+

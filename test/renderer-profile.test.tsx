@@ -110,3 +110,39 @@ test("R-9: HTML mocks run in a sandbox without scripts or same-origin access", (
 test("R-15: the page language is set on the element that holds the page content", () => {
   expect(html).toMatch(/<div class="spec-document" lang="ja-JP">/);
 });
+
+test("StateTransitions and DecisionTable render 0-token verification strips, counterexample traces, and conflict buttons", async () => {
+  const input = join(dir, "VERIFY-UI.jiku");
+  writeFileSync(
+    input,
+    `[spec VERIFY-UI] "検証表示テスト"
+version = 1
+
+[[state_transitions #wf]] "デッドロックあり"
+mode = single
+initial = "下書き"
+terminal = ["完了"]
+"下書き" -> "審査中" : "提出"
+"審査中" -> "完了" : "承認"
+"審査中" -> "差し戻し" : "差戻し"
+
+[[decision_table #conflict_dt]] "衝突あり"
+hit_policy = unique
+| "A" | "B" => "結果" |
+| --- | --- => --- |
+| "1" | "*" => "X" |
+| "*" | "2" => "Y" |
+`,
+  );
+  const out = join(dir, "verify-ui.html");
+  await renderFile(input, out);
+  const markup = readFileSync(out, "utf8");
+  expect(markup).toContain("state-verify-has-issues");
+  expect(markup).toContain("data-state-replay-idx=\"0\"");
+  expect(markup).toContain("反例をステップ再生");
+  expect(markup).toContain("下書き —(提出)→ 審査中 → 審査中 —(差戻し)→ 差し戻し");
+  expect(markup).toContain("data-state-replay-bar");
+  expect(markup).toContain("data-dt-load-conflict");
+  expect(markup).toContain("ルール衝突 1 件を確認");
+});
+

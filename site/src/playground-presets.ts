@@ -4,8 +4,9 @@ export type HeroShowcaseTab = {
   id: string;
   filename: string;
   label: Record<Locale, string>;
+  diffLabel?: Record<Locale, string>;
   source: Record<Locale, string>;
-  /** Optional alternate source for 1-line diff interactive toggle */
+  /** Optional alternate source for interactive verification & behavioral diff toggle */
   altSource?: Record<Locale, string>;
   addedLines?: readonly number[];
 };
@@ -14,7 +15,11 @@ export const HERO_SHOWCASE_TABS: readonly HeroShowcaseTab[] = [
   {
     id: "state",
     filename: "WF-001.jiku",
-    label: { ja: "状態遷移", en: "State Machine" },
+    label: { ja: "状態遷移・デッドロック検証", en: "State Machine & Deadlock Check" },
+    diffLabel: {
+      ja: "再提出ルールを適用（デッドロック解消）",
+      en: "Apply resubmission rule (resolves deadlock)",
+    },
     source: {
       ja: `[spec WF-001] "経費申請の状態遷移"
 version = 1
@@ -64,14 +69,109 @@ terminal = ["Approved"]
     addedLines: [11],
   },
   {
+    id: "invariant",
+    filename: "ORDER-GUARD.jiku",
+    label: { ja: "不変条件・反例再生", en: "Invariants & Counterexample" },
+    diffLabel: {
+      ja: "決済済みガードを適用（不変条件違反を解消）",
+      en: "Require captured payment (fixes invariant violation)",
+    },
+    source: {
+      ja: `[spec ORDER-GUARD] "注文 × 決済の安全性検証"
+version = 1
+
+[[state_transitions #lifecycle]] "注文・決済ライフサイクル"
+mode = multi
+
+[axis #order] "注文"
+initial = draft
+terminal = [shipped]
+draft -> confirmed : "注文確定"
+confirmed -> shipped : "出荷確定" { requires.axes.payment = [captured] }
+
+[axis #payment] "決済"
+initial = unpaid
+terminal = [captured]
+unpaid -> captured : "決済確定" { requires.axes.order = [confirmed] }
+
+[invariant #no_unpaid_ship] "未決済のまま出荷してはならない"
+forbid.axes.order = [shipped]
+forbid.axes.payment = [unpaid]`,
+      en: `[spec ORDER-GUARD] "Order × Payment Safety Check"
+version = 1
+
+[[state_transitions #lifecycle]] "Order & Payment Lifecycle"
+mode = multi
+
+[axis #order] "Order"
+initial = draft
+terminal = [shipped]
+draft -> confirmed : "Confirm order"
+confirmed -> shipped : "Ship order" { requires.axes.payment = [captured] }
+
+[axis #payment] "Payment"
+initial = unpaid
+terminal = [captured]
+unpaid -> captured : "Capture payment" { requires.axes.order = [confirmed] }
+
+[invariant #no_unpaid_ship] "Never ship an unpaid order"
+forbid.axes.order = [shipped]
+forbid.axes.payment = [unpaid]`,
+    },
+    altSource: {
+      ja: `[spec ORDER-GUARD] "注文 × 決済の安全性検証"
+version = 1
+
+[[state_transitions #lifecycle]] "注文・決済ライフサイクル"
+mode = multi
+
+[axis #order] "注文"
+initial = draft
+terminal = [shipped]
+draft -> confirmed : "注文確定"
+confirmed -> shipped : "出荷確定"
+
+[axis #payment] "決済"
+initial = unpaid
+terminal = [captured]
+unpaid -> captured : "決済確定" { requires.axes.order = [confirmed] }
+
+[invariant #no_unpaid_ship] "未決済のまま出荷してはならない"
+forbid.axes.order = [shipped]
+forbid.axes.payment = [unpaid]`,
+      en: `[spec ORDER-GUARD] "Order × Payment Safety Check"
+version = 1
+
+[[state_transitions #lifecycle]] "Order & Payment Lifecycle"
+mode = multi
+
+[axis #order] "Order"
+initial = draft
+terminal = [shipped]
+draft -> confirmed : "Confirm order"
+confirmed -> shipped : "Ship order"
+
+[axis #payment] "Payment"
+initial = unpaid
+terminal = [captured]
+unpaid -> captured : "Capture payment" { requires.axes.order = [confirmed] }
+
+[invariant #no_unpaid_ship] "Never ship an unpaid order"
+forbid.axes.order = [shipped]
+forbid.axes.payment = [unpaid]`,
+    },
+    addedLines: [11],
+  },
+  {
     id: "decision",
     filename: "RULE-001.jiku",
-    label: { ja: "判定表", en: "Decision Table" },
+    label: { ja: "判定表・衝突検査", en: "Decision Table & Conflicts" },
     source: {
       ja: `[spec RULE-001] "経費承認の業務ルール"
 version = 1
 
 [[decision_table #approval]] "誰が承認できるか"
+hit_policy = unique
 | "操作者" | "申請状態" | "表示した版" => |
 | --- | --- | --- => --- |
 | "申請者本人または割当外" | "*" | "*" => "403。更新しない" |
@@ -82,6 +182,7 @@ version = 1
 version = 1
 
 [[decision_table #approval]] "Who can approve a claim?"
+hit_policy = unique
 | "Actor" | "Claim Status" | "Version" => |
 | --- | --- | --- => --- |
 | "Applicant or Unassigned" | "*" | "*" => "403 Forbidden" |

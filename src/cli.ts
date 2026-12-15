@@ -1,13 +1,19 @@
 #!/usr/bin/env bun
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { basename, dirname, extname, join, resolve } from "node:path";
 import {
   exportSpecToOpenApi,
   exportSpecToSqlDdl,
   type SqlDdlDialect,
 } from "@jiku-lang/jiku/exporters";
+import {
+  importMarkdownToSpec,
+  importOpenApiToSpec,
+  importSqlDdlToSpec,
+} from "@jiku-lang/jiku/importers";
 import { parseSpecJiku } from "@jiku-lang/jiku/spec-blocks";
+import { specKeyPattern } from "@jiku-lang/jiku/spec-uri";
 import packageJson from "../package.json";
 import { writePlaygroundFile } from "./playground";
 import { renderFile } from "./render";
@@ -70,6 +76,7 @@ const HELP_TEXT = `jiku ${packageJson.version} — Jiku 仕様言語 統合 CLI
   diff <before> <after> [--format text|markdown|json]                   ファイル／ディレクトリ間の意味・行動差分
   diff --git <base>..<head> [paths...] [--format ...]                   Git リビジョン間の意味・行動差分
   tbd [--strict] [--format text|json] [paths...]                        未確定の ? リテラルと未決質問の一覧（--strict で CI ゲート）
+  import [markdown|openapi|sql] <file> [--spec-key <KEY>] [-o <file>]   Markdown（埋め込み jiku 含む）/ OpenAPI / SQL DDL から取り込み
   export <openapi|sql> [paths...] [-o <file>] [--format json|yaml]      OpenAPI 3.1 / SQL DDL 契約エクスポート
   drift <--openapi <file>|--sql <file>> [paths...] [--format text|json] 外部 OpenAPI / SQL DDL との契約ドリフト検出
   build [paths...] [--out <dir>] [--title <title>]                      複数ページの静的ドキュメントサイト生成
@@ -646,6 +653,134 @@ condition_domains."会員区分" = ["有料", "無料"]
             ? `初期化しました:\n${created.map((p) => `  - ${p}`).join("\n")}\n`
             : "すでに初期化済みです（既存ファイルは上書きしませんでした）。\n",
         );
+        return 0;
+      }
+
+      case "import": {
+        let kind: "markdown" | "openapi" | "sql" | undefined;
+        let outFile: string | undefined;
+        let specKey: string | undefined;
+        let title: string | undefined;
+        let extractJikuBlocks = true;
+        const positional: string[] = [];
+
+        const firstArg = rest[0];
+        let startIdx = 0;
+        if (firstArg === "markdown" || firstArg === "md") {
+          kind = "markdown";
+          startIdx = 1;
+        } else if (firstArg === "openapi") {
+          kind = "openapi";
+          startIdx = 1;
+        } else if (firstArg === "sql") {
+          kind = "sql";
+          startIdx = 1;
+        }
+
+        for (let i = startIdx; i < rest.length; i += 1) {
+          const arg = rest[i]!;
+          if (arg === "-o" || arg === "--out") {
+            outFile = rest[++i];
+            if (!outFile) {
+              io.stderr("-o には出力ファイルパスを指定してください。\n");
+              return 2;
+            }
+          } else if (arg.startsWith("--out=")) {
+            outFile = arg.slice("--out=".length);
+          } else if (arg === "--spec-key") {
+            specKey = rest[++i];
+            if (!specKey) {
+              io.stderr("--spec-key には仕様キーを指定してください。\n");
+              return 2;
+            }
+          } else if (arg.startsWith("--spec-key=")) {
+            specKey = arg.slice("--spec-key=".length);
+          } else if (arg === "--title") {
+            title = rest[++i];
+            if (!title) {
+              io.stderr("--title にはタイトルを指定してください。\n");
+              return 2;
+            }
+          } else if (arg.startsWith("--title=")) {
+            title = arg.slice("--title=".length);
+          } else if (arg === "--extract-jiku-blocks") {
+            extractJikuBlocks = true;
+          } else if (arg === "--no-extract-jiku-blocks") {
+            extractJikuBlocks = false;
+          } else if (arg === "--") {
+            positional.push(...rest.slice(i + 1));
+            break;
+          } else if (arg.startsWith("-")) {
+            io.stderr(`未知のオプションです: ${arg}\n`);
+            return 2;
+          } else {
+            positional.push(arg);
+          }
+        }
+
+        if (positional.length !== 1) {
+          io.stderr(
+            "使い方: jiku import [markdown|openapi|sql] <file> [--spec-key <KEY>] [--title <title>] [--no-extract-jiku-blocks] [-o <out.jiku>]\n",
+          );
+          return 2;
+        }
+        if (specKey !== undefined && !specKeyPattern.test(specKey)) {
+          io.stderr(
+            `不正な --spec-key 値です（英字始まりの英数字・ハイフン・下線）: ${specKey}\n`,
+          );
+          return 2;
+        }
+        const inputPath = resolve(cwd, positional[0]!);
+        const ext = extname(inputPath).toLowerCase();
+        if (!kind) {
+          if (ext === ".md" || ext === ".markdown") kind = "markdown";
+          else if (ext === ".sql" || ext === ".ddl") kind = "sql";
+          else if (ext === ".yaml" || ext === ".yml" || ext === ".json") kind = "openapi";
+          else {
+            io.stderr(
+              `拡張子「${ext || "(なし)"}」から形式を判別できません。markdown / openapi / sql を明示してください。\n`,
+            );
+            return 2;
+          }
+        }
+
+        const derivedKey = basename(inputPath, ext)
+          .replace(/[^A-Za-z0-9_-]+/g, "-")
+          .replace(/^[^A-Za-z]+/, "")
+          .replace(/-+$/, "")
+          .toUpperCase();
+        const effectiveSpecKey = specKey ?? (derivedKey || "SPEC-IMPORT");
+        const source = await readUtf8File(inputPath);
+        const imported =
+          kind === "markdown"
+            ? importMarkdownToSpec(source, {
+                specKey: effectiveSpecKey,
+                title,
+                extractJikuBlocks,
+              })
+            : kind === "openapi"
+              ? importOpenApiToSpec(source, {
+                  specKey: effectiveSpecKey,
+                  title,
+                })
+              : importSqlDdlToSpec(source, {
+                  specKey: effectiveSpecKey,
+                  title,
+                });
+
+        for (const w of imported.warnings) {
+          io.stderr(`警告: ${w}\n`);
+        }
+        if (outFile) {
+          const outPath = resolve(cwd, outFile);
+          await mkdir(dirname(outPath), { recursive: true });
+          await writeFile(outPath, imported.jiku, "utf8");
+          io.stdout(
+            `${imported.document.blocks.length} ブロックを ${outPath} に取り込みました（spec_key: ${imported.document.spec_key}）。\n`,
+          );
+        } else {
+          io.stdout(imported.jiku);
+        }
         return 0;
       }
 

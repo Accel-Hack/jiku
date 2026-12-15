@@ -307,7 +307,45 @@ export function diffGitRevisionRange(
   return diffSpecSources(before, after);
 }
 
-/** Formats a semantic + behavioral diff as readable plain text. */
+const MAX_DIFF_EXAMPLES = 5;
+
+function escapeMarkdownCell(text: string): string {
+  return text.replaceAll("|", "\\|").replaceAll(/\r?\n/g, " ");
+}
+
+function formatInputCondition(
+  labels: readonly string[],
+  inputs: readonly string[],
+): string {
+  return inputs
+    .map((val, idx) => (labels[idx] ? `${labels[idx]}=${val}` : val))
+    .join(", ");
+}
+
+function formatOutcomeList(outcomes: readonly (readonly string[])[]): string {
+  if (outcomes.length === 0) return "（未定義）";
+  return outcomes.map((row) => row.join(" / ")).join(" ; ");
+}
+
+function formatStateSnapshot(snapshot: Readonly<Record<string, string | null>>): string {
+  const entries = Object.entries(snapshot);
+  if (entries.length === 1 && entries[0]?.[0] === "main") {
+    return entries[0][1] ?? "未作成";
+  }
+  return entries.map(([axis, state]) => `${axis}=${state ?? "未作成"}`).join(", ");
+}
+
+function formatTransitionEdge(t: {
+  axisId: string;
+  from: string | null;
+  to: string;
+  event: string;
+}): string {
+  const prefix = t.axisId !== "main" ? `[${t.axisId}] ` : "";
+  return `${prefix}${t.from ?? "*"} —(${t.event})→ ${t.to}`;
+}
+
+/** Formats a semantic + behavioral diff as readable plain text with concrete examples. */
 export function formatSpecDiffText(diff: SpecProjectDiffResult): string {
   if (!diff.hasChanges) return "仕様に意味的な変更はありません。\n";
   const lines: string[] = [];
@@ -335,16 +373,106 @@ export function formatSpecDiffText(diff: SpecProjectDiffResult): string {
         lines.push(
           `  [行動差分] decision_table #${dt.blockId}: 結果変更 ${dt.changedOutcomes.length} 件 / 新規カバー ${dt.newlyCovered.length} 件 / 未カバー化 ${dt.newlyUncovered.length} 件`,
         );
+        for (const item of dt.changedOutcomes.slice(0, MAX_DIFF_EXAMPLES)) {
+          lines.push(
+            `    - 結果変更: ${formatInputCondition(dt.conditionLabels, item.inputs)} => ${formatOutcomeList(item.beforeOutcomes)} -> ${formatOutcomeList(item.afterOutcomes)}`,
+          );
+        }
+        if (dt.changedOutcomes.length > MAX_DIFF_EXAMPLES) {
+          lines.push(`    - ...他 ${dt.changedOutcomes.length - MAX_DIFF_EXAMPLES} 件`);
+        }
+        for (const item of dt.newlyCovered.slice(0, MAX_DIFF_EXAMPLES)) {
+          lines.push(
+            `    - 新規カバー: ${formatInputCondition(dt.conditionLabels, item.inputs)} => ${formatOutcomeList(item.afterOutcomes)}`,
+          );
+        }
+        if (dt.newlyCovered.length > MAX_DIFF_EXAMPLES) {
+          lines.push(`    - ...他 ${dt.newlyCovered.length - MAX_DIFF_EXAMPLES} 件`);
+        }
+        for (const item of dt.newlyUncovered.slice(0, MAX_DIFF_EXAMPLES)) {
+          lines.push(
+            `    - 未カバー化: ${formatInputCondition(dt.conditionLabels, item.inputs)} (旧: ${formatOutcomeList(item.beforeOutcomes)})`,
+          );
+        }
+        if (dt.newlyUncovered.length > MAX_DIFF_EXAMPLES) {
+          lines.push(`    - ...他 ${dt.newlyUncovered.length - MAX_DIFF_EXAMPLES} 件`);
+        }
+        for (const c of dt.addedConflicts.slice(0, MAX_DIFF_EXAMPLES)) {
+          lines.push(
+            `    - 新規ルール衝突 (${c.policy}): 行 #${c.rowA + 1} / #${c.rowB + 1} 入力 [${formatInputCondition(dt.conditionLabels, c.witness)}]`,
+          );
+        }
+        if (dt.addedConflicts.length > MAX_DIFF_EXAMPLES) {
+          lines.push(`    - ...他 ${dt.addedConflicts.length - MAX_DIFF_EXAMPLES} 件`);
+        }
       }
       for (const st of page.behavior.stateMachines) {
+        const invSummary =
+          st.newlyViolatedInvariants.length > 0 ||
+          st.resolvedInvariantViolations.length > 0
+            ? ` / 不変条件違反 +${st.newlyViolatedInvariants.length}/-${st.resolvedInvariantViolations.length}`
+            : "";
         lines.push(
-          `  [行動差分] state_transitions #${st.blockId}: 遷移追加 ${st.addedTransitions.length} / 削除 ${st.removedTransitions.length} / 新規デッドロック ${st.newlyDeadlocked.length} / 解消 ${st.resolvedDeadlocks.length}`,
+          `  [行動差分] state_transitions #${st.blockId}: 遷移追加 ${st.addedTransitions.length} / 削除 ${st.removedTransitions.length} / 新規デッドロック ${st.newlyDeadlocked.length} / 解消 ${st.resolvedDeadlocks.length}${invSummary}`,
         );
+        for (const t of st.addedTransitions.slice(0, MAX_DIFF_EXAMPLES)) {
+          lines.push(`    + 遷移追加: ${formatTransitionEdge(t)}`);
+        }
+        if (st.addedTransitions.length > MAX_DIFF_EXAMPLES) {
+          lines.push(`    + ...他 ${st.addedTransitions.length - MAX_DIFF_EXAMPLES} 件`);
+        }
+        for (const t of st.removedTransitions.slice(0, MAX_DIFF_EXAMPLES)) {
+          lines.push(`    - 遷移削除: ${formatTransitionEdge(t)}`);
+        }
+        if (st.removedTransitions.length > MAX_DIFF_EXAMPLES) {
+          lines.push(`    - ...他 ${st.removedTransitions.length - MAX_DIFF_EXAMPLES} 件`);
+        }
+        for (const snap of st.newlyDeadlocked.slice(0, MAX_DIFF_EXAMPLES)) {
+          lines.push(`    ! 新規デッドロック: ${formatStateSnapshot(snap)}`);
+        }
+        if (st.newlyDeadlocked.length > MAX_DIFF_EXAMPLES) {
+          lines.push(`    ! ...他 ${st.newlyDeadlocked.length - MAX_DIFF_EXAMPLES} 件`);
+        }
+        for (const snap of st.resolvedDeadlocks.slice(0, MAX_DIFF_EXAMPLES)) {
+          lines.push(`    ✓ デッドロック解消: ${formatStateSnapshot(snap)}`);
+        }
+        if (st.resolvedDeadlocks.length > MAX_DIFF_EXAMPLES) {
+          lines.push(`    ✓ ...他 ${st.resolvedDeadlocks.length - MAX_DIFF_EXAMPLES} 件`);
+        }
+        for (const inv of st.newlyViolatedInvariants.slice(0, MAX_DIFF_EXAMPLES)) {
+          lines.push(
+            `    ! 新規不変条件違反 #${inv.invariantId}: ${formatStateSnapshot(inv.snapshot)}`,
+          );
+        }
+        if (st.newlyViolatedInvariants.length > MAX_DIFF_EXAMPLES) {
+          lines.push(
+            `    ! ...他 ${st.newlyViolatedInvariants.length - MAX_DIFF_EXAMPLES} 件`,
+          );
+        }
+        for (const inv of st.resolvedInvariantViolations.slice(0, MAX_DIFF_EXAMPLES)) {
+          lines.push(
+            `    ✓ 不変条件違反解消 #${inv.invariantId}: ${formatStateSnapshot(inv.snapshot)}`,
+          );
+        }
+        if (st.resolvedInvariantViolations.length > MAX_DIFF_EXAMPLES) {
+          lines.push(
+            `    ✓ ...他 ${st.resolvedInvariantViolations.length - MAX_DIFF_EXAMPLES} 件`,
+          );
+        }
       }
       for (const pm of page.behavior.permissionMatrices) {
         lines.push(
           `  [行動差分] permission_matrix #${pm.blockId}: 権限変更 ${pm.changes.length} 件`,
         );
+        for (const ch of pm.changes.slice(0, MAX_DIFF_EXAMPLES)) {
+          const target = ch.resource ? `${ch.action} (${ch.resource})` : ch.action;
+          lines.push(
+            `    - ${ch.roleId} / ${target}: ${ch.beforeLevel ?? "—"} -> ${ch.afterLevel ?? "—"}`,
+          );
+        }
+        if (pm.changes.length > MAX_DIFF_EXAMPLES) {
+          lines.push(`    - ...他 ${pm.changes.length - MAX_DIFF_EXAMPLES} 件`);
+        }
       }
     }
   }
@@ -357,7 +485,7 @@ export function formatSpecDiffText(diff: SpecProjectDiffResult): string {
   return `${lines.join("\n")}\n`;
 }
 
-/** Formats a semantic + behavioral diff as PR-ready GitHub Flavored Markdown. */
+/** Formats a semantic + behavioral diff as PR-ready GitHub Flavored Markdown with concrete examples. */
 export function formatSpecDiffMarkdown(diff: SpecProjectDiffResult): string {
   if (!diff.hasChanges) {
     return "## Jiku 仕様差分\n\n意味的な変更はありません（コメント・フォーマット変更のみ）。\n";
@@ -382,7 +510,7 @@ export function formatSpecDiffMarkdown(diff: SpecProjectDiffResult): string {
     const tbdSummary =
       tbdAdded || tbdResolved ? `+${tbdAdded} / -${tbdResolved}` : "—";
     lines.push(
-      `| \`${page.specKey}\` ${page.afterTitle ?? page.beforeTitle ?? ""} | ${page.action} | ${blkCount} | ${behCount} | ${tbdSummary} |`,
+      `| \`${page.specKey}\` ${escapeMarkdownCell(page.afterTitle ?? page.beforeTitle ?? "")} | ${page.action} | ${blkCount} | ${behCount} | ${tbdSummary} |`,
     );
   }
 
@@ -393,16 +521,132 @@ export function formatSpecDiffMarkdown(diff: SpecProjectDiffResult): string {
       behaviorSections.push(
         `- **\`${page.specKey}#${dt.blockId}\`** (判定表): 結果変更 ${dt.changedOutcomes.length} 件、新規カバー ${dt.newlyCovered.length} 件、未カバー化 ${dt.newlyUncovered.length} 件`,
       );
+      const rows: string[] = [];
+      for (const item of dt.changedOutcomes.slice(0, MAX_DIFF_EXAMPLES)) {
+        rows.push(
+          `| ${escapeMarkdownCell(formatInputCondition(dt.conditionLabels, item.inputs))} | ${escapeMarkdownCell(formatOutcomeList(item.beforeOutcomes))} | **${escapeMarkdownCell(formatOutcomeList(item.afterOutcomes))}** |`,
+        );
+      }
+      for (const item of dt.newlyCovered.slice(0, MAX_DIFF_EXAMPLES)) {
+        rows.push(
+          `| ${escapeMarkdownCell(formatInputCondition(dt.conditionLabels, item.inputs))} | （未定義） | **${escapeMarkdownCell(formatOutcomeList(item.afterOutcomes))}** |`,
+        );
+      }
+      for (const item of dt.newlyUncovered.slice(0, MAX_DIFF_EXAMPLES)) {
+        rows.push(
+          `| ${escapeMarkdownCell(formatInputCondition(dt.conditionLabels, item.inputs))} | ${escapeMarkdownCell(formatOutcomeList(item.beforeOutcomes))} | **（未定義）** |`,
+        );
+      }
+      if (rows.length > 0) {
+        behaviorSections.push(
+          "",
+          "| 影響を受ける具体入力 | 変更前 | 変更後 |",
+          "| --- | --- | --- |",
+          ...rows,
+          "",
+        );
+      }
+      const omittedDt =
+        Math.max(0, dt.changedOutcomes.length - MAX_DIFF_EXAMPLES) +
+        Math.max(0, dt.newlyCovered.length - MAX_DIFF_EXAMPLES) +
+        Math.max(0, dt.newlyUncovered.length - MAX_DIFF_EXAMPLES);
+      if (omittedDt > 0) {
+        behaviorSections.push(`  - ...他 ${omittedDt} 件の入力差分`);
+      }
+      for (const c of dt.addedConflicts.slice(0, MAX_DIFF_EXAMPLES)) {
+        behaviorSections.push(
+          `  - ⚠️ 新規ルール衝突 (${c.policy}): 行 #${c.rowA + 1} / #${c.rowB + 1}（入力例: \`${formatInputCondition(dt.conditionLabels, c.witness)}\`）`,
+        );
+      }
+      if (dt.addedConflicts.length > MAX_DIFF_EXAMPLES) {
+        behaviorSections.push(
+          `  - ...他 ${dt.addedConflicts.length - MAX_DIFF_EXAMPLES} 件の衝突`,
+        );
+      }
     }
     for (const st of page.behavior.stateMachines) {
+      const invSummary =
+        st.newlyViolatedInvariants.length > 0 ||
+        st.resolvedInvariantViolations.length > 0
+          ? `、不変条件違反 +${st.newlyViolatedInvariants.length}/-${st.resolvedInvariantViolations.length}`
+          : "";
       behaviorSections.push(
-        `- **\`${page.specKey}#${st.blockId}\`** (状態遷移): 遷移 +${st.addedTransitions.length}/-${st.removedTransitions.length}、デッドロック +${st.newlyDeadlocked.length}/-${st.resolvedDeadlocks.length}`,
+        `- **\`${page.specKey}#${st.blockId}\`** (状態遷移): 遷移 +${st.addedTransitions.length}/-${st.removedTransitions.length}、デッドロック +${st.newlyDeadlocked.length}/-${st.resolvedDeadlocks.length}${invSummary}`,
       );
+      for (const t of st.addedTransitions.slice(0, MAX_DIFF_EXAMPLES)) {
+        behaviorSections.push(`  - ➕ 遷移追加: \`${formatTransitionEdge(t)}\``);
+      }
+      if (st.addedTransitions.length > MAX_DIFF_EXAMPLES) {
+        behaviorSections.push(
+          `  - ...他 ${st.addedTransitions.length - MAX_DIFF_EXAMPLES} 件の追加遷移`,
+        );
+      }
+      for (const t of st.removedTransitions.slice(0, MAX_DIFF_EXAMPLES)) {
+        behaviorSections.push(`  - ➖ 遷移削除: \`${formatTransitionEdge(t)}\``);
+      }
+      if (st.removedTransitions.length > MAX_DIFF_EXAMPLES) {
+        behaviorSections.push(
+          `  - ...他 ${st.removedTransitions.length - MAX_DIFF_EXAMPLES} 件の削除遷移`,
+        );
+      }
+      for (const snap of st.newlyDeadlocked.slice(0, MAX_DIFF_EXAMPLES)) {
+        behaviorSections.push(`  - ⚠️ 新規デッドロック: \`${formatStateSnapshot(snap)}\``);
+      }
+      if (st.newlyDeadlocked.length > MAX_DIFF_EXAMPLES) {
+        behaviorSections.push(
+          `  - ...他 ${st.newlyDeadlocked.length - MAX_DIFF_EXAMPLES} 件の新規デッドロック`,
+        );
+      }
+      for (const snap of st.resolvedDeadlocks.slice(0, MAX_DIFF_EXAMPLES)) {
+        behaviorSections.push(`  - ✅ デッドロック解消: \`${formatStateSnapshot(snap)}\``);
+      }
+      if (st.resolvedDeadlocks.length > MAX_DIFF_EXAMPLES) {
+        behaviorSections.push(
+          `  - ...他 ${st.resolvedDeadlocks.length - MAX_DIFF_EXAMPLES} 件の解消`,
+        );
+      }
+      for (const inv of st.newlyViolatedInvariants.slice(0, MAX_DIFF_EXAMPLES)) {
+        behaviorSections.push(
+          `  - ⚠️ 新規不変条件違反 \`#${inv.invariantId}\`: \`${formatStateSnapshot(inv.snapshot)}\``,
+        );
+      }
+      if (st.newlyViolatedInvariants.length > MAX_DIFF_EXAMPLES) {
+        behaviorSections.push(
+          `  - ...他 ${st.newlyViolatedInvariants.length - MAX_DIFF_EXAMPLES} 件の新規不変条件違反`,
+        );
+      }
+      for (const inv of st.resolvedInvariantViolations.slice(0, MAX_DIFF_EXAMPLES)) {
+        behaviorSections.push(
+          `  - ✅ 不変条件違反解消 \`#${inv.invariantId}\`: \`${formatStateSnapshot(inv.snapshot)}\``,
+        );
+      }
+      if (st.resolvedInvariantViolations.length > MAX_DIFF_EXAMPLES) {
+        behaviorSections.push(
+          `  - ...他 ${st.resolvedInvariantViolations.length - MAX_DIFF_EXAMPLES} 件の解消`,
+        );
+      }
     }
     for (const pm of page.behavior.permissionMatrices) {
       behaviorSections.push(
         `- **\`${page.specKey}#${pm.blockId}\`** (権限表): 権限セル変更 ${pm.changes.length} 件`,
       );
+      if (pm.changes.length > 0) {
+        behaviorSections.push(
+          "",
+          "| ロール | 操作 | 変更前 | 変更後 |",
+          "| --- | --- | --- | --- |",
+          ...pm.changes.slice(0, MAX_DIFF_EXAMPLES).map((ch) => {
+            const target = ch.resource ? `${ch.action} (${ch.resource})` : ch.action;
+            return `| \`${escapeMarkdownCell(ch.roleId)}\` | ${escapeMarkdownCell(target)} | ${escapeMarkdownCell(ch.beforeLevel ?? "—")} | **${escapeMarkdownCell(ch.afterLevel ?? "—")}** |`;
+          }),
+          "",
+        );
+        if (pm.changes.length > MAX_DIFF_EXAMPLES) {
+          behaviorSections.push(
+            `  - ...他 ${pm.changes.length - MAX_DIFF_EXAMPLES} 件の権限変更`,
+          );
+        }
+      }
     }
   }
   if (behaviorSections.length > 0) {
