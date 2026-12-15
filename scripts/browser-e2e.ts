@@ -15,9 +15,11 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { basename, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseSpecJiku } from "@jiku-lang/jiku/spec-blocks";
+import { writeSpecDiffHtml } from "../src/diff-report";
 import { writePlaygroundFile } from "../src/playground";
 import { renderFile } from "../src/render";
 import { buildSpecSite } from "../src/site";
+import { diffSpecSources } from "../src/tools/diff";
 
 export type Viewport = { name: string; width: number; height: number; mobile: boolean };
 
@@ -613,6 +615,95 @@ forbid.axes.payment = [unpaid]
         }
       } finally {
         await cdp.send("Target.closeTarget", { targetId: pgTargetId });
+      }
+    }
+    // Verify standalone visual diff HTML report (jiku diff --format html): PC & mobile zero overflow, inline SVG diff markers, strict CSP, filter bar
+    const visualDiffHtmlPath = join(out, "visual-diff.html");
+    {
+      const v1 = `[spec ORDER] "注文仕様"\nversion = 1\n\n[[state_transitions #wf]] "承認フロー"\nmode = single\ninitial = "下書き"\nterminal = ["承認済み"]\n"下書き" -> "申請中" : "提出"\n"申請中" -> "承認済み" : "承認"\n"申請中" -> "差し戻し" : "差し戻す"\n\n[[decision_table #fee]] "送料"\nhit_policy = unique\n| "会員" => "送料" |\n| --- => --- |\n| "無料" => "550円" |\n\n[[permission_matrix #perms]] "権限"\n[role #member] "一般"\n[action] "再提出" { resource = "claim", permissions.member = deny }\n`;
+      const v2 = v1
+        .replace('"550円"', '"700円"')
+        .replace(
+          '"申請中" -> "差し戻し" : "差し戻す"',
+          '"申請中" -> "差し戻し" : "差し戻す"\n"差し戻し" -> "申請中" : "再提出"',
+        )
+        .replace("permissions.member = deny", "permissions.member = allow");
+      const docOnlyV1 = `[spec NOTES] "メモ"\nversion = 1\n\n[[markdown #n]] "補足"\nbody = "旧メモ"\n`;
+      const docOnlyV2 = docOnlyV1.replace("旧メモ", "新メモ");
+      const before = [
+        { file: "ORDER.jiku", source: v1 },
+        { file: "NOTES.jiku", source: docOnlyV1 },
+      ];
+      const after = [
+        { file: "ORDER.jiku", source: v2 },
+        { file: "NOTES.jiku", source: docOnlyV2 },
+      ];
+      const diffRes = diffSpecSources(before, after);
+      await writeSpecDiffHtml(visualDiffHtmlPath, diffRes, before, after, {
+        title: "Jiku Visual Diff E2E",
+        subtitle: "v1 -> v2",
+      });
+      const { targetId: vdTargetId } = await cdp.send("Target.createTarget", { url: "about:blank" });
+      try {
+        const { sessionId } = await cdp.send("Target.attachToTarget", { targetId: vdTargetId, flatten: true });
+        const vdErrors: string[] = [];
+        let loaded!: () => void;
+        let load = new Promise<void>((ok) => (loaded = ok));
+        const off = cdp.on((m) => {
+          if (m.sessionId !== sessionId) return;
+          if (m.method === "Page.loadEventFired") loaded();
+          if (m.method === "Runtime.exceptionThrown")
+            vdErrors.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
+          if (m.method === "Runtime.consoleAPICalled" && m.params.type === "error")
+            vdErrors.push(`console.error: ${m.params.args.map((a: any) => a.value ?? a.description).join(" ")}`);
+          if (m.method === "Log.entryAdded" && m.params.entry.level === "error")
+            vdErrors.push(`${m.params.entry.source}: ${m.params.entry.text}`);
+        });
+        try {
+          for (const domain of ["Page", "Runtime", "Log"]) await cdp.send(`${domain}.enable`, {}, sessionId);
+          for (const vp of viewports) {
+            load = new Promise<void>((ok) => (loaded = ok));
+            await cdp.send(
+              "Emulation.setDeviceMetricsOverride",
+              { width: vp.width, height: vp.height, deviceScaleFactor: vp.mobile ? 2 : 1, mobile: vp.mobile },
+              sessionId,
+            );
+            await cdp.send("Page.navigate", { url: pathToFileURL(visualDiffHtmlPath).href }, sessionId);
+            await Promise.race([load, Bun.sleep(30_000).then(() => Promise.reject(new Error("visual diff did not load")))]);
+            if (vdErrors.length > 0) throw new Error(`visual diff E2E console/CSP errors at ${vp.name}: ${vdErrors.join("; ")}`);
+            const { exceptionDetails } = await cdp.send("Runtime.evaluate", {
+              expression: `(async () => {
+                await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+                const overflow = document.documentElement.scrollWidth - document.documentElement.clientWidth;
+                if (overflow > 1) throw new Error("visual diff overflow at ${vp.name}: " + overflow);
+                const svg = document.querySelector('.spec-vdiff-svg-wrap svg');
+                if (!svg) throw new Error("visual diff inline SVG missing");
+                const rect = svg.getBoundingClientRect();
+                if (rect.width < 100 || rect.height < 60) throw new Error("visual diff SVG collapsed: " + rect.width + "x" + rect.height);
+                if (!svg.querySelector('[data-diff-status="added"]')) throw new Error("visual diff SVG missing added marker");
+                if (!svg.querySelector('[data-diff-status="deadlock-resolved"]')) throw new Error("visual diff SVG missing deadlock-resolved marker");
+                if (!document.querySelector('[data-diff-cell="changed"]')) throw new Error("visual diff permission cell highlight missing");
+                // Test CSP-hashed interactive filter bar: filter to behavioral-only pages
+                const behBtn = document.querySelector('[data-vdiff-filter="behavior"]');
+                const allBtn = document.querySelector('[data-vdiff-filter="all"]');
+                behBtn.click();
+                const notesPage = document.querySelector('[data-vdiff-page="NOTES"]');
+                const orderPage = document.querySelector('[data-vdiff-page="ORDER"]');
+                if (!notesPage.hidden || orderPage.hidden) throw new Error("visual diff behavior filter did not hide non-behavioral page");
+                allBtn.click();
+                if (notesPage.hidden || orderPage.hidden) throw new Error("visual diff all filter did not restore pages");
+              })()`,
+              awaitPromise: true,
+            }, sessionId);
+            if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
+          }
+          if (vdErrors.length > 0) throw new Error(`visual diff E2E errors: ${vdErrors.join("; ")}`);
+          console.log("ok   visual-diff-html-e2e");
+        } finally {
+          off();
+        }
+      } finally {
+        await cdp.send("Target.closeTarget", { targetId: vdTargetId });
       }
     }
     for (const page of pages) {

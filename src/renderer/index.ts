@@ -18,7 +18,22 @@ export {
 } from "./block-capabilities";
 export { scopedAnchorKinds } from "./components/blocks/block-primitives";
 export { DiagramStyleContext } from "./diagram-style-context";
-export { renderMermaidSourceToSvgTemplate } from "./diagram-renderer";
+export {
+  renderMermaidSourceToSvgTemplate,
+  renderStateTransitionDiffToSvgTemplate,
+  type StateTransitionDiffGraphInput,
+  type StateTransitionDiffSvgHighlights,
+} from "./diagram-renderer";
+export {
+  SpecVisualDiffView,
+  type SpecVisualDiffFilter,
+  type SpecVisualDiffViewProps,
+  type VisualDiffBlockSummary,
+  type VisualDiffImpactedRef,
+  type VisualDiffPageEntry,
+  type VisualDiffSectionSummary,
+  type VisualDiffTbdChange,
+} from "./components/spec-diff-view";
 export {
   getCloudServiceMeta,
   renderCloudServiceSvgIcon,

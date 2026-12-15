@@ -67,6 +67,10 @@ type FlowchartRenderOptions = {
   edgeDeliveries?: ReadonlyMap<number, ConnectionTransport>;
   /** Draw UML-style initial bullet before start nodes */
   initialDot?: boolean;
+  /** Optional explicit semantic tone per edge index (overrides label inference) */
+  edgeTones?: ReadonlyMap<number, EdgeTone>;
+  /** Optional unique salt appended to internal SVG defs IDs to prevent collisions */
+  uidSalt?: string;
   /** Optional extra data-* attributes per node ID */
   nodeDataAttrs?: ReadonlyMap<string, Readonly<Record<string, string>>>;
   /** Optional extra data-* attributes per edge index */
@@ -481,7 +485,7 @@ export function renderFlowchartSvg(
   options: FlowchartRenderOptions = {},
 ): string {
   const spec = STYLE_SPECS[style];
-  const uid = `fc_${style}_${parsed.nodes.length}_${parsed.edges.length}`;
+  const uid = `fc_${style}_${parsed.nodes.length}_${parsed.edges.length}${options.uidSalt ? `_${sanitizeId(options.uidSalt)}` : ""}`;
   const isHorizontal = parsed.direction === "LR" || parsed.direction === "RL";
 
   const hasRichNodes =
@@ -564,10 +568,11 @@ export function renderFlowchartSvg(
   const inCount = new Map<string, number>();
   const outCount = new Map<string, number>();
   const incomingTones = new Map<string, EdgeTone[]>();
-  for (const edge of parsed.edges) {
+  for (let i = 0; i < parsed.edges.length; i++) {
+    const edge = parsed.edges[i]!;
     inCount.set(edge.to, (inCount.get(edge.to) ?? 0) + 1);
     outCount.set(edge.from, (outCount.get(edge.from) ?? 0) + 1);
-    const tone = inferEdgeTone(edge.label);
+    const tone = options.edgeTones?.get(i) ?? inferEdgeTone(edge.label);
     const list = incomingTones.get(edge.to) ?? [];
     list.push(tone);
     incomingTones.set(edge.to, list);
@@ -720,7 +725,7 @@ export function renderFlowchartSvg(
     if (!layoutEdge?.points?.length) continue;
     const pts: Point[] = layoutEdge.points;
     for (const p of pts) expand(p.x - 4, p.y - 4, p.x + 4, p.y + 4);
-    const tone = inferEdgeTone(edge.label);
+    const tone = options.edgeTones?.get(i) ?? inferEdgeTone(edge.label);
     const delivery = options.edgeDeliveries?.get(i);
     let labelPos: LabelPlacementTarget | undefined;
     if (edge.label) {

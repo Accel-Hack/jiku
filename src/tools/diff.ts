@@ -207,15 +207,24 @@ async function readPathSources(targetPath: string): Promise<DiffSourceEntry[]> {
   );
 }
 
+/** Loads `.jiku` source sets from two files or non-recursive directories. */
+export async function loadSpecDiffSources(
+  beforePath: string,
+  afterPath: string,
+): Promise<{ before: DiffSourceEntry[]; after: DiffSourceEntry[] }> {
+  const [before, after] = await Promise.all([
+    readPathSources(beforePath),
+    readPathSources(afterPath),
+  ]);
+  return { before, after };
+}
+
 /** Compares two `.jiku` files or two non-recursive directories of `.jiku` files. */
 export async function diffSpecPaths(
   beforePath: string,
   afterPath: string,
 ): Promise<SpecProjectDiffResult> {
-  const [before, after] = await Promise.all([
-    readPathSources(beforePath),
-    readPathSources(afterPath),
-  ]);
+  const { before, after } = await loadSpecDiffSources(beforePath, afterPath);
   return diffSpecSources(before, after);
 }
 
@@ -277,15 +286,15 @@ function listGitJikuAtRev(
 }
 
 /**
- * Compares `.jiku` files across a git revision range `<base>..<head>` (or
+ * Loads `.jiku` source sets across a git revision range `<base>..<head>` (or
  * `<base>...<head>`). Only files explicitly under `inputRoots` (non-recursive)
  * are inspected.
  */
-export function diffGitRevisionRange(
+export function loadGitDiffSources(
   rangeSpec: string,
   inputRoots: readonly string[],
   cwd: string = process.cwd(),
-): SpecProjectDiffResult {
+): { before: DiffSourceEntry[]; after: DiffSourceEntry[] } {
   const sep = rangeSpec.includes("...") ? "..." : "..";
   const parts = rangeSpec.split(sep);
   if (parts.length !== 2 || !parts[0] || !parts[1]) {
@@ -304,6 +313,20 @@ export function diffGitRevisionRange(
       : baseRef;
   const before = listGitJikuAtRev(resolvedBase, inputRoots, cwd);
   const after = listGitJikuAtRev(headRef, inputRoots, cwd);
+  return { before, after };
+}
+
+/**
+ * Compares `.jiku` files across a git revision range `<base>..<head>` (or
+ * `<base>...<head>`). Only files explicitly under `inputRoots` (non-recursive)
+ * are inspected.
+ */
+export function diffGitRevisionRange(
+  rangeSpec: string,
+  inputRoots: readonly string[],
+  cwd: string = process.cwd(),
+): SpecProjectDiffResult {
+  const { before, after } = loadGitDiffSources(rangeSpec, inputRoots, cwd);
   return diffSpecSources(before, after);
 }
 

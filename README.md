@@ -33,8 +33,8 @@ Now that models can generate pages of Markdown and thousands of lines of code in
 Asking an LLM to "check this Markdown for contradictions" is probabilistic, burns tokens, and silently misses edge cases. Rather than asking humans to hand-author a brand-new markup language, Jiku acts as a **verifiable intermediate representation (Spec IR)** between natural language, existing contracts (Markdown, OpenAPI, SQL DDL, code), and deterministic tooling:
 
 - **0-token deterministic verification & counterexample replay.** Without embedding a Turing-complete expression language, Jiku runs BFS model checking on single- and multi-axis state machines (catching deadlocks, unreachable transitions, and forbidden `[invariant #id]` violations with shortest counterexample traces), detects decision-table conflicts (`unique`/`any`) and closed-domain coverage gaps, cross-checks acceptance cases, and replays extracted test oracles directly against live code. [Design rationale](spec/rationale.en.md)
-- **Review behavior, not raw syntax.** Humans rarely want to read raw text diffs line-by-line. `jiku diff --format markdown` turns spec changes into concrete PR review tables showing which exact inputs changed outcomes and which deadlocks were resolved or introduced—while rendered HTML equips every spec with What-If decision simulators, conflict inspectors, and interactive counterexample step replay on SVG diagrams.
-- **Built for concurrent multi-person & multi-agent editing.** Zero-indent framing, one-fact-per-line canonical formatting, immutable `#id` anchors, and element-level 3-way merge mean multiple engineers and AI agents can edit rules, rename headings, and reorganize sections in parallel without whitespace merge conflicts or broken cross-links.
+- **Easy to render for humans—including visual diffs.** Humans rarely want to read raw text diffs line-by-line. `jiku diff --format html -o diff.html` renders highlighted SVG state-transition diffs (added/removed edges, deadlock and invariant deltas), concrete affected-input tables, and Role × Action permission diff matrices as a self-contained offline HTML report—alongside `jiku diff --format markdown` for PR comments and interactive HTML specs with What-If simulators and counterexample step replay.
+- **Easy for AI to author and conflict-free for teams to merge.** Zero-indent framing, one-fact-per-line canonical formatting, one notation per meaning, immutable `#id` anchors, and element-level 3-way merge make it effortless for AI agents to generate accurately and safe for multiple engineers and agents to edit concurrently without whitespace merge conflicts or broken cross-links.
 - **Bidirectional bridge with Markdown, OpenAPI, SQL DDL, and code.** No big-bang rewrite required. Embed ```` ```jiku ```` blocks for fragile rules inside existing Markdown files and lift them with `jiku import`; export deterministic OpenAPI 3.1, SQL DDL, and test oracles; and catch contract drift via `jiku drift` and `code://` line-range verification.
 
 ### Adopt incrementally from existing Markdown
@@ -42,10 +42,11 @@ Asking an LLM to "check this Markdown for contradictions" is probabilistic, burn
 Keep writing prose in standard Markdown and drop ```` ```jiku ```` blocks only around state machines, decision tables, or permission rules. `jiku import` lifts embedded Jiku blocks into first-class verified blocks alongside your Markdown sections:
 
 ```sh
-bun x jiku import docs/order-spec.md -o specs/ORDER.jiku   # lift embedded ```jiku blocks from Markdown
-bun x jiku lint --check-code-refs specs/                    # 0-token model check, decision-table & code:// check
-bun x jiku diff --git main..HEAD --format markdown specs/   # PR-ready behavioral diff with concrete examples
-bun x jiku drift --openapi openapi.json specs/              # detect drift against OpenAPI / SQL DDL
+bun x jiku import docs/order-spec.md -o specs/ORDER.jiku             # lift embedded ```jiku blocks from Markdown
+bun x jiku lint --check-code-refs specs/                              # 0-token model check, decision-table & code:// check
+bun x jiku diff --git main..HEAD --format html -o diff.html specs/    # standalone visual HTML diff (SVG + tables + matrices)
+bun x jiku diff --git main..HEAD --format markdown specs/             # PR-ready behavioral diff Markdown with concrete examples
+bun x jiku drift --openapi openapi.json specs/                        # detect drift against OpenAPI / SQL DDL
 ```
 
 ### How Jiku fits alongside standard formats

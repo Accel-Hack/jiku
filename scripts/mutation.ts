@@ -800,6 +800,20 @@ export const mutants: readonly Mutant[] = [
     from: '    .replaceAll("<", "&lt;")',
     to: '    .replaceAll("<", "<")',
   },
+  {
+    id: "vdiff-html-csp-hash",
+    rule: "buildSpecDiffHtml embeds the exact SHA-256 hash of the inline filter script in script-src CSP.",
+    file: "src/diff-report.tsx",
+    from: "  const policy = `default-src 'none'; style-src 'unsafe-inline'; img-src data:; script-src 'sha256-${scriptSha256}'; base-uri 'none'; form-action 'none'`;",
+    to: "  const policy = `default-src 'none'; style-src 'unsafe-inline'; img-src data:; script-src 'sha256-invalid'; base-uri 'none'; form-action 'none'`;",
+  },
+  {
+    id: "vdiff-html-title-escape",
+    rule: "buildSpecDiffHtml escapes HTML special characters in options.title so tags cannot inject into <title>.",
+    file: "src/diff-report.tsx",
+    from: '    .replaceAll("<", "&lt;")',
+    to: '    .replaceAll("<", "<")',
+  },
 ];
 
 const root = resolve(import.meta.dir, "..");

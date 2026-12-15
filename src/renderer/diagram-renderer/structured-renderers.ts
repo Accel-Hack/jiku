@@ -34,6 +34,7 @@ import {
 } from "./svg-primitives";
 import {
   COLOR_TOKENS,
+  type EdgeTone,
   inferEdgeTone,
   type ModernDiagramStyle,
   SEMANTIC_COLORS,
@@ -503,6 +504,293 @@ export function renderStateTransitionAxisSvg(
   style: ModernDiagramStyle,
 ): string {
   return renderStateTransitionGraphSvg(axis, style);
+}
+
+export type StateTransitionDiffGraphInput = {
+  initial?: string;
+  terminal?: readonly string[];
+  creation_transitions?: readonly {
+    event: string;
+    to: string;
+    guard?: string;
+    requires?: {
+      axes?: Readonly<Record<string, readonly string[]>>;
+      flags?: Readonly<Record<string, boolean>>;
+    };
+  }[];
+  transitions: readonly {
+    from: string;
+    event: string;
+    to: string;
+    guard?: string;
+    requires?: {
+      axes?: Readonly<Record<string, readonly string[]>>;
+      flags?: Readonly<Record<string, boolean>>;
+    };
+  }[];
+};
+
+export type StateTransitionDiffSvgHighlights = {
+  newlyDeadlockedStates?: ReadonlySet<string>;
+  resolvedDeadlockStates?: ReadonlySet<string>;
+  newlyViolatedStates?: ReadonlySet<string>;
+  resolvedInvariantStates?: ReadonlySet<string>;
+  uidSalt?: string;
+};
+
+function formatTransitionCondition(edge: {
+  guard?: string;
+  requires?: {
+    axes?: Readonly<Record<string, readonly string[]>>;
+    flags?: Readonly<Record<string, boolean>>;
+  };
+}): string {
+  const parts: string[] = [];
+  if (edge.guard) parts.push(edge.guard);
+  if (edge.requires?.axes) {
+    for (const key of Object.keys(edge.requires.axes).sort()) {
+      const vals = edge.requires.axes[key] ?? [];
+      parts.push(`${key}=${vals.join("|")}`);
+    }
+  }
+  if (edge.requires?.flags) {
+    for (const key of Object.keys(edge.requires.flags).sort()) {
+      parts.push(`${key}=${edge.requires.flags[key] ? "on" : "off"}`);
+    }
+  }
+  return parts.join(", ");
+}
+
+/**
+ * Renders a unified visual SVG diff of a single-axis or per-axis state machine:
+ * added transitions render thick emerald (`+`), removed transitions render
+ * dashed crimson (`−`), guard/requires changes render emerald (`~`), and
+ * deadlocked / invariant-violating / resolved states carry explicit diff badges.
+ */
+export function renderStateTransitionDiffSvg(
+  before: StateTransitionDiffGraphInput | null,
+  after: StateTransitionDiffGraphInput | null,
+  highlights: StateTransitionDiffSvgHighlights,
+  style: ModernDiagramStyle,
+): string {
+  const beforeStates = new Set<string>();
+  const afterStates = new Set<string>();
+  const collectStates = (
+    g: StateTransitionDiffGraphInput | null,
+    out: Set<string>,
+  ) => {
+    if (!g) return;
+    if (g.initial) out.add(g.initial);
+    for (const t of g.terminal ?? []) out.add(t);
+    for (const c of g.creation_transitions ?? []) out.add(c.to);
+    for (const tr of g.transitions) {
+      out.add(tr.from);
+      out.add(tr.to);
+    }
+  };
+  collectStates(before, beforeStates);
+  collectStates(after, afterStates);
+
+  const states = new Map<string, string>();
+  const register = (name: string): string => {
+    let id = states.get(name);
+    if (!id) {
+      id = `S${states.size}`;
+      states.set(name, id);
+    }
+    return id;
+  };
+  // Register after-states first for stable layout, then removed states
+  for (const name of afterStates) register(name);
+  for (const name of beforeStates) register(name);
+
+  const nodes: FlowNode[] = [];
+  const edges: FlowEdge[] = [];
+  const nodeRoles = new Map<string, "start" | "terminal" | "ok" | "warn">();
+  const nodeTags = new Map<string, string>();
+  const nodeBadges = new Map<string, string>();
+  const nodeDataAttrs = new Map<string, Record<string, string>>();
+  const edgeDataAttrs = new Map<number, Record<string, string>>();
+  const edgeTones = new Map<number, EdgeTone>();
+  const activeInitial = after?.initial ?? before?.initial;
+  const activeTerminals = new Set(after?.terminal ?? before?.terminal ?? []);
+
+  for (const [label, id] of states) {
+    nodes.push({ id, label, shape: "rounded" });
+    const inBefore = beforeStates.has(label);
+    const inAfter = afterStates.has(label);
+    let diffStatus = "unchanged";
+    if (!inBefore && inAfter) {
+      diffStatus = "added";
+      nodeRoles.set(id, "ok");
+      nodeTags.set(id, "ADDED STATE");
+      nodeBadges.set(id, "+追加");
+    } else if (inBefore && !inAfter) {
+      diffStatus = "removed";
+      nodeRoles.set(id, "warn");
+      nodeTags.set(id, "REMOVED STATE");
+      nodeBadges.set(id, "−削除");
+    } else if (highlights.newlyViolatedStates?.has(label)) {
+      diffStatus = "invariant-new";
+      nodeRoles.set(id, "warn");
+      nodeTags.set(id, "INVARIANT!");
+      nodeBadges.set(id, "!不変条件違反");
+    } else if (highlights.newlyDeadlockedStates?.has(label)) {
+      diffStatus = "deadlock-new";
+      nodeRoles.set(id, "warn");
+      nodeTags.set(id, "DEADLOCK!");
+      nodeBadges.set(id, "!デッドロック");
+    } else if (highlights.resolvedInvariantStates?.has(label)) {
+      diffStatus = "invariant-resolved";
+      nodeRoles.set(id, "ok");
+      nodeTags.set(id, "SAFE ✓");
+      nodeBadges.set(id, "✓不変条件解消");
+    } else if (highlights.resolvedDeadlockStates?.has(label)) {
+      diffStatus = "deadlock-resolved";
+      nodeRoles.set(id, "ok");
+      nodeTags.set(id, "FIXED ✓");
+      nodeBadges.set(id, "✓デッドロック解消");
+    } else if (label === activeInitial) {
+      nodeRoles.set(id, "start");
+      nodeTags.set(id, "STATE · INITIAL");
+    } else if (activeTerminals.has(label)) {
+      nodeRoles.set(id, "terminal");
+      nodeTags.set(id, "STATE · FINAL");
+    } else {
+      nodeTags.set(id, "STATE");
+    }
+
+    nodeDataAttrs.set(id, {
+      "data-state-name": label,
+      "data-diff-status": diffStatus,
+      "data-state-role":
+        label === activeInitial
+          ? "initial"
+          : activeTerminals.has(label)
+            ? "terminal"
+            : "normal",
+    });
+  }
+
+  type NormalizedEdge = {
+    kind: "create" | "transition";
+    from: string | null;
+    to: string;
+    event: string;
+    cond: string;
+  };
+  const edgeIdentity = (e: NormalizedEdge) =>
+    `${e.kind}\0${e.from ?? ""}\0${e.to}\0${e.event}`;
+  const collectEdges = (
+    g: StateTransitionDiffGraphInput | null,
+  ): Map<string, NormalizedEdge> => {
+    const map = new Map<string, NormalizedEdge>();
+    if (!g) return map;
+    for (const c of g.creation_transitions ?? []) {
+      const item: NormalizedEdge = {
+        kind: "create",
+        from: null,
+        to: c.to,
+        event: c.event,
+        cond: formatTransitionCondition(c),
+      };
+      map.set(edgeIdentity(item), item);
+    }
+    for (const t of g.transitions) {
+      const item: NormalizedEdge = {
+        kind: "transition",
+        from: t.from,
+        to: t.to,
+        event: t.event,
+        cond: formatTransitionCondition(t),
+      };
+      map.set(edgeIdentity(item), item);
+    }
+    return map;
+  };
+
+  const beforeEdges = collectEdges(before);
+  const afterEdges = collectEdges(after);
+  const allEdgeKeys = new Set([...afterEdges.keys(), ...beforeEdges.keys()]);
+
+  const ensureStartNode = () => {
+    const startId = "__init__";
+    if (!nodes.some((n) => n.id === startId)) {
+      nodes.unshift({ id: startId, label: "開始", shape: "circle" });
+      nodeRoles.set(startId, "start");
+    }
+    return startId;
+  };
+
+  for (const key of allEdgeKeys) {
+    const bEdge = beforeEdges.get(key);
+    const aEdge = afterEdges.get(key);
+    const edge = aEdge ?? bEdge!;
+    const fromId =
+      edge.kind === "create"
+        ? ensureStartNode()
+        : (states.get(edge.from!) ?? null);
+    const toId = states.get(edge.to);
+    if (!fromId || !toId) continue;
+
+    let status: "added" | "removed" | "modified" | "unchanged" = "unchanged";
+    if (!bEdge && aEdge) status = "added";
+    else if (bEdge && !aEdge) status = "removed";
+    else if (bEdge && aEdge && bEdge.cond !== aEdge.cond) status = "modified";
+
+    const baseLabel = edge.cond ? `${edge.event} [${edge.cond}]` : edge.event;
+    const displayLabel =
+      status === "added"
+        ? `+ ${baseLabel}`
+        : status === "removed"
+          ? `− ${baseLabel}`
+          : status === "modified"
+            ? `~ ${baseLabel}`
+            : baseLabel;
+
+    const idx = edges.length;
+    edges.push({
+      from: fromId,
+      to: toId,
+      label: displayLabel,
+      thick: status === "added" || status === "modified",
+      dashed: status === "removed",
+    });
+    edgeTones.set(
+      idx,
+      status === "added" || status === "modified"
+        ? "ok"
+        : status === "removed"
+          ? "warn"
+          : "neutral",
+    );
+    edgeDataAttrs.set(idx, {
+      "data-event": edge.event,
+      ...(edge.from ? { "data-from-state": edge.from } : {}),
+      "data-to-state": edge.to,
+      "data-diff-status": status,
+    });
+  }
+
+  const parsed: ParsedFlowchart = {
+    direction: "LR",
+    nodes,
+    edges,
+    groups: [],
+  };
+  return renderFlowchartSvg(parsed, style, {
+    nodeRoles,
+    nodeTagPrefix: nodeTags,
+    nodeBadges,
+    nodeDataAttrs,
+    edgeDataAttrs,
+    edgeTones,
+    uidSalt: highlights.uidSalt,
+    initialDot:
+      Boolean(activeInitial) &&
+      !((after?.creation_transitions?.length ?? 0) > 0 ||
+        (before?.creation_transitions?.length ?? 0) > 0),
+  });
 }
 
 // ============================================================================

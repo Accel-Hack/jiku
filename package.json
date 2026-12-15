@@ -10,6 +10,7 @@
   },
   "exports": {
     "./cli": "./src/cli.ts",
+    "./diff-report": "./src/diff-report.tsx",
     "./playground": "./src/playground.tsx",
     "./site": "./src/site.tsx",
     "./core": "./src/core/index.ts",

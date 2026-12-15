@@ -4,11 +4,12 @@
 
 This document records what Jiku **does not do** and why. Before proposing a change to the specification, check the relevant entry here. A proposal that cannot show that the reason has changed is not adopted ([conformance section 2](governance.en.md#2-versions-compatibility-and-extensions)). This whole document is informative; the normative text for each decision is at the linked locations.
 
-The starting point is the six principles in [grammar section 1](grammar.en.md#1-design-principles). Every decision here protects these three properties.
+The starting point is the six principles in [grammar section 1](grammar.en.md#1-design-principles). Every decision here protects four core pillars backed by self-contained, zero-token deterministic verification (one file alone determines the meaning of one page).
 
-- **A file alone determines its meaning.** Reading one file tells you everything on one page, without looking at other files or the runtime environment.
-- **A diff is the review.** Changing one fact changes one line, and there is only one way to write the same meaning.
-- **People and AI edit by the same rules.** There is no ambiguity, and the formatter and validator produce deterministic results.
+- **Easy for AI to author and deterministically verifiable.** One notation per meaning and strict types eliminate ambiguity, so AI agents, formatters, and validators produce deterministic results from a single file.
+- **Easy for teams and multiple AI agents to merge concurrently.** Column-zero framing, one fact per line, immutable `#id`s, and canonical formatting prevent merge conflicts when multiple people or agents edit the same specification in parallel.
+- **Easy to render = easy for humans to read.** Instead of reading raw source syntax, humans review deterministically rendered diagrams, tables, simulators, and step-by-step counterexample replays.
+- **Easy to render diffs visually.** Instead of squinting at raw line diffs, tools compute and render concrete affected inputs, added/removed transitions, deadlock or invariant deltas, and permission changes as review tables and highlighted visual diagrams.
 
 ## 1. Non-goals
 
@@ -43,7 +44,7 @@ The starting point is the six principles in [grammar section 1](grammar.en.md#1-
 - **Instead:** write **rules as finite, declarative data**: business conditions in `decision_table`, state changes in `state_transitions`, access rules in `permission_matrix`, and concrete input/output cases in `acceptance_criteria`. On top of this declarative data—without adding an expression language—Jiku provides four layers of executable-logic verification ([lowering section 4](lowering.en.md#diagrams-matrices-and-decision-tables), [section 6](lowering.en.md#6-design-lint-rules)):
   1. **Lightweight model checking:** detect decision-table conflicts (`unique`/`any` violations) and gaps, and explore multi-axis state spaces for unreachable transitions, composite deadlocks, and counterexample traces for forbidden-state invariants.
   2. **Intra-spec cross-execution:** evaluate `acceptance_criteria` cases against referenced `decision_table` blocks to catch mismatches inside the specification itself.
-  3. **Behavioral diff:** compare two revisions of a specification to compute inputs whose outcomes changed, newly added/removed reachable transitions, and permission changes deterministically.
+  3. **Behavioral & visual diff:** compare two revisions of a specification to compute concrete inputs whose outcomes changed, added/removed reachable transitions, deadlock or invariant-violation deltas, and permission changes deterministically—and render them as PR Markdown tables or highlighted visual HTML diagrams.
   4. **Test-oracle export:** emit decision-table rules, covering state-machine traces, acceptance cases, and permission matrices as JSON fixtures so implementation test suites can verify code directly against the spec.
 
 ### 2.4 Alternative notations for the same meaning
@@ -98,4 +99,4 @@ A proposal to revisit a decision here is accepted if it shows any of the followi
 
 - A reason given here no longer holds (for example, diff tools can now treat indentation changes semantically).
 - There is a concrete specification that the alternatives given here cannot handle.
-- Normative draft text and conformance tests show that adopting it keeps the three properties above.
+- Normative draft text and conformance tests show that adopting it preserves the four pillars and deterministic verification above.

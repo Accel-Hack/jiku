@@ -14,10 +14,13 @@ import {
   renderJobFlowSvg,
   renderLogicalErSvg,
   renderStateTransitionAxisSvg,
+  renderStateTransitionDiffSvg,
   renderStateTransitionsSvg,
   renderSwimlaneSvg,
   renderSystemStructureSvg,
   type StateTransitionAxis,
+  type StateTransitionDiffGraphInput,
+  type StateTransitionDiffSvgHighlights,
 } from "./structured-renderers";
 import type { ModernDiagramStyle } from "./tokens";
 
@@ -27,6 +30,10 @@ export {
   renderCloudServiceSvgIcon,
 } from "./cloud-icons";
 export { COLOR_TOKENS } from "./tokens";
+export type {
+  StateTransitionDiffGraphInput,
+  StateTransitionDiffSvgHighlights,
+} from "./structured-renderers";
 
 function toModernStyle(style: DiagramStyle): ModernDiagramStyle | null {
   return style === "classic" ? null : style;
@@ -102,6 +109,18 @@ export function renderStateTransitionAxisToSvgTemplate(
   return modern
     ? safeRender(() => renderStateTransitionAxisSvg(axis, modern))
     : undefined;
+}
+
+export function renderStateTransitionDiffToSvgTemplate(
+  before: StateTransitionDiffGraphInput | null,
+  after: StateTransitionDiffGraphInput | null,
+  highlights: StateTransitionDiffSvgHighlights,
+  style: DiagramStyle,
+): string | undefined {
+  const modern = toModernStyle(style) ?? "editorial";
+  return safeRender(() =>
+    renderStateTransitionDiffSvg(before, after, highlights, modern),
+  );
 }
 
 export function renderSystemStructureToSvgTemplate(
