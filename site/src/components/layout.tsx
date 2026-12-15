@@ -326,7 +326,12 @@ export function SiteLayout({
                 </li>
                 <li>
                   <a href={localePath(locale, "/docs/tooling/")}>
-                    {locale === "ja" ? "CLI / LSP / Rust Lint" : "Tooling & LSP"}
+                    {locale === "ja" ? "CLI / LSP / Rust Core" : "CLI, LSP & Rust Core"}
+                  </a>
+                </li>
+                <li>
+                  <a href={localePath(locale, "/docs/ci-integration/")}>
+                    {locale === "ja" ? "CI/CD 連携ガイド" : "CI/CD Integration"}
                   </a>
                 </li>
                 <li>

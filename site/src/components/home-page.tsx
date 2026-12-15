@@ -55,13 +55,13 @@ export function HomePage({
 
   const installSnippet =
     locale === "ja"
-      ? `bun add github:Accel-Hack/jiku\n\n# 作例からオフライン HTML を生成\ngit clone https://github.com/Accel-Hack/jiku.git\ncd jiku && bun install --frozen-lockfile\nbun run render:spec examples/hello-jiku.jiku hello-jiku.html --show-source`
-      : `bun add github:Accel-Hack/jiku\n\n# Render a standalone offline HTML spec\ngit clone https://github.com/Accel-Hack/jiku.git\ncd jiku && bun install --frozen-lockfile\nbun run render:spec examples/hello-jiku.en.jiku hello-jiku.html --show-source`;
+      ? `bun add github:Accel-Hack/jiku\n\n# プロジェクト初期化・検証・意味/行動差分・静的サイト生成\nbun x jiku init specs\nbun x jiku lint --check-code-refs\nbun x jiku tbd --strict\nbun x jiku diff --git main..HEAD --format markdown\nbun x jiku export openapi -o openapi.json\nbun x jiku build --out ./dist`
+      : `bun add github:Accel-Hack/jiku\n\n# Initialize, lint, diff, export contracts, and build a docs site\nbun x jiku init specs\nbun x jiku lint --check-code-refs\nbun x jiku tbd --strict\nbun x jiku diff --git main..HEAD --format markdown\nbun x jiku export openapi -o openapi.json\nbun x jiku build --out ./dist`;
 
   const tsSnippet =
     locale === "ja"
-      ? `import { validateSpecJiku } from "@jiku-lang/jiku/spec-blocks";\nimport { collectSpecLintWarnings } from "@jiku-lang/jiku/lint";\n\nconst source = await Bun.file("examples/spec-catalog/WF-001.jiku").text();\nconst result = validateSpecJiku(source, { allowTbd: true });\nif (result.valid && result.document) {\n  const warnings = collectSpecLintWarnings(result.document);\n  console.log(result.document.spec_key, result.document.blocks.length, warnings.length);\n}`
-      : `import { validateSpecJiku } from "@jiku-lang/jiku/spec-blocks";\nimport { collectSpecLintWarnings } from "@jiku-lang/jiku/lint";\n\nconst source = await Bun.file("examples/spec-catalog/WF-001.jiku").text();\nconst result = validateSpecJiku(source, { allowTbd: true });\nif (result.valid && result.document) {\n  const warnings = collectSpecLintWarnings(result.document);\n  console.log(result.document.spec_key, result.document.blocks.length, warnings.length);\n}`;
+      ? `import { parseSpecJiku } from "@jiku-lang/jiku/spec-blocks";\nimport { extractSpecTestOracle } from "@jiku-lang/jiku/logic";\nimport { assertSpecOraclePassed, runSpecOracleSuite } from "@jiku-lang/jiku/tools/oracle-runner";\nimport { detectOpenApiDrift } from "@jiku-lang/jiku/tools/drift";\n\nconst doc = parseSpecJiku(await Bun.file("specs/rules.jiku").text());\nconst oracle = extractSpecTestOracle(doc);\nassertSpecOraclePassed(runSpecOracleSuite(oracle, { decisionTables: { shipping: calcShipping } }));\nconst drift = detectOpenApiDrift(doc, await Bun.file("openapi.json").text());`
+      : `import { parseSpecJiku } from "@jiku-lang/jiku/spec-blocks";\nimport { extractSpecTestOracle } from "@jiku-lang/jiku/logic";\nimport { assertSpecOraclePassed, runSpecOracleSuite } from "@jiku-lang/jiku/tools/oracle-runner";\nimport { detectOpenApiDrift } from "@jiku-lang/jiku/tools/drift";\n\nconst doc = parseSpecJiku(await Bun.file("specs/rules.jiku").text());\nconst oracle = extractSpecTestOracle(doc);\nassertSpecOraclePassed(runSpecOracleSuite(oracle, { decisionTables: { shipping: calcShipping } }));\nconst drift = detectOpenApiDrift(doc, await Bun.file("openapi.json").text());`;
 
   const diffStoryLine =
     locale === "ja"
