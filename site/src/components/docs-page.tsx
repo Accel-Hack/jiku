@@ -1,3 +1,6 @@
+import type { SpecDocument } from "@jiku-lang/jiku/document";
+import { DocumentSections } from "@jiku-lang/jiku/renderer";
+import { parseSpecReference } from "@jiku-lang/jiku/spec-link";
 import {
   DOC_ITEMS,
   GITHUB_REPO_URL,
@@ -6,8 +9,16 @@ import {
   type DocNavItem,
   type Locale,
 } from "../i18n";
+import { JikuCodeBlock } from "../jiku-highlight";
 import type { RenderedDoc } from "../markdown-docs";
-import { ArrowRightIcon, ExternalLinkIcon } from "./icons";
+import {
+  ArrowRightIcon,
+  CopyIcon,
+  ExternalLinkIcon,
+  PlayIcon,
+  SidebarLeftIcon,
+  SidebarRightIcon,
+} from "./icons";
 import { SiteLayout, type AssetManifest } from "./layout";
 
 const GROUPS: readonly DocNavItem["group"][] = [
@@ -16,6 +27,36 @@ const GROUPS: readonly DocNavItem["group"][] = [
   "operations",
   "implementation",
 ];
+
+export function docSpecKey(slug: string): string {
+  return `SPEC-${slug.toUpperCase().replace(/[^A-Z0-9-]/g, "-")}`;
+}
+
+const SLUG_BY_SPEC_KEY = new Map<string, string>(
+  DOC_ITEMS.ja.map((item) => [docSpecKey(item.slug), item.slug]),
+);
+
+function createJikuDocLinkTarget(
+  locale: Locale,
+  currentSpecKey: string,
+): (href: string) => string {
+  return (href: string) => {
+    if (!href) return "#";
+    if (href.startsWith("http://") || href.startsWith("https://")) return href;
+    const ref = parseSpecReference(href);
+    if (ref) {
+      const targetSlug = SLUG_BY_SPEC_KEY.get(ref.key);
+      if (ref.key === currentSpecKey) {
+        return ref.anchor ? `#${ref.anchor}` : "#";
+      }
+      if (targetSlug) {
+        const base = localePath(locale, `/docs/${targetSlug}/`);
+        return ref.anchor ? `${base}?view=jiku#${ref.anchor}` : `${base}?view=jiku`;
+      }
+    }
+    return href;
+  };
+}
 
 function DocsSidebar({
   locale,
@@ -27,7 +68,11 @@ function DocsSidebar({
   const copy = SITE_COPY[locale].docsPage;
   const items = DOC_ITEMS[locale];
   return (
-    <aside className="docs-sidebar" aria-label="Specification navigation">
+    <aside
+      className="docs-sidebar"
+      id="docs-sidebar"
+      aria-label="Specification navigation"
+    >
       {GROUPS.map((group) => {
         const groupItems = items.filter((item) => item.group === group);
         return (
@@ -123,17 +168,29 @@ export function DocArticlePage({
   assets,
   item,
   doc,
+  jikuDoc,
+  jikuSource,
 }: {
   locale: Locale;
   assets: AssetManifest;
   item: DocNavItem;
   doc: RenderedDoc;
+  jikuDoc: SpecDocument;
+  jikuSource: string;
 }) {
   const copy = SITE_COPY[locale].docsPage;
   const items = DOC_ITEMS[locale];
   const index = items.findIndex((i) => i.slug === item.slug);
   const prev = index > 0 ? items[index - 1] : undefined;
-  const next = index >= 0 && index + 1 < items.length ? items[index + 1] : undefined;
+  const next =
+    index >= 0 && index + 1 < items.length ? items[index + 1] : undefined;
+
+  const hasToc = doc.toc.length > 0;
+  const playgroundDocHref = `${localePath(locale, "/playground/")}?doc=${encodeURIComponent(`${locale}/${item.slug}`)}`;
+  const jikuResources = {
+    imageSource: (asset: string) => asset,
+    linkTarget: createJikuDocLinkTarget(locale, jikuDoc.spec_key),
+  };
 
   return (
     <SiteLayout
@@ -143,11 +200,99 @@ export function DocArticlePage({
       description={item.description}
       activeNav="docs"
       assets={assets}
+      includePreviewCss
     >
-      <div className="container docs-shell">
+      <div
+        className={hasToc ? "docs-shell" : "docs-shell docs-shell-no-toc"}
+        id="docs-shell"
+        data-docs-shell=""
+        data-has-toc={hasToc ? "true" : "false"}
+      >
         <DocsSidebar locale={locale} activeSlug={item.slug} />
 
         <article className="doc-article">
+          {/* Control bar: collapsible sidebars + Markdown / Jiku / .jiku switcher */}
+          <div className="doc-toolbar">
+            <div className="doc-toolbar-left">
+              <button
+                type="button"
+                id="doc-toggle-sidebar"
+                className="doc-pane-toggle"
+                data-toggle-sidebar=""
+                aria-controls="docs-sidebar"
+                aria-expanded="true"
+                title={
+                  locale === "ja"
+                    ? "左の仕様書一覧を開閉"
+                    : "Toggle docs sidebar"
+                }
+              >
+                <SidebarLeftIcon size={15} />
+                <span>{locale === "ja" ? "仕様書一覧" : "Docs"}</span>
+              </button>
+
+              <div
+                className="doc-view-switcher"
+                role="tablist"
+                aria-label={
+                  locale === "ja" ? "表示形式を切り替え" : "Switch document view"
+                }
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  id="doc-view-tab-markdown"
+                  className="doc-view-tab is-active"
+                  aria-selected="true"
+                  data-doc-view-tab="markdown"
+                >
+                  Markdown
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  id="doc-view-tab-jiku"
+                  className="doc-view-tab"
+                  aria-selected="false"
+                  data-doc-view-tab="jiku"
+                >
+                  {locale === "ja" ? "Jiku 表示" : "Jiku View"}
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  id="doc-view-tab-source"
+                  className="doc-view-tab"
+                  aria-selected="false"
+                  data-doc-view-tab="source"
+                >
+                  .jiku
+                </button>
+              </div>
+            </div>
+
+            <div className="doc-toolbar-right">
+              {hasToc && (
+                <button
+                  type="button"
+                  id="doc-toggle-toc"
+                  className="doc-pane-toggle"
+                  data-toggle-toc=""
+                  aria-controls="docs-toc"
+                  aria-expanded="true"
+                  title={
+                    locale === "ja"
+                      ? "右の目次を開閉"
+                      : "Toggle table of contents"
+                  }
+                >
+                  <span>{locale === "ja" ? "目次" : "Outline"}</span>
+                  <SidebarRightIcon size={15} />
+                </button>
+              )}
+            </div>
+          </div>
+
           <header className="doc-article-head">
             <div className="doc-breadcrumb">
               <a href={localePath(locale, "/docs/")}>
@@ -167,14 +312,101 @@ export function DocArticlePage({
                 <span>{copy.onGitHub}</span>
                 <ExternalLinkIcon size={12} />
               </a>
+              <a className="doc-meta-playground" href={playgroundDocHref}>
+                <PlayIcon size={12} />
+                <span>
+                  {locale === "ja"
+                    ? "Jiku で変換して Playground で開く"
+                    : "Open in Playground (.jiku)"}
+                </span>
+              </a>
             </div>
           </header>
 
+          {/* View 1: Standard Markdown prose view */}
           <div
             className="doc-prose"
+            data-doc-view-panel="markdown"
             // Rendered from repository-owned Markdown via mdast without raw HTML pass-through.
             dangerouslySetInnerHTML={{ __html: doc.html }}
           />
+
+          {/* View 2: Rendered with @jiku-lang/jiku/renderer after importMarkdownToSpec */}
+          <div
+            className="doc-jiku-panel"
+            data-doc-view-panel="jiku"
+            hidden
+          >
+            <div className="doc-jiku-banner">
+              <div className="doc-jiku-banner-text">
+                <span className="spec-key-badge">{jikuDoc.spec_key}</span>
+                <span>
+                  {locale === "ja"
+                    ? `${item.sourceFile} を @jiku-lang/jiku/importers/markdown で .jiku（${jikuDoc.blocks.length} ブロック）へ変換し、Jiku レンダラーで表示しています。`
+                    : `Converted from ${item.sourceFile} via @jiku-lang/jiku/importers/markdown (${jikuDoc.blocks.length} blocks) and rendered with the Jiku engine.`}
+                </span>
+              </div>
+              <div className="doc-jiku-banner-actions">
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  data-switch-doc-view="source"
+                >
+                  {locale === "ja" ? ".jiku ソースを見る" : "View .jiku"}
+                </button>
+                <a className="btn btn-primary btn-sm" href={playgroundDocHref}>
+                  <PlayIcon size={12} />
+                  <span>
+                    {locale === "ja" ? "Playground で編集" : "Edit in Playground"}
+                  </span>
+                </a>
+              </div>
+            </div>
+            <div className="spec-document jiku-embed-surface doc-jiku-surface">
+              <DocumentSections spec={jikuDoc} resources={jikuResources} />
+            </div>
+          </div>
+
+          {/* View 3: Canonical `.jiku` source */}
+          <div
+            className="doc-source-panel"
+            data-doc-view-panel="source"
+            hidden
+          >
+            <div className="code-panel">
+              <div className="code-panel-head">
+                <span>
+                  {jikuDoc.spec_key}.jiku ({jikuDoc.blocks.length}{" "}
+                  {locale === "ja" ? "ブロック" : "blocks"})
+                </span>
+                <div className="doc-source-head-actions">
+                  <a
+                    className="copy-code-btn"
+                    href={playgroundDocHref}
+                  >
+                    <PlayIcon size={12} />
+                    <span>
+                      {locale === "ja" ? "Playground で開く" : "Playground"}
+                    </span>
+                  </a>
+                  <button
+                    type="button"
+                    className="copy-code-btn"
+                    data-copy-target="next"
+                    data-copied-label={
+                      locale === "ja" ? "コピー済み" : "Copied"
+                    }
+                  >
+                    <CopyIcon size={14} />
+                    <span>{locale === "ja" ? "コピー" : "Copy"}</span>
+                  </button>
+                </div>
+              </div>
+              <pre className="jk-pre doc-jiku-source-pre" tabIndex={0}>
+                <JikuCodeBlock source={jikuSource} />
+              </pre>
+            </div>
+          </div>
 
           <nav className="doc-pager" aria-label="Document pagination">
             {prev ? (
@@ -202,8 +434,8 @@ export function DocArticlePage({
           </nav>
         </article>
 
-        {doc.toc.length > 0 && (
-          <aside className="doc-toc" aria-label={copy.tocTitle}>
+        {hasToc && (
+          <aside className="doc-toc" id="docs-toc" aria-label={copy.tocTitle}>
             <div className="doc-toc-inner">
               <p className="doc-toc-title">{copy.tocTitle}</p>
               <ul>

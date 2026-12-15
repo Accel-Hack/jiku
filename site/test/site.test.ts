@@ -121,7 +121,7 @@ describe("jiku-site static build", () => {
       expect(previewCss).toContain("[data-ui-loader]");
       expect(previewCss).toContain("prefers-reduced-motion: reduce");
 
-      // Docs rewrite relative internal .md links to clean site URLs
+      // Docs rewrite relative internal .md links to clean site URLs and emit Jiku view + .jiku source
       for (const relDoc of [
         "docs/grammar/index.html",
         "docs/ci-integration/index.html",
@@ -129,6 +129,18 @@ describe("jiku-site static build", () => {
       ]) {
         const docHtml = await readFile(join(outDir, relDoc), "utf8");
         expect(docHtml).not.toMatch(/href="(?!https?:\/\/)[^"]*\.md(?:#[^"]*)?"/);
+        expect(docHtml).toContain('data-doc-view-panel="markdown"');
+        expect(docHtml).toContain('data-doc-view-panel="jiku"');
+        expect(docHtml).toContain('data-doc-view-panel="source"');
+        expect(docHtml).toContain('data-toggle-sidebar=""');
+        expect(docHtml).toContain('data-toggle-toc=""');
+      }
+
+      for (const item of DOC_ITEMS.ja) {
+        expect(existsSync(join(outDir, "docs-source", "ja", `${item.slug}.jiku`))).toBe(true);
+      }
+      for (const item of DOC_ITEMS.en) {
+        expect(existsSync(join(outDir, "docs-source", "en", `${item.slug}.jiku`))).toBe(true);
       }
     } finally {
       await rm(outDir, { recursive: true, force: true });

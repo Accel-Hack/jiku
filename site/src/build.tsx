@@ -1,5 +1,10 @@
+import { importMarkdownToSpec } from "@jiku-lang/jiku/importers/markdown";
 import { renderFile } from "@jiku-lang/jiku/render";
-import { parseSpecJiku, validateSpecJiku } from "@jiku-lang/jiku/spec-blocks";
+import {
+  formatSpecJiku,
+  parseSpecJiku,
+  validateSpecJiku,
+} from "@jiku-lang/jiku/spec-blocks";
 import { createHash } from "node:crypto";
 import {
   copyFile,
@@ -9,10 +14,14 @@ import {
   rm,
   writeFile,
 } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, posix, resolve } from "node:path";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { DocArticlePage, DocsIndexPage } from "./components/docs-page";
+import {
+  DocArticlePage,
+  docSpecKey,
+  DocsIndexPage,
+} from "./components/docs-page";
 import { ExamplesPage, type ExampleStats } from "./components/examples-page";
 import { HomePage } from "./components/home-page";
 import type { AssetManifest } from "./components/layout";
@@ -280,6 +289,37 @@ export async function buildSite(outDir = DIST_DIR): Promise<{
         locale,
         item.title,
       );
+
+      // Build relative-link map so cross-document Markdown links lower to `spec://SPEC-...`
+      const linkMap: Record<string, string> = {};
+      const fromDir = posix.dirname(item.sourceFile);
+      for (const other of DOC_ITEMS[locale]) {
+        const key = docSpecKey(other.slug);
+        const rel = posix.relative(fromDir, other.sourceFile);
+        linkMap[rel] = key;
+        linkMap[`./${rel}`] = key;
+        linkMap[basename(other.sourceFile)] = key;
+        const canonical = rel.replace(/\.(?:jp|en)\.md$/, ".md");
+        linkMap[canonical] = key;
+        linkMap[`./${canonical}`] = key;
+      }
+
+      const cleanedMd = mdText.replace(
+        /^\[English\]\([^)]+\)\s*·\s*\[日本語\]\([^)]+\)\s*\n?/m,
+        "",
+      );
+      const imported = importMarkdownToSpec(cleanedMd, {
+        specKey: docSpecKey(item.slug),
+        title: rendered.title,
+        linkMap,
+      });
+      const jikuDoc = imported.document;
+      const jikuSource = formatSpecJiku(jikuDoc);
+
+      const docSourceOut = join(outDir, "docs-source", locale, `${item.slug}.jiku`);
+      await mkdir(dirname(docSourceOut), { recursive: true });
+      await writeFile(docSourceOut, jikuSource, "utf8");
+
       await registerPage(
         localePath(locale, `/docs/${item.slug}/`),
         <DocArticlePage
@@ -287,6 +327,8 @@ export async function buildSite(outDir = DIST_DIR): Promise<{
           assets={assets}
           item={item}
           doc={rendered}
+          jikuDoc={jikuDoc}
+          jikuSource={jikuSource}
         />,
       );
     }
@@ -308,6 +350,10 @@ export async function buildSite(outDir = DIST_DIR): Promise<{
   Cache-Control: public, max-age=86400
 
 /examples-source/*
+  Content-Type: text/plain; charset=utf-8
+  Cache-Control: public, max-age=3600
+
+/docs-source/*
   Content-Type: text/plain; charset=utf-8
   Cache-Control: public, max-age=3600
 `;

@@ -9,6 +9,17 @@ declare global {
 
 let showcaseDrawSeq = 0;
 
+function ensureEmbeddedSvgViewBox(root: ParentNode) {
+  for (const svg of root.querySelectorAll<SVGSVGElement>(".embedded-diagram svg")) {
+    if (svg.hasAttribute("viewBox")) continue;
+    const w = Number.parseFloat(svg.getAttribute("width") ?? "");
+    const h = Number.parseFloat(svg.getAttribute("height") ?? "");
+    if (Number.isFinite(w) && Number.isFinite(h) && w > 0 && h > 0) {
+      svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+    }
+  }
+}
+
 function visibleDiagramsIn(root: ParentNode): Element[] {
   return [...root.querySelectorAll("figure.diagram")].filter((el) => {
     const variant = el.closest<HTMLElement>("[data-diff-variant]");
@@ -17,6 +28,7 @@ function visibleDiagramsIn(root: ParentNode): Element[] {
 }
 
 async function drawDiagramsIn(root: ParentNode) {
+  ensureEmbeddedSvgViewBox(root);
   const previewCol =
     root instanceof Element
       ? root.querySelector<HTMLElement>(".showcase-preview-col")
@@ -215,7 +227,120 @@ function initDocsTocSpy() {
   for (const item of targets) observer.observe(item.el);
 }
 
-// 6. Delayed site-wide navigation loader for same-origin page transitions
+// 6. Docs collapsible left/right sidebars & Markdown / Jiku / .jiku view switcher
+function initDocsControls() {
+  const shell = document.querySelector<HTMLElement>("[data-docs-shell]");
+  if (!shell) return;
+
+  const sidebarBtn = shell.querySelector<HTMLButtonElement>("[data-toggle-sidebar]");
+  const tocBtn = shell.querySelector<HTMLButtonElement>("[data-toggle-toc]");
+  const SIDEBAR_KEY = "jiku-docs-hide-sidebar";
+  const TOC_KEY = "jiku-docs-hide-toc";
+  const VIEW_KEY = "jiku-docs-view";
+
+  const safeGet = (key: string): string | null => {
+    try {
+      return window.localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  };
+  const safeSet = (key: string, val: string) => {
+    try {
+      window.localStorage.setItem(key, val);
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  const applySidebar = (hidden: boolean) => {
+    shell.dataset.hideSidebar = hidden ? "true" : "false";
+    if (sidebarBtn) {
+      sidebarBtn.setAttribute("aria-expanded", String(!hidden));
+      sidebarBtn.classList.toggle("is-collapsed", hidden);
+    }
+  };
+
+  const applyToc = (hidden: boolean) => {
+    shell.dataset.hideToc = hidden ? "true" : "false";
+    if (tocBtn) {
+      tocBtn.setAttribute("aria-expanded", String(!hidden));
+      tocBtn.classList.toggle("is-collapsed", hidden);
+    }
+  };
+
+  const savedSidebar = safeGet(SIDEBAR_KEY);
+  const initialHideSidebar =
+    savedSidebar !== null ? savedSidebar === "true" : window.innerWidth <= 960;
+  applySidebar(initialHideSidebar);
+
+  const savedToc = safeGet(TOC_KEY);
+  applyToc(savedToc === "true");
+
+  sidebarBtn?.addEventListener("click", () => {
+    const nextHidden = shell.dataset.hideSidebar !== "true";
+    applySidebar(nextHidden);
+    safeSet(SIDEBAR_KEY, String(nextHidden));
+  });
+
+  tocBtn?.addEventListener("click", () => {
+    const nextHidden = shell.dataset.hideToc !== "true";
+    applyToc(nextHidden);
+    safeSet(TOC_KEY, String(nextHidden));
+  });
+
+  // 3-mode view switcher: markdown | jiku | source
+  const viewTabs = [...shell.querySelectorAll<HTMLButtonElement>("[data-doc-view-tab]")];
+  const viewPanels = [...shell.querySelectorAll<HTMLElement>("[data-doc-view-panel]")];
+  const validViews = new Set(["markdown", "jiku", "source"]);
+
+  const applyView = (view: string, persist: boolean) => {
+    const nextView = validViews.has(view) ? view : "markdown";
+    shell.dataset.docView = nextView;
+    for (const tab of viewTabs) {
+      const active = tab.dataset.docViewTab === nextView;
+      tab.classList.toggle("is-active", active);
+      tab.setAttribute("aria-selected", String(active));
+    }
+    for (const panel of viewPanels) {
+      const active = panel.dataset.docViewPanel === nextView;
+      panel.hidden = !active;
+      if (active && nextView === "jiku") {
+        window.requestAnimationFrame(() => drawDiagramsIn(panel));
+      }
+    }
+    if (persist) {
+      safeSet(VIEW_KEY, nextView);
+      const url = new URL(window.location.href);
+      if (nextView === "markdown") url.searchParams.delete("view");
+      else url.searchParams.set("view", nextView);
+      window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+    }
+  };
+
+  const paramView = new URLSearchParams(window.location.search).get("view");
+  const initialView =
+    paramView && validViews.has(paramView)
+      ? paramView
+      : (safeGet(VIEW_KEY) ?? "markdown");
+  applyView(initialView, false);
+
+  for (const tab of viewTabs) {
+    tab.addEventListener("click", () => {
+      const target = tab.dataset.docViewTab;
+      if (target) applyView(target, true);
+    });
+  }
+
+  for (const btn of shell.querySelectorAll<HTMLButtonElement>("[data-switch-doc-view]")) {
+    btn.addEventListener("click", () => {
+      const target = btn.dataset.switchDocView;
+      if (target) applyView(target, true);
+    });
+  }
+}
+
+// 7. Delayed site-wide navigation loader for same-origin page transitions
 function initNavigationLoader() {
   const pill = document.getElementById("site-nav-loader");
   if (!pill) return;
@@ -283,6 +408,7 @@ function bootstrap() {
   initBlockExplorer();
   initCopyButtons();
   initDocsTocSpy();
+  initDocsControls();
   initNavigationLoader();
 }
 
