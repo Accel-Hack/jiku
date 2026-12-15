@@ -17,6 +17,7 @@ import {
   type Locale,
 } from "../i18n";
 import { JikuCodeBlock } from "../jiku-highlight";
+import { renderScopedMermaidSvg } from "../markdown-docs";
 import { HERO_SHOWCASE_TABS } from "../playground-presets";
 import {
   ArrowRightIcon,
@@ -407,7 +408,7 @@ export function HomePage({
         </div>
       </section>
 
-      {/* 2. Why Jiku: 1-Line Diff Story & 4 Architectural Pillars */}
+      {/* 2. Why Jiku: Workflow SVG, 1-Line Diff Story & 4 Architectural Pillars */}
       <section className="section section-tinted" id="why-jiku">
         <div className="container">
           <div className="section-head">
@@ -416,7 +417,58 @@ export function HomePage({
             <p className="section-lead">{copy.story.lead}</p>
           </div>
 
-          <figure className="diff-callout">
+          {(() => {
+            const workflowSource =
+              locale === "ja"
+                ? `flowchart LR
+  IN1["Markdown<br/>(jiku 埋込対応)"] --> IR
+  IN2["AI / チーム編集<br/>(3-Way マージ)"] --> IR
+  IN3["OpenAPI / SQL"] --> IR
+  IR["Jiku 仕様 IR (.jiku)<br/>40 ブロック・不変 #id"]
+  IR --> OUT1["0-Token 検証<br/>デッドロック・矛盾"]
+  IR --> OUT2["対話型 HTML 仕様書<br/>反例再生・What-If"]
+  IR --> OUT3["ビジュアル差分 HTML<br/>SVG・具体入力・権限"]
+  IR --> OUT4["契約出力 & テスト<br/>OpenAPI・SQL・オラクル"]`
+                : `flowchart LR
+  IN1["Markdown<br/>(embedded jiku)"] --> IR
+  IN2["AI / Team Co-Edit<br/>(3-way merge)"] --> IR
+  IN3["OpenAPI / SQL"] --> IR
+  IR["Jiku Spec IR (.jiku)<br/>40 blocks, immutable #id"]
+  IR --> OUT1["0-Token Checks<br/>Deadlocks & conflicts"]
+  IR --> OUT2["Interactive HTML Spec<br/>Replay & What-If"]
+  IR --> OUT3["Visual Diff HTML<br/>SVG, inputs & roles"]
+  IR --> OUT4["Contracts & Tests<br/>OpenAPI, SQL, oracles"]`;
+            const svg = renderScopedMermaidSvg(workflowSource, `home-wf-${locale}`);
+            return svg ? (
+              <figure className="home-diagram-card" data-home-diagram="workflow">
+                <figcaption className="home-diagram-head">
+                  <span>{copy.story.workflowTitle}</span>
+                  <span className="home-diagram-tag">{copy.story.workflowBadge}</span>
+                </figcaption>
+                <div
+                  className="home-diagram-canvas"
+                  role="img"
+                  aria-label={copy.story.workflowTitle}
+                  dangerouslySetInnerHTML={{ __html: svg }}
+                />
+              </figure>
+            ) : null;
+          })()}
+
+          <div className="pillars-grid">
+            {copy.story.pillars.map((pillar, i) => (
+              <article className="pillar-card" key={pillar.tag}>
+                <div className="pillar-meta">
+                  <span className="pillar-index">0{i + 1}</span>
+                  <span className="pillar-tag">{pillar.tag}</span>
+                </div>
+                <h3>{pillar.title}</h3>
+                <p>{pillar.body}</p>
+              </article>
+            ))}
+          </div>
+
+          <figure className="diff-callout" style={{ marginTop: 28, marginBottom: 0 }}>
             <figcaption className="diff-callout-bar">
               <span className="diff-callout-file">{copy.story.diffCaption}</span>
               <a
@@ -438,19 +490,6 @@ export function HomePage({
               <span>{copy.story.afterNote}</span>
             </div>
           </figure>
-
-          <div className="pillars-grid">
-            {copy.story.pillars.map((pillar, i) => (
-              <article className="pillar-card" key={pillar.tag}>
-                <div className="pillar-meta">
-                  <span className="pillar-index">0{i + 1}</span>
-                  <span className="pillar-tag">{pillar.tag}</span>
-                </div>
-                <h3>{pillar.title}</h3>
-                <p>{pillar.body}</p>
-              </article>
-            ))}
-          </div>
         </div>
       </section>
 
@@ -461,6 +500,36 @@ export function HomePage({
             <p className="section-kicker">{copy.formats.kicker}</p>
             <h2>{copy.formats.title}</h2>
             <p className="section-lead">{copy.formats.lead}</p>
+          </div>
+
+          <div className="compare-matrix-wrap">
+            <table className="compare-matrix">
+              <thead>
+                <tr>
+                  {copy.formats.matrixHeaders.map((header) => (
+                    <th key={header}>{header}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {copy.formats.matrixRows.map((row) => (
+                  <tr
+                    key={row.format}
+                    className={row.highlight ? "is-jiku-row" : undefined}
+                  >
+                    <td>{row.format}</td>
+                    {row.cells.map((cell, idx) => (
+                      <td key={`${row.format}-${idx}`}>
+                        <span className={`matrix-badge is-${cell.tone}`}>
+                          {cell.label}
+                        </span>
+                      </td>
+                    ))}
+                    <td>{row.role}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
 
           <div className="format-grid">
@@ -516,6 +585,46 @@ export function HomePage({
             <h2>{copy.architecture.title}</h2>
             <p className="section-lead">{copy.architecture.lead}</p>
           </div>
+
+          {(() => {
+            const layersSource =
+              locale === "ja"
+                ? `flowchart LR
+  L1["L1: Core Syntax<br/>4汎用文・TS & Pure Rust"]
+  L2["L2: Document Protocol<br/>封筒・URI・x-拡張"]
+  REG["Registry<br/>クラウド語彙 60種"]
+  L3["L3: Standard Catalog<br/>base 15 / software 24 / embedded 1"]
+  L4["L4: Tools & Renderer<br/>CLI・LSP・HTML/SVG・差分描画"]
+  L3 --> L2
+  L3 --> REG
+  L4 --> L3
+  L4 --> L1`
+                : `flowchart LR
+  L1["L1: Core Syntax<br/>4 primitives, TS & Pure Rust"]
+  L2["L2: Document Protocol<br/>Envelope, URIs, x-*"]
+  REG["Registry<br/>60 cloud services"]
+  L3["L3: Standard Catalog<br/>base 15 / software 24 / embedded 1"]
+  L4["L4: Tools & Renderer<br/>CLI, LSP, HTML/SVG, Visual Diff"]
+  L3 --> L2
+  L3 --> REG
+  L4 --> L3
+  L4 --> L1`;
+            const svg = renderScopedMermaidSvg(layersSource, `home-layers-${locale}`);
+            return svg ? (
+              <figure className="home-diagram-card" data-home-diagram="layers">
+                <figcaption className="home-diagram-head">
+                  <span>{copy.architecture.diagramTitle}</span>
+                  <span className="home-diagram-tag">{copy.architecture.diagramBadge}</span>
+                </figcaption>
+                <div
+                  className="home-diagram-canvas"
+                  role="img"
+                  aria-label={copy.architecture.diagramTitle}
+                  dangerouslySetInnerHTML={{ __html: svg }}
+                />
+              </figure>
+            ) : null;
+          })()}
 
           <div className="layers-grid">
             {copy.architecture.layers.map((layer) => (

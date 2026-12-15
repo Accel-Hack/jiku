@@ -6,6 +6,18 @@ Layer 2 converts the [core AST](grammar.en.md) to and from `SpecDocument` JSON. 
 
 ## 1. Value conversion and key collisions
 
+```mermaid
+flowchart TD
+  S["Source text"] --> LEN{"Length <= 1,000,000?"}
+  LEN -->|No| E1["JIKU_MAX_LENGTH"]
+  LEN -->|Yes| L1["L1 Core Parse<br/>(AST + diagnostics)"]
+  L1 --> HDR["Header check &<br/>value lowering (? / &)"]
+  HDR --> ERR{"Any prior error?"}
+  ERR -->|Yes| STOP["Stop & return diagnostics"]
+  ERR -->|No| SCH["Closed Schema &<br/>invariant validation"]
+  SCH --> OUT["SpecDocument JSON"]
+```
+
 Layer 2 validation first checks the input length in UTF-16 code units before stripping a BOM or normalizing newlines. Above 1,000,000 units, return `JIKU_MAX_LENGTH` without lexing. Carry forward the diagnostics of the Layer 1 parser. A missing `ast.header` produces `JIKU_MISSING_HEADER`. A missing `version` defaults to 1. Stop before schema validation if lexing, parsing, or structural conversion produced any error, including `JIKU_UNRESOLVED_TBD`. Validate every object as closed and report undeclared keys as `JIKU_SCHEMA_INVALID`.
 
 `jikuValueToJs` converts strings, numbers, booleans, and null to their JSON equivalents, symbols to strings, and lists and tuples to arrays. Screen hotspots have an additional tuple mapping below. At `depth > 64` report `JIKU_MAX_DEPTH` and return null.

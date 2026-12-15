@@ -99,7 +99,7 @@ function hasUnbalancedClose(
   return false;
 }
 
-function hasTopLevelSemicolon(line: string): boolean {
+function hasTopLevelChar(line: string, target: string): boolean {
   let inQuote = false;
   let bracketDepth = 0;
   for (let i = 0; i < line.length; i++) {
@@ -120,7 +120,7 @@ function hasTopLevelSemicolon(line: string): boolean {
       bracketDepth = Math.max(0, bracketDepth - 1);
       continue;
     }
-    if (bracketDepth === 0 && ch === ";") return true;
+    if (bracketDepth === 0 && ch === target) return true;
   }
   return false;
 }
@@ -311,7 +311,7 @@ export function parseFlowchart(source: string): ParsedFlowchart | null {
     const line = rawLines[lineIndex]!.replace(/;+$/, "").trim();
     if (!line || line.startsWith("%%")) continue;
     if (UNSUPPORTED_DIRECTIVE.test(line)) return null;
-    if (hasTopLevelSemicolon(line)) return null;
+    if (hasTopLevelChar(line, ";")) return null;
 
     if (line === "end") {
       if (groupStack.length === 0) return null;
@@ -366,10 +366,10 @@ export function parseFlowchart(source: string): ParsedFlowchart | null {
     }
 
     if (parts.length !== ops.length + 1) return null;
-    // Support `&` fan-out / fan-in only for simple cases? Bail to Mermaid if `&` appears.
+    // Bail to Mermaid if top-level `&` fan-out / fan-in appears outside labels.
     const nodeIds: string[] = [];
     for (const part of parts) {
-      if (!part || part.includes("&")) return null;
+      if (!part || hasTopLevelChar(part, "&")) return null;
       const parsed = parseNodeToken(part);
       if (!parsed) return null;
       nodeIds.push(upsertNode(parsed));

@@ -10,7 +10,19 @@
 
 ## 1. 値変換とキー衝突規則
 
-Layer 2 変換（`validateSpecJiku` / `parseSpecJiku`）は、次の手順で実行します。
+Layer 2 変換（`validateSpecJiku` / `parseSpecJiku`）は、次のパイプラインで実行します。
+
+```mermaid
+flowchart TD
+  S["入力テキスト"] --> LEN{"長さ <= 1,000,000?"}
+  LEN -->|No| E1["JIKU_MAX_LENGTH"]
+  LEN -->|Yes| L1["L1 Core Parse<br/>(AST + 診断)"]
+  L1 --> HDR["ヘッダ検査 &<br/>構造・値変換 (TBD/?・&)"]
+  HDR --> ERR{"事前エラーあり?"}
+  ERR -->|Yes| STOP["検証中断・診断返却"]
+  ERR -->|No| SCH["閉オブジェクト Schema<br/>+ 不変条件検証"]
+  SCH --> OUT["SpecDocument JSON"]
+```
 
 1. **入力長チェック**: BOM 除去・改行正規化**前**の `source.length`（UTF-16 コード単位）が `1,000,000` を超えると即座に `JIKU_MAX_LENGTH` を返し、字句解析を行いません。
 2. **Core Layer 1 パース**: `parseJikuCore(source)` の診断をそのまま引き継ぎます。
