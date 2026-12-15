@@ -327,6 +327,7 @@ export const SITE_COPY = {
       switchLangLabel: "English",
       menuOpen: "メニューを開く",
       menuClose: "メニューを閉じる",
+      loadingPage: "ページを読み込み中...",
     },
     hero: {
       headline: "文章・判定表・状態遷移を、ひとつのテキスト仕様書に。",
@@ -345,6 +346,7 @@ export const SITE_COPY = {
       previewDiffLabel: "再提出ルール（+1行）を適用",
       previewSourceLabel: "入力 (.jiku)",
       previewRenderedLabel: "出力（Jiku レンダラー）",
+      previewLoadingLabel: "図表を描画中...",
     },
     story: {
       kicker: "WHY JIKU",
@@ -599,6 +601,8 @@ export const SITE_COPY = {
       emptyDiagnostics:
         "構文エラー・スキーマ違反・設計品質 lint の警告はありません。",
       loadingMessage: "Jiku エンジンを読み込み中...",
+      loadingPhases: ["文章", "判定表", "状態遷移"] as const,
+      loadingExample: "作例を読み込み中...",
       editorLabel: "Jiku ソースエディタ",
       jumpToLine: "行へ移動",
       copyJson: "JSON をコピー",
@@ -666,6 +670,7 @@ export const SITE_COPY = {
       switchLangLabel: "日本語",
       menuOpen: "Open navigation menu",
       menuClose: "Close navigation menu",
+      loadingPage: "Loading page...",
     },
     hero: {
       headline:
@@ -685,6 +690,7 @@ export const SITE_COPY = {
       previewDiffLabel: "Apply 1-line resubmission diff",
       previewSourceLabel: "Source (.jiku)",
       previewRenderedLabel: "Rendered (Jiku Engine)",
+      previewLoadingLabel: "Rendering diagram...",
     },
     story: {
       kicker: "WHY JIKU",
@@ -940,6 +946,8 @@ export const SITE_COPY = {
       emptyDiagnostics:
         "No syntax errors, schema issues, or design-quality lint warnings.",
       loadingMessage: "Loading Jiku engine...",
+      loadingPhases: ["Prose", "Decision Table", "State Flow"] as const,
+      loadingExample: "Loading example...",
       editorLabel: "Jiku source editor",
       jumpToLine: "Jump to line",
       copyJson: "Copy JSON",

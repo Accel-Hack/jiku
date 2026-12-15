@@ -1,3 +1,4 @@
+import { JikuLoader } from "@jiku-lang/jiku/ui";
 import { SITE_COPY, type Locale } from "../i18n";
 import { SiteLayout, type AssetManifest } from "./layout";
 
@@ -36,7 +37,12 @@ export function PlaygroundPage({
         data-locale={locale}
       >
         <div className="playground-loading">
-          <p>{copy.loadingMessage}</p>
+          <JikuLoader
+            variant="full"
+            size={84}
+            label={copy.loadingMessage}
+            phases={copy.loadingPhases}
+          />
         </div>
       </div>
     </SiteLayout>

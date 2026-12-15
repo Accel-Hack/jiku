@@ -7,11 +7,43 @@ declare global {
   }
 }
 
-function drawDiagramsIn(root: ParentNode) {
-  if (typeof window.__jikuDrawDiagrams !== "function") return;
-  const diagrams = [...root.querySelectorAll("figure.diagram")];
-  if (diagrams.length > 0) {
-    void window.__jikuDrawDiagrams({ elements: diagrams });
+let showcaseDrawSeq = 0;
+
+function visibleDiagramsIn(root: ParentNode): Element[] {
+  return [...root.querySelectorAll("figure.diagram")].filter((el) => {
+    const variant = el.closest<HTMLElement>("[data-diff-variant]");
+    return !variant || !variant.hidden;
+  });
+}
+
+async function drawDiagramsIn(root: ParentNode) {
+  const previewCol =
+    root instanceof Element
+      ? root.querySelector<HTMLElement>(".showcase-preview-col")
+      : null;
+  const diagrams = visibleDiagramsIn(root);
+  if (diagrams.length === 0 || typeof window.__jikuDrawDiagrams !== "function") {
+    if (previewCol) delete previewCol.dataset.showcaseLoading;
+    return;
+  }
+
+  const hasPending = diagrams.some(
+    (d) => d.querySelector("[data-mermaid]") !== null,
+  );
+  const seq = String(++showcaseDrawSeq);
+  if (previewCol) {
+    previewCol.dataset.drawSeq = seq;
+    if (hasPending) {
+      previewCol.dataset.showcaseLoading = "true";
+    }
+  }
+
+  try {
+    await window.__jikuDrawDiagrams({ elements: diagrams });
+  } finally {
+    if (previewCol && previewCol.dataset.drawSeq === seq) {
+      delete previewCol.dataset.showcaseLoading;
+    }
   }
 }
 
@@ -183,12 +215,75 @@ function initDocsTocSpy() {
   for (const item of targets) observer.observe(item.el);
 }
 
+// 6. Delayed site-wide navigation loader for same-origin page transitions
+function initNavigationLoader() {
+  const pill = document.getElementById("site-nav-loader");
+  if (!pill) return;
+
+  let timer: number | undefined;
+
+  const hide = () => {
+    if (timer !== undefined) {
+      window.clearTimeout(timer);
+      timer = undefined;
+    }
+    pill.removeAttribute("data-visible");
+    pill.hidden = true;
+  };
+
+  document.addEventListener("click", (event) => {
+    if (
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    ) {
+      return;
+    }
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const link = target.closest<HTMLAnchorElement>("a[href]");
+    if (!link) return;
+    if (link.target && link.target !== "_self") return;
+    if (link.hasAttribute("download")) return;
+
+    let dest: URL;
+    try {
+      dest = new URL(link.href, window.location.href);
+    } catch {
+      return;
+    }
+    if (dest.origin !== window.location.origin) return;
+    if (
+      dest.pathname === window.location.pathname &&
+      dest.search === window.location.search
+    ) {
+      return;
+    }
+
+    hide();
+    timer = window.setTimeout(() => {
+      pill.hidden = false;
+      window.requestAnimationFrame(() => {
+        pill.dataset.visible = "true";
+      });
+    }, 140);
+  });
+
+  window.addEventListener("pageshow", hide);
+  window.addEventListener("pagehide", hide);
+  window.addEventListener("hashchange", hide);
+}
+
 function bootstrap() {
   initMobileMenu();
   initHeroShowcase();
   initBlockExplorer();
   initCopyButtons();
   initDocsTocSpy();
+  initNavigationLoader();
 }
 
 if (document.readyState === "loading") {

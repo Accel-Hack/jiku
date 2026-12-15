@@ -24,6 +24,7 @@
       "@jiku-lang/jiku/exporters": ["../src/specs/exporters.ts"],
       "@jiku-lang/jiku/renderer": ["../src/renderer/index.ts"],
       "@jiku-lang/jiku/render": ["../src/render.tsx"],
+      "@jiku-lang/jiku/ui": ["../src/ui/controls.tsx"],
       "@jiku-lang/jiku/renderer/diagrams.js": ["../src/renderer/diagrams.js"],
       "@jiku-lang/jiku/renderer/interactive-blocks.js": ["../src/renderer/interactive-blocks.js"],
       "@jiku-lang/jiku/renderer/screen-flow.js": ["../src/renderer/screen-flow.js"]

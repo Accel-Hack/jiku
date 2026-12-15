@@ -64,11 +64,30 @@ describe("jiku-site static build", () => {
       expect(homeHtml).toContain("@jiku-lang/jiku/exporters");
       expect(homeHtml).toContain("extension-validators");
       expect(homeHtml).toContain("/docs/ci-integration/");
+      expect(homeHtml).toContain('data-showcase-loading="true"');
+      expect(homeHtml).toContain("showcase-loading-overlay");
+      expect(homeHtml).toContain('id="site-nav-loader"');
+      expect(homeHtml).toContain("図表を描画中...");
 
       const enHomeHtml = await readFile(join(outDir, "en/index.html"), "utf8");
       expect(enHomeHtml).toContain("Pure Rust");
       expect(enHomeHtml).toContain("@jiku-lang/jiku/exporters");
       expect(enHomeHtml).toContain("/en/docs/ci-integration/");
+      expect(enHomeHtml).toContain('data-showcase-loading="true"');
+      expect(enHomeHtml).toContain("Rendering diagram...");
+      expect(enHomeHtml).toContain("Loading page...");
+
+      const siteCssMatch = /href="(\/assets\/v\/site\.[^"]+\.css)"/.exec(homeHtml);
+      expect(siteCssMatch).not.toBeNull();
+      const siteCss = await readFile(join(outDir, siteCssMatch![1]!.slice(1)), "utf8");
+      expect(siteCss).toContain("[data-ui-loader]");
+      expect(siteCss).toContain("@keyframes jiku-loader-left");
+      expect(siteCss).toContain(".showcase-loading-overlay");
+      expect(siteCss).toContain(".site-nav-loader");
+
+      const examplesHtml = await readFile(join(outDir, "examples/index.html"), "utf8");
+      expect(examplesHtml).toContain('id="site-nav-loader"');
+      expect(examplesHtml).toContain('data-ui-loader="inline"');
 
       const sitemapXml = await readFile(join(outDir, "sitemap.xml"), "utf8");
       expect(sitemapXml).toContain("<loc>https://jiku-lang.com/</loc>");
@@ -82,11 +101,25 @@ describe("jiku-site static build", () => {
         expect(existsSync(join(outDir, m[1]!.slice(1)))).toBe(true);
       }
 
-      // Playground page references bundled playground JS
+      // Playground page references bundled playground JS and renders JikuLoader
       const pgHtml = await readFile(join(outDir, "playground/index.html"), "utf8");
       const pgScript = /src="(\/assets\/v\/playground\.[^"]+\.js)"/.exec(pgHtml);
       expect(pgScript).not.toBeNull();
       expect(existsSync(join(outDir, pgScript![1]!.slice(1)))).toBe(true);
+      expect(pgHtml).toContain('data-ui-loader="full"');
+      expect(pgHtml).toContain("判定表");
+      expect(pgHtml).toContain("状態遷移");
+
+      const enPgHtml = await readFile(join(outDir, "en/playground/index.html"), "utf8");
+      expect(enPgHtml).toContain('data-ui-loader="full"');
+      expect(enPgHtml).toContain("Decision Table");
+      expect(enPgHtml).toContain("State Flow");
+
+      const previewCssMatch = /href="(\/assets\/v\/jiku-preview\.[^"]+\.css)"/.exec(pgHtml);
+      expect(previewCssMatch).not.toBeNull();
+      const previewCss = await readFile(join(outDir, previewCssMatch![1]!.slice(1)), "utf8");
+      expect(previewCss).toContain("[data-ui-loader]");
+      expect(previewCss).toContain("prefers-reduced-motion: reduce");
 
       // Docs rewrite relative internal .md links to clean site URLs
       for (const relDoc of [

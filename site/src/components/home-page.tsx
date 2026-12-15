@@ -1,7 +1,11 @@
 import { blockSearchTypeLabels } from "@jiku-lang/jiku/block-labels";
 import { blockManifest } from "@jiku-lang/jiku/block-manifest";
-import { DocumentSections } from "@jiku-lang/jiku/renderer";
+import {
+  documentNeedsMermaid,
+  DocumentSections,
+} from "@jiku-lang/jiku/renderer";
 import { parseSpecJiku } from "@jiku-lang/jiku/spec-blocks";
+import { JikuLoader } from "@jiku-lang/jiku/ui";
 import { EXAMPLE_ENTRIES } from "../examples-catalog";
 import {
   BLOCK_EN_LABELS,
@@ -34,8 +38,9 @@ const PREVIEW_RESOURCES = {
   linkTarget: (href: string) => (href.startsWith("#") ? href : "#"),
 };
 
-function RenderedJikuPreview({ source }: { source: string }) {
-  const doc = parseSpecJiku(source);
+type ParsedSpec = ReturnType<typeof parseSpecJiku>;
+
+function RenderedJikuPreview({ doc }: { doc: ParsedSpec }) {
   return (
     <div className="spec-document jiku-embed-surface">
       <DocumentSections spec={doc} resources={PREVIEW_RESOURCES} />
@@ -156,6 +161,11 @@ export function HomePage({
             {HERO_SHOWCASE_TABS.map((tab, idx) => {
               const source = tab.source[locale];
               const altSource = tab.altSource?.[locale];
+              const doc = parseSpecJiku(source);
+              const altDoc = altSource ? parseSpecJiku(altSource) : undefined;
+              const hasDiagrams =
+                documentNeedsMermaid(doc) ||
+                Boolean(altDoc && documentNeedsMermaid(altDoc));
               const playgroundHref = `${localePath(locale, "/playground/")}#code=${encodeBase64Url(source)}`;
               const addedSet = tab.addedLines
                 ? new Set(tab.addedLines)
@@ -214,10 +224,23 @@ export function HomePage({
                     </div>
 
                     {/* Right: Real Jiku Renderer Output */}
-                    <div className="showcase-preview-col">
+                    <div
+                      className="showcase-preview-col"
+                      data-showcase-loading={hasDiagrams ? "true" : undefined}
+                    >
                       <div className="pane-header pane-header-light">
-                        <span className="pane-label">
-                          {copy.hero.previewRenderedLabel}
+                        <span className="pane-status-slot">
+                          <span className="pane-label">
+                            {copy.hero.previewRenderedLabel}
+                          </span>
+                          {hasDiagrams && (
+                            <JikuLoader
+                              variant="inline"
+                              size={14}
+                              label={copy.hero.previewLoadingLabel}
+                              className="showcase-pane-loader"
+                            />
+                          )}
                         </span>
                         <a
                           className="pane-action-link"
@@ -228,12 +251,26 @@ export function HomePage({
                         </a>
                       </div>
                       <div className="showcase-render-body">
+                        {hasDiagrams && (
+                          <div
+                            className="showcase-loading-overlay"
+                            aria-hidden="true"
+                          >
+                            <JikuLoader
+                              variant="full"
+                              size={68}
+                              label={copy.hero.previewLoadingLabel}
+                              phases={copy.playground.loadingPhases}
+                              aria-hidden="true"
+                            />
+                          </div>
+                        )}
                         <div data-diff-variant="after">
-                          <RenderedJikuPreview source={source} />
+                          <RenderedJikuPreview doc={doc} />
                         </div>
-                        {altSource && (
+                        {altDoc && (
                           <div data-diff-variant="before" hidden>
-                            <RenderedJikuPreview source={altSource} />
+                            <RenderedJikuPreview doc={altDoc} />
                           </div>
                         )}
                       </div>

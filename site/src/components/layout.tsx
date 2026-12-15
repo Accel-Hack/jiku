@@ -1,3 +1,4 @@
+import { JikuLoader } from "@jiku-lang/jiku/ui";
 import type { ReactNode } from "react";
 import {
   alternateLocalePath,
@@ -90,6 +91,11 @@ export function SiteLayout({
         {includePreviewCss && (
           <link rel="stylesheet" href={assets.jikuPreviewCssHref} />
         )}
+        <noscript>
+          <style>
+            {`.showcase-loading-overlay,.showcase-pane-loader,.site-nav-loader{display:none!important}[data-showcase-loading="true"] .pane-label{display:inline!important}`}
+          </style>
+        </noscript>
       </head>
       <body className={bodyClass} data-locale={locale}>
         <a className="skip-link" href="#main-content">
@@ -351,6 +357,21 @@ export function SiteLayout({
             <span>@jiku-lang/jiku v{assets.jikuVersion}</span>
           </div>
         </footer>
+
+        <div
+          id="site-nav-loader"
+          className="site-nav-loader"
+          role="status"
+          aria-live="polite"
+          hidden
+        >
+          <JikuLoader
+            variant="inline"
+            size={15}
+            label={copy.nav.loadingPage}
+            aria-hidden="true"
+          />
+        </div>
 
         <script src={assets.siteJsHref} defer />
         {includePlaygroundScript && (

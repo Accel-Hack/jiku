@@ -137,6 +137,9 @@ describe("PR 6: Layer 4 extension plugin hooks and offline browser playground", 
     expect(built.html).not.toContain("<title>Custom <Playground></title>");
     expect(built.html).toContain(`script-src 'sha256-${built.scriptSha256}'`);
     expect(built.html).toContain("default-src 'none'");
+    expect(built.html).toContain('data-ui-loader="full"');
+    expect(built.html).toContain('data-ui-loader="inline"');
+    expect(built.html).toContain("@keyframes jiku-loader-left");
 
     // Verify embedded script hash matches CSP SHA-256 exactly and contains no unescaped </script
     const match = built.html.match(/<script>([\s\S]*)<\/script>\s*<\/body>/);
