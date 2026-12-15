@@ -149,6 +149,37 @@ test("every Mermaid diagram in repository docs renders cleanly with Jiku's built
   expect(failed).toEqual([]);
 });
 
+test("docs do not stack picture tables directly above Markdown tables or glue two bare tables together", () => {
+  const root = resolve(import.meta.dir, "..");
+  const documents = [
+    "AGENTS.md",
+    "README.md",
+    "README.en.md",
+    "README.jp.md",
+    "ARCHITECTURE.md",
+    "ARCHITECTURE.en.md",
+    "ARCHITECTURE.jp.md",
+    "docs/ci-integration.md",
+    "docs/ci-integration.en.md",
+    "docs/ci-integration.jp.md",
+    "docs/layer-review-guide.md",
+    "docs/layer-review-guide.en.md",
+    "docs/layer-review-guide.jp.md",
+    ...specFiles.map((file) => `spec/${file}`),
+  ];
+  const issues: string[] = [];
+  for (const doc of documents) {
+    const text = readFileSync(resolve(root, doc), "utf8");
+    if (/<picture>[\s\S]*?<\/picture>\s*\n+\|/m.test(text)) {
+      issues.push(`${doc}: <picture> immediately followed by a Markdown table`);
+    }
+    if (/^\|[^\n]+\|\r?\n\r?\n\|[^\n]+\|/m.test(text)) {
+      issues.push(`${doc}: two Markdown tables directly adjacent without a heading or label`);
+    }
+  }
+  expect(issues).toEqual([]);
+});
+
 test("every diagnostic code reported by the reference implementation is documented", () => {
   const srcDir = resolve(import.meta.dir, "../src");
   const codes = new Set<string>();

@@ -28,10 +28,51 @@ function scopeSvgIds(svg: string, prefix: string): string {
   return scoped;
 }
 
+const SITE_DIAGRAM_TOKENS: Readonly<Record<string, string>> = {
+  __JIKU_C_FONT__:
+    "'Plus Jakarta Sans', 'Noto Sans JP', system-ui, -apple-system, sans-serif",
+  __JIKU_C_CARD_BG__: "#ffffff",
+  __JIKU_C_INK__: "#0e172a",
+  __JIKU_C_TEXT__: "#25334f",
+  __JIKU_C_MUTED__: "#566582",
+  __JIKU_C_ACCENT__: "#2449b9",
+  __JIKU_C_ACCENT_MUTED__: "#5c7bc9",
+  __JIKU_C_BORDER__: "#dce4f0",
+  __JIKU_C_BORDER_STRONG__: "#b9c9e4",
+  __JIKU_C_BORDER_ACCENT__: "#8fa9db",
+  __JIKU_C_SURFACE__: "#f4f7fc",
+  __JIKU_C_SURFACE_SUBTLE__: "#f8faff",
+  __JIKU_C_SURFACE_TINTED__: "#eef3fb",
+  __JIKU_C_SURFACE_SELECTED__: "#e8efff",
+  __JIKU_C_OK_BG__: "#ecfdf5",
+  __JIKU_C_OK_BORDER__: "#6ee7b7",
+  __JIKU_C_OK_TEXT__: "#065f46",
+  __JIKU_C_OK_ACCENT__: "#10b981",
+  __JIKU_C_WARN_BG__: "#fffbeb",
+  __JIKU_C_WARN_BORDER__: "#fcd34d",
+  __JIKU_C_WARN_TEXT__: "#92400e",
+  __JIKU_C_WARN_ACCENT__: "#d97706",
+  __JIKU_C_WARM_PAPER__: "#fdfbf7",
+  __JIKU_C_WARM_SAND__: "#f5efe6",
+  __JIKU_C_WARM_CREAM__: "#fef9c3",
+  __JIKU_C_WARM_WARN_PILL__: "#fef3c7",
+  __JIKU_C_WARM_INK__: "#1e293b",
+  __JIKU_C_WARM_STROKE__: "#334155",
+  __JIKU_C_WARM_BORDER__: "#64748b",
+};
+
+function resolveSiteDiagramTokens(svg: string): string {
+  return svg.replace(
+    /__JIKU_C_[A-Z_]+__/g,
+    (token) => SITE_DIAGRAM_TOKENS[token] ?? "#2449b9",
+  );
+}
+
 /**
  * Renders Mermaid diagram source to an inline SVG using Jiku's built-in
- * editorial renderer, scoping internal `<defs>` IDs so multiple diagrams and
- * hidden view tabs on the same page never collide.
+ * editorial renderer, resolving color tokens to the site's cobalt palette and
+ * scoping internal `<defs>` IDs so multiple diagrams and hidden view tabs on
+ * the same page never collide.
  */
 export function renderScopedMermaidSvg(
   source: string,
@@ -39,7 +80,7 @@ export function renderScopedMermaidSvg(
 ): string | undefined {
   const raw = renderMermaidSourceToSvgTemplate(source, "editorial");
   if (!raw) return undefined;
-  return scopeSvgIds(raw, scopePrefix);
+  return resolveSiteDiagramTokens(scopeSvgIds(raw, scopePrefix));
 }
 
 export type TocEntry = {

@@ -290,6 +290,8 @@ A `JikuDiagnostic` has `code`, `severity` (`error`, `warning`, or `info`), `mess
 | `JIKU_LEX_LEADING_ZERO` | Leading zero in the integer part |
 | `JIKU_LEX_UNEXPECTED_CHAR` | Unrecognized character outside a literal |
 
+**Parser diagnostics:**
+
 | Parser diagnostic group | Codes |
 | --- | --- |
 | Headers, blocks, sections, and trailing tokens | `JIKU_PARSE_SPEC_KEY`, `JIKU_PARSE_HEADER_CLOSE`, `JIKU_PARSE_SPEC_TITLE`, `JIKU_PARSE_BLOCK_TYPE`, `JIKU_PARSE_BLOCK_ID`, `JIKU_PARSE_BLOCK_CLOSE`, `JIKU_PARSE_BLOCK_TITLE`, `JIKU_PARSE_SECTION_EMPTY`, `JIKU_PARSE_SECTION_CLOSE`, `JIKU_PARSE_STRAY_SECTION`, `JIKU_PARSE_TOPLEVEL_STMT`, `JIKU_PARSE_STATEMENT`, `JIKU_PARSE_TRAILING_TOKENS` |

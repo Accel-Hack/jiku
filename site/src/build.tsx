@@ -52,6 +52,8 @@ const JIKU_COBALT_THEME_CSS = `
   --theme-accent-strong: #1b3896;
   --theme-accent-muted: #5c7bc9;
   --theme-surface: #f4f7fc;
+  --theme-surface-tinted: #eef3fb;
+  --theme-surface-subtle: #f8faff;
   --theme-surface-selected: #e8efff;
   --theme-surface-emphasis: #dce6ff;
 }
