@@ -735,6 +735,94 @@ function exploreStateMachine(
     }
   }
 
+  // When fixedFlags is omitted, invariants that constrain flags (forbid.flags)
+  // were previously skipped entirely. Check each still-unviolated flag-scoped
+  // invariant under its forbidden flag assignment (leaving unspecified flags
+  // unconstrained) so lint catches reachable flag-dependent violations unless
+  // every path is guarded by a contradicting requires.flags constraint.
+  if (fixedFlags === undefined) {
+    for (const inv of invariants) {
+      if (violatedInvariantIds.has(inv.id)) continue;
+      const invFlags = inv.forbid.flags;
+      if (!invFlags || Object.keys(invFlags).length === 0) continue;
+
+      const flagRequiresOk = (
+        requires: TransitionRequires | undefined,
+        axesSnapshot: Readonly<Record<string, string | null>>,
+      ): boolean => {
+        if (!requires) return true;
+        for (const [axisId, expectedStates] of Object.entries(requires.axes ?? {})) {
+          const actual = axesSnapshot[axisId] ?? null;
+          if (!actual || !expectedStates.includes(actual)) return false;
+        }
+        for (const [flagId, expected] of Object.entries(requires.flags ?? {})) {
+          if (Object.hasOwn(invFlags, flagId) && invFlags[flagId] !== expected) {
+            return false;
+          }
+        }
+        return true;
+      };
+
+      const subVisited = new Set<string>([
+        encodeCompositeAxes(model.axes, initialAxes),
+      ]);
+      const subQueue: {
+        axes: Record<string, string | null>;
+        trace: StateMachineTraceStep[];
+      }[] = [{ axes: initialAxes, trace: [] }];
+
+      for (let subHead = 0; subHead < subQueue.length; subHead += 1) {
+        const cur = subQueue[subHead]!;
+        if (matchesForbiddenInvariant(inv, cur.axes, invFlags)) {
+          violatedInvariantIds.add(inv.id);
+          invariantViolations.push({
+            invariantId: inv.id,
+            ...(inv.description ? { description: inv.description } : {}),
+            snapshot: { ...cur.axes },
+            trace: [...cur.trace],
+          });
+          break;
+        }
+        for (const axis of model.axes) {
+          const currentState = cur.axes[axis.id] ?? null;
+          const candidates: {
+            kind: "create" | "transition";
+            edge: StateMachineTransitionEdge;
+          }[] =
+            currentState === null
+              ? axis.creations.map((edge) => ({ kind: "create", edge }))
+              : axis.transitions
+                  .filter((edge) => edge.from === currentState)
+                  .map((edge) => ({ kind: "transition", edge }));
+          for (const { kind, edge } of candidates) {
+            if (!flagRequiresOk(edge.requires, cur.axes)) continue;
+            const nextAxes: Record<string, string | null> = {
+              ...cur.axes,
+              [axis.id]: edge.to,
+            };
+            const encoded = encodeCompositeAxes(model.axes, nextAxes);
+            if (!subVisited.has(encoded) && subVisited.size < maxStates) {
+              subVisited.add(encoded);
+              subQueue.push({
+                axes: nextAxes,
+                trace: [
+                  ...cur.trace,
+                  {
+                    axisId: axis.id,
+                    kind,
+                    from: edge.from,
+                    to: edge.to,
+                    event: edge.event,
+                  },
+                ],
+              });
+            }
+          }
+        }
+      }
+    }
+  }
+
   const reachableByAxis: Record<string, string[]> = {};
   const unreachableByAxis: Record<string, string[]> = {};
   for (const axis of model.axes) {
@@ -1124,8 +1212,7 @@ function outcomesMatchExpected(
     if (
       normExpected === cells.join(" / ") ||
       normExpected === cells.join(", ") ||
-      normExpected === cells.join(" | ") ||
-      cells.every((cell) => normExpected.includes(cell))
+      normExpected === cells.join(" | ")
     ) {
       return true;
     }
