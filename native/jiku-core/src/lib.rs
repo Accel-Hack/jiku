@@ -15,12 +15,14 @@ pub mod parser;
 pub use ast::{
     BlockNode, Comments, Diagnostic, DiagnosticSeverity, DocumentAst, DocumentHeader,
     EdgeEndpoint, EdgeOperator, EdgeStatement, JoinItem, JoinOp, ObjectValue, ParseResult,
-    PipeRowStatement, PipeSeparatorStatement, Position, PropertyEntry, PropertyStatement,
-    SectionNode, Span, Statement, Value,
+    PipeRowStatement, PipeSeparatorStatement, Position, PredicateOp, PropertyEntry,
+    PropertyStatement, SectionNode, Span, Statement, Value,
 };
+pub use comments::{attach_jiku_comments, transfer_jiku_comments};
 pub use diff::{
-    BlockDiff, DiffAction, IndexMove, SectionDiff, SemanticDiff, StringChange, TbdAction,
-    TbdChange, assign_section_keys, diff_jiku_ast, format_jiku_diff_summary,
+    BlockDiff, DiffAction, IndexMove, OrderedPropertyClassifier, SectionDiff, SemanticDiff,
+    StringChange, TbdAction, TbdChange, assign_section_keys, diff_jiku_ast,
+    diff_jiku_ast_with_classifier, format_jiku_diff_summary,
 };
 pub use formatter::{
     format_jiku_block_node, format_jiku_core, format_jiku_object, format_jiku_statement,
@@ -29,6 +31,7 @@ pub use formatter::{
 pub use lexer::{Comment, LexResult, Token, TokenKind, lex_jiku};
 pub use markdown::{
     ExtractedMarkdownJiku, MarkdownJikuFence, MarkdownLineMapping, MarkdownSourceMap,
-    extract_embedded_jiku, remap_span_from_markdown,
+    extract_embedded_jiku, remap_jiku_ast_from_markdown, remap_span_from_markdown,
+    replace_markdown_jiku_fences,
 };
 pub use parser::parse_jiku_core;

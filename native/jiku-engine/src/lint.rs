@@ -97,87 +97,11 @@ fn check_invisible_strings(
     }
 }
 
-/// Lightweight deterministic JSON Schema validator for `api_operation` examples.
+/// Delegates JSON Schema example validation to `crate::json_schema`.
 fn validate_json_schema_example(schema: &JsonValue, example: &JsonValue) -> Option<String> {
-    if let Some(b) = schema.as_bool() {
-        return if b {
-            None
-        } else {
-            Some("schema is false".to_string())
-        };
-    }
-    let Some(obj) = schema.as_object() else {
-        return None;
-    };
-    if let Some(ty) = obj.get("type").and_then(JsonValue::as_str) {
-        let ok = match ty {
-            "object" => example.is_object(),
-            "array" => example.is_array(),
-            "string" => example.is_string(),
-            "boolean" => example.is_boolean(),
-            "null" => example.is_null(),
-            "number" => example.is_number(),
-            "integer" => example
-                .as_f64()
-                .is_some_and(|n| n.is_finite() && n.fract() == 0.0),
-            _ => true,
-        };
-        if !ok {
-            return Some(format!("expected type '{ty}'"));
-        }
-    }
-    if let Some(en) = obj.get("enum").and_then(JsonValue::as_array) {
-        if !en.iter().any(|v| v == example) {
-            return Some("value not in enum".to_string());
-        }
-    }
-    if let Some(n) = example.as_f64() {
-        if let Some(min) = obj.get("minimum").and_then(JsonValue::as_f64) {
-            if n < min {
-                return Some(format!("value {n} < minimum {min}"));
-            }
-        }
-        if let Some(max) = obj.get("maximum").and_then(JsonValue::as_f64) {
-            if n > max {
-                return Some(format!("value {n} > maximum {max}"));
-            }
-        }
-    }
-    if let Some(s) = example.as_str() {
-        if let Some(min_len) = obj.get("minLength").and_then(JsonValue::as_u64) {
-            if (s.chars().count() as u64) < min_len {
-                return Some(format!("string length < minLength {min_len}"));
-            }
-        }
-    }
-    if let Some(ex_obj) = example.as_object() {
-        if let Some(req) = obj.get("required").and_then(JsonValue::as_array) {
-            for r in req {
-                if let Some(k) = r.as_str() {
-                    if !ex_obj.contains_key(k) {
-                        return Some(format!("missing required property '{k}'"));
-                    }
-                }
-            }
-        }
-        if let Some(props) = obj.get("properties").and_then(JsonValue::as_object) {
-            for (k, sub_schema) in props {
-                if let Some(sub_val) = ex_obj.get(k) {
-                    if let Some(err) = validate_json_schema_example(sub_schema, sub_val) {
-                        return Some(format!("{k}: {err}"));
-                    }
-                }
-            }
-        }
-    }
-    if let (Some(ex_arr), Some(item_schema)) = (example.as_array(), obj.get("items")) {
-        for (i, item) in ex_arr.iter().enumerate() {
-            if let Some(err) = validate_json_schema_example(item_schema, item) {
-                return Some(format!("[{i}]: {err}"));
-            }
-        }
-    }
-    None
+    crate::json_schema::validate_json_schema_example(schema, example, "$")
+        .into_iter()
+        .next()
 }
 
 fn resolve_same_page_decision_table<'a>(

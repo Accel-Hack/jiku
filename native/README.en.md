@@ -2,16 +2,19 @@
 
 [English](README.en.md) · [日本語](README.jp.md)
 
-Jiku v2.0 ships a **100% Pure Rust** workspace with **zero QuickJS / JavaScript runtime dependencies**—covering Layer 1 parsing, Layer 2/3 validation, interval decision-table verification, BFS state-machine model checking, behavioral diff, SVG rendering, and WASM C-ABI bindings.
+Jiku v2.0 uses this **100% Pure Rust** workspace as the **single source of truth (SSOT)** for both the native CLI and the TypeScript/Node.js/Bun/Browser runtime via `wasm/jiku_wasm.wasm` (zero QuickJS, zero `wasm-bindgen`). TypeScript modules in `src/core/*`, `src/specs/logic.ts`, and `src/specs/json-schema-check.ts` are thin typed wrappers over the Rust WASM binary.
 
 ```mermaid
 flowchart LR
-  CORE["jiku-core<br/>Zero-dep L1 parser, format, AST diff, MD extract"]
-  ENGINE["jiku-engine<br/>L2/L3 validator, intervals, BFS, diff, SVG"]
-  WASM["jiku-wasm<br/>JSON + linear-memory C-ABI (cdylib)"]
-  CLI["jiku CLI<br/>lint, fmt, diff, tbd, svg"]
+  CORE["jiku-core<br/>Zero-dep L1 parser, format, comments, AST diff, MD"]
+  ENGINE["jiku-engine<br/>L2/L3 lint, intervals, BFS, behavioral diff, oracle, SVG"]
+  WASM["jiku-wasm<br/>wasm32 cdylib (jiku_invoke + direct C-ABI)"]
+  TS["TypeScript Wrappers<br/>Node 22+ / Bun / Browser (@jiku-lang/jiku/wasm)"]
+  CLI["jiku Native CLI<br/>lint, fmt, diff, tbd, svg"]
   ENGINE --> CORE
   WASM --> ENGINE
+  WASM --> CORE
+  TS --> WASM
   CLI --> ENGINE
   CLI --> CORE
 ```
@@ -20,9 +23,9 @@ flowchart LR
 
 | Crate | Path | Dependencies | Purpose |
 | --- | --- | --- | --- |
-| `jiku-core` | `native/jiku-core` | **Zero** | Layer 1 lexer, parser, canonical formatter, semantic AST diff, and Markdown ` ```jiku ` extractor with span remapping |
-| `jiku-engine` | `native/jiku-engine` | `jiku-core`, `serde`, `serde_json` | Layer 2/3 lowering for all 6 standard blocks + `x-`, interval decision tables, BFS state-machine checker (`set_flags`/`sync`/`invariants`), 12 lint rules, behavioral diff, pure Rust SVG renderer |
-| `jiku-wasm` | `native/jiku-wasm` | `jiku-engine`, `serde_json` | WASM-ready `cdylib` exposing JSON & linear-memory `extern "C"` exports (`jiku_validate`, `jiku_validate_markdown`, `jiku_format`, `jiku_diff`, `jiku_render_svg`) |
+| `jiku-core` | `native/jiku-core` | **Zero** | Layer 1 lexer, parser, canonical formatter, comment attachment/transfer, semantic AST diff, and Markdown ` ```jiku ` extraction/remapping |
+| `jiku-engine` | `native/jiku-engine` | `jiku-core`, `serde`, `serde_json` | Layer 2/3 lowering, JSON Schema checker, interval decision tables, BFS state-machine model checker (`set_flags`/`sync`/`invariants`), behavioral diff, test oracle extractor, 12 lint rules, and pure Rust SVG renderer |
+| `jiku-wasm` | `native/jiku-wasm` | `jiku-core`, `jiku-engine`, `serde`, `serde_json` | Zero-dependency `wasm32-unknown-unknown` `cdylib` built into `wasm/jiku_wasm.wasm` exposing `jiku_invoke` RPC plus direct C-ABI exports (`jiku_validate`, `jiku_validate_markdown`, `jiku_format`, `jiku_diff`, `jiku_render_svg`) |
 | `jiku` | `native/` | `jiku-core`, `jiku-engine`, `serde_json` | Standalone native binary supporting `lint`, `fmt`, `diff`, `tbd`, and `svg` |
 
 ## Build & Test
@@ -30,6 +33,10 @@ flowchart LR
 ```sh
 # Test all 4 crates in the workspace
 cargo test --workspace --manifest-path native/Cargo.toml
+
+# Rebuild the single-source-of-truth WASM binary (wasm/jiku_wasm.wasm)
+rustup target add wasm32-unknown-unknown
+bun run build:wasm
 
 # Run the native CLI directly
 cargo run --manifest-path native/Cargo.toml -- lint examples/verify-quickstart.jiku examples/order-spec.md

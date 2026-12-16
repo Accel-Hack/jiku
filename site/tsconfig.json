@@ -25,6 +25,7 @@
       "@jiku-lang/jiku/logic": ["../src/specs/logic.ts"],
       "@jiku-lang/jiku/exporters": ["../src/specs/exporters.ts"],
       "@jiku-lang/jiku/visual": ["../src/visual/index.ts"],
+      "@jiku-lang/jiku/wasm": ["../src/wasm.ts"],
       "@jiku-lang/jiku/packs/core": ["../src/packs/core.ts"],
       "@jiku-lang/jiku/packs/contracts": ["../src/packs/contracts.ts"]
     }

@@ -24,9 +24,8 @@ import { formatSpecJiku, parseSpecJiku, validateSpecJiku } from "@jiku-lang/jiku
 
 const SPEC_DIR = resolve(import.meta.dir, "../spec");
 const FIXTURES_DIR = resolve(SPEC_DIR, "conformance");
-const CORE_DIR = resolve(import.meta.dir, "../src/core");
 
-// Codes emitted only behind lookahead guards in src/core/parser.ts that always hold via parseStatement().
+// Codes emitted only behind lookahead guards in native/jiku-core/src/parser.rs that always hold via parse_statement().
 const DEFENSIVE_LAYER1_CODES = new Set([
   "JIKU_PARSE_LIST_OPEN",
   "JIKU_PARSE_OBJECT_OPEN",
@@ -478,9 +477,10 @@ describe("Jiku v1.0 Layer 1 diagnostic coverage and cross-language positions", (
   }>("core/invalid.json");
 
   test("covers every reachable JIKU_LEX_* and JIKU_PARSE_* code", () => {
+    const nativeCoreDir = resolve(import.meta.dir, "../native/jiku-core/src");
     const coreSource =
-      readFileSync(join(CORE_DIR, "lexer.ts"), "utf8") +
-      readFileSync(join(CORE_DIR, "parser.ts"), "utf8");
+      readFileSync(join(nativeCoreDir, "lexer.rs"), "utf8") +
+      readFileSync(join(nativeCoreDir, "parser.rs"), "utf8");
     const allCodes = new Set(
       [...coreSource.matchAll(/"(JIKU_(?:LEX|PARSE)_[A-Z0-9_]+)"/g)].map(
         (m) => m[1]!,

@@ -5,11 +5,62 @@ use crate::ast::{
     PipeRowStatement, PipeSeparatorStatement, PropertyEntry, SectionNode, Statement, Value,
 };
 
+const SURROGATE_SENTINEL: char = '\u{FDD0}';
+
+fn parse_sentinel_hex(chars: &mut std::iter::Peekable<std::str::Chars<'_>>) -> Option<u16> {
+    let mut clone = chars.clone();
+    let mut hex = String::with_capacity(4);
+    for _ in 0..4 {
+        let ch = clone.next()?;
+        if !ch.is_ascii_hexdigit() {
+            return None;
+        }
+        hex.push(ch);
+    }
+    let val = u16::from_str_radix(&hex, 16).ok()?;
+    if val == 0xFDD0 || (0xD800..=0xDFFF).contains(&val) {
+        for _ in 0..4 {
+            chars.next();
+        }
+        Some(val)
+    } else {
+        None
+    }
+}
+
+fn contains_lone_surrogate(value: &str) -> bool {
+    if !value.contains(SURROGATE_SENTINEL) {
+        return false;
+    }
+    let mut chars = value.chars().peekable();
+    while let Some(ch) = chars.next() {
+        if ch == SURROGATE_SENTINEL
+            && let Some(val) = parse_sentinel_hex(&mut chars)
+            && (0xD800..=0xDFFF).contains(&val)
+        {
+            return true;
+        }
+    }
+    false
+}
+
 pub fn json_quote(value: &str) -> String {
     let mut out = String::with_capacity(value.len() + 2);
     out.push('"');
-    for ch in value.chars() {
+    let mut chars = value.chars().peekable();
+    while let Some(ch) = chars.next() {
         match ch {
+            SURROGATE_SENTINEL => {
+                if let Some(val) = parse_sentinel_hex(&mut chars) {
+                    if val == 0xFDD0 {
+                        out.push(SURROGATE_SENTINEL);
+                    } else {
+                        out.push_str(&format!("\\u{val:04x}"));
+                    }
+                } else {
+                    out.push(ch);
+                }
+            }
             '"' => out.push_str("\\\""),
             '\\' => out.push_str("\\\\"),
             '\u{0008}' => out.push_str("\\b"),
@@ -73,7 +124,7 @@ fn format_number(n: f64) -> String {
 }
 
 fn format_raw_string(value: &str, lang: Option<&str>) -> String {
-    if value.contains('\r') {
+    if value.contains('\r') || contains_lone_surrogate(value) {
         return json_quote(value);
     }
     let mut max_quotes = 2usize;

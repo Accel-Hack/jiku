@@ -4,7 +4,9 @@
 
 pub mod diff;
 pub mod intervals;
+pub mod json_schema;
 pub mod lint;
+pub mod logic;
 pub mod model;
 pub mod state_machine;
 pub mod svg;

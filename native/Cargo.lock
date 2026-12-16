@@ -39,6 +39,7 @@ dependencies = [
 name = "jiku-wasm"
 version = "2.0.0"
 dependencies = [
+ "jiku-core",
  "jiku-engine",
  "serde",
  "serde_json",

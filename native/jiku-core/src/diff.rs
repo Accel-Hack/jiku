@@ -547,46 +547,53 @@ fn diff_line_sets(before: &[String], after: &[String]) -> Vec<String> {
     changes
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Hash)]
-enum CoreOrderedGroup {
-    Rows,
-    WildcardEdge,
-    Edge,
-}
+/// Classifies a property statement into a named ordered diff group, if any.
+pub type OrderedPropertyClassifier<'a> =
+    dyn Fn(&str, Option<&str>, &PropertyStatement) -> Option<String> + 'a;
 
-const CORE_ORDERED_GROUPS: [CoreOrderedGroup; 3] = [
-    CoreOrderedGroup::Rows,
-    CoreOrderedGroup::WildcardEdge,
-    CoreOrderedGroup::Edge,
-];
-
-fn core_ordered_group(stmt: &Statement) -> Option<CoreOrderedGroup> {
+fn ordered_statement_group(
+    stmt: &Statement,
+    block_type: &str,
+    section_kind: Option<&str>,
+    classifier: Option<&OrderedPropertyClassifier<'_>>,
+) -> Option<String> {
     match stmt {
-        Statement::PipeRow(_) | Statement::PipeSep(_) => Some(CoreOrderedGroup::Rows),
+        Statement::PipeRow(_) | Statement::PipeSep(_) => Some("rows".to_owned()),
         Statement::Edge(e) => {
             if matches!(e.from, EdgeEndpoint::Wildcard) {
-                Some(CoreOrderedGroup::WildcardEdge)
+                Some("wildcard_edge".to_owned())
             } else {
-                Some(CoreOrderedGroup::Edge)
+                Some("edge".to_owned())
             }
         }
-        Statement::Property(_) => None,
+        Statement::Property(p) => classifier
+            .and_then(|f| f(block_type, section_kind, p))
+            .map(|g| format!("prop:{g}")),
     }
 }
 
 fn partition_statements(
     attrs: Option<&crate::ast::ObjectValue>,
     statements: &[Statement],
-) -> (Vec<String>, HashMap<CoreOrderedGroup, Vec<String>>) {
+    block_type: &str,
+    section_kind: Option<&str>,
+    classifier: Option<&OrderedPropertyClassifier<'_>>,
+) -> (Vec<String>, OrderedMap<Vec<String>>) {
     let mut other = Vec::new();
     if let Some(a) = attrs {
         other.push(format!("@attrs = {}", format_jiku_object(a, 0, true)));
     }
-    let mut ordered: HashMap<CoreOrderedGroup, Vec<String>> = HashMap::new();
+    let mut ordered: OrderedMap<Vec<String>> = OrderedMap::new();
     for stmt in statements {
         let line = format_jiku_statement(stmt);
-        match core_ordered_group(stmt) {
-            Some(group) => ordered.entry(group).or_default().push(line),
+        match ordered_statement_group(stmt, block_type, section_kind, classifier) {
+            Some(group) => {
+                if let Some(existing) = ordered.values.get_mut(&group) {
+                    existing.push(line);
+                } else {
+                    ordered.insert(group, vec![line]);
+                }
+            }
             None => other.push(line),
         }
     }
@@ -623,11 +630,28 @@ fn diff_statements(
     before_stmts: &[Statement],
     after_attrs: Option<&crate::ast::ObjectValue>,
     after_stmts: &[Statement],
+    before_block_type: &str,
+    after_block_type: &str,
+    before_section_kind: Option<&str>,
+    after_section_kind: Option<&str>,
+    classifier: Option<&OrderedPropertyClassifier<'_>>,
 ) -> Vec<String> {
-    let (prev_other, prev_ord) = partition_statements(before_attrs, before_stmts);
-    let (next_other, next_ord) = partition_statements(after_attrs, after_stmts);
+    let (prev_other, prev_ord) = partition_statements(
+        before_attrs,
+        before_stmts,
+        before_block_type,
+        before_section_kind,
+        classifier,
+    );
+    let (next_other, next_ord) = partition_statements(
+        after_attrs,
+        after_stmts,
+        after_block_type,
+        after_section_kind,
+        classifier,
+    );
     let mut out = diff_line_sets(&prev_other, &next_other);
-    for group in CORE_ORDERED_GROUPS {
+    for group in union_keys(prev_ord.keys(), next_ord.keys()) {
         let b = prev_ord.get(&group).map(|v| v.as_slice()).unwrap_or(&[]);
         let a = next_ord.get(&group).map(|v| v.as_slice()).unwrap_or(&[]);
         out.extend(diff_ordered_lines(b, a));
@@ -635,7 +659,13 @@ fn diff_statements(
     out
 }
 
-fn diff_block_sections(before: &[SectionNode], after: &[SectionNode]) -> Vec<SectionDiff> {
+fn diff_block_sections(
+    before: &[SectionNode],
+    after: &[SectionNode],
+    before_block_type: &str,
+    after_block_type: &str,
+    classifier: Option<&OrderedPropertyClassifier<'_>>,
+) -> Vec<SectionDiff> {
     let mut diffs = Vec::new();
     let mut before_map: OrderedMap<(&SectionNode, usize)> = OrderedMap::new();
     for (idx, (key, sec)) in assign_section_keys(before).into_iter().enumerate() {
@@ -688,6 +718,11 @@ fn diff_block_sections(before: &[SectionNode], after: &[SectionNode]) -> Vec<Sec
                     &prev.statements,
                     next.attrs.as_ref(),
                     &next.statements,
+                    before_block_type,
+                    after_block_type,
+                    prev.kind.as_deref(),
+                    next.kind.as_deref(),
+                    classifier,
                 );
                 let title_changed = prev.title != next.title;
                 if moved.is_none() && !title_changed && stmt_diff.is_empty() {
@@ -723,6 +758,15 @@ fn diff_block_sections(before: &[SectionNode], after: &[SectionNode]) -> Vec<Sec
 
 /// Computes the deterministic Layer 1 semantic diff between two parsed Jiku ASTs.
 pub fn diff_jiku_ast(before: &DocumentAst, after: &DocumentAst) -> SemanticDiff {
+    diff_jiku_ast_with_classifier(before, after, None)
+}
+
+/// Computes the Layer 1 semantic diff with an optional ordered-property classifier.
+pub fn diff_jiku_ast_with_classifier(
+    before: &DocumentAst,
+    after: &DocumentAst,
+    classifier: Option<&OrderedPropertyClassifier<'_>>,
+) -> SemanticDiff {
     let mut header_changes = Vec::new();
     let before_key = before.header.as_ref().map(|h| h.spec_key.as_str());
     let after_key = after.header.as_ref().map(|h| h.spec_key.as_str());
@@ -777,7 +821,13 @@ pub fn diff_jiku_ast(before: &DocumentAst, after: &DocumentAst) -> SemanticDiff 
                         .into_iter()
                         .map(|l| format!("+ {l}"))
                         .collect(),
-                    section_changes: diff_block_sections(&[], &next.sections),
+                    section_changes: diff_block_sections(
+                        &[],
+                        &next.sections,
+                        &next.block_type,
+                        &next.block_type,
+                        classifier,
+                    ),
                 });
                 collect_block_refs(next, &mut impacted_ref_set);
             }
@@ -793,7 +843,13 @@ pub fn diff_jiku_ast(before: &DocumentAst, after: &DocumentAst) -> SemanticDiff 
                         .into_iter()
                         .map(|l| format!("- {l}"))
                         .collect(),
-                    section_changes: diff_block_sections(&prev.sections, &[]),
+                    section_changes: diff_block_sections(
+                        &prev.sections,
+                        &[],
+                        &prev.block_type,
+                        &prev.block_type,
+                        classifier,
+                    ),
                 });
                 collect_block_refs(prev, &mut impacted_ref_set);
             }
@@ -803,8 +859,19 @@ pub fn diff_jiku_ast(before: &DocumentAst, after: &DocumentAst) -> SemanticDiff 
                     &prev.statements,
                     next.attrs.as_ref(),
                     &next.statements,
+                    &prev.block_type,
+                    &next.block_type,
+                    None,
+                    None,
+                    classifier,
                 );
-                let section_changes = diff_block_sections(&prev.sections, &next.sections);
+                let section_changes = diff_block_sections(
+                    &prev.sections,
+                    &next.sections,
+                    &prev.block_type,
+                    &next.block_type,
+                    classifier,
+                );
                 let renamed = if prev.title != next.title {
                     Some(StringChange {
                         from: prev.title.clone(),
