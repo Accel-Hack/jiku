@@ -1,6 +1,8 @@
 //! Pure Rust semantic AST diff + behavioral diff for Jiku v2 documents.
 
-use crate::intervals::{detect_decision_table_conflicts, evaluate_decision_table};
+use crate::logic::decision::diff_decision_table_behavior;
+use crate::logic::{InputConditionCell, InputDecisionRule, InputDecisionTableBlock, OrderedMap};
+use crate::model::ConditionCell;
 use crate::model::{
     DecisionTableBlock, PermissionMatrixBlock, SpecBlock, SpecDocument, StateTransitionsBlock,
 };
@@ -16,6 +18,9 @@ pub struct DecisionDiffSummary {
     pub after_rules: usize,
     pub added_conflicts: usize,
     pub resolved_conflicts: usize,
+    pub comparable: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
     pub changed_domain_inputs: Vec<Vec<String>>,
 }
 
@@ -53,76 +58,45 @@ pub struct BehaviorDiffResult {
     pub permission_matrices: Vec<PermissionDiffSummary>,
 }
 
-fn diff_decision_tables(before: &DecisionTableBlock, after: &DecisionTableBlock) -> Option<DecisionDiffSummary> {
-    let bc = detect_decision_table_conflicts(before);
-    let ac = detect_decision_table_conflicts(after);
-    let b_set: BTreeSet<(usize, usize)> = bc.iter().map(|c| (c.row_a, c.row_b)).collect();
-    let a_set: BTreeSet<(usize, usize)> = ac.iter().map(|c| (c.row_a, c.row_b)).collect();
-    let added_conflicts = a_set.difference(&b_set).count();
-    let resolved_conflicts = b_set.difference(&a_set).count();
-
-    let mut changed_domain_inputs = Vec::new();
-    if before.conditions == after.conditions && !before.conditions.is_empty() {
-        let mut domain_cols = Vec::new();
-        let mut total = 1usize;
-        let mut ok = true;
-        for col in &before.conditions {
-            let mut vals: BTreeSet<String> = BTreeSet::new();
-            if let Some(d) = before.condition_domains.get(col) {
-                vals.extend(d.iter().cloned());
-            }
-            if let Some(d) = after.condition_domains.get(col) {
-                vals.extend(d.iter().cloned());
-            }
-            if vals.is_empty() {
-                ok = false;
-                break;
-            }
-            total = total.saturating_mul(vals.len());
-            if total > 64 {
-                ok = false;
-                break;
-            }
-            domain_cols.push(vals.into_iter().collect::<Vec<_>>());
-        }
-        if ok {
-            let mut combos = vec![Vec::new()];
-            for col in domain_cols {
-                let mut next = Vec::new();
-                for prefix in &combos {
-                    for v in &col {
-                        let mut r = prefix.clone();
-                        r.push(v.clone());
-                        next.push(r);
-                    }
-                }
-                combos = next;
-            }
-            for combo in combos {
-                let b_res = evaluate_decision_table(before, &combo);
-                let a_res = evaluate_decision_table(after, &combo);
-                if b_res != a_res {
-                    changed_domain_inputs.push(combo);
-                }
-            }
+// Use the same representative inputs and limits as the TypeScript logic binding.
+impl From<&DecisionTableBlock> for InputDecisionTableBlock {
+    fn from(table: &DecisionTableBlock) -> Self {
+        Self {
+            id: table.id.clone(),
+            title: table.title.clone(),
+            hit_policy: Some(table.hit_policy.clone()),
+            conditions: table.conditions.clone(),
+            condition_domains: Some(OrderedMap(table.condition_domains.clone().into_iter().collect())),
+            outcome_columns: Some(table.outcome_columns.clone()),
+            rules: table.rules.iter().map(|rule| InputDecisionRule {
+                values: rule.values.iter().map(|cell| match cell {
+                    ConditionCell::Single(s) => InputConditionCell::Single(s.clone()),
+                    ConditionCell::Multi(v) => InputConditionCell::Multi(v.clone()),
+                }).collect(),
+                outcomes: rule.outcomes.clone(),
+                reason: rule.reason.clone(),
+            }).collect(),
         }
     }
+}
 
-    if before.rules.len() == after.rules.len()
-        && added_conflicts == 0
-        && resolved_conflicts == 0
-        && changed_domain_inputs.is_empty()
-        && before.rules == after.rules
-    {
+fn diff_decision_tables(before: &DecisionTableBlock, after: &DecisionTableBlock) -> Option<DecisionDiffSummary> {
+    if before == after {
         return None;
     }
-
+    let diff = diff_decision_table_behavior(&before.into(), &after.into(), &Default::default());
+    let changed_domain_inputs = diff.changed_outcomes.into_iter().map(|r| r.inputs)
+        .chain(diff.newly_covered.into_iter().map(|r| r.inputs))
+        .chain(diff.newly_uncovered.into_iter().map(|r| r.inputs))
+        .collect();
     Some(DecisionDiffSummary {
         block_id: after.id.clone(),
         before_rules: before.rules.len(),
         after_rules: after.rules.len(),
-        added_conflicts,
-        resolved_conflicts,
+        added_conflicts: diff.added_conflicts.len(),
+        resolved_conflicts: diff.removed_conflicts.len(),
+        comparable: diff.comparable,
+        reason: diff.reason,
         changed_domain_inputs,
     })
 }
