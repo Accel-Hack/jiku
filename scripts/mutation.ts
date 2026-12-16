@@ -6,6 +6,7 @@
  */
 import { spawnSync } from "node:child_process";
 import {
+  appendFileSync,
   copyFileSync,
   existsSync,
   mkdirSync,
@@ -419,71 +420,72 @@ function scratchCopy(): string {
   return dir;
 }
 
-function runRustMutants(prefix: string) {
-  const selected = rustMutants.filter((m) => m.id.startsWith(prefix));
-  if (selected.length === 0) throw new Error(`no rust mutant matches ${prefix}`);
-  const survived: Mutant[] = [];
-  for (const mutant of selected) {
-    const path = join(root, mutant.file);
-    const original = readFileSync(path, "utf8");
-    const count = original.split(mutant.from).length - 1;
-    if (count !== 1) throw new Error(`${mutant.id}: expected one match in ${mutant.file}, found ${count}`);
-    writeFileSync(path, original.replace(mutant.from, mutant.to));
-    try {
-      const pkg = mutant.file.includes("jiku-core") ? "jiku-core" : "jiku-engine";
-      const run = spawnSync(
-        "cargo",
-        ["test", "--offline", "--manifest-path", join(root, "native", "Cargo.toml"), "-p", pkg],
-        { cwd: root, stdio: "ignore" },
-      );
-      if (run.error || run.status === null) throw run.error ?? new Error("Rust mutation process interrupted");
-      const caught = run.status !== 0;
-      console.log(`${caught ? "caught  " : "SURVIVED"} ${mutant.id}: ${mutant.rule}`);
-      if (!caught) survived.push(mutant);
-    } finally {
-      writeFileSync(path, original);
-    }
+type Runner = "rust" | "bun";
+type Verdict = "caught" | "survived" | "invalid";
+
+// A compile error, timeout, missing executable or empty suite proves nothing.
+export function verdict(runner: Runner, status: number | null, output: string): Verdict {
+  if (runner === "rust") {
+    if (status === 0 && /test result: ok\. [1-9]\d* passed/.test(output)) return "survived";
+    if (status === 101 && /test result: FAILED\. \d+ passed; [1-9]\d* failed/.test(output)) return "caught";
+  } else if (!/error: (?:Cannot find module|Cannot resolve)|error between tests|^\s*[1-9]\d* errors?\s*$/im.test(output)) {
+    if (status === 0 && /^\s*[1-9]\d* pass\s*$/m.test(output)) return "survived";
+    if (status === 1 && /^\s*[1-9]\d* fail\s*$/m.test(output) && output.includes("(fail)")) return "caught";
   }
-  console.log(`${selected.length - survived.length}/${selected.length} rust mutants caught`);
-  if (survived.length > 0) process.exit(1);
+  return "invalid";
+}
+
+function runTests(dir: string, runner: Runner, pkg: string): Verdict {
+  const args = runner === "rust"
+    ? ["test", "--locked", "--offline", "--manifest-path", "native/Cargo.toml", "-p", pkg]
+    : ["test", "--path-ignore-patterns", "**/mutation.test.ts", "./test"];
+  const run = spawnSync(runner === "rust" ? "cargo" : "bun", args, {
+    cwd: dir, encoding: "utf8", timeout: 300_000, maxBuffer: 16 * 1024 * 1024,
+    env: { ...process.env, NO_COLOR: "1", CARGO_TERM_COLOR: "never" },
+  });
+  const output = run.stdout + "\n" + run.stderr;
+  const result = run.error ? "invalid" : verdict(runner, run.status, output);
+  if (result === "invalid") console.error(run.error ?? `exit ${run.status}`, output.slice(-4000));
+  return result;
 }
 
 function main() {
   const args = process.argv.slice(2);
-  if (args[0] === "--rust") {
-    runRustMutants(args[1] ?? "");
-    return;
-  }
-  const prefix = args[0] ?? "";
-  const selected = mutants.filter((m) => m.id.startsWith(prefix));
-  if (selected.length === 0) throw new Error(`no mutant matches ${prefix}`);
+  const runner = args[0] === "--rust" ? "rust" : "bun";
+  const prefix = args[runner === "rust" ? 1 : 0] ?? "";
+  const selected = (runner === "rust" ? rustMutants : mutants).filter((m) => m.id.startsWith(prefix));
+  if (!selected.length) throw new Error(`no ${runner} mutant matches ${prefix}`);
+  const suite = (m: Mutant) => runner === "bun" ? "bun" : m.file.includes("jiku-core") ? "jiku-core" : "jiku-engine";
   const dir = scratchCopy();
-  const survived: Mutant[] = [];
+  const results: Record<Verdict, string[]> = { caught: [], survived: [], invalid: [] };
   try {
-    const testArgs = ["test", "--path-ignore-patterns", "**/mutation.test.ts", "./test"];
-    const baseline = spawnSync("bun", testArgs, { cwd: dir, encoding: "utf8" });
-    if (baseline.status !== 0) throw new Error("Mutation baseline failed:\n" + baseline.stderr);
+    for (const pkg of new Set(selected.map(suite))) {
+      if (runTests(dir, runner, pkg) !== "survived") throw new Error(`Mutation baseline failed for ${pkg}`);
+    }
     for (const mutant of selected) {
       const path = join(dir, mutant.file);
       const original = readFileSync(path, "utf8");
       const count = original.split(mutant.from).length - 1;
       if (count !== 1) throw new Error(`${mutant.id}: expected one match in ${mutant.file}, found ${count}`);
-      writeFileSync(path, original.replace(mutant.from, mutant.to));
-      try {
-        const run = spawnSync("bun", testArgs, { cwd: dir, stdio: "ignore" });
-        if (run.error || run.status === null) throw run.error ?? new Error("Mutation test process interrupted");
-        const caught = run.status !== 0;
-        console.log(`${caught ? "caught  " : "SURVIVED"} ${mutant.id}: ${mutant.rule}`);
-        if (!caught) survived.push(mutant);
-      } finally {
-        writeFileSync(path, original);
-      }
+      writeFileSync(path, original.replace(mutant.from, () => mutant.to));
+      const result = runTests(dir, runner, suite(mutant));
+      writeFileSync(path, original);
+      results[result].push(mutant.id);
+      console.log(`${result.padEnd(8)} ${mutant.id}: ${mutant.rule}`);
     }
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
-  console.log(`${selected.length - survived.length}/${selected.length} mutants caught`);
-  if (survived.length > 0) process.exit(1);
+  const { caught, survived, invalid } = results;
+  const report = [
+    `### Mutation tests (${runner})`,
+    `${caught.length}/${selected.length} caught (${(100 * caught.length / selected.length).toFixed(1)}%)`,
+    `- Survived — ${survived.join(", ") || "none"}`,
+    `- Invalid — ${invalid.join(", ") || "none"}`,
+  ].join("\n") + "\n";
+  console.log(report);
+  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, report);
+  if (survived.length || invalid.length) process.exitCode = 1;
 }
 
 if (import.meta.main) main();
