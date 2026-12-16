@@ -2,7 +2,7 @@
   "name": "jiku-vscode",
   "displayName": "Jiku",
   "description": "Syntax highlighting, live SVG preview, LSP intelligence, diagnostics, and formatting for .jiku files and Markdown-embedded ```jiku blocks",
-  "version": "2.0.2",
+  "version": "2.1.0",
   "publisher": "jiku-lang",
   "license": "MIT",
   "repository": {

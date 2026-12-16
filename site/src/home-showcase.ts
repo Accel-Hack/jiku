@@ -465,6 +465,18 @@ npm install -D /tmp/jiku.tgz && npx jiku lint docs/`,
         ? "同一の Rust/WASM バイナリを TypeScript API・CI・ブラウザ・Cloudflare Workers から直接呼び出し。"
         : "Invoke the exact same Rust/WASM engine from Node.js 22+, Bun, browsers, or Cloudflare Workers.",
     },
+    {
+      id: "vscode",
+      label: "VS Code (.vsix)",
+      fileLabel: "terminal · .jiku & Markdown ```jiku LSP",
+      code: `curl -fsSL \\
+  https://github.com/Accel-Hack/jiku/releases/latest/download/jiku-vscode.vsix \\
+  -o /tmp/jiku-vscode.vsix
+code --install-extension /tmp/jiku-vscode.vsix`,
+      note: isJa
+        ? ".jiku と Markdown 内 ```jiku のハイライト・LSP 診断/整形・ライブ SVG プレビューを 1 コマンド導入。"
+        : "1-command install for .jiku & Markdown ```jiku syntax highlighting, LSP diagnostics/formatting, and live SVG preview.",
+    },
   ];
 
   const tabBtns = tabs
