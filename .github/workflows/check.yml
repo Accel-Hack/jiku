@@ -29,6 +29,15 @@ jobs:
       - run: bun run test
       - run: bun test ./site/test
       - run: bun run site:build
+      - name: Exercise the built site in Chrome
+        run: bun run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: browser-failure
+          path: .work/browser/
+          if-no-files-found: ignore
+          retention-days: 7
       - run: bun run test:mutation
       - run: cargo test --workspace --manifest-path native/Cargo.toml
       - run: bun run test:mutation:rust

@@ -114,6 +114,7 @@
     "prepublishOnly": "bun run build",
     "jiku": "bun src/cli.ts",
     "test": "bun test ./test",
+    "test:e2e": "node --test site/e2e/*.test.mjs",
     "typecheck": "tsc --noEmit",
     "test:mutation": "bun scripts/mutation.ts",
     "test:mutation:rust": "bun scripts/mutation.ts --rust",
@@ -125,6 +126,7 @@
   },
   "devDependencies": {
     "@types/bun": "1.4.5",
+    "playwright-core": "1.65.1",
     "typescript": "7.0.2"
   },
   "dependencies": {
