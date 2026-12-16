@@ -2,42 +2,50 @@
 
 [English](README.en.md) · [日本語](README.jp.md)
 
-Both integrations start the jiku language server (`src/tools/lsp.ts`, [tooling section 7](../spec/tooling.en.md#7-editors-and-lsp)) with Bun. You get syntax highlighting, live diagnostics, whole-page formatting, completion, hover, go-to-definition, references, cross-file rename, and outline symbols. Bun must be on `PATH`.
+VS Code, Neovim, and Tree-sitter integrations support both standalone `.jiku` files and **Markdown-embedded (` ```jiku `)** specifications with syntax highlighting, live diagnostics, formatting, completion, hover, go-to-definition, references, rename, and outline symbols.
 
-When an ancestor `jiku.json` explicitly lists the edited file's directory in `inputs` (non-recursive), the server checks that full project input set; otherwise it checks the saved `.jiku` files in the same directory.
+| Editor | `.jiku` Highlighting | Markdown ` ```jiku ` Injection | Language Server | Live Preview |
+| --- | --- | --- | --- | --- |
+| **VS Code** (`editors/vscode`) | TextMate (`source.jiku`) | Injection Grammar (`text.html.markdown`) | Auto-detect (`dist/tools/lsp.js` / `src/tools/lsp.ts` / native `jiku lsp`) | ✅ `.jiku` & `.md` |
+| **Neovim** (`editors/neovim`) | Vim syntax + Tree-sitter | `queries/markdown/injections.scm` | Built-in LSP (`.jiku` & `.md` with ` ```jiku `) | — |
+| **Zed / Helix / etc.** (`editors/tree-sitter-jiku`) | Layer 1 Tree-sitter | `queries/markdown-injections.scm` | `jiku lsp` / `bun src/tools/lsp.ts` | — |
 
 ## VS Code
 
-`editors/vscode` is an extension with no dependencies and no build step. It includes a TextMate grammar (with embedded `markdown`, `html`, `mermaid`, `sql`, `json`, `ts`, and `bash` fenced string scopes), block snippets, full LSP provider bindings, and a side-by-side live preview command (`Jiku: Open Live Preview` / `jiku.preview`).
+`editors/vscode` has zero runtime dependencies. Install directly from GitHub Releases in 1 command:
 
-1. Install it from this checkout: copy or link `editors/vscode` into `~/.vscode/extensions/jiku-vscode`, then reload VS Code.
-2. Open a folder that has `@jiku-lang/jiku` in `node_modules`, or the jiku repository itself. The extension finds the server there. For any other folder, set `jiku.server.path` to the server script in your user settings.
+```sh
+curl -fsSL https://github.com/Accel-Hack/jiku/releases/latest/download/jiku-vscode.vsix -o /tmp/jiku-vscode.vsix
+code --install-extension /tmp/jiku-vscode.vsix
+```
+
+To build locally from this repository, run `bun run pack:vsix` (outputs `.work/release/jiku-vscode.vsix`) or link `editors/vscode` into `~/.vscode/extensions/jiku-vscode`.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| `jiku.server.path` | empty (search the workspace) | Path to `src/tools/lsp.ts` |
-| `jiku.server.runtime` | `bun` | Command that runs the script |
+| `jiku.server.path` | empty (auto-detect) | Path to `dist/tools/lsp.js`, `src/tools/lsp.ts`, or native `jiku` binary |
+| `jiku.server.runtime` | `bun` | Runtime for TS scripts (`node` is selected automatically for `dist/tools/lsp.js`) |
 
-Both settings can be set only in user (machine) settings, not in a workspace. The extension stays off in [Restricted Mode](https://code.visualstudio.com/docs/editor/workspace-trust): it runs the server installed in the workspace, so a folder you have not trusted cannot choose the code that runs.
+When no workspace `@jiku-lang/jiku` package is present, the extension automatically falls back to the native `jiku lsp` binary on `PATH`. The extension stays off in [Restricted Mode](https://code.visualstudio.com/docs/editor/workspace-trust).
 
 ## Neovim
 
-`editors/neovim` uses the built-in LSP client (Neovim 0.9 or later) and ships Vim syntax files (`syntax/jiku.vim`, `ftdetect/jiku.vim`) plus Tree-sitter highlight queries (`queries/jiku/highlights.scm`); no plugin manager is needed.
+`editors/neovim` uses Neovim 0.9+'s built-in LSP client alongside `syntax/jiku.vim`, `queries/jiku/highlights.scm`, and `queries/markdown/injections.scm`.
 
 ```lua
 vim.opt.runtimepath:append("/path/to/jiku/editors/neovim")
 require("jiku").setup()
--- or name the server explicitly:
--- require("jiku").setup({ cmd = { "bun", "/path/to/jiku/src/tools/lsp.ts" } })
+-- Or specify the server explicitly:
+-- require("jiku").setup({ cmd = { "jiku", "lsp" } })
 ```
 
-Without `cmd`, the setup looks upward from the edited file for `node_modules/@jiku-lang/jiku` or the jiku repository and runs the server found there. Pass `cmd` when you open pages in repositories you do not trust. Format with `:lua vim.lsp.buf.format()`.
+Without `cmd`, `setup()` searches upward for workspace `@jiku-lang/jiku` and falls back to native `jiku lsp` on `PATH`. Markdown buffers attach LSP only when a fenced ` ```jiku ` block is present.
 
 ## Tree-sitter grammar (Zed, Helix, Neovim, GitHub)
 
-`editors/tree-sitter-jiku` provides a pure Layer 1 Tree-sitter grammar (`grammar.js`) with highlight (`queries/highlights.scm`), outline (`queries/outline.scm`), and fenced-string language injection (`queries/injections.scm`) queries plus a corpus test (`test/corpus/basics.txt`). Because it encodes zero Layer 3 block names, new standard blocks and `x-*` extensions highlight without grammar changes.
+`editors/tree-sitter-jiku` ships a pure Layer 1 grammar (`grammar.js`) with `queries/highlights.scm`, `queries/outline.scm`, `queries/injections.scm`, and `queries/markdown-injections.scm`. Because no Layer 3 block names are hardcoded, `x-*` extensions highlight without grammar updates.
 
 ## Tests
 
-- `bun run test` runs `test/editors.test.ts`. It checks the VS Code client and live preview renderer against the real server, the extension's full provider wiring against a stand-in VS Code API, grammar/snippet validity, and the Neovim syntax + LSP setup in a headless Neovim. CI installs Neovim; locally that test is skipped when `nvim` is missing.
-- `bun scripts/vscode-e2e.ts` runs the extension in a real VS Code with a throwaway profile. It downloads VS Code into `.work/vscode` unless `VSCODE_PATH` is set. It is not part of CI because of the download size.
+- `bun run test` runs `test/editors.test.ts`, verifying TextMate & Markdown injection grammars, Tree-sitter queries, snippets, VS Code extension (`.jiku` & `.md`), `.vsix` packaging, and headless Neovim.
+- `bun scripts/vscode-e2e.ts` runs end-to-end checks in a real VS Code instance (downloads into `.work/vscode` unless `VSCODE_PATH` is set).

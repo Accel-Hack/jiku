@@ -1,12 +1,18 @@
 // @ts-check
 /**
- * VS Code extension for .jiku files: diagnostics, formatting, completion,
- * hover, go-to-definition, references, rename, document symbols, and live
- * Webview preview (spec/tooling.en.md 7).
+ * VS Code extension for `.jiku` files and Markdown-embedded ```jiku blocks:
+ * diagnostics, formatting, completion, hover, go-to-definition, references,
+ * rename, document symbols, and live Webview preview (spec/tooling.en.md 7).
  */
 "use strict";
 const vscode = require("vscode");
-const { JikuClient, findRenderer, findServer, renderPreviewHtml } = require("./client");
+const {
+  JikuClient,
+  findRenderer,
+  hasEmbeddedJikuFence,
+  renderPreviewHtml,
+  resolveServerLaunch,
+} = require("./client");
 
 /** @type {JikuClient | undefined} */
 let client;
@@ -28,6 +34,15 @@ function previewErrorHtml(message) {
   </style></head><body><div class="err"><strong>Jiku プレビューエラー</strong><pre>${escapeHtml(message)}</pre></div></body></html>`;
 }
 
+/** @param {vscode.TextDocument} doc */
+function isJikuDocument(doc) {
+  if (doc.languageId === "jiku") return true;
+  if (doc.languageId === "markdown") return hasEmbeddedJikuFence(doc.getText());
+  return false;
+}
+
+const JIKU_SELECTOR = [{ language: "jiku" }, { language: "markdown" }];
+
 /** @param {vscode.ExtensionContext} context */
 async function activate(context) {
   const output = vscode.window.createOutputChannel("Jiku");
@@ -36,17 +51,20 @@ async function activate(context) {
 
   const config = vscode.workspace.getConfiguration("jiku.server");
   const folders = (vscode.workspace.workspaceFolders ?? []).map((folder) => folder.uri.fsPath);
-  const server = findServer(folders, config.get("path") || undefined);
-  if (!server) {
+  const launch = resolveServerLaunch(
+    folders,
+    config.get("path") || undefined,
+    config.get("runtime") || undefined,
+  );
+  if (!launch) {
     vscode.window.showWarningMessage(
-      "Jiku: language server not found. Install @jiku-lang/jiku in the workspace or set jiku.server.path.",
+      "Jiku: language server not found. Install @jiku-lang/jiku, install the native `jiku` binary, or set jiku.server.path.",
     );
     return;
   }
-  const runtime = String(config.get("runtime") || "bun");
-  const rendererScript = findRenderer(server);
-  output.appendLine(`starting ${runtime} ${server}`);
-  client = new JikuClient(runtime, [server], {
+  const rendererScript = launch.serverPath && !launch.isNative ? findRenderer(launch.serverPath) : undefined;
+  output.appendLine(`starting ${launch.command} ${launch.args.join(" ")}`);
+  client = new JikuClient(launch.command, launch.args, {
     onDiagnostics: (uri, diagnostics) =>
       collection.set(
         vscode.Uri.parse(uri),
@@ -70,17 +88,19 @@ async function activate(context) {
 
   /** @type {Map<string, { panel: vscode.WebviewPanel, timer?: ReturnType<typeof setTimeout> }>} */
   const previews = new Map();
+  /** @type {Set<string>} */
+  const trackedUris = new Set();
 
   /** @param {vscode.TextDocument} doc */
   async function updatePreview(doc) {
     const entry = previews.get(doc.uri.toString());
     if (!entry) return;
     if (!rendererScript) {
-      entry.panel.webview.html = previewErrorHtml("src/render.tsx が見つかりません。");
+      entry.panel.webview.html = previewErrorHtml("src/visual/preview.ts が見つかりません。");
       return;
     }
     try {
-      const html = await renderPreviewHtml(runtime, rendererScript, doc.uri.fsPath, doc.getText());
+      const html = await renderPreviewHtml(launch.command, rendererScript, doc.uri.fsPath, doc.getText());
       if (previews.has(doc.uri.toString())) {
         entry.panel.webview.html = html;
       }
@@ -102,37 +122,61 @@ async function activate(context) {
     }, 300);
   }
 
-  const isJiku = (/** @type {vscode.TextDocument} */ doc) => doc.languageId === "jiku";
-  const open = (/** @type {vscode.TextDocument} */ doc) => {
-    if (!isJiku(doc)) return;
+  /** @param {vscode.TextDocument} doc */
+  const open = (doc) => {
+    if (!isJikuDocument(doc)) return;
+    const uriStr = doc.uri.toString();
+    trackedUris.add(uriStr);
     client?.notify("textDocument/didOpen", {
-      textDocument: { uri: doc.uri.toString(), languageId: "jiku", version: doc.version, text: doc.getText() },
+      textDocument: {
+        uri: uriStr,
+        languageId: doc.languageId,
+        version: doc.version,
+        text: doc.getText(),
+      },
     });
   };
+
   vscode.workspace.textDocuments.forEach(open);
   context.subscriptions.push(
     vscode.workspace.onDidOpenTextDocument(open),
     vscode.workspace.onDidChangeTextDocument(({ document: doc }) => {
-      if (!isJiku(doc)) return;
-      client?.notify("textDocument/didChange", {
-        textDocument: { uri: doc.uri.toString(), version: doc.version },
-        contentChanges: [{ text: doc.getText() }],
-      });
+      const uriStr = doc.uri.toString();
+      const active = isJikuDocument(doc);
+      if (!active) {
+        if (trackedUris.has(uriStr)) {
+          trackedUris.delete(uriStr);
+          client?.notify("textDocument/didClose", { textDocument: { uri: uriStr } });
+          collection.delete(doc.uri);
+        }
+        return;
+      }
+      if (!trackedUris.has(uriStr)) {
+        open(doc);
+      } else {
+        client?.notify("textDocument/didChange", {
+          textDocument: { uri: uriStr, version: doc.version },
+          contentChanges: [{ text: doc.getText() }],
+        });
+      }
       schedulePreview(doc);
     }),
     vscode.workspace.onDidSaveTextDocument((doc) => {
-      if (!isJiku(doc)) return;
-      client?.notify("textDocument/didSave", { textDocument: { uri: doc.uri.toString() } });
+      const uriStr = doc.uri.toString();
+      if (!trackedUris.has(uriStr)) return;
+      client?.notify("textDocument/didSave", { textDocument: { uri: uriStr } });
       void updatePreview(doc);
     }),
     vscode.workspace.onDidCloseTextDocument((doc) => {
-      if (!isJiku(doc)) return;
-      client?.notify("textDocument/didClose", { textDocument: { uri: doc.uri.toString() } });
+      const uriStr = doc.uri.toString();
+      if (!trackedUris.has(uriStr)) return;
+      trackedUris.delete(uriStr);
+      client?.notify("textDocument/didClose", { textDocument: { uri: uriStr } });
       collection.delete(doc.uri);
     }),
-    vscode.languages.registerDocumentFormattingEditProvider("jiku", {
+    vscode.languages.registerDocumentFormattingEditProvider(JIKU_SELECTOR, {
       async provideDocumentFormattingEdits(doc, options) {
-        if (!client) return [];
+        if (!client || !isJikuDocument(doc)) return [];
         /** @type {{ range: any, newText: string }[]} */
         const edits = await client.request("textDocument/formatting", {
           textDocument: { uri: doc.uri.toString() },
@@ -146,10 +190,10 @@ async function activate(context) {
   if (typeof vscode.languages.registerCompletionItemProvider === "function") {
     context.subscriptions.push(
       vscode.languages.registerCompletionItemProvider(
-        "jiku",
+        JIKU_SELECTOR,
         {
           async provideCompletionItems(doc, position) {
-            if (!client) return [];
+            if (!client || !isJikuDocument(doc)) return [];
             /** @type {Array<{ label: string, kind?: number, detail?: string, documentation?: { value: string } }>} */
             const items = await client.request("textDocument/completion", {
               textDocument: { uri: doc.uri.toString() },
@@ -178,9 +222,9 @@ async function activate(context) {
 
   if (typeof vscode.languages.registerHoverProvider === "function") {
     context.subscriptions.push(
-      vscode.languages.registerHoverProvider("jiku", {
+      vscode.languages.registerHoverProvider(JIKU_SELECTOR, {
         async provideHover(doc, position) {
-          if (!client) return null;
+          if (!client || !isJikuDocument(doc)) return null;
           const hover = await client.request("textDocument/hover", {
             textDocument: { uri: doc.uri.toString() },
             position: { line: position.line, character: position.character },
@@ -197,9 +241,9 @@ async function activate(context) {
 
   if (typeof vscode.languages.registerDefinitionProvider === "function") {
     context.subscriptions.push(
-      vscode.languages.registerDefinitionProvider("jiku", {
+      vscode.languages.registerDefinitionProvider(JIKU_SELECTOR, {
         async provideDefinition(doc, position) {
-          if (!client) return null;
+          if (!client || !isJikuDocument(doc)) return null;
           const loc = await client.request("textDocument/definition", {
             textDocument: { uri: doc.uri.toString() },
             position: { line: position.line, character: position.character },
@@ -213,9 +257,9 @@ async function activate(context) {
 
   if (typeof vscode.languages.registerReferenceProvider === "function") {
     context.subscriptions.push(
-      vscode.languages.registerReferenceProvider("jiku", {
+      vscode.languages.registerReferenceProvider(JIKU_SELECTOR, {
         async provideReferences(doc, position, refContext) {
-          if (!client) return [];
+          if (!client || !isJikuDocument(doc)) return [];
           /** @type {Array<{ uri: string, range: any }>} */
           const locs = await client.request("textDocument/references", {
             textDocument: { uri: doc.uri.toString() },
@@ -230,9 +274,9 @@ async function activate(context) {
 
   if (typeof vscode.languages.registerRenameProvider === "function") {
     context.subscriptions.push(
-      vscode.languages.registerRenameProvider("jiku", {
+      vscode.languages.registerRenameProvider(JIKU_SELECTOR, {
         async prepareRename(doc, position) {
-          if (!client) throw new Error("language server is not running");
+          if (!client || !isJikuDocument(doc)) throw new Error("language server is not running");
           const prepared = await client.request("textDocument/prepareRename", {
             textDocument: { uri: doc.uri.toString() },
             position: { line: position.line, character: position.character },
@@ -241,7 +285,7 @@ async function activate(context) {
           return { range: toRange(prepared.range), placeholder: prepared.placeholder };
         },
         async provideRenameEdits(doc, position, newName) {
-          if (!client) return null;
+          if (!client || !isJikuDocument(doc)) return null;
           /** @type {{ changes?: Record<string, Array<{ range: any, newText: string }>> } | null} */
           const edit = await client.request("textDocument/rename", {
             textDocument: { uri: doc.uri.toString() },
@@ -264,9 +308,9 @@ async function activate(context) {
 
   if (typeof vscode.languages.registerDocumentSymbolProvider === "function") {
     context.subscriptions.push(
-      vscode.languages.registerDocumentSymbolProvider("jiku", {
+      vscode.languages.registerDocumentSymbolProvider(JIKU_SELECTOR, {
         async provideDocumentSymbols(doc) {
-          if (!client) return [];
+          if (!client || !isJikuDocument(doc)) return [];
           /** @type {any[]} */
           const raw = await client.request("textDocument/documentSymbol", {
             textDocument: { uri: doc.uri.toString() },
@@ -281,8 +325,10 @@ async function activate(context) {
     context.subscriptions.push(
       vscode.commands.registerCommand("jiku.preview", async () => {
         const editor = vscode.window.activeTextEditor;
-        if (!editor || !isJiku(editor.document)) {
-          vscode.window.showWarningMessage("Jiku: .jiku ファイルを開いてからプレビューを実行してください。");
+        if (!editor || !isJikuDocument(editor.document)) {
+          vscode.window.showWarningMessage(
+            "Jiku: .jiku ファイル、または ```jiku ブロックを含む .md ファイルを開いてからプレビューを実行してください。",
+          );
           return;
         }
         const doc = editor.document;

@@ -1,9 +1,9 @@
 // @ts-check
 /**
  * The part of the VS Code extension that does not depend on VS Code: finding
- * the language server, starting it, and speaking LSP to it over stdio
- * (Content-Length framing). Kept free of dependencies so the extension needs
- * no install or build step.
+ * the language server (workspace TS/JS or native `jiku lsp`), starting it, and
+ * speaking LSP over stdio (Content-Length framing). Kept free of dependencies
+ * so the extension needs no install or build step.
  */
 "use strict";
 const { execFile, spawn } = require("node:child_process");
@@ -11,11 +11,21 @@ const { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSyn
 const { tmpdir } = require("node:os");
 const { dirname, join, resolve } = require("node:path");
 
-/** Where the server entry point can live, relative to a workspace folder. */
+/** Where the JS/TS server entry point can live, relative to a workspace folder. */
 const serverCandidates = [
+  ["node_modules", "@jiku-lang", "jiku", "dist", "tools", "lsp.js"],
   ["node_modules", "@jiku-lang", "jiku", "src", "tools", "lsp.ts"],
   ["src", "tools", "lsp.ts"],
 ];
+
+/**
+ * Returns true when Markdown text contains at least one fenced ```jiku or ~~~jiku block.
+ * @param {string} text
+ * @returns {boolean}
+ */
+function hasEmbeddedJikuFence(text) {
+  return /(?:^|\r?\n)\s{0,3}(?:`{3,}|~{3,})\s*jiku\b/i.test(text);
+}
 
 /**
  * The server script to run: the configured path, else the first workspace
@@ -38,18 +48,68 @@ function findServer(folders, configured) {
 }
 
 /**
- * Locates `src/visual/preview.ts` adjacent to a resolved `src/tools/lsp.ts` path.
+ * Locates a native `jiku` executable on PATH (for zero-runtime `jiku lsp`).
+ * @param {string | undefined} pathEnv
+ * @returns {string | undefined}
+ */
+function findNativeBinary(pathEnv = process.env.PATH) {
+  if (!pathEnv) return undefined;
+  const sep = process.platform === "win32" ? ";" : ":";
+  const names = process.platform === "win32" ? ["jiku.exe", "jiku.cmd", "jiku"] : ["jiku"];
+  for (const dir of pathEnv.split(sep)) {
+    if (!dir) continue;
+    for (const name of names) {
+      const full = join(dir, name);
+      if (existsSync(full)) return full;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Resolves the command and arguments used to launch the Jiku language server.
+ * Supports:
+ * 1. Configured script (`.ts` / `.js`) or native binary (`jiku`)
+ * 2. Workspace `node_modules/@jiku-lang/jiku` (`dist/tools/lsp.js` or `src/tools/lsp.ts`)
+ * 3. Native `jiku lsp` executable on PATH (zero Node/Bun dependency)
+ * @param {readonly string[]} folders
+ * @param {string | undefined} configuredPath
+ * @param {string | undefined} configuredRuntime
+ * @returns {{ command: string, args: string[], serverPath?: string, isNative: boolean } | undefined}
+ */
+function resolveServerLaunch(folders, configuredPath, configuredRuntime) {
+  const server = findServer(folders, configuredPath);
+  if (server) {
+    if (!/\.(?:[cm]?[jt]s)$/i.test(server)) {
+      return { command: server, args: ["lsp"], serverPath: server, isNative: true };
+    }
+    const isJs = /\.(?:[cm]?js)$/i.test(server);
+    const runtime = configuredRuntime || (isJs ? "node" : "bun");
+    return { command: runtime, args: [server], serverPath: server, isNative: false };
+  }
+  const nativeBin = findNativeBinary();
+  if (nativeBin) {
+    return { command: nativeBin, args: ["lsp"], serverPath: undefined, isNative: true };
+  }
+  return undefined;
+}
+
+/**
+ * Locates `visual/preview.ts` or `visual/preview.js` adjacent to a resolved LSP script path.
  * @param {string} serverPath
  * @returns {string | undefined}
  */
 function findRenderer(serverPath) {
   const candidate = resolve(dirname(serverPath), "..", "visual", "preview.ts");
-  return existsSync(candidate) ? candidate : undefined;
+  if (existsSync(candidate)) return candidate;
+  const jsCandidate = resolve(dirname(serverPath), "..", "visual", "preview.js");
+  return existsSync(jsCandidate) ? jsCandidate : undefined;
 }
 
 /**
- * Renders unsaved `.jiku` source text into standalone HTML via `src/render.tsx`
- * for VS Code's live preview panel, preserving sibling `assets/` if present.
+ * Renders unsaved `.jiku` or Markdown-embedded `.md` source text into standalone HTML
+ * via `src/visual/preview.ts` (or `dist/visual/preview.js`) for VS Code's live preview panel,
+ * preserving sibling `assets/` if present.
  * @param {string} runtime
  * @param {string} rendererScript
  * @param {string | undefined} sourceFilePath
@@ -59,7 +119,10 @@ function findRenderer(serverPath) {
 function renderPreviewHtml(runtime, rendererScript, sourceFilePath, text) {
   return new Promise((resolveHtml, rejectHtml) => {
     const dir = mkdtempSync(join(tmpdir(), "jiku-preview-"));
-    const inputPath = join(dir, "preview.jiku");
+    const isMarkdown =
+      (sourceFilePath ? /\.(?:md|markdown)$/i.test(sourceFilePath) : false) ||
+      hasEmbeddedJikuFence(text);
+    const inputPath = join(dir, isMarkdown ? "preview.md" : "preview.jiku");
     const outputPath = join(dir, "preview.html");
     const cleanup = () => {
       try {
@@ -245,4 +308,14 @@ class JikuClient {
   }
 }
 
-module.exports = { JikuClient, createReader, findRenderer, findServer, frame, renderPreviewHtml };
+module.exports = {
+  JikuClient,
+  createReader,
+  findNativeBinary,
+  findRenderer,
+  findServer,
+  frame,
+  hasEmbeddedJikuFence,
+  renderPreviewHtml,
+  resolveServerLaunch,
+};

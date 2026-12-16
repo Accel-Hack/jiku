@@ -1,0 +1,51 @@
+{
+  "Jiku Decision Table (Markdown Fence)": {
+    "prefix": "jiku-decision",
+    "body": [
+      "```jiku",
+      "[[decision_table #${1:rules}]] \"${2:判定表}\"",
+      "hit_policy = ${3|unique,first,any,collect|}",
+      "condition_domains.\"${4:条件1}\" = [\"${5:値A}\", \"${6:値B}\"]",
+      "| \"${4:条件1}\" => \"${7:結果}\" |",
+      "| --- => --- |",
+      "| \"${5:値A}\" => \"${8:結果A}\" |",
+      "| \"${6:値B}\" => \"${9:結果B}\" |",
+      "```",
+      "$0"
+    ],
+    "description": "Markdown 埋め込み ```jiku 判定表ブロック"
+  },
+  "Jiku State Transitions (Markdown Fence)": {
+    "prefix": "jiku-state",
+    "body": [
+      "```jiku",
+      "[[state_transitions #${1:lifecycle}]] \"${2:状態遷移}\"",
+      "mode = single",
+      "initial = ${3:draft}",
+      "terminal = [${4:completed}]",
+      "",
+      "[transitions]",
+      "${3:draft} -> ${4:completed} : \"${5:確定}\"",
+      "```",
+      "$0"
+    ],
+    "description": "Markdown 埋め込み ```jiku 状態遷移ブロック"
+  },
+  "Jiku Permission Matrix (Markdown Fence)": {
+    "prefix": "jiku-permission",
+    "body": [
+      "```jiku",
+      "[[permission_matrix #${1:rbac}]] \"${2:権限表}\"",
+      "[role #${3:admin}] \"${4:管理者}\"",
+      "[role #${5:member}] \"${6:一般}\"",
+      "",
+      "[action] \"${7:承認する}\"",
+      "resource = \"${8:申請}\"",
+      "permissions.${3:admin} = allow",
+      "permissions.${5:member} = deny",
+      "```",
+      "$0"
+    ],
+    "description": "Markdown 埋め込み ```jiku 権限表ブロック"
+  }
+}
