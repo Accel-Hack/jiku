@@ -162,37 +162,43 @@ jobs:
           cat > /tmp/release-notes.md <<EOF
           ## Jiku ${TAG}
 
-          Single-source-of-truth **Pure Rust + zero-dependency WASM** engine with thin TypeScript wrappers, Markdown-embedded \`\`\`jiku verification, behavioral PR diffs, zero-React SVG/HTML visual diffs, and VS Code/Neovim Markdown highlighting + LSP.
+          Single-source-of-truth **Pure Rust + zero-dependency WASM** engine with thin TypeScript wrappers, Markdown-embedded \`\`\`jiku verification, full native \`en|ja\` engine diagnostics, zero-runtime cross-file LSP & \`jiku preview\`, built-in stdio MCP server (\`jiku mcp\`) + official \`SKILL.md\`, behavioral PR diffs, and VS Code/Neovim Markdown highlighting.
 
           ### Try in 1 Command
 
-          #### 1. Native Pure Rust CLI (zero Node/Bun/Rust runtime required)
+          #### 1. Native Pure Rust CLI, LSP & MCP (zero Node/Bun/Rust runtime required)
           \`\`\`sh
           curl -fsSL https://raw.githubusercontent.com/Accel-Hack/jiku/${MAJOR}/install.sh | sh
           jiku lint docs/order-spec.md
+          jiku preview docs/order-spec.md preview.html
           \`\`\`
 
-          #### 2. VS Code Extension (\`.jiku\` & Markdown \`\`\`jiku highlighting, LSP, Live SVG Preview)
+          #### 2. AI Coding Agents (Claude Code / Cursor / Codex / Antigravity)
+          \`\`\`json
+          { "mcpServers": { "jiku": { "command": "jiku", "args": ["mcp"] } } }
+          \`\`\`
+
+          #### 3. VS Code Extension (\`.jiku\` & Markdown \`\`\`jiku highlighting, cross-file LSP, Node/Bun-free Live SVG Preview)
           \`\`\`sh
           curl -fsSL https://github.com/Accel-Hack/jiku/releases/download/${TAG}/jiku-vscode.vsix -o /tmp/jiku-vscode.vsix
           code --install-extension /tmp/jiku-vscode.vsix
           \`\`\`
 
-          #### 3. Node.js 22+ / Bun (no install)
+          #### 4. Node.js 22+ / Bun (no install)
           \`\`\`sh
           npx --yes https://github.com/Accel-Hack/jiku/releases/download/${TAG}/jiku-lang-jiku-${VERSION}.tgz lint docs/order-spec.md
           # Or once published on npmjs.org:
           npx --yes @jiku-lang/jiku@${MAJOR#v} lint docs/order-spec.md
           \`\`\`
 
-          #### 4. GitHub Action (PR Behavioral Diff)
+          #### 5. GitHub Action (PR Behavioral Diff)
           \`\`\`yaml
           - uses: Accel-Hack/jiku/.github/actions/jiku-diff@${MAJOR}
             with:
               paths: "docs/ specs/"
           \`\`\`
 
-          #### 5. Online Playground (zero install)
+          #### 6. Online Playground (zero install)
           https://jiku-lang.com
           EOF
 
