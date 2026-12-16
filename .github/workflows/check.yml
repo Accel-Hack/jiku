@@ -24,6 +24,7 @@ jobs:
       - run: bun run build
       - run: node dist/cli.js --help
       - run: node dist/cli.js lint examples/verify-quickstart.jiku examples/order-spec.md
+      - run: bun run pack:npm -- --verify
       - run: bun run test
       - run: bun test ./site/test
       - run: bun run site:build

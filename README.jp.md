@@ -45,26 +45,30 @@ flowchart LR
 | **`contracts`**（契約 2 種） | `api_operation`, `data_model` | パス変数整合、JSON Schema `example` 検証、PK/FK/索引整合、OpenAPI / SQL DDL の双方向変換＆ドリフト検知 |
 | **拡張機構** | `x-<org>.<name>` / `JikuBlockPack` | コアを肥大化させずに `@jiku-lang/jiku/plugin` で製品固有ブロック群を外部パック化 |
 
+## 1 コマンドで試す
+
+`git clone` 不要で、手元の環境に合わせて 1 コマンドから試せます。
+
+| 導入経路 | 必要環境 | 1 コマンド実行例 |
+| --- | --- | --- |
+| **純 Rust ネイティブ CLI** | Linux / macOS（Node・Bun・Rust 不要） | `curl -fsSL https://raw.githubusercontent.com/Accel-Hack/jiku/v2/install.sh \| sh` |
+| **Node.js 22+（インストール不要）** | Node.js 22+ | `npx --yes https://github.com/Accel-Hack/jiku/releases/latest/download/jiku-lang-jiku.tgz lint docs/order-spec.md` |
+| **npm / Bun** | Node.js 22+ または Bun 1.4+ | `npm install -D @jiku-lang/jiku`（または `npx --yes @jiku-lang/jiku@2 lint docs/`） |
+| **GitHub Action（PR 差分）** | GitHub Actions | `uses: Accel-Hack/jiku/.github/actions/jiku-diff@v2` |
+| **ブラウザ Playground** | ブラウザのみ（WASM 駆動） | [jiku-lang.com](https://jiku-lang.com) |
+
+> Windows 向けバイナリ（`jiku-x86_64-pc-windows-msvc.zip`）・単体 `jiku_wasm.wasm`・`SHA256SUMS.txt` も [GitHub Releases](https://github.com/Accel-Hack/jiku/releases/latest) から取得できます。
+
 ### よく使うコマンド（Node.js 22+ / Bun / 純 Rust）
 
 | 目的 | コマンド |
 | --- | --- |
-| `.jiku` および Markdown 埋め込み仕様を検証 | `npx @jiku-lang/jiku lint docs/order-spec.md specs/` |
-| CLI 出力言語を切り替え（既定 `en` / `ja`） | `npx @jiku-lang/jiku lint --locale ja specs/` |
-| Zero-React ビジュアル差分 HTML を出力 | `npx @jiku-lang/jiku diff --git main..HEAD --format html -o diff.html specs/` |
+| `.jiku` および Markdown 埋め込み仕様を検証 | `jiku lint docs/order-spec.md specs/` |
+| CLI 出力言語を切り替え（既定 `en` / `ja`） | `jiku lint --locale ja specs/` |
+| Zero-React ビジュアル差分 HTML を出力 | `jiku diff --git main..HEAD --format html -o diff.html specs/` |
 | GitHub Action で PR 行動差分を自動コメント | `uses: Accel-Hack/jiku/.github/actions/jiku-diff@v2` |
-| OpenAPI / SQL DDL との契約ドリフト検知 | `npx @jiku-lang/jiku drift --openapi openapi.json specs/` |
-| QuickJS 不使用の純 Rust ネイティブ CLI 実行 | `cargo run --manifest-path native/Cargo.toml -- lint examples/order-spec.md` |
-
-## インストール
-
-**Node.js 22+** または **Bun 1.4+**、ネイティブ版は Rust 1.85+ に対応します。
-
-```sh
-npm install -D @jiku-lang/jiku
-# または Bun
-bun add -d @jiku-lang/jiku
-```
+| OpenAPI / SQL DDL との契約ドリフト検知 | `jiku drift --openapi openapi.json specs/` |
+| 決定論的 JSON テストオラクルを出力 | `jiku export-cases specs/order.jiku` |
 
 ## 30 秒で試す：0 トークン検証・テストオラクル
 
@@ -121,15 +125,11 @@ input."注文金額" = "5000円未満"
 expected = "550円"
 ```
 
-Node.js 22+（`bun run build` 後）または Bun で次を実行すると、0 トークン検証・テストオラクル抽出・Markdown 埋め込み仕様の検証まで手元で試せます（Markdown 埋め込み例は [order-spec.md](examples/order-spec.md) を参照）。
+`jiku` を 1 コマンドで入れた直後に、`.jiku` と Markdown 埋め込み仕様（[order-spec.md](examples/order-spec.md)）の検証を実行できます。
 
 ```sh
-git clone https://github.com/Accel-Hack/jiku.git
-cd jiku
-bun install --frozen-lockfile
-bun run build
-node dist/cli.js lint --locale ja examples/verify-quickstart.jiku examples/order-spec.md
-node dist/cli.js export-cases examples/verify-quickstart.jiku
+curl -fsSL https://raw.githubusercontent.com/Accel-Hack/jiku/v2/install.sh | sh
+jiku lint --locale ja examples/verify-quickstart.jiku examples/order-spec.md
 ```
 
 ## コードから検証・オラクル実行・差分比較する

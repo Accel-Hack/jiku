@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "bun src/build.tsx",
+    "build": "bun src/build.ts",
     "dev": "bun src/dev-server.ts",
     "deploy": "bun x wrangler@4 deploy",
     "cf:dev": "bun x wrangler@4 dev",

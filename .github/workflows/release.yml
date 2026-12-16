@@ -1,0 +1,227 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build and publish (e.g. v2.0.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  id-token: write
+
+jobs:
+  build-native:
+    name: Native (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            archive: tar.gz
+            smoke: true
+          - os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+            archive: tar.gz
+            smoke: true
+          - os: macos-15
+            target: aarch64-apple-darwin
+            archive: tar.gz
+            smoke: true
+          - os: macos-15
+            target: x86_64-apple-darwin
+            archive: tar.gz
+            smoke: false
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            archive: zip
+            smoke: true
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - name: Install Rust target (${{ matrix.target }})
+        run: rustup target add ${{ matrix.target }}
+
+      - name: Build Pure Rust jiku binary
+        run: cargo build --release --locked --manifest-path native/Cargo.toml --bin jiku --target ${{ matrix.target }}
+
+      - name: Smoke test native binary (Unix)
+        if: matrix.smoke && runner.os != 'Windows'
+        run: |
+          BIN="native/target/${{ matrix.target }}/release/jiku"
+          "$BIN" --version
+          "$BIN" lint examples/verify-quickstart.jiku examples/order-spec.md
+
+      - name: Smoke test native binary (Windows)
+        if: matrix.smoke && runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $bin = "native/target/${{ matrix.target }}/release/jiku.exe"
+          & $bin --version
+          & $bin lint examples/verify-quickstart.jiku examples/order-spec.md
+
+      - name: Package archive (Unix)
+        if: matrix.archive == 'tar.gz'
+        run: |
+          mkdir -p release-assets
+          cp "native/target/${{ matrix.target }}/release/jiku" release-assets/jiku
+          chmod +x release-assets/jiku
+          tar -C release-assets -czf "release-assets/jiku-${{ matrix.target }}.tar.gz" jiku
+          rm release-assets/jiku
+
+      - name: Package archive (Windows)
+        if: matrix.archive == 'zip'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path release-assets | Out-Null
+          Compress-Archive -Path "native/target/${{ matrix.target }}/release/jiku.exe" -DestinationPath "release-assets/jiku-${{ matrix.target }}.zip" -Force
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-${{ matrix.target }}
+          path: release-assets/jiku-${{ matrix.target }}.*
+
+  build-npm-wasm:
+    name: npm tarball & WASM
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - run: rustup target add wasm32-unknown-unknown
+      - run: bun run build:wasm
+      - run: bun run build
+      - run: bun run pack:npm -- --out release-assets --verify
+      - uses: actions/upload-artifact@v4
+        with:
+          name: npm-and-wasm
+          path: release-assets/*
+
+  publish-release:
+    name: Publish GitHub Release & npm
+    needs: [build-native, build-npm-wasm]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          registry-url: "https://registry.npmjs.org"
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: downloaded-assets
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS.txt
+        working-directory: downloaded-assets
+        run: |
+          sha256sum jiku-* jiku_wasm.wasm > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ inputs.tag || github.ref_name }}"
+          MAJOR="$(echo "$TAG" | sed -E 's/^(v[0-9]+)\..*/\1/')"
+          VERSION="${TAG#v}"
+
+          cat > /tmp/release-notes.md <<EOF
+          ## Jiku ${TAG}
+
+          Single-source-of-truth **Pure Rust + zero-dependency WASM** engine with thin TypeScript wrappers, Markdown-embedded \`\`\`jiku verification, behavioral PR diffs, and zero-React SVG/HTML visual diffs.
+
+          ### Try in 1 Command
+
+          #### 1. Native Pure Rust CLI (zero Node/Bun/Rust runtime required)
+          \`\`\`sh
+          curl -fsSL https://raw.githubusercontent.com/Accel-Hack/jiku/${MAJOR}/install.sh | sh
+          jiku lint docs/order-spec.md
+          \`\`\`
+
+          #### 2. Node.js 22+ / Bun (no install)
+          \`\`\`sh
+          npx --yes https://github.com/Accel-Hack/jiku/releases/download/${TAG}/jiku-lang-jiku-${VERSION}.tgz lint docs/order-spec.md
+          # Or once published on npmjs.org:
+          npx --yes @jiku-lang/jiku@${MAJOR#v} lint docs/order-spec.md
+          \`\`\`
+
+          #### 3. GitHub Action (PR Behavioral Diff)
+          \`\`\`yaml
+          - uses: Accel-Hack/jiku/.github/actions/jiku-diff@${MAJOR}
+            with:
+              paths: "docs/ specs/"
+          \`\`\`
+
+          #### 4. Online Playground (zero install)
+          https://jiku-lang.com
+          EOF
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --notes-file /tmp/release-notes.md --title "Jiku ${TAG}"
+            gh release upload "$TAG" downloaded-assets/* --clobber
+          else
+            gh release create "$TAG" downloaded-assets/* \
+              --title "Jiku ${TAG}" \
+              --notes-file /tmp/release-notes.md \
+              --latest
+          fi
+
+      - name: Update moving major tag (e.g. v2)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ inputs.tag || github.ref_name }}"
+          # Only move major tag for stable semver tags (vX.Y.Z without prerelease suffix)
+          if echo "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+            MAJOR="$(echo "$TAG" | sed -E 's/^(v[0-9]+)\..*/\1/')"
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git tag -f "$MAJOR" "$TAG"
+            git push origin "refs/tags/${MAJOR}" --force
+          fi
+
+      - name: Publish @jiku-lang/jiku to npmjs.org
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          TAG="${{ inputs.tag || github.ref_name }}"
+          VERSION="${TAG#v}"
+          TARBALL="downloaded-assets/jiku-lang-jiku-${VERSION}.tgz"
+          if [ ! -f "$TARBALL" ]; then
+            TARBALL="downloaded-assets/jiku-lang-jiku.tgz"
+          fi
+          if [ -n "${NODE_AUTH_TOKEN:-}" ]; then
+            npm publish "$TARBALL" --access public --provenance
+          else
+            # Attempt npm Trusted Publishing (OIDC) without failing the GitHub Release if not yet enabled on npmjs.org.
+            if npm publish "$TARBALL" --access public --provenance; then
+              echo "Published @jiku-lang/jiku@${VERSION} via npm Trusted Publishing (OIDC)." >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "Skipped npmjs.org publish: neither NPM_TOKEN secret nor npm Trusted Publishing OIDC is configured yet. GitHub Release tarball is live at https://github.com/Accel-Hack/jiku/releases/download/${TAG}/jiku-lang-jiku-${VERSION}.tgz." >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi

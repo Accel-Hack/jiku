@@ -129,6 +129,7 @@ function candidateWasmUrls(): URL[] {
     new URL("../../wasm/jiku_wasm.wasm", base),
     new URL("./jiku_wasm.wasm", base),
     new URL("../jiku_wasm.wasm", base),
+    new URL("../../jiku_wasm.wasm", base),
     new URL("../wasm/jiku_wasm.wasm", base),
     new URL("../../dist/jiku_wasm.wasm", base),
   ];

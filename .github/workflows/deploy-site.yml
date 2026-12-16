@@ -10,6 +10,7 @@ on:
       - "assets/**"
       - "docs/**"
       - "src/**"
+      - "wasm/**"
       - "ARCHITECTURE.*.md"
       - "README.*.md"
       - ".github/workflows/deploy-site.yml"

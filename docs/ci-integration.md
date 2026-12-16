@@ -53,15 +53,20 @@ Place an explicit, non-recursive `jiku.json` at the repository root so commands 
 }
 ```
 
-## 3. Manual workflow (Node.js 22+ or Pure Rust)
+## 3. Manual workflow (Pure Rust binary or Node.js 22+)
 
 ```yaml
+# Option A: Pure Rust native binary (fast, zero Node/Bun required)
+- run: curl -fsSL https://raw.githubusercontent.com/Accel-Hack/jiku/v2/install.sh | sh
+- run: ~/.local/bin/jiku fmt --check specs/
+- run: ~/.local/bin/jiku lint --locale en docs/ specs/
+
+# Option B: Node.js 22+ (full CLI including HTML visual diff & OpenAPI/SQL drift)
 - uses: actions/setup-node@v4
   with:
     node-version: "22"
-- run: npx --yes @jiku-lang/jiku@2 fmt --check specs/
-- run: npx --yes @jiku-lang/jiku@2 lint --locale en docs/ specs/
-- run: npx --yes @jiku-lang/jiku@2 diff --git origin/main..HEAD --format html -o diff.html specs/
+- run: npx --yes https://github.com/Accel-Hack/jiku/releases/latest/download/jiku-lang-jiku.tgz lint --locale en docs/ specs/
+- run: npx --yes https://github.com/Accel-Hack/jiku/releases/latest/download/jiku-lang-jiku.tgz diff --git origin/main..HEAD --format html -o diff.html specs/
 ```
 
 ## 4. Exit codes
