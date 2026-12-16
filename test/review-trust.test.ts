@@ -60,3 +60,29 @@ test("PR checks can reject unpaid shipping while keeping the default lint contra
 test("missing git baselines cannot silently produce an empty diff", () => {
   expect(() => loadGitDiffSources("missing-jiku-ref..HEAD", ["examples"])).toThrow();
 });
+
+test("Action gates incomplete tables and truncated state spaces independently of warnings", () => {
+  const dir = mkdtempSync(join(tmpdir(), "jiku-policy-"));
+  try {
+    writeFileSync(join(dir, "lint.json"), JSON.stringify({ diagnostics: [] }));
+    writeFileSync(join(dir, "markdown"), "Review");
+    for (const behavior of [
+      { decisionTables: [{ comparable: false, blockId: "limit" }], stateMachines: [] },
+      { decisionTables: [], stateMachines: [{ truncated: true, blockId: "order" }] },
+    ]) {
+      writeFileSync(join(dir, "json"), JSON.stringify({ hasChanges: true, pages: [{ behavior }] }));
+      for (const required of ["false", "true"]) {
+        const output = join(dir, "output");
+        writeFileSync(output, "");
+        const result = Bun.spawnSync(["node", join(import.meta.dir, "../.github/actions/jiku-diff/summary.mjs"), dir], {
+          env: { ...process.env, GITHUB_OUTPUT: output, GITHUB_STEP_SUMMARY: join(dir, "summary"),
+            REQUIRE_COMPARABLE: required, FAIL_WARNINGS: "false" },
+        });
+        expect(result.exitCode).toBe(0);
+        expect(readFileSync(output, "utf8").split("\n")).toContain(`blocked=${required}`);
+      }
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

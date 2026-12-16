@@ -29,3 +29,15 @@ if BASE_REF=missing bash "$GITHUB_ACTION_PATH/review.sh" 2>/dev/null; then
   echo 'Missing baseline should fail' >&2
   exit 1
 fi
+
+# A change of input shape alone must be able to block review.
+sed -i -e 's/| "tier" | "total" =>/| "tier" | "total" | "location" =>/' -e 's/| --- | --- =>/| --- | --- | --- =>/' -e '/| "pro" |/s/ =>/ | "*" =>/' -e '/| "free" |/s/ =>/ | "*" =>/' -e '/## Order Lifecycle/,$d' order.md
+git commit -qam modified
+export BASE_REF=HEAD~1 FAIL_WARNINGS=false
+for required in true false; do
+  : > output
+  : > summary
+  REQUIRE_COMPARABLE="$required" bash "$GITHUB_ACTION_PATH/review.sh"
+  grep -qx "blocked=$required" output
+  grep -q 'Incomplete comparisons: 1' summary
+done
