@@ -50,6 +50,23 @@ describe("jiku-site zero-React static build", () => {
 
       const homeHtml = await readFile(join(outDir, "index.html"), "utf8");
       expect(homeHtml).toContain('rel="canonical" href="https://jiku-lang.com/"');
+      const enHome = await readFile(join(outDir, "en/index.html"), "utf8");
+      expect(homeHtml).toContain("AI時代の仕様検証言語");
+      expect(homeHtml).toContain("AIが書き、機械が検証し、人が決める。");
+      expect(enHome).toContain("AI writes. Machines verify. Humans decide.");
+      for (const html of [homeHtml, enHome]) {
+        for (const pillar of ["AI-Native", "Verifiable", "Reviewable", "Executable"]) {
+          expect(html).toContain(pillar);
+        }
+        expect(html).toContain("/playground/?preset=shipping-review");
+        const prices = JSON.parse(/data-shipping="([^"]+)"/.exec(html)![1]!.replaceAll("&quot;", '"'));
+        const free = html === enHome ? "Free" : "無料";
+        expect(prices[0][9]).toEqual(["$5", "$5"]);
+        expect(prices[0][10]).toEqual([free, "$5"]);
+        expect(prices[0][19]).toEqual([free, "$5"]);
+        expect(prices[0][20]).toEqual([free, free]);
+        expect(prices[1][15]).toEqual([free, free]);
+      }
       expect(homeHtml).toContain('src="/assets/jiku-logo.svg"');
       expect(homeHtml).toContain('id="mobile-menu-toggle"');
       expect(homeHtml).toContain('id="mobile-nav-drawer"');

@@ -132,7 +132,30 @@ function setupCopyButtons(): void {
   }
 }
 
+function setupShipping(): void {
+  const data = document.querySelector<HTMLElement>("[data-shipping]")?.dataset.shipping;
+  if (!data) return;
+  const prices: [string, string][][] = JSON.parse(data);
+  const tier = document.querySelector<HTMLSelectElement>("#tier")!;
+  const total = document.querySelector<HTMLInputElement>("#order-total")!;
+  const badge = document.getElementById("fee-change")!;
+  const ja = document.documentElement.lang === "ja";
+  const update = () => {
+    const [oldFee, newFee] = prices[tier.selectedIndex]![total.valueAsNumber - Number(total.min)]!;
+    document.getElementById("total-label")!.textContent = "$" + total.value;
+    total.setAttribute("aria-valuetext", "$" + total.value);
+    document.getElementById("old-fee")!.textContent = oldFee;
+    document.getElementById("new-fee")!.textContent = newFee;
+    badge.textContent = oldFee === newFee ? (ja ? "変更なし" : "Unchanged") : (ja ? "変更あり" : "Changed");
+    badge.classList.toggle("same", oldFee === newFee);
+  };
+  tier.addEventListener("change", update);
+  total.addEventListener("input", update);
+  update();
+}
+
 function initSite(): void {
+  setupShipping();
   setupMobileMenu();
   setupHeroShowcase();
   setupQuickStartTabs();

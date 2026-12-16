@@ -1,3 +1,5 @@
+import proposed from "../../examples/review/proposed/shipping.md" with { type: "text" };
+
 export type PlaygroundPreset = {
   id: string;
   label: { ja: string; en: string };
@@ -7,8 +9,17 @@ export type PlaygroundPreset = {
 
 export const PLAYGROUND_PRESETS: readonly PlaygroundPreset[] = [
   {
+    id: "shipping-review",
+    label: { ja: "送料の変更をレビュー", en: "Review a shipping change" },
+    summary: {
+      ja: "無料会員の送料無料条件を 50 ドルから 60 ドルに変更。",
+      en: "Raise the threshold for free members from $50 to $60.",
+    },
+    source: { ja: proposed, en: proposed },
+  },
+  {
     id: "lint-demo",
-    label: { ja: "0-Token 検証デモ（矛盾・デッドロック）", en: "0-Token Verification (Conflict & Deadlock)" },
+    label: { ja: "検証デモ（矛盾・デッドロック）", en: "Rule checks (Conflict & Deadlock)" },
     summary: {
       ja: "判定表のルール衝突（decision_table_conflict）と状態遷移のデッドロック（state_deadlock）を即座に検出。",
       en: "Detects decision-table rule conflicts and state-machine deadlocks in 0 tokens.",

@@ -12,7 +12,8 @@ import {
 import { exportSpecToOpenApi, exportSpecToSqlDdl } from "@jiku-lang/jiku/exporters";
 import { highlightJikuAutoHtml } from "@jiku-lang/jiku/highlight";
 import { collectSpecLintWarnings } from "@jiku-lang/jiku/lint";
-import { extractSpecTestOracle } from "@jiku-lang/jiku/logic";
+import approved from "../../examples/review/approved/shipping.md" with { type: "text" };
+import { diffSpecBehavior, extractSpecTestOracle } from "@jiku-lang/jiku/logic";
 import { validateJikuInput } from "@jiku-lang/jiku/spec-blocks";
 import {
   renderDecisionTableSvg,
@@ -119,6 +120,7 @@ async function mountPlayground(): Promise<void> {
     syncScroll();
   };
 
+  const baseline = validateJikuInput(approved, { filePath: "playground.md" }).document!;
   const render = () => {
     const src = editor.value;
     const isMd = isMarkdownSource(src);
@@ -159,11 +161,36 @@ async function mountPlayground(): Promise<void> {
       return;
     }
 
+    let impact = "";
+    if (select.value === "shipping-review") {
+      const title = isJa ? "承認済みの $50 条件との差分" : "Compared with the approved $50 threshold";
+      const next = doc.blocks.find((b) => b.id === "shipping" && b.type === "decision_table");
+      const table = diffSpecBehavior(baseline, doc).decisionTables.find((t) => t.blockId === "shipping");
+      let detail: string;
+      if (!next || table?.comparable === false || res.diagnostics.length || res.tbdItems.length) {
+        detail = isJa ? "比較不能。#shipping の列、入力範囲、未決値を確認してください。" : "Cannot compare. Check #shipping, its columns, domains and unresolved values.";
+      } else if (table) {
+        type Row = [string[], string[][], string[][]];
+        const rows: Row[] = [
+          ...table.changedOutcomes.map((x): Row => [x.inputs, x.beforeOutcomes, x.afterOutcomes]),
+          ...table.newlyCovered.map((x): Row => [x.inputs, [], x.afterOutcomes]),
+          ...table.newlyUncovered.map((x): Row => [x.inputs, x.beforeOutcomes, []]),
+        ];
+        detail = rows.length
+          ? `<ul>${rows.slice(0, 8).map(([input, before, after]) =>
+              `<li><code>${esc(input.join(", "))}</code> · ${esc(before.join(", ") || "—")} → <strong>${esc(after.join(", ") || "—")}</strong></li>`,
+            ).join("")}</ul>`
+          : (isJa ? "ルールの衝突を確認してください。" : "Review the rule conflicts.");
+      } else {
+        detail = isJa ? "検査した入力に送料の変更はありません。" : "No fee changes found for the checked inputs.";
+      }
+      impact = `<div class="pg-card" data-review-impact><h3>${title}</h3>${detail}<p>${isJa ? "判定表の代表例のみ。本文と実装は未検査です。" : "Examples from the decision table only. Prose and code are unchecked."}</p></div>`;
+    }
     const warnHtml = warnings.length
-      ? `<div class="pg-card pg-warnings"><h3>${isJa ? "0-Token 検証結果" : "0-Token Verification Findings"} (${warnings.length})</h3><ul>${warnings
+      ? `<div class="pg-card pg-warnings"><h3>${isJa ? "検査結果" : "Findings"} (${warnings.length})</h3><ul>${warnings
           .map((w) => `<li><code>${esc(w.rule)}</code> <strong>#${esc(w.blockId)}</strong> — ${esc(w.message)}</li>`)
           .join("")}</ul></div>`
-      : `<div class="pg-card pg-ok"><strong>${isJa ? "0-Token 検証合格" : "0-Token Verified"}</strong> — ${doc.blocks.length} ${isJa ? "ブロック、警告 0 件。" : "blocks, 0 warnings."}</div>`;
+      : `<div class="pg-card pg-ok"><strong>${isJa ? "ルール検査" : "Rule checks"}</strong> — ${doc.blocks.length} ${isJa ? "ブロック、警告 0 件。" : "blocks, 0 warnings."}</div>`;
 
     const visuals = doc.blocks
       .map((block) => {
@@ -177,7 +204,7 @@ async function mountPlayground(): Promise<void> {
       })
       .join("");
 
-    output.innerHTML = `${errorHtml}${warnHtml}${visuals}`;
+    output.innerHTML = `${errorHtml}${impact}${warnHtml}${visuals}`;
   };
 
   const loadPreset = (id: string) => {
