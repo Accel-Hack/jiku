@@ -129,8 +129,31 @@
     "./spec-uri": "./src/specs/spec-uri.ts",
     "./references": "./src/specs/references.ts",
     "./spec-link": "./src/specs/spec-link.ts",
-    "./lint": "./src/specs/lint.ts",
-    "./logic": "./src/specs/logic.ts",
+    "./lint": {
+      "bun": "./src/specs/lint.ts",
+      "node": {
+        "types": "./dist/specs/lint.d.ts",
+        "import": "./dist/specs/lint.js"
+      },
+      "default": "./src/specs/lint.ts"
+    },
+    "./logic": {
+      "bun": "./src/specs/logic.ts",
+      "node": {
+        "types": "./dist/specs/logic.d.ts",
+        "import": "./dist/specs/logic.js"
+      },
+      "default": "./src/specs/logic.ts"
+    },
+    "./wasm": {
+      "bun": "./src/wasm.ts",
+      "node": {
+        "types": "./dist/wasm.d.ts",
+        "import": "./dist/wasm.js"
+      },
+      "default": "./src/wasm.ts"
+    },
+    "./wasm/jiku_wasm.wasm": "./dist/jiku_wasm.wasm",
     "./soft-warnings": "./src/specs/soft-warnings.ts",
     "./document-json-schema": "./src/specs/document-json-schema.ts",
     "./exporters": "./src/specs/exporters.ts",
@@ -159,12 +182,14 @@
     "./spec/document.schema.json": "./spec/document.schema.json"
   },
   "scripts": {
+    "build:wasm": "bun scripts/build-wasm.ts",
     "build": "bun scripts/build-npm.ts",
     "prepublishOnly": "bun run build",
     "jiku": "bun src/cli.ts",
     "test": "bun test ./test",
     "typecheck": "tsc --noEmit",
     "test:mutation": "bun scripts/mutation.ts",
+    "test:mutation:rust": "bun scripts/mutation.ts --rust",
     "lsp": "bun src/tools/lsp.ts",
     "site:build": "bun site/src/build.ts",
     "site:dev": "bun site/src/dev-server.ts",

@@ -321,6 +321,7 @@ function renderPlaygroundPage(
   locale: Locale,
   cssPath: string,
   playgroundJsPath: string,
+  wasmPath: string,
 ): string {
   const isJa = locale === "ja";
   return renderShell({
@@ -332,7 +333,7 @@ function renderPlaygroundPage(
       : "In-browser Jiku Playground for 0-token verification, SVG visualization, and OpenAPI/SQL export.",
     cssPath,
     extraScripts: [playgroundJsPath],
-    body: `<section class="section"><div class="container"><h1>Jiku Playground</h1><div id="jiku-playground-root" data-locale="${locale}"></div></div></section>`,
+    body: `<section class="section"><div class="container"><h1>Jiku Playground</h1><div id="jiku-playground-root" data-locale="${locale}" data-wasm="${wasmPath}"></div></div></section>`,
   });
 }
 
@@ -353,6 +354,12 @@ export async function buildSite(outDir: string = DEFAULT_OUT_DIR): Promise<{
   const cssHash = hashContent(SITE_CSS);
   const cssRel = `/assets/v/site.${cssHash}.css`;
   await writeFile(join(outDir, cssRel.slice(1)), SITE_CSS, "utf8");
+
+  // Write hashed Rust/WASM engine binary
+  const wasmBytes = await readFile(join(REPO_ROOT, "wasm", "jiku_wasm.wasm"));
+  const wasmHash = hashContent(wasmBytes);
+  const wasmRel = `/assets/v/jiku_wasm.${wasmHash}.wasm`;
+  await writeFile(join(outDir, wasmRel.slice(1)), wasmBytes);
 
   // Bundle vanilla-TS playground client
   const bundled = await Bun.build({
@@ -390,7 +397,7 @@ export async function buildSite(outDir: string = DEFAULT_OUT_DIR): Promise<{
     await emitHtml(
       `${prefix}playground/index.html`,
       localePath(locale, "/playground/"),
-      renderPlaygroundPage(locale, cssRel, pgRel),
+      renderPlaygroundPage(locale, cssRel, pgRel, wasmRel),
     );
     for (const item of DOC_ITEMS[locale]) {
       await emitHtml(

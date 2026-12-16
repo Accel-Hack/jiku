@@ -182,10 +182,15 @@ test("docs do not stack picture tables directly above Markdown tables or glue tw
 
 test("every diagnostic code reported by the reference implementation is documented", () => {
   const srcDir = resolve(import.meta.dir, "../src");
+  const nativeCoreDir = resolve(import.meta.dir, "../native/jiku-core/src");
   const codes = new Set<string>();
   for (const file of new Bun.Glob("**/*.{ts,tsx}").scanSync(srcDir)) {
     const text = readFileSync(resolve(srcDir, file), "utf8");
     for (const m of text.matchAll(/(?<!Symbol\()"(JIKU_[A-Z0-9_]+)"/g)) codes.add(m[1]!);
+  }
+  for (const file of new Bun.Glob("*.rs").scanSync(nativeCoreDir)) {
+    const text = readFileSync(resolve(nativeCoreDir, file), "utf8");
+    for (const m of text.matchAll(/"(JIKU_[A-Z0-9_]+)"/g)) codes.add(m[1]!);
   }
   const docs = specFiles.map((f) => readFileSync(resolve(specDir, f), "utf8")).join("\n");
   const undocumented = [...codes].filter((code) => !docs.includes(code)).sort();

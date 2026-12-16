@@ -17,7 +17,7 @@ export type Layer =
   | "app";
 
 export const allowedDependencies: Record<Layer, readonly Layer[]> = {
-  core: [],
+  core: ["leaf"],
   leaf: [],
   protocol: ["leaf"],
   "catalog-base": ["protocol", "leaf"],
@@ -73,8 +73,14 @@ export const specFileLayers: Record<string, Layer> = {
 };
 
 export function layerOf(file: string): Layer {
+  if (
+    file === "src/text.ts" ||
+    file === "src/core/wasm-runtime.ts" ||
+    file === "src/wasm.ts"
+  ) {
+    return "leaf";
+  }
   if (file.startsWith("src/core/")) return "core";
-  if (file === "src/text.ts") return "leaf";
   if (
     file.startsWith("src/packs/") ||
     file.startsWith("src/specs/jiku/") ||

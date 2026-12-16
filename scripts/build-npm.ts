@@ -3,7 +3,7 @@
  * Builds the Node.js 22+ & Bun ESM npm distribution into `dist/`.
  * Bundles all public entry points cleanly with shared chunks and emits TypeScript declarations.
  */
-import { chmodSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 const root = resolve(import.meta.dir, "..");
@@ -59,6 +59,13 @@ if (!buildResult.success) {
   process.exit(1);
 }
 
+const wasmSrc = resolve(root, "wasm", "jiku_wasm.wasm");
+if (!existsSync(wasmSrc)) {
+  console.error(`[jiku build] Missing ${wasmSrc}. Run "bun run build:wasm" first.`);
+  process.exit(1);
+}
+copyFileSync(wasmSrc, resolve(distDir, "jiku_wasm.wasm"));
+
 for (const binFile of ["cli.js", "tools/lsp.js", "visual/preview.js"]) {
   const full = resolve(distDir, binFile);
   const content = readFileSync(full, "utf8");
@@ -77,4 +84,4 @@ if (dtsProc.exitCode !== 0) {
   process.exit(dtsProc.exitCode ?? 1);
 }
 
-console.log(`[jiku build] Built ${entrypoints.length} Node.js 22+ ESM entrypoints + .d.ts into dist/`);
+console.log(`[jiku build] Built ${entrypoints.length} Node.js 22+ ESM entrypoints + jiku_wasm.wasm + .d.ts into dist/`);

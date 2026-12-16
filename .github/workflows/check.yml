@@ -16,6 +16,8 @@ jobs:
       - run: bun install --frozen-lockfile
       # Neovim for the editor integration test (test/editors.test.ts).
       - run: sudo apt-get update && sudo apt-get install -y neovim
+      - run: rustup target add wasm32-unknown-unknown
+      - run: bun run build:wasm
       - run: bun scripts/spec-index.ts --check
       - run: bun run typecheck
       - run: bun run site:typecheck
@@ -27,4 +29,5 @@ jobs:
       - run: bun run site:build
       - run: bun run test:mutation
       - run: cargo test --workspace --manifest-path native/Cargo.toml
+      - run: bun run test:mutation:rust
       - run: cargo run --manifest-path native/Cargo.toml -- lint examples/verify-quickstart.jiku examples/order-spec.md

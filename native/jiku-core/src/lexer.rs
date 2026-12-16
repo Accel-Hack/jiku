@@ -551,9 +551,13 @@ pub fn lex_jiku(source: &str) -> LexResult {
                                     }
                                 }
                                 if let Some(decoded) = char::from_u32(code_unit as u32) {
-                                    str_val.push(decoded);
+                                    if decoded == '\u{FDD0}' {
+                                        str_val.push_str("\u{FDD0}fdd0");
+                                    } else {
+                                        str_val.push(decoded);
+                                    }
                                 } else {
-                                    str_val.push('\u{FFFD}');
+                                    str_val.push_str(&format!("\u{FDD0}{code_unit:04x}"));
                                 }
                             }
                         }

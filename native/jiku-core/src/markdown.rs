@@ -1,7 +1,10 @@
 //! Pure Rust extractor and source-map remapper for fenced `jiku` blocks inside
 //! Markdown documents (`.md` / `.markdown`), mirroring `src/core/markdown-embed.ts`.
 
-use crate::ast::{Position, Span};
+use crate::ast::{
+    BlockNode, DocumentAst, DocumentHeader, ObjectValue, Position, PropertyEntry,
+    PropertyStatement, SectionNode, Span, Statement, Value,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MarkdownJikuFence {
@@ -12,6 +15,8 @@ pub struct MarkdownJikuFence {
     pub open_line: usize,
     pub body_start_line: usize,
     pub close_line: usize,
+    pub body_start_offset: usize,
+    pub body_end_offset: usize,
     pub raw_body: String,
     pub closed: bool,
 }
@@ -42,15 +47,25 @@ pub struct ExtractedMarkdownJiku {
 
 struct RawLine<'a> {
     text: &'a str,
+    eol_u16_len: usize,
+    raw_start_offset: usize,
     norm_start_offset: usize,
     line_number: usize,
 }
 
-fn split_lines(markdown: &str) -> Vec<RawLine<'_>> {
-    let body = markdown.strip_prefix('\u{FEFF}').unwrap_or(markdown);
+fn utf16_len(s: &str) -> usize {
+    s.chars().map(char::len_utf16).sum()
+}
+
+fn split_lines(markdown: &str) -> (bool, usize, Vec<RawLine<'_>>) {
+    let (has_bom, body) = match markdown.strip_prefix('\u{FEFF}') {
+        Some(rest) => (true, rest),
+        None => (false, markdown),
+    };
     let bytes = body.as_bytes();
     let mut lines = Vec::new();
     let mut i = 0usize;
+    let mut raw_offset = 0usize;
     let mut norm_offset = 0usize;
     let mut line_number = 1usize;
 
@@ -60,26 +75,30 @@ fn split_lines(markdown: &str) -> Vec<RawLine<'_>> {
             i += 1;
         }
         let text = &body[start..i];
-        let mut had_eol = false;
+        let mut eol_u16_len = 0usize;
         if i < bytes.len() {
-            had_eol = true;
             if bytes[i] == b'\r' && i + 1 < bytes.len() && bytes[i + 1] == b'\n' {
+                eol_u16_len = 2;
                 i += 2;
             } else {
+                eol_u16_len = 1;
                 i += 1;
             }
         }
-        let u16_len: usize = text.chars().map(char::len_utf16).sum();
+        let text_u16_len = utf16_len(text);
         lines.push(RawLine {
             text,
+            eol_u16_len,
+            raw_start_offset: raw_offset,
             norm_start_offset: norm_offset,
             line_number,
         });
-        norm_offset += u16_len + usize::from(had_eol);
+        raw_offset += text_u16_len + eol_u16_len;
+        norm_offset += text_u16_len + usize::from(eol_u16_len > 0);
         line_number += 1;
     }
 
-    lines
+    (has_bom, raw_offset, lines)
 }
 
 fn parse_opening_fence(line: &str) -> Option<(&str, char, usize, &str)> {
@@ -125,6 +144,12 @@ fn strip_indent(line: &str, max_spaces: usize) -> (&str, usize) {
     (&line[stripped..], stripped)
 }
 
+fn is_frontmatter_key(s: &str) -> bool {
+    !s.is_empty()
+        && s.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+}
+
 fn parse_frontmatter(lines: &[RawLine<'_>]) -> (usize, Option<String>, Option<String>) {
     if lines.len() < 3 || lines[0].text.trim_end() != "---" {
         return (0, None, None);
@@ -139,7 +164,10 @@ fn parse_frontmatter(lines: &[RawLine<'_>]) -> (usize, Option<String>, Option<St
     let mut title = None;
     for line in &lines[1..end] {
         if let Some((k, raw_v)) = line.text.split_once(':') {
-            let key = k.trim();
+            let key = k.trim_end();
+            if !is_frontmatter_key(key) {
+                continue;
+            }
             let mut val = raw_v.trim();
             if (val.starts_with('"') && val.ends_with('"'))
                 || (val.starts_with('\'') && val.ends_with('\''))
@@ -162,7 +190,7 @@ fn parse_frontmatter(lines: &[RawLine<'_>]) -> (usize, Option<String>, Option<St
 }
 
 pub fn extract_embedded_jiku(markdown: &str) -> ExtractedMarkdownJiku {
-    let lines = split_lines(markdown);
+    let (_has_bom, body_u16_len, lines) = split_lines(markdown);
     let (mut i, frontmatter_spec_key, frontmatter_title) = parse_frontmatter(&lines);
     let mut fences: Vec<MarkdownJikuFence> = Vec::new();
     let mut first_heading: Option<String> = None;
@@ -200,6 +228,16 @@ pub fn extract_embedded_jiku(markdown: &str) -> ExtractedMarkdownJiku {
                 } else {
                     lines.last().map_or(line.line_number, |l| l.line_number)
                 };
+                let body_start_offset = if body_start_idx < lines.len() {
+                    lines[body_start_idx].raw_start_offset
+                } else {
+                    line.raw_start_offset + utf16_len(line.text) + line.eol_u16_len
+                };
+                let body_end_offset = if close_idx < lines.len() {
+                    lines[close_idx].raw_start_offset
+                } else {
+                    body_u16_len
+                };
                 fences.push(MarkdownJikuFence {
                     index: fences.len(),
                     fence_char: ch,
@@ -208,6 +246,8 @@ pub fn extract_embedded_jiku(markdown: &str) -> ExtractedMarkdownJiku {
                     open_line: line.line_number,
                     body_start_line,
                     close_line,
+                    body_start_offset,
+                    body_end_offset,
                     raw_body: body_lines.join("\n"),
                     closed,
                 });
@@ -218,10 +258,17 @@ pub fn extract_embedded_jiku(markdown: &str) -> ExtractedMarkdownJiku {
 
         if first_heading.is_none() {
             let trimmed = line.text.trim_start_matches(' ');
-            if line.text.len() - trimmed.len() <= 3 && trimmed.starts_with("# ") {
-                let heading = trimmed[2..].trim().trim_end_matches('#').trim();
-                if !heading.is_empty() {
-                    first_heading = Some(heading.to_owned());
+            if line.text.len() - trimmed.len() <= 3 && trimmed.starts_with('#') {
+                let after_hash = &trimmed[1..];
+                if after_hash
+                    .chars()
+                    .next()
+                    .is_some_and(|c| c.is_whitespace())
+                {
+                    let heading = after_hash.trim().trim_end_matches('#').trim();
+                    if !heading.is_empty() {
+                        first_heading = Some(heading.to_owned());
+                    }
                 }
             }
         }
@@ -245,13 +292,15 @@ pub fn extract_embedded_jiku(markdown: &str) -> ExtractedMarkdownJiku {
             virtual_offset += 1;
         }
         let start_idx = fence.body_start_line - 1;
-        if !fence.raw_body.is_empty() || fence.body_start_line < fence.close_line {
+        let is_empty_fence =
+            fence.raw_body.is_empty() && fence.body_start_offset == fence.body_end_offset;
+        if !is_empty_fence {
             for (k, text) in fence.raw_body.split('\n').enumerate() {
                 let orig = lines
                     .get(start_idx + k)
                     .unwrap_or(&lines[fence.open_line - 1]);
                 let (_, stripped) = strip_indent(orig.text, fence.indent.len());
-                let u16_len: usize = text.chars().map(char::len_utf16).sum();
+                let u16_len = utf16_len(text);
                 combined_lines.push(text.to_owned());
                 mappings.push(MarkdownLineMapping {
                     original_line: orig.line_number,
@@ -284,7 +333,7 @@ pub fn extract_embedded_jiku(markdown: &str) -> ExtractedMarkdownJiku {
 pub fn remap_span_from_markdown(span: &Span, map: &MarkdownSourceMap) -> Span {
     let remap_pos = |pos: &Position| -> Position {
         if map.lines.is_empty() {
-            return pos.clone();
+            return *pos;
         }
         let idx = pos.line.saturating_sub(1).min(map.lines.len() - 1);
         let entry = &map.lines[idx];
@@ -298,6 +347,249 @@ pub fn remap_span_from_markdown(span: &Span, map: &MarkdownSourceMap) -> Span {
     Span {
         start: remap_pos(&span.start),
         end: remap_pos(&span.end),
+    }
+}
+
+fn remap_opt_span(span: Option<Span>, map: &MarkdownSourceMap) -> Option<Span> {
+    span.map(|s| remap_span_from_markdown(&s, map))
+}
+
+fn remap_value(val: &Value, map: &MarkdownSourceMap) -> Value {
+    match val {
+        Value::String {
+            value,
+            raw,
+            lang,
+            span,
+        } => Value::String {
+            value: value.clone(),
+            raw: *raw,
+            lang: lang.clone(),
+            span: remap_opt_span(*span, map),
+        },
+        Value::Number { value, span } => Value::Number {
+            value: *value,
+            span: remap_opt_span(*span, map),
+        },
+        Value::Boolean { value, span } => Value::Boolean {
+            value: *value,
+            span: remap_opt_span(*span, map),
+        },
+        Value::Null { span } => Value::Null {
+            span: remap_opt_span(*span, map),
+        },
+        Value::Tbd { note, span } => Value::Tbd {
+            note: note.clone(),
+            span: remap_opt_span(*span, map),
+        },
+        Value::Ref { value, span } => Value::Ref {
+            value: value.clone(),
+            span: remap_opt_span(*span, map),
+        },
+        Value::Symbol { value, span } => Value::Symbol {
+            value: value.clone(),
+            span: remap_opt_span(*span, map),
+        },
+        Value::Predicate { op, value, span } => Value::Predicate {
+            op: *op,
+            value: Box::new(remap_value(value, map)),
+            span: remap_opt_span(*span, map),
+        },
+        Value::Range {
+            min,
+            max,
+            exclusive,
+            span,
+        } => Value::Range {
+            min: *min,
+            max: *max,
+            exclusive: *exclusive,
+            span: remap_opt_span(*span, map),
+        },
+        Value::List { items, span } => Value::List {
+            items: items.iter().map(|i| remap_value(i, map)).collect(),
+            span: remap_opt_span(*span, map),
+        },
+        Value::Tuple { items, span } => Value::Tuple {
+            items: items.iter().map(|i| remap_value(i, map)).collect(),
+            span: remap_opt_span(*span, map),
+        },
+        Value::Object(obj) => Value::Object(remap_object(obj, map)),
+    }
+}
+
+fn remap_object(obj: &ObjectValue, map: &MarkdownSourceMap) -> ObjectValue {
+    ObjectValue {
+        entries: obj
+            .entries
+            .iter()
+            .map(|e| PropertyEntry {
+                key: e.key.clone(),
+                value: remap_value(&e.value, map),
+                span: remap_opt_span(e.span, map),
+            })
+            .collect(),
+        span: remap_opt_span(obj.span, map),
+    }
+}
+
+fn remap_property_stmt(p: &PropertyStatement, map: &MarkdownSourceMap) -> PropertyStatement {
+    PropertyStatement {
+        key: p.key.clone(),
+        value: remap_value(&p.value, map),
+        span: remap_opt_span(p.span, map),
+        comments: p.comments.clone(),
+    }
+}
+
+fn remap_statement(stmt: &Statement, map: &MarkdownSourceMap) -> Statement {
+    match stmt {
+        Statement::Property(p) => Statement::Property(remap_property_stmt(p, map)),
+        Statement::Edge(e) => {
+            let mut next = e.clone();
+            next.attrs = e.attrs.as_ref().map(|a| remap_object(a, map));
+            next.span = remap_opt_span(e.span, map);
+            Statement::Edge(next)
+        }
+        Statement::PipeRow(r) => {
+            let mut next = r.clone();
+            next.cells = r.cells.iter().map(|c| remap_value(c, map)).collect();
+            next.outcomes = r
+                .outcomes
+                .as_ref()
+                .map(|o| o.iter().map(|c| remap_value(c, map)).collect());
+            next.attrs = r.attrs.as_ref().map(|a| remap_object(a, map));
+            next.span = remap_opt_span(r.span, map);
+            Statement::PipeRow(next)
+        }
+        Statement::PipeSep(s) => {
+            let mut next = s.clone();
+            next.span = remap_opt_span(s.span, map);
+            Statement::PipeSep(next)
+        }
+    }
+}
+
+fn remap_section(sec: &SectionNode, map: &MarkdownSourceMap) -> SectionNode {
+    SectionNode {
+        kind: sec.kind.clone(),
+        id: sec.id.clone(),
+        key: sec.key.clone(),
+        title: sec.title.clone(),
+        attrs: sec.attrs.as_ref().map(|a| remap_object(a, map)),
+        statements: sec
+            .statements
+            .iter()
+            .map(|s| remap_statement(s, map))
+            .collect(),
+        span: remap_opt_span(sec.span, map),
+        comments: sec.comments.clone(),
+    }
+}
+
+fn remap_block(blk: &BlockNode, map: &MarkdownSourceMap) -> BlockNode {
+    BlockNode {
+        block_type: blk.block_type.clone(),
+        id: blk.id.clone(),
+        title: blk.title.clone(),
+        attrs: blk.attrs.as_ref().map(|a| remap_object(a, map)),
+        statements: blk
+            .statements
+            .iter()
+            .map(|s| remap_statement(s, map))
+            .collect(),
+        sections: blk.sections.iter().map(|s| remap_section(s, map)).collect(),
+        span: remap_opt_span(blk.span, map),
+        comments: blk.comments.clone(),
+    }
+}
+
+pub fn remap_jiku_ast_from_markdown(ast: &DocumentAst, map: &MarkdownSourceMap) -> DocumentAst {
+    DocumentAst {
+        header: ast.header.as_ref().map(|h| DocumentHeader {
+            spec_key: h.spec_key.clone(),
+            title: h.title.clone(),
+            attrs: h.attrs.as_ref().map(|a| remap_object(a, map)),
+            span: remap_opt_span(h.span, map),
+            comments: h.comments.clone(),
+        }),
+        properties: ast
+            .properties
+            .iter()
+            .map(|p| remap_property_stmt(p, map))
+            .collect(),
+        blocks: ast.blocks.iter().map(|b| remap_block(b, map)).collect(),
+        span: remap_opt_span(ast.span, map),
+        trailing_comments: ast.trailing_comments.clone(),
+    }
+}
+
+fn utf16_offset_to_byte_index(s: &str, u16_target: usize) -> usize {
+    let mut u16_pos = 0usize;
+    for (byte_idx, ch) in s.char_indices() {
+        if u16_pos >= u16_target {
+            return byte_idx;
+        }
+        u16_pos += ch.len_utf16();
+    }
+    s.len()
+}
+
+/// Replaces each extracted `jiku` fence body in `markdown` in-place while
+/// preserving surrounding prose, line endings, and leading BOM byte-for-byte.
+pub fn replace_markdown_jiku_fences(
+    markdown: &str,
+    fences: &[MarkdownJikuFence],
+    replacements: &[String],
+) -> String {
+    if fences.is_empty() {
+        return markdown.to_owned();
+    }
+    let (has_bom, body) = match markdown.strip_prefix('\u{FEFF}') {
+        Some(rest) => (true, rest),
+        None => (false, markdown),
+    };
+    let dominant_eol = if body.contains("\r\n") { "\r\n" } else { "\n" };
+
+    let mut out = String::with_capacity(markdown.len());
+    let mut cursor_u16 = 0usize;
+    for (i, fence) in fences.iter().enumerate() {
+        let raw_replacement = replacements
+            .get(i)
+            .map(String::as_str)
+            .unwrap_or(fence.raw_body.as_str());
+        let start_b = utf16_offset_to_byte_index(body, cursor_u16);
+        let fence_start_b = utf16_offset_to_byte_index(body, fence.body_start_offset);
+        if start_b <= fence_start_b {
+            out.push_str(&body[start_b..fence_start_b]);
+        }
+        let trimmed = raw_replacement
+            .strip_suffix('\n')
+            .unwrap_or(raw_replacement);
+        if !trimmed.is_empty() {
+            if !fence.indent.is_empty() {
+                for (li, line) in trimmed.split('\n').enumerate() {
+                    if li > 0 {
+                        out.push_str(dominant_eol);
+                    }
+                    if !line.is_empty() {
+                        out.push_str(&fence.indent);
+                        out.push_str(line);
+                    }
+                }
+            } else {
+                out.push_str(&trimmed.replace('\n', dominant_eol));
+            }
+            out.push_str(dominant_eol);
+        }
+        cursor_u16 = fence.body_end_offset;
+    }
+    let tail_b = utf16_offset_to_byte_index(body, cursor_u16);
+    out.push_str(&body[tail_b..]);
+    if has_bom {
+        format!("\u{FEFF}{out}")
+    } else {
+        out
     }
 }
 
@@ -327,5 +619,15 @@ mod tests {
         );
         assert_eq!(first_span.start.line, 11);
         assert_eq!(second_span.start.line, 18);
+
+        let replaced = replace_markdown_jiku_fences(
+            md,
+            &extracted.fences,
+            &[
+                "[[decision_table #fee]] \"Fee\"\nhit_policy = unique\n".to_string(),
+                extracted.fences[1].raw_body.clone(),
+            ],
+        );
+        assert_eq!(replaced, md);
     }
 }

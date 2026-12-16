@@ -10,6 +10,7 @@ import {
   renderDecisionTableSvg,
   renderStateMachineSvg,
 } from "@jiku-lang/jiku/visual";
+import { initJikuWasm } from "@jiku-lang/jiku/wasm";
 import { PLAYGROUND_PRESETS } from "./playground-presets";
 
 function esc(s: string): string {
@@ -20,10 +21,19 @@ function esc(s: string): string {
     .replaceAll('"', "&quot;");
 }
 
-function mountPlayground(): void {
+async function mountPlayground(): Promise<void> {
   const root = document.getElementById("jiku-playground-root");
   if (!root) return;
   const locale = root.dataset.locale === "en" ? "en" : "ja";
+  const wasmUrl = root.dataset.wasm ?? "/assets/v/jiku_wasm.wasm";
+  root.innerHTML = `<p class="pg-muted">${locale === "en" ? "Loading Rust/WASM engine..." : "Rust/WASM エンジンを読み込み中..."}</p>`;
+  try {
+    await initJikuWasm(wasmUrl);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    root.innerHTML = `<div class="pg-card pg-errors"><h3>WASM Initialization Error</h3><p>${esc(msg)}</p></div>`;
+    return;
+  }
 
   const presetOptions = PLAYGROUND_PRESETS.map(
     (p) => `<option value="${esc(p.id)}">${esc(p.label[locale])}</option>`,

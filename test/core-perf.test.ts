@@ -123,9 +123,14 @@ version = 1
     transferJikuComments(plain, target);
     expect(target.header?.comments).toBeUndefined();
 
-    const commentsSrc = readFileSync(resolve(root, "src/core/comments.ts"), "utf8");
-    expect(commentsSrc).toContain("if (!hasAnyComments(source)) return;");
-    expect(commentsSrc).toContain("if (isSortedByStart(anchors) && isSortedByLine(comments)) {");
+    const commentsSrc = readFileSync(
+      resolve(root, "native/jiku-core/src/comments.rs"),
+      "utf8",
+    );
+    expect(commentsSrc).toContain("if !has_any_comments(source) {");
+    expect(commentsSrc).toContain(
+      "if is_sorted_by_start(&anchors) && is_sorted_by_line(comments) {",
+    );
   });
 
   test("lintSources targetFiles scopes diagnostics while keeping cross-file anchors and duplicate-key checks", () => {

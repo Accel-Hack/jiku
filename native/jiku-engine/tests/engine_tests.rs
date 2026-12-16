@@ -215,3 +215,103 @@ fn markdown_embedded_error_remaps_line_numbers() {
         .expect("expected JIKU_STATE_EDGE_EVENT");
     assert_eq!(err.span.as_ref().map(|s| s.start.line), Some(8));
 }
+
+#[test]
+fn logic_decision_state_and_json_schema_ssot_invariants() {
+    use jiku_engine::json_schema::validate_json_schema_example;
+    use jiku_engine::logic::{
+        decision::detect_decision_table_conflicts_full,
+        state_machine::analyze_state_machine_full,
+        InputDecisionTableBlock, InputStateTransitionsBlock,
+    };
+    use serde_json::json;
+
+    // 1. hit_policy = unique with wildcard '*' vs concrete atom detects conflict
+    let unique_dt: InputDecisionTableBlock = serde_json::from_value(json!({
+        "type": "decision_table",
+        "id": "dt1",
+        "title": "Shipping",
+        "hit_policy": "unique",
+        "conditions": ["Tier"],
+        "outcomes": ["Fee"],
+        "rules": [
+            { "values": ["*"], "outcomes": ["0"] },
+            { "values": ["pro"], "outcomes": ["5"] }
+        ]
+    }))
+    .expect("unique dt");
+    let unique_conflicts = detect_decision_table_conflicts_full(&unique_dt);
+    assert_eq!(unique_conflicts.len(), 1);
+    assert_eq!(unique_conflicts[0].witness, vec!["pro"]);
+
+    // 2. hit_policy = any with identical outcomes has zero conflicts
+    let any_dt: InputDecisionTableBlock = serde_json::from_value(json!({
+        "type": "decision_table",
+        "id": "dt2",
+        "title": "Shipping Any",
+        "hit_policy": "any",
+        "conditions": ["Tier"],
+        "outcomes": ["Fee"],
+        "rules": [
+            { "values": ["*"], "outcomes": ["0"] },
+            { "values": ["pro"], "outcomes": ["0"] }
+        ]
+    }))
+    .expect("any dt");
+    assert!(detect_decision_table_conflicts_full(&any_dt).is_empty());
+
+    // 3. creation_transitions start BFS from pre-creation null and requires.axes blocks unreachable edges
+    let sm_block: InputStateTransitionsBlock = serde_json::from_value(json!({
+        "type": "state_transitions",
+        "id": "sm1",
+        "title": "Order & Invoice",
+        "mode": "multi",
+        "axes": [
+            {
+                "id": "order",
+                "title": "Order",
+                "initial": "draft",
+                "terminal": ["paid"],
+                "transitions": [
+                    {
+                        "from": "draft",
+                        "to": "paid",
+                        "event": "pay",
+                        "requires": { "axes": { "invoice": ["never_state"] } }
+                    }
+                ]
+            },
+            {
+                "id": "invoice",
+                "title": "Invoice",
+                "initial": "issued",
+                "terminal": ["issued"],
+                "creation_transitions": [
+                    { "to": "issued", "event": "create_invoice" }
+                ],
+                "transitions": []
+            }
+        ]
+    }))
+    .expect("sm block");
+    let analysis = analyze_state_machine_full(&sm_block, &Default::default());
+    assert!(
+        !analysis
+            .unreachable_transitions
+            .iter()
+            .any(|t| t.event == "create_invoice"),
+        "expected creation_transition to be reachable from pre-creation null state"
+    );
+    assert!(
+        analysis
+            .unreachable_transitions
+            .iter()
+            .any(|t| t.event == "pay"),
+        "expected requires.axes to block 'pay' transition"
+    );
+
+    // 4. JSON Schema type check catches mismatch
+    let errs = validate_json_schema_example(&json!({ "type": "number" }), &json!("bad"), "$");
+    assert!(!errs.is_empty());
+}
+
