@@ -371,11 +371,42 @@ pub struct DataModelGroup {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct DataModelColumnDef {
+    pub name: String,
+    pub col_type: String,
+    pub nullable: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct DataModelIndex {
+    pub name: String,
+    pub columns: Vec<String>,
+    pub unique: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct DataModelFk {
+    pub columns: Vec<String>,
+    pub ref_table: String,
+    pub ref_columns: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct DataModelTable {
     pub name: String,
     pub group: Option<String>,
     pub primary_key: Vec<String>,
     pub columns: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub column_defs: Vec<DataModelColumnDef>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub indexes: Vec<DataModelIndex>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub foreign_keys: Vec<DataModelFk>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -1470,14 +1501,65 @@ fn lower_data_model(
                 let group = sprops.get("group").and_then(JsonValue::as_str).map(str::to_string);
                 let primary_key = json_str_list(sprops.get("primary_key"));
                 let mut columns = Vec::new();
+                let mut column_defs = Vec::new();
+                let mut header_cols: Vec<String> = Vec::new();
                 let mut saw_sep = false;
                 for stmt in &sec.statements {
                     match stmt {
+                        Statement::PipeRow(row) if !saw_sep && header_cols.is_empty() => {
+                            header_cols = row
+                                .cells
+                                .iter()
+                                .filter_map(value_to_string_repr)
+                                .map(|s| s.trim().to_ascii_lowercase())
+                                .collect();
+                        }
                         Statement::PipeSep(_) => saw_sep = true,
                         Statement::PipeRow(row) if saw_sep => {
-                            if let Some(first) = row.cells.first().and_then(value_to_string_repr) {
-                                columns.push(first);
+                            let vals: Vec<String> = row
+                                .cells
+                                .iter()
+                                .map(|c| value_to_string_repr(c).unwrap_or_default())
+                                .collect();
+                            let idx_of = |key: &str, fallback: usize| -> Option<usize> {
+                                header_cols
+                                    .iter()
+                                    .position(|h| h == key)
+                                    .or(if header_cols.is_empty() { Some(fallback) } else { None })
+                            };
+                            let col_name = idx_of("name", 0)
+                                .and_then(|i| vals.get(i))
+                                .cloned()
+                                .or_else(|| vals.first().cloned())
+                                .unwrap_or_default();
+                            if col_name.is_empty() {
+                                continue;
                             }
+                            columns.push(col_name.clone());
+                            let col_type = idx_of("type", 1)
+                                .and_then(|i| vals.get(i))
+                                .filter(|s| !s.is_empty())
+                                .cloned()
+                                .unwrap_or_else(|| "text".to_string());
+                            let nullable = idx_of("nullable", 2)
+                                .and_then(|i| vals.get(i))
+                                .map(|s| s.eq_ignore_ascii_case("true"))
+                                .unwrap_or(true);
+                            let default = idx_of("default", 99)
+                                .and_then(|i| vals.get(i))
+                                .filter(|s| !s.is_empty() && s.as_str() != "null")
+                                .cloned();
+                            let description = idx_of("description", 3)
+                                .and_then(|i| vals.get(i))
+                                .filter(|s| !s.is_empty())
+                                .cloned();
+                            column_defs.push(DataModelColumnDef {
+                                name: col_name,
+                                col_type,
+                                nullable,
+                                default,
+                                description,
+                            });
                         }
                         _ => {}
                     }
@@ -1487,16 +1569,57 @@ fn lower_data_model(
                     group,
                     primary_key,
                     columns,
+                    column_defs,
+                    indexes: Vec::new(),
+                    foreign_keys: Vec::new(),
                 });
             }
             "index" => {
                 if !active_table {
                     diags.push(EngineDiagnostic::error("JIKU_ORPHAN_INDEX", "[index] requires a preceding [table].", Some(sec_path), sec.span));
+                } else if let Some(tbl) = tables.last_mut() {
+                    let idx_name = sec
+                        .id
+                        .clone()
+                        .or_else(|| sec.key.clone())
+                        .or_else(|| sprops.get("name").and_then(JsonValue::as_str).map(str::to_string))
+                        .unwrap_or_else(|| format!("idx_{}_{}", tbl.name, tbl.indexes.len() + 1));
+                    let idx_cols = json_str_list(sprops.get("columns"));
+                    let unique = sprops.get("unique").and_then(JsonValue::as_bool).unwrap_or(false);
+                    if !idx_cols.is_empty() {
+                        tbl.indexes.push(DataModelIndex {
+                            name: idx_name,
+                            columns: idx_cols,
+                            unique,
+                        });
+                    }
                 }
             }
             "fk" => {
                 if !active_table {
                     diags.push(EngineDiagnostic::error("JIKU_ORPHAN_FK", "[fk] requires a preceding [table].", Some(sec_path), sec.span));
+                } else if let Some(tbl) = tables.last_mut() {
+                    let fk_cols = json_str_list(sprops.get("columns"));
+                    let ref_table = sprops
+                        .get("references")
+                        .and_then(JsonValue::as_object)
+                        .and_then(|o| o.get("table"))
+                        .and_then(JsonValue::as_str)
+                        .or_else(|| sprops.get("ref_table").and_then(JsonValue::as_str))
+                        .unwrap_or("")
+                        .to_string();
+                    let ref_cols = sprops
+                        .get("references")
+                        .and_then(JsonValue::as_object)
+                        .map(|o| json_str_list(o.get("columns")))
+                        .unwrap_or_else(|| json_str_list(sprops.get("ref_columns")));
+                    if !fk_cols.is_empty() && !ref_table.is_empty() {
+                        tbl.foreign_keys.push(DataModelFk {
+                            columns: fk_cols,
+                            ref_table,
+                            ref_columns: ref_cols,
+                        });
+                    }
                 }
             }
             "entity" => {

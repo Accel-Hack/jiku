@@ -1,7 +1,10 @@
-//! Pure Rust native `jiku` CLI (zero QuickJS): lint, fmt, diff, tbd, svg.
+//! Pure Rust native `jiku` CLI (zero QuickJS): lint, fmt, diff, tbd, svg, export, lsp.
+
+mod lsp;
 
 use jiku_engine::{
-    diff_jiku, format_jiku, list_tbd, render_svg, validate_jiku, validate_markdown_jiku,
+    diff_jiku, export_openapi_json, export_openapi_yaml, export_sql_ddl, export_test_oracle_json,
+    format_jiku, format_markdown_jiku, list_tbd, render_svg, validate_jiku, validate_markdown_jiku,
     ValidationResult,
 };
 use serde::Serialize;
@@ -17,11 +20,13 @@ const HELP_EN: &str = "\
 jiku (Pure Rust native CLI, zero QuickJS)
 
 Usage:
-  jiku lint [--format text|json] [--allow-tbd] [--locale en|ja] <files/dirs...>
-  jiku fmt  [--check] <files...>
-  jiku diff [--format text|json] <before> <after>
-  jiku tbd  [--strict] [--format text|json] <files/dirs...>
-  jiku svg  <file> [-o <dir>]
+  jiku lint   [--format text|json] [--allow-tbd] [--locale en|ja] <files/dirs...>
+  jiku fmt    [--check] <files...>
+  jiku diff   [--format text|json] <before> <after>
+  jiku tbd    [--strict] [--format text|json] <files/dirs...>
+  jiku svg    <file> [-o <dir>]
+  jiku export --target openapi|sql|oracle [--format yaml|json] [-o <file>] <file>
+  jiku lsp    (Language Server Protocol over stdio for .jiku & Markdown)
   jiku --version | --help
 ";
 
@@ -29,11 +34,13 @@ const HELP_JA: &str = "\
 jiku（純 Rust ネイティブ CLI・QuickJS 不使用）
 
 使い方:
-  jiku lint [--format text|json] [--allow-tbd] [--locale en|ja] <ファイル/ディレクトリ...>
-  jiku fmt  [--check] <ファイル...>
-  jiku diff [--format text|json] <変更前> <変更後>
-  jiku tbd  [--strict] [--format text|json] <ファイル/ディレクトリ...>
-  jiku svg  <ファイル> [-o <出力ディレクトリ>]
+  jiku lint   [--format text|json] [--allow-tbd] [--locale en|ja] <ファイル/ディレクトリ...>
+  jiku fmt    [--check] <ファイル...>
+  jiku diff   [--format text|json] <変更前> <変更後>
+  jiku tbd    [--strict] [--format text|json] <ファイル/ディレクトリ...>
+  jiku svg    <ファイル> [-o <出力ディレクトリ>]
+  jiku export --target openapi|sql|oracle [--format yaml|json] [-o <出力ファイル>] <ファイル>
+  jiku lsp    (.jiku / Markdown 対応 stdio 言語サーバー)
   jiku --version | --help
 ";
 
@@ -267,7 +274,12 @@ fn cmd_fmt(args: &[String]) -> ExitCode {
                 continue;
             }
         };
-        match format_jiku(&src) {
+        let fmt_result = if is_markdown(&path) {
+            format_markdown_jiku(&src)
+        } else {
+            format_jiku(&src)
+        };
+        match fmt_result {
             Ok(formatted) => {
                 if check {
                     if formatted != src {
@@ -416,6 +428,92 @@ fn cmd_svg(args: &[String]) -> ExitCode {
     ExitCode::SUCCESS
 }
 
+fn cmd_export(args: &[String]) -> ExitCode {
+    let mut target: Option<&str> = None;
+    let mut format = "yaml";
+    let mut out_file: Option<&str> = None;
+    let mut input_path: Option<PathBuf> = None;
+
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--target" | "-t" => {
+                i += 1;
+                target = args.get(i).map(String::as_str);
+            }
+            "--format" | "-f" => {
+                i += 1;
+                if let Some(f) = args.get(i) {
+                    format = f.as_str();
+                }
+            }
+            "-o" | "--out" => {
+                i += 1;
+                out_file = args.get(i).map(String::as_str);
+            }
+            s if s.starts_with('-') => {
+                eprintln!("Unknown option for export: {s}");
+                return ExitCode::from(2);
+            }
+            s => input_path = Some(PathBuf::from(s)),
+        }
+        i += 1;
+    }
+
+    let (Some(target), Some(path)) = (target, input_path) else {
+        eprintln!("Usage: jiku export --target openapi|sql|oracle [--format yaml|json] [-o <file>] <file>");
+        return ExitCode::from(2);
+    };
+
+    let res = match validate_path(&path, true) {
+        Ok(r) => r,
+        Err(e) => {
+            eprintln!("{e}");
+            return ExitCode::from(1);
+        }
+    };
+
+    let Some(doc) = res.document else {
+        for d in &res.diagnostics {
+            eprintln!("{}: [{}] {}", path.display(), d.code, d.message);
+        }
+        return ExitCode::from(1);
+    };
+
+    let rendered = match target {
+        "openapi" => match format {
+            "json" => format!(
+                "{}\n",
+                serde_json::to_string_pretty(&export_openapi_json(&doc)).unwrap_or_default()
+            ),
+            "yaml" | "yml" => export_openapi_yaml(&doc),
+            other => {
+                eprintln!("Unsupported OpenAPI format '{other}' (expected yaml or json).");
+                return ExitCode::from(2);
+            }
+        },
+        "sql" | "ddl" => export_sql_ddl(&doc),
+        "oracle" => format!(
+            "{}\n",
+            serde_json::to_string_pretty(&export_test_oracle_json(&doc)).unwrap_or_default()
+        ),
+        other => {
+            eprintln!("Unsupported export target '{other}' (expected openapi, sql, or oracle).");
+            return ExitCode::from(2);
+        }
+    };
+
+    if let Some(out_path) = out_file {
+        if let Err(e) = fs::write(out_path, &rendered) {
+            eprintln!("Failed to write {out_path}: {e}");
+            return ExitCode::from(1);
+        }
+    } else {
+        print!("{rendered}");
+    }
+    ExitCode::SUCCESS
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
     if args.is_empty() {
@@ -437,6 +535,8 @@ fn main() -> ExitCode {
         "diff" => cmd_diff(&args[1..]),
         "tbd" => cmd_tbd(&args[1..]),
         "svg" => cmd_svg(&args[1..]),
+        "export" => cmd_export(&args[1..]),
+        "lsp" => lsp::run_lsp(),
         _ => cmd_lint(&args),
     }
 }
