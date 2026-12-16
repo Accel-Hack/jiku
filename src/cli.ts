@@ -951,5 +951,6 @@ function isDirectEntry(): boolean {
 
 if (isDirectEntry()) {
   const code = await runCli(process.argv.slice(2));
-  process.exit(code);
+  // Let Node flush buffered CLI and MCP replies before closing stdout.
+  process.exitCode = code;
 }

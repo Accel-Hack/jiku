@@ -15,7 +15,7 @@ jobs:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
       # Neovim for the editor integration test (test/editors.test.ts).
-      - run: sudo apt-get update && sudo apt-get install -y neovim
+      - run: sudo apt-get update && sudo apt-get install -y neovim xvfb xauth
       - run: rustup target add wasm32-unknown-unknown
       - run: bun run build:wasm
       - run: bun scripts/spec-index.ts --check
@@ -23,6 +23,13 @@ jobs:
       - run: bun run site:typecheck
       - run: bun run build
       - run: node dist/cli.js --help
+      - run: node test/mcp-stdio.mjs
+      - name: Verify VS Code diagnostics and formatting
+        # Install the official package so Electron can use its sandbox helper.
+        run: |
+          curl -fsSL --retry 3 https://update.code.visualstudio.com/latest/linux-deb-x64/stable -o "$RUNNER_TEMP/code.deb"
+          sudo apt-get install -y "$RUNNER_TEMP/code.deb"
+          VSCODE_PATH=/usr/share/code/code xvfb-run -a bun scripts/vscode-e2e.ts
       - run: bash test/review-action.sh
       - run: node dist/cli.js lint examples/verify-quickstart.jiku examples/order-spec.md
       - run: bun run pack:npm -- --verify

@@ -35,8 +35,8 @@ async function run() {
     return list.length ? list : undefined;
   });
   assert.deepEqual(
-    diagnostics.map((d) => [d.severity, d.code, d.source, d.range.start.line]),
-    [[vscode.DiagnosticSeverity.Error, "JIKU_REF_NOT_FOUND", "jiku", 0]],
+    diagnostics.map((d) => [d.severity, d.code, d.source, d.range.start.line, d.range.start.character]),
+    [[vscode.DiagnosticSeverity.Error, "JIKU_REF_NOT_FOUND", "jiku", 8, 6]],
   );
 
   await editor.edit((edit) => edit.replace(new vscode.Range(0, 0, doc.lineCount, 0), unformatted));
