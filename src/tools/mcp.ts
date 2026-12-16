@@ -187,7 +187,7 @@ export class JikuMcpServer {
   private readonly renderSvg: (source: string) => WasmSvgOutput[];
 
   constructor(options: JikuMcpServerOptions = {}) {
-    this.version = options.version ?? "2.1.0";
+    this.version = options.version ?? "2.2.0";
     this.renderSvg = options.renderSvg ?? renderSvgWasm;
   }
 
