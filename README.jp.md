@@ -7,7 +7,13 @@
   </picture>
 </p>
 
-<p align="center"><strong>Jiku v2.0</strong> — <strong>Markdown 埋め込み（<code>```jiku</code>）</strong>と独立 <code>.jiku</code> の双方を第一級に扱う、検証可能な仕様 DSL &amp; ビジュアル行動差分エンジン。Zero React・Node.js 22+ / Bun / 純 Rust &amp; WASM 対応。</p>
+<p align="center"><strong>Jiku — AI時代の仕様検証言語</strong></p>
+
+# 何が変わるのか。何が壊れるのか。
+
+AI が変更した仕様をレビューするとき、どの顧客の扱いが変わるか、禁止した操作が可能にならないかを確認できます。いつもの Markdown に業務ルールを一つ書くだけで始められます。
+
+**AIが書き、機械が検証し、人が決める。**
 
 <p align="center">
   <a href="https://jiku-lang.com">公式ドキュメント & Playground</a> ·
@@ -22,20 +28,32 @@
   <a href="native/README.jp.md">純 Rust & WASM</a>
 </p>
 
-## 全体像
+## 送料の変更をレビューする
 
-背景説明はいつもの Markdown のまま。自然言語だけでは見落としやすい業務ルール（状態遷移・判定表・権限・受入基準・API・DB）だけを **` ```jiku `** フェンスまたは独立 `.jiku` で記述し、**0 トークンの決定論的検証**・**PR 行動差分**・**Zero-React SVG/HTML ビジュアル差分**を自動生成します。
+[承認済み](examples/review/approved/shipping.md)の送料無料条件を 50 ドルから [提案中](examples/review/proposed/shipping.md)の 60 ドルへ変更。無料会員の注文に送料が発生します。
 
-```mermaid
-flowchart LR
-  IN1["Markdown 仕様書<br/>(```jiku フェンス埋込)"] --> IR
-  IN2["独立 .jiku ファイル<br/>(標準6ブロック + x- パック)"] --> IR
-  IN3["OpenAPI / SQL DDL"] --> IR
-  IR["Jiku v2 エンジン<br/>TS (Node 22+/Bun) · 純 Rust · WASM"]
-  IR --> OUT1["0-Token 検証<br/>BFSモデル検査・区間判定・ドリフト"]
-  IR --> OUT2["PR 行動差分<br/>GitHub Action + Zero-React SVG/HTML"]
-  IR --> OUT3["テストオラクル出力<br/>決定論的 JSON テストケース"]
+| 顧客 | 注文額 | 変更前 | 変更後 |
+| --- | --- | --- | --- |
+| 無料会員 | $55 | 無料 | **$5** |
+| 有料会員 | $55 | 無料 | 無料 |
+
+[ブラウザで試す](https://jiku-lang.com/) · [AI と編集する](docs/ai-agents.jp.md) · [PR に導入する](docs/ci-integration.jp.md)
+
+リポジトリを取得したら、Bun で次を実行できます。差分には結果が変わった代表例が出ます。
+
+```sh
+bun install --frozen-lockfile
+bun src/cli.ts diff examples/review/approved/shipping.md examples/review/proposed/shipping.md --format markdown
 ```
+
+| 原則 | レビューで確かめること | 仕組み |
+| --- | --- | --- |
+| **AI-Native** | AI の提案を追跡できるか | Markdown 埋め込み、固定 ID、1 事実 1 行、正規形 |
+| **Verifiable** | 禁止した操作に到達できるか | LLM を使わない状態探索、判定表の衝突・網羅性検査 |
+| **Reviewable** | 誰の結果がどう変わるか | 変更前後の具体例、権限差分、反例の手順 |
+| **Executable** | 既存の実装も期待値を満たすか | テストケースの出力と接続した関数の照合 |
+
+検査対象は形式化したルールです。Markdown の説明文や未接続のコードは対象外です。探索上限や比較不能の表示を確認し、業務上の意図は人が承認します。
 
 ## 標準 6 ブロック + プラグインパック構成
 
@@ -52,14 +70,13 @@ flowchart LR
 | 導入経路 | 必要環境 | 1 コマンド実行例 |
 | --- | --- | --- |
 | **純 Rust ネイティブ CLI** | Linux / macOS（Node・Bun・Rust 不要） | `curl -fsSL https://raw.githubusercontent.com/Accel-Hack/jiku/v2/install.sh \| sh` |
-| **Node.js 22+（Release tarball）** | Node.js 22+（`curl` + `npm`・npm 12 対応） | `curl -fsSL https://github.com/Accel-Hack/jiku/releases/latest/download/jiku-lang-jiku.tgz -o /tmp/jiku.tgz && npm install -D /tmp/jiku.tgz && npx jiku lint docs/order-spec.md` |
-| **npm / Bun** | Node.js 22+ または Bun 1.4+ | `npm install -D @jiku-lang/jiku`（または `npx --yes @jiku-lang/jiku@2 lint docs/`） |
+| **Node.js 22+（Release tarball）** | Node.js 22+（`curl` + `npm`・npm 12 対応） | `curl -fsSL https://github.com/Accel-Hack/jiku/releases/latest/download/jiku-lang-jiku.tgz -o /tmp/jiku.tgz && npm install -D /tmp/jiku.tgz && npx jiku --version` |
 | **GitHub Action（PR 差分）** | GitHub Actions | `uses: Accel-Hack/jiku/.github/actions/jiku-diff@v2` |
 | **ブラウザ Playground** | ブラウザのみ（WASM 駆動） | [jiku-lang.com](https://jiku-lang.com) |
 
 > Windows 向けバイナリ（`jiku-x86_64-pc-windows-msvc.zip`）・単体 `jiku_wasm.wasm`・`SHA256SUMS.txt` も [GitHub Releases](https://github.com/Accel-Hack/jiku/releases/latest) から取得できます。
 
-### よく使うコマンド（Node.js 22+ / Bun / 純 Rust）
+### よく使うコマンド（Node.js 22+ / Bun）
 
 | 目的 | コマンド |
 | --- | --- |
@@ -70,7 +87,7 @@ flowchart LR
 | OpenAPI / SQL DDL との契約ドリフト検知 | `jiku drift --openapi openapi.json specs/` |
 | 決定論的 JSON テストオラクルを出力 | `jiku export-cases specs/order.jiku` |
 
-## 30 秒で試す：0 トークン検証・テストオラクル
+## 禁止状態への反例とテストケース
 
 [verify-quickstart.jiku](examples/verify-quickstart.jiku) は判定表・多軸状態遷移（禁止状態 `[invariant]` 付き）・受入基準を 1 ファイルにまとめた作例です（`requires.axes.payment = [captured]` を外すと未決済出荷の最短反例を即検出します）。
 

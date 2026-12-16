@@ -4,21 +4,22 @@
 
 This document records what Jiku **does not do** and why. Before proposing a change to the specification, check the relevant entry here. A proposal that cannot show that the reason has changed is not adopted ([conformance section 2](governance.en.md#2-versions-compatibility-and-extensions)). This whole document is informative; the normative text for each decision is at the linked locations.
 
-The starting point is the six principles in [grammar section 1](grammar.en.md#1-design-principles). Every decision here protects four core pillars and their 0-token deterministic verification foundation.
+**AI writes. Machines verify. Humans decide.**
 
-| Pillar | Property Protected | Mechanism |
+| Principle | Review question | Mechanism |
 | --- | --- | --- |
-| **Easy for AI to author** | Zero ambiguity & repeatability | One canonical notation, strict types, self-contained file |
-| **Safe for teams & multi-AI merges** | Conflict-free co-editing | Column-zero layout, 1-fact-per-line, immutable `#id`, canonical form |
-| **Easy to render = easy for humans** | Review visuals, not raw source | Deterministic diagrams, simulators, and counterexample replay |
-| **Easy to render diffs visually** | Instant impact review | Concrete affected inputs, highlighted state SVGs, role diff matrices |
-| **Foundation: 0-token verification** | Deterministic checks | Single-file semantics checked mechanically without LLM tokens |
+| **AI-Native** | Can we trace a proposed edit? | Markdown fences, stable IDs, one fact per line, canonical format |
+| **Verifiable** | Can a forbidden state be reached? | Deterministic state exploration and decision checks without an LLM |
+| **Reviewable** | Whose outcome changes? | Concrete inputs, permission changes and counterexample traces |
+| **Executable** | Does the implementation agree? | Exported test cases and adapters for existing functions |
+
+Verification covers the encoded rules within the explored bounds. Compare AI edits against the approved baseline and disclose limits and unconnected functions. Stable merges and visualizations support that review.
 
 ```mermaid
 flowchart TD
   P["Spec change proposal"] --> Q1{"Preserves self-contained<br/>0-token verification?"}
   Q1 -->|No| REJ["Decline<br/>(Use external tools or x-* block)"]
-  Q1 -->|Yes| Q2{"Preserves all 4 pillars<br/>(AI / Merge / Render / Diff)?"}
+  Q1 -->|Yes| Q2{"Preserves all 4 pillars<br/>(Author / Verify / Review / Execute)?"}
   Q2 -->|No| REJ
   Q2 -->|Yes| OK["Review with normative draft<br/>+ conformance tests"]
 ```

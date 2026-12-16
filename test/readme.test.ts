@@ -78,3 +78,18 @@ for (const [edition, example] of [
     );
   });
 }
+
+test("the bilingual review example changes the shipping fee only for free members", async () => {
+  const { diffSpecSources } = await import("@jiku-lang/jiku/tools/diff");
+  const file = "shipping.md";
+  const entries = await Promise.all(["approved", "proposed"].map(async (version) => ({
+    file,
+    source: await readFile(join(import.meta.dir, "../examples/review", version, file), "utf8"),
+  })));
+  const diff = diffSpecSources([entries[0]!], [entries[1]!]);
+  const changes = diff.pages[0]?.behavior?.decisionTables[0]?.changedOutcomes ?? [];
+  expect(changes.every((c) => c.inputs[0] === "free")).toBe(true);
+  expect(changes.find((c) => c.inputs[1] === "55")).toMatchObject({
+    beforeOutcomes: [["free"]], afterOutcomes: [["$5"]],
+  });
+});

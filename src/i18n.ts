@@ -23,7 +23,8 @@ export function isSupportedLocale(value: string): value is JikuLocale {
 
 export function cliHelpText(version: string, locale: JikuLocale): string {
   if (locale === "ja") {
-    return `jiku ${version} — Jiku v2 仕様検証・ビジュアル差分 統合 CLI
+    return `jiku ${version} — AI時代の仕様検証言語
+AIが書き、機械が検証し、人が決める。
 
 使い方:
   jiku <command> [options] [args...]
@@ -50,7 +51,8 @@ export function cliHelpText(version: string, locale: JikuLocale): string {
   -v, --version     バージョンを表示して終了（終了ステータス 0）
 `;
   }
-  return `jiku ${version} — Verifiable specs & visual diffs for Markdown and .jiku
+  return `jiku ${version} — The Specification Language for the AI Era
+AI writes. Machines verify. Humans decide.
 
 Usage:
   jiku <command> [options] [args...]

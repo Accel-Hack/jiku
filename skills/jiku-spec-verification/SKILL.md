@@ -5,12 +5,14 @@ description: Author, verify, format, diff, and export mathematically verifiable 
 
 # Jiku Spec Verification Skill
 
-Write concise, mathematically verifiable specifications in `.jiku` or inside ordinary Markdown (` ```jiku ` fences), then verify them deterministically with **0 LLM tokens** using `jiku lint`, `jiku diff`, `jiku export`, or `jiku mcp`.
+**AI writes. Machines verify. Humans decide.**
+
+Keep the approved source and its expected results as a baseline. Propose the smallest rule change in Markdown or a `.jiku` file. Preserve stable IDs. Ask a human to resolve conflicting expectations. Never silently relax an invariant to make generated code pass.
 
 ```mermaid
 flowchart LR
   WRITE["1. Write / Edit Spec<br/>.md ```jiku or .jiku"]
-  LINT["2. 0-Token Verify<br/>jiku_lint / jiku lint"]
+  LINT["2. Verify modeled rules<br/>jiku_lint / jiku lint"]
   FIX["3. Fix Findings<br/>deadlock · invariant · conflict · gap"]
   DIFF["4. Review Behavior Diff<br/>jiku_diff / jiku diff"]
   OUT["5. Export Contracts<br/>OpenAPI · SQL DDL · Test Oracle"]
@@ -85,15 +87,15 @@ When connected to the built-in zero-dependency `jiku mcp` server (stdio JSON-RPC
 
 ## 5. CLI Fallback Commands
 
-If MCP is not configured, run the Pure Rust `jiku` binary (or `npx @jiku-lang/jiku`):
+If MCP is not configured, run the Pure Rust `jiku` binary (or the installed Node CLI):
 
 ```sh
 jiku lint docs/order-spec.md                      # 0-Token logic verification
 jiku fmt --check docs/order-spec.md               # Canonical formatting check
 jiku diff --git origin/main..HEAD docs/           # Behavioral PR diff
-jiku export --target openapi docs/order-spec.md   # OpenAPI 3.1 export
-jiku export --target sql docs/order-spec.md       # PostgreSQL SQL DDL export
-jiku export --target oracle docs/order-spec.md    # Executable test oracle JSON
+jiku export openapi docs/order-spec.md   # OpenAPI 3.1 export
+jiku export sql docs/order-spec.md       # PostgreSQL SQL DDL export
+jiku export-cases docs/order-spec.md    # Executable test oracle JSON
 ```
 
 ## 6. Verification Checklist Before Completing a Task
@@ -101,3 +103,5 @@ jiku export --target oracle docs/order-spec.md    # Executable test oracle JSON
 1. Run `jiku_lint` (or `jiku lint`) on every edited `.jiku` / `.md` file and resolve all errors and unintended logic warnings (`state_deadlock`, `state_invariant_violation`, `decision_table_conflict`, `decision_table_gap`, `acceptance_case_mismatch`, `api_example_invalid`).
 2. Run `jiku_format` (or `jiku fmt`) so canonical formatting diffs stay minimal in PRs.
 3. Run `jiku_diff` (or `jiku diff`) on modified specs and summarize behavioral impacts (new/removed transitions, rule changes, permission escalations/revocations) in the PR or reply.
+4. Include one changed input and an unaffected example when available. Name every skipped check, truncated search or incomparable table. A warning can accompany a successful exit.
+5. Distinguish exported cases from executed tests. Report the functions actually exercised and any mismatches. Leave the business decision to the human reviewer.

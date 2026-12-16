@@ -4,9 +4,7 @@
 
 [30-Second Mental Model](#1-the-30-second-mental-model) · [Placement Flowchart](#2-where-does-this-change-belong) · [NG vs OK Examples](#3-ng-vs-ok-pr-diff-examples) · [Historical Lessons](#4-why-single-block-statements-were-removed) · [Red Flags](#5-seven-red-flags-in-pr-review) · [Checklist & Guard Tests](#6-layer-review-checklist--automated-guard-tests) · [Four Gates for L1](#7-if-you-truly-need-new-layer-1-syntax)
 
-> **Purpose of this article**
-> Jiku aims to combine **a small, broadly adoptable text syntax** with **a specification DSL built for Git diff review, AI editing, and dedicated diagram rendering**. That balance rests on the **4-Layer + Registry architecture ([spec/layers.en.md](../spec/layers.en.md))**.
-> Use this guide — whether you are a human reviewer or an AI coding agent — to judge unambiguously whether a pull request respects every layer boundary.
+**AI writes. Machines verify. Humans decide.** Review changes against existing Markdown, verification results, behavioral diffs and implementation checks.
 
 ---
 

@@ -1,7 +1,7 @@
 {
   "name": "@jiku-lang/jiku",
   "version": "2.2.0",
-  "description": "Verifiable specs & visual behavioral diffs for Markdown and .jiku (zero React, Node.js 22+ / Bun / Pure Rust & WASM)",
+  "description": "The specification language for the AI era. Verify rules in Markdown and review behavioral changes before merging.",
   "license": "MIT",
   "homepage": "https://jiku-lang.com",
   "repository": {

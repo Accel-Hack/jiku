@@ -4,6 +4,13 @@
 
 The reference implementation (`src/`) follows the **4-Layer + Block Pack architecture** in [spec/layers.en.md](spec/layers.en.md). `test/code-health.test.ts` and `test/boundaries.test.ts` enforce layer dependencies, pack isolation, and cycle freedom (see [docs/layer-review-guide.en.md](docs/layer-review-guide.en.md) for PR reviews and [AGENTS.md](AGENTS.md) for development & documentation rules).
 
+| Principle | Implementation responsibility |
+| --- | --- |
+| AI-Native | Extract Markdown rules and preserve stable IDs and canonical form |
+| Verifiable | Apply deterministic checks and report incomplete searches |
+| Reviewable | Show people changed outcomes and counterexamples |
+| Executable | Compare expected results to existing functions and report missing adapters |
+
 ```mermaid
 flowchart TD
   CLI["cli (Layer 4 CLI)"] --> TOOLS["tools (Layer 4 CLI/LSP/Drift)"]
