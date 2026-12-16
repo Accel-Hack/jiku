@@ -52,7 +52,7 @@ flowchart LR
 | 導入経路 | 必要環境 | 1 コマンド実行例 |
 | --- | --- | --- |
 | **純 Rust ネイティブ CLI** | Linux / macOS（Node・Bun・Rust 不要） | `curl -fsSL https://raw.githubusercontent.com/Accel-Hack/jiku/v2/install.sh \| sh` |
-| **Node.js 22+（インストール不要）** | Node.js 22+ | `npx --yes https://github.com/Accel-Hack/jiku/releases/latest/download/jiku-lang-jiku.tgz lint docs/order-spec.md` |
+| **Node.js 22+（Release tarball）** | Node.js 22+（`curl` + `npm`・npm 12 対応） | `curl -fsSL https://github.com/Accel-Hack/jiku/releases/latest/download/jiku-lang-jiku.tgz -o /tmp/jiku.tgz && npm install -D /tmp/jiku.tgz && npx jiku lint docs/order-spec.md` |
 | **npm / Bun** | Node.js 22+ または Bun 1.4+ | `npm install -D @jiku-lang/jiku`（または `npx --yes @jiku-lang/jiku@2 lint docs/`） |
 | **GitHub Action（PR 差分）** | GitHub Actions | `uses: Accel-Hack/jiku/.github/actions/jiku-diff@v2` |
 | **ブラウザ Playground** | ブラウザのみ（WASM 駆動） | [jiku-lang.com](https://jiku-lang.com) |

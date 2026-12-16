@@ -154,11 +154,14 @@ async function renderHomePage(locale: Locale, cssPath: string): Promise<string> 
   LINT --> BRIDGE["OpenAPI / SQL / Oracle<br/>Contracts & Test Oracles"]`;
 
   const layersMermaid = `flowchart LR
-  L1["Layer 1: core<br/>Generic AST & Formatter"]
+  RUST["Pure Rust + WASM SSOT<br/>jiku-core & jiku-engine → jiku_wasm.wasm"]
+  L1["Layer 1: core<br/>Thin TS Wrapper / Generic AST"]
   L2["Layer 2: protocol<br/>Envelope, URI & x-"]
-  L3["Layer 3: catalog<br/>Core 4 + Contracts 2"]
-  L4["Layer 4: tools & visual<br/>CLI, LSP, SVG Diff"]
+  L3["Layer 3: catalog<br/>Core 4 + Contracts 2 + Packs"]
+  L4["Layer 4: tools & visual<br/>CLI, LSP, SVG Diff, Action @v2"]
+  L1 --> RUST
   L3 --> L2
+  L3 --> RUST
   L4 --> L3
   L4 --> L1`;
 
@@ -169,22 +172,78 @@ async function renderHomePage(locale: Locale, cssPath: string): Promise<string> 
     )
     .join("");
 
+  const quickStartHtml = isJa
+    ? `<section class="section">
+  <div class="container">
+    <h2>1 コマンドで試す（v2.0 · Pure Rust &amp; WASM）</h2>
+    <div class="grid">
+      <div class="card">
+        <span class="badge">Native CLI · Node/Bun 不要</span>
+        <h3>Pure Rust 単体バイナリ</h3>
+        <pre class="code-block"><code>curl -fsSL https://raw.githubusercontent.com/Accel-Hack/jiku/v2/install.sh | sh
+jiku lint docs/order-spec.md</code></pre>
+      </div>
+      <div class="card">
+        <span class="badge">GitHub Actions</span>
+        <h3>PR 行動差分コメント</h3>
+        <pre class="code-block"><code>- uses: Accel-Hack/jiku/.github/actions/jiku-diff@v2
+  with:
+    paths: "docs/ specs/"</code></pre>
+      </div>
+      <div class="card">
+        <span class="badge">Node.js 22+ / Bun / Workers</span>
+        <h3>Rust+WASM エンジン直結</h3>
+        <pre class="code-block"><code>curl -fsSL https://github.com/Accel-Hack/jiku/releases/latest/download/jiku-lang-jiku.tgz -o /tmp/jiku.tgz
+npm install -D /tmp/jiku.tgz &amp;&amp; npx jiku lint docs/</code></pre>
+      </div>
+    </div>
+  </div>
+</section>`
+    : `<section class="section">
+  <div class="container">
+    <h2>Try in 1 Command (v2.0 · Pure Rust &amp; WASM)</h2>
+    <div class="grid">
+      <div class="card">
+        <span class="badge">Native CLI · Zero Runtime</span>
+        <h3>Pure Rust Standalone Binary</h3>
+        <pre class="code-block"><code>curl -fsSL https://raw.githubusercontent.com/Accel-Hack/jiku/v2/install.sh | sh
+jiku lint docs/order-spec.md</code></pre>
+      </div>
+      <div class="card">
+        <span class="badge">GitHub Actions</span>
+        <h3>Automated PR Behavioral Diff</h3>
+        <pre class="code-block"><code>- uses: Accel-Hack/jiku/.github/actions/jiku-diff@v2
+  with:
+    paths: "docs/ specs/"</code></pre>
+      </div>
+      <div class="card">
+        <span class="badge">Node.js 22+ / Bun / Workers</span>
+        <h3>Rust+WASM Single Source of Truth</h3>
+        <pre class="code-block"><code>curl -fsSL https://github.com/Accel-Hack/jiku/releases/latest/download/jiku-lang-jiku.tgz -o /tmp/jiku.tgz
+npm install -D /tmp/jiku.tgz &amp;&amp; npx jiku lint docs/</code></pre>
+      </div>
+    </div>
+  </div>
+</section>`;
+
   const body = `
 <section class="hero">
   <div class="container">
     <h1>${isJa ? "Markdown に埋め込める、0 トークン検証＆ビジュアル差分 DSL" : "Verifiable Spec & Visual-Diff DSL for Markdown and CI"}</h1>
     <p>${
       isJa
-        ? "状態遷移・判定表・権限表・受入基準・HTTP API・データモデルの標準 6 ブロックと x- 拡張＋BlockPack で、矛盾・デッドロック・契約ドリフトを 0 トークンで決定論的に検証します。"
-        : "Embed 6 standard verifiable blocks (state transitions, decision tables, permissions, acceptance criteria, APIs, data models) directly inside Markdown or standalone .jiku files—verified deterministically in 0 tokens."
+        ? "状態遷移・判定表・権限表・受入基準・HTTP API・データモデルの標準 6 ブロックと x- 拡張＋BlockPack を、Pure Rust + WASM 単一正本エンジンで 0 トークン決定論的に検証します。"
+        : "Embed 6 standard verifiable blocks (state transitions, decision tables, permissions, acceptance criteria, APIs, data models) directly inside Markdown or standalone .jiku files—verified deterministically in 0 tokens by a Pure Rust + WASM engine."
     }</p>
     <div class="btn-row">
       <a class="btn primary" href="${escapeHtml(localePath(locale, "/playground/"))}">${isJa ? "Playground で試す" : "Try Playground"}</a>
       <a class="btn" href="${escapeHtml(localePath(locale, "/docs/"))}">${isJa ? "仕様ドキュメント" : "Read Docs"}</a>
       <a class="btn" href="${escapeHtml(localePath(locale, "/examples/"))}">${isJa ? "作例を見る" : "Browse Examples"}</a>
+      <a class="btn" href="${escapeHtml(`${GITHUB_REPO_URL}/releases/latest`)}" target="_blank" rel="noopener">${isJa ? "リリースを取得" : "Download Release"}</a>
     </div>
   </div>
 </section>
+${quickStartHtml}
 <section class="section">
   <div class="container">
     <h2>${isJa ? "全体フロー & レイヤー構成" : "Workflow & Architecture"}</h2>
@@ -208,10 +267,10 @@ async function renderHomePage(locale: Locale, cssPath: string): Promise<string> 
   return renderShell({
     locale,
     pagePath: "/",
-    title: isJa ? "Jiku — 検証可能な仕様 & ビジュアル差分 DSL" : "Jiku — Verifiable Spec & Visual-Diff DSL",
+    title: isJa ? "Jiku v2 — 検証可能な仕様 & ビジュアル差分 DSL" : "Jiku v2 — Verifiable Spec & Visual-Diff DSL",
     description: isJa
-      ? "Markdown 埋め込みと単体 .jiku に対応した 0 トークン決定論的検証・ビジュアル差分 DSL。"
-      : "Markdown-embedded and standalone verifiable spec & visual-diff DSL.",
+      ? "Markdown 埋め込みと単体 .jiku に対応した Pure Rust + WASM 駆動の 0 トークン決定論的検証・ビジュアル差分 DSL。"
+      : "Pure Rust + WASM verifiable spec & visual-diff DSL for Markdown-embedded and standalone .jiku files.",
     cssPath,
     body,
   });

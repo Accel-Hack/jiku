@@ -65,8 +65,11 @@ jobs:
 - uses: actions/setup-node@v4
   with:
     node-version: "22"
-- run: npx --yes https://github.com/Accel-Hack/jiku/releases/latest/download/jiku-lang-jiku.tgz lint --locale ja docs/ specs/
-- run: npx --yes https://github.com/Accel-Hack/jiku/releases/latest/download/jiku-lang-jiku.tgz diff --git origin/main..HEAD --format html -o diff.html specs/
+- run: |
+    curl -fsSL https://github.com/Accel-Hack/jiku/releases/latest/download/jiku-lang-jiku.tgz -o /tmp/jiku.tgz
+    npm install --prefix /tmp/jiku-cli --no-save /tmp/jiku.tgz
+- run: node /tmp/jiku-cli/node_modules/@jiku-lang/jiku/dist/cli.js lint --locale ja docs/ specs/
+- run: node /tmp/jiku-cli/node_modules/@jiku-lang/jiku/dist/cli.js diff --git origin/main..HEAD --format html -o diff.html specs/
 ```
 
 ## 4. 終了コード

@@ -56,7 +56,7 @@ Implementations declare conformance per profile. The fixtures for each profile l
 4. **Layer 2/3 Spec Validator.** In addition to the core parser profile, the implementation MUST satisfy the lowering rules, schema, invariants, and both [catalog/valid.json](conformance/catalog/valid.json) and [catalog/invalid.json](conformance/catalog/invalid.json) suites. With `allowTbd: false` it MUST reject `?` with `JIKU_UNRESOLVED_TBD`.
 5. **Layer 2 3-way Merge.** In addition to the Spec Validator, the canonical `.jiku` of the merge result and the conflict list (including order) MUST equal the expected values of every case in [protocol/merge.json](conformance/protocol/merge.json), following section 4.
 6. **Layer 3 Design Lint.** In addition to the Spec Validator, the set of warnings MUST equal the expected set of every case in [catalog/lint.json](conformance/catalog/lint.json), following [lowering section 6](lowering.en.md#6-design-lint-rules). Warning order and `message` text are not compared.
-7. **Renderer.** In addition to the Spec Validator, a renderer MUST satisfy every MUST requirement of [section 6](#6-renderer-requirements). The reference implementation checks them in `test/renderer-profile.test.tsx`.
+7. **Renderer.** In addition to the Spec Validator, a renderer MUST satisfy every MUST requirement of [section 6](#6-renderer-requirements). The reference implementation checks zero-React SVG/HTML visual diff rendering in `test/phase3-packs-visual.test.ts` and `test/diff-report.test.ts`.
 8. **Tooling.** In addition to the Spec Validator, a tool MUST satisfy every MUST requirement of the [tooling specification](tooling.en.md). A formatting tool also conforms to the Layer 1 Canonical Formatter profile and a checking tool to the Layer 3 Design Lint profile. The reference implementation checks them in `test/tools-fmt.test.ts`, `test/tools-lint.test.ts`, and the native lint compatibility test `native/test/compatibility.ts`.
 
 ## 2. Versions, compatibility, and extensions
@@ -291,8 +291,7 @@ Fragments follow the `spec://` convention: `#<block_id>`, `#<block_id>.<item_id>
 | Canonical form | The deterministic, idempotent output of `formatJikuCore` or `formatSpecJiku`. |
 | Layer 1 (Core Syntax) | Dependency-free, schema-agnostic lexer, parser, AST, canonical formatter, and semantic diff ([layers](layers.en.md)). |
 | Layer 2 (Document Protocol) | Page envelope metadata, shared field primitives, URI references, unresolved `?`, `x-` extension blocks, and page-level three-way merge. |
-| Layer 3 (Block Catalog) | The 40 standard block types partitioned into isolated packs (`base`, `software`, `embedded`) with strict `SpecDocument` JSON validation. |
-| Layer 3+ Registry | Independently evolving external vocabulary data such as the 60 built-in cloud `service` IDs. |
-| Layer 4 (Tooling & Renderer) | Consumers of Layers 1–3 such as CLI, LSP, editors, HTML/SVG renderer, and native linter. |
+| Layer 3 (Block Catalog) | The 6 standard block types partitioned into isolated packs (`core`, `contracts`) plus pluggable `JikuBlockPack` extensions with strict `SpecDocument` JSON validation. |
+| Layer 4 (Tooling & Visual) | Consumers of Layers 1–3 such as CLI, LSP, editors, zero-React SVG/HTML visual diffs, and Pure Rust/WASM engine. |
 | Lowering | Conversion of AST blocks, sections, and generic statements to `SpecDocument` JSON. |
 | Soft warning | A nonblocking diagnostic about recommended fields or design quality after schema validation. |

@@ -196,17 +196,38 @@ export function isJikuWasmReady(): boolean {
 }
 
 /**
+ * Synchronously initializes the Rust WASM engine from a pre-compiled `WebAssembly.Module`
+ * (ideal for Cloudflare Workers static `.wasm` imports) or raw WASM bytes.
+ */
+export function initJikuWasmSync(
+  source: WebAssembly.Module | ArrayBuffer | ArrayBufferView,
+): void {
+  if (cachedExports) return;
+  if (source instanceof WebAssembly.Module) {
+    const instance = new WebAssembly.Instance(source, {});
+    cachedExports = instance.exports as unknown as WasmExports;
+    return;
+  }
+  cachedExports = instantiateSync(source);
+}
+
+/**
  * Initializes the Rust WASM engine asynchronously (required in browser environments;
  * optional in Node.js 22+ and Bun where initialization also happens synchronously on demand).
  */
 export async function initJikuWasm(
-  source?: string | URL | Response | ArrayBuffer | ArrayBufferView,
+  source?: WebAssembly.Module | string | URL | Response | ArrayBuffer | ArrayBufferView,
 ): Promise<void> {
   if (cachedExports) return;
   if (pendingInit) return pendingInit;
 
   pendingInit = (async () => {
     try {
+      if (source instanceof WebAssembly.Module) {
+        initJikuWasmSync(source);
+        return;
+      }
+
       if (source === undefined) {
         const localBytes = loadWasmBytesNodeSync();
         if (localBytes) {

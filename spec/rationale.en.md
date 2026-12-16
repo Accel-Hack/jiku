@@ -104,7 +104,7 @@ flowchart TD
 
 | Decision | Adopted | Rejected alternatives and why |
 | --- | --- | --- |
-| Block types | 40 standard types defined by the specification; `x-` extensions are not validated | Allowing any type leaves display, diff, and merge undefined. Only growing the standard set cannot meet project-specific needs |
+| Block types | 6 standard blocks (`core` 4 + `contracts` 2) in the spec; extensions via `JikuBlockPack` / `x-` | Allowing any type leaves display, diff, and merge undefined. Growing product-specific blocks in core bloats the language |
 | Unresolved values | A first-class literal `? "note"` | Substituting an empty string or `null` cannot distinguish "no value" from "not decided yet" |
 | IDs | Immutable `#id` as syntax | Deriving IDs from headings breaks links and diff correspondence on a rename |
 | Tables | Pipe tables with strict values in each cell and no column alignment | Markdown tables have fragile escaping, and adjusting column widths turns every row into a diff |
