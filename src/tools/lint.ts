@@ -48,6 +48,8 @@ export type LintOptions = {
   extensionValidators?: Readonly<Record<string, ExtensionBlockValidator>>;
   /** Optional `JikuPackRegistry` providing first-class custom block packs. */
   registry?: JikuPackRegistry;
+  /** Diagnostic language (`"ja"` default for backward compatibility, `"en"` for English). */
+  locale?: "en" | "ja";
 };
 
 /** One member of the input set: its text, or why it could not be read. */
@@ -90,9 +92,14 @@ export function lintSources(
   const errorDiagnostics: JikuToolDiagnostic[] = [];
   const warningDiagnostics: JikuToolDiagnostic[] = [];
   const targetFiles = options.targetFiles;
-  const inspectOptions: InspectLintPageOptions | undefined = options.registry
-    ? { registry: options.registry }
-    : undefined;
+  const isEn = options.locale === "en";
+  const inspectOptions: InspectLintPageOptions | undefined =
+    options.registry || options.locale
+      ? {
+          ...(options.registry ? { registry: options.registry } : {}),
+          ...(options.locale ? { locale: options.locale } : {}),
+        }
+      : undefined;
   for (const entry of sources) {
     const { file } = entry;
     const isTarget = !targetFiles || targetFiles.has(file);
@@ -118,7 +125,9 @@ export function lintSources(
     const existing = documents.get(page.key);
     if (existing) {
       if (isTarget) {
-        const message = `仕様キー ${page.key} が ${existing.file} と重複しています。`;
+        const message = isEn
+          ? `Duplicate spec_key "${page.key}" (already defined in ${existing.file}).`
+          : `仕様キー ${page.key} が ${existing.file} と重複しています。`;
         errors.push(`${file}: ${message}`);
         errorDiagnostics.push({
           file,
@@ -160,7 +169,9 @@ export function lintSources(
       const target = documents.get(ref.key);
       if (!target && options.partial) continue;
       if (!target || (ref.anchor && !target.anchorSet.has(ref.anchor))) {
-        const message = `入力内に参照先が見つかりません（${ref.href}）。`;
+        const message = isEn
+          ? `Referenced target not found (${ref.href}).`
+          : `入力内に参照先が見つかりません（${ref.href}）。`;
         const severity = ref.key === page.key ? "error" : "warning";
         (severity === "error" ? errors : warnings).push(`${file}: ${message}`);
         (severity === "error" ? errorDiagnostics : warningDiagnostics).push({

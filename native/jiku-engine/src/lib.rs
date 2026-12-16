@@ -24,7 +24,7 @@ pub use intervals::{
     detect_decision_table_gaps, evaluate_decision_table, parse_cell_predicate,
     parse_single_predicate, predicates_overlap,
 };
-pub use lint::{LintWarning, collect_lint_warnings};
+pub use lint::{LintWarning, Locale, collect_lint_warnings, collect_lint_warnings_with_locale};
 pub use model::{
     DataModelColumnDef, DataModelFk, DataModelIndex, EngineDiagnostic, PositionJson,
     STANDARD_BLOCK_TYPES, SpanJson, SpecBlock, SpecDocument, TbdItem, lower_ast,
@@ -75,17 +75,25 @@ fn derive_spec_key(filename: Option<&str>) -> String {
 }
 
 pub fn validate_jiku(source: &str, allow_tbd: bool) -> ValidationResult {
+    validate_jiku_with_locale(source, allow_tbd, Locale::En)
+}
+
+pub fn validate_jiku_with_locale(
+    source: &str,
+    allow_tbd: bool,
+    locale: Locale,
+) -> ValidationResult {
     let utf16_len: usize = source.chars().map(char::len_utf16).sum();
     if utf16_len > MAX_INPUT_UTF16_LEN {
+        let msg = if locale.is_ja() {
+            format!("入力長（{utf16_len}）が上限（{MAX_INPUT_UTF16_LEN}）を超えています。")
+        } else {
+            format!("Input length ({utf16_len}) exceeds limit ({MAX_INPUT_UTF16_LEN}).")
+        };
         return ValidationResult {
             valid: false,
             document: None,
-            diagnostics: vec![EngineDiagnostic::error(
-                "JIKU_MAX_LENGTH",
-                format!("Input length ({utf16_len}) exceeds limit ({MAX_INPUT_UTF16_LEN})."),
-                None,
-                None,
-            )],
+            diagnostics: vec![EngineDiagnostic::error("JIKU_MAX_LENGTH", msg, None, None)],
             warnings: Vec::new(),
             tbd_items: Vec::new(),
         };
@@ -108,7 +116,7 @@ pub fn validate_jiku(source: &str, allow_tbd: bool) -> ValidationResult {
     let lowered = lower_ast(&parsed.ast, allow_tbd);
     diagnostics.extend(lowered.diagnostics);
     let warnings = match &lowered.document {
-        Some(doc) => collect_lint_warnings(doc, &lowered.all_strings),
+        Some(doc) => collect_lint_warnings_with_locale(doc, &lowered.all_strings, locale),
         None => Vec::new(),
     };
     let valid = lowered.document.is_some() && !diagnostics.iter().any(|d| d.severity == "error");
@@ -127,14 +135,28 @@ pub fn validate_markdown_jiku(
     filename: Option<&str>,
     allow_tbd: bool,
 ) -> ValidationResult {
+    validate_markdown_jiku_with_locale(markdown, filename, allow_tbd, Locale::En)
+}
+
+pub fn validate_markdown_jiku_with_locale(
+    markdown: &str,
+    filename: Option<&str>,
+    allow_tbd: bool,
+    locale: Locale,
+) -> ValidationResult {
     let extracted = extract_embedded_jiku(markdown);
     if !extracted.has_jiku {
+        let msg = if locale.is_ja() {
+            "Markdown ファイル内に ```jiku フェンスブロックが見つかりません。"
+        } else {
+            "Markdown file contains no fenced ```jiku blocks."
+        };
         return ValidationResult {
             valid: false,
             document: None,
             diagnostics: vec![EngineDiagnostic::error(
                 "JIKU_MARKDOWN_NO_JIKU",
-                "Markdown file contains no fenced ```jiku blocks.",
+                msg,
                 None,
                 None,
             )],
@@ -163,7 +185,7 @@ pub fn validate_markdown_jiku(
         )
     };
 
-    let mut res = validate_jiku(&virtual_source, allow_tbd);
+    let mut res = validate_jiku_with_locale(&virtual_source, allow_tbd, locale);
     for d in &mut res.diagnostics {
         if let Some(span) = &mut d.span {
             if span.start.line > header_line_offset {

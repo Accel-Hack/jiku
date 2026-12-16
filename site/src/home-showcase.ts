@@ -273,25 +273,6 @@ condition_domains.total = [">= $50", "< $50"]
 const COPY_ICON = `<svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="7" width="9" height="9" rx="1.6"/><path d="M13 7V5.6A1.6 1.6 0 0 0 11.4 4H5.6A1.6 1.6 0 0 0 4 5.6v5.8A1.6 1.6 0 0 0 5.6 13H7"/></svg>`;
 const EXT_ICON = `<svg width="12" height="12" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4h5v5"/><path d="M16 4 9 11"/><path d="M14 11v4a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h4"/></svg>`;
 
-function formatShowcaseWarningMessage(
-  rule: string,
-  rawMessage: string,
-  blockId: string,
-  locale: Locale,
-): string {
-  if (locale === "ja") return rawMessage;
-  if (rule === "decision_table_conflict") {
-    return `Rules #1 and #2 in #${blockId} overlap on (pro / < $50) — violates hit_policy = unique.`;
-  }
-  if (rule === "decision_table_gap") {
-    return `1 of 4 declared domain combinations in #${blockId} is uncovered (e.g. free / >= $50).`;
-  }
-  if (rule === "state_invariant_violation") {
-    return `Forbidden state (order=shipped, payment=unpaid) is reachable in #${blockId} via draft/unpaid → confirmed/unpaid → shipped/unpaid.`;
-  }
-  return rawMessage;
-}
-
 function renderVariantBody(variant: ShowcaseVariant, locale: Locale): string {
   const isJa = locale === "ja";
   const src = variant.source[locale];
@@ -299,7 +280,7 @@ function renderVariantBody(variant: ShowcaseVariant, locale: Locale): string {
   if (!validated.document) {
     throw new Error(`Homepage showcase failed to parse ${variant.filePath}`);
   }
-  const warnings = collectSpecLintWarnings(validated.document);
+  const warnings = collectSpecLintWarnings(validated.document, { locale });
   const block = validated.document.blocks[0];
   if (!block) {
     throw new Error(`Homepage showcase had no blocks in ${variant.filePath}`);
@@ -332,7 +313,7 @@ function renderVariantBody(variant: ShowcaseVariant, locale: Locale): string {
           <ul class="showcase-diag-list">${warnings
             .map(
               (w) =>
-                `<li><code>${escapeHtml(w.rule)}</code><span>${escapeHtml(formatShowcaseWarningMessage(w.rule, w.message, w.blockId, locale))}</span></li>`,
+                `<li><code>${escapeHtml(w.rule)}</code><span>${escapeHtml(w.message)}</span></li>`,
             )
             .join("")}</ul>
         </div>`

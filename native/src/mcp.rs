@@ -13,7 +13,7 @@ use jiku_core::extract_embedded_jiku;
 use jiku_engine::{
     compute_behavior_diff, export_openapi_json, export_openapi_yaml, export_sql_ddl,
     export_test_oracle_json, format_jiku, format_markdown_jiku, render_document_svgs,
-    validate_jiku, validate_markdown_jiku, ValidationResult,
+    validate_jiku_with_locale, validate_markdown_jiku_with_locale, Locale, ValidationResult,
 };
 use serde_json::{json, Value};
 use std::fs;
@@ -128,11 +128,16 @@ fn resolve_input(
     ))
 }
 
-fn validate_any(source: &str, filename: Option<&str>, allow_tbd: bool) -> ValidationResult {
+fn validate_any(
+    source: &str,
+    filename: Option<&str>,
+    allow_tbd: bool,
+    locale: Locale,
+) -> ValidationResult {
     if is_markdown_hint(filename, source) {
-        validate_markdown_jiku(source, filename, allow_tbd)
+        validate_markdown_jiku_with_locale(source, filename, allow_tbd, locale)
     } else {
-        validate_jiku(source, allow_tbd)
+        validate_jiku_with_locale(source, allow_tbd, locale)
     }
 }
 
@@ -147,7 +152,8 @@ fn tool_definitions() -> Value {
                     "source": { "type": "string", "description": "Raw .jiku or Markdown source text containing ```jiku blocks." },
                     "path": { "type": "string", "description": "Path to a local .jiku or .md file (used when source is omitted)." },
                     "filename": { "type": "string", "description": "Optional virtual filename (e.g. 'order-spec.md') for Markdown spec_key derivation." },
-                    "allow_tbd": { "type": "boolean", "description": "Allow unresolved `?` TBD markers without failing validation (default: true)." }
+                    "allow_tbd": { "type": "boolean", "description": "Allow unresolved `?` TBD markers without failing validation (default: true)." },
+                    "locale": { "type": "string", "enum": ["en", "ja"], "description": "Diagnostic language ('en' default, or 'ja')." }
                 }
             }
         },
@@ -241,7 +247,12 @@ fn call_tool(name: &str, args: &Value) -> Value {
                 .get("allow_tbd")
                 .and_then(Value::as_bool)
                 .unwrap_or(true);
-            let res = validate_any(&source, filename.as_deref(), allow_tbd);
+            let locale = args
+                .get("locale")
+                .and_then(Value::as_str)
+                .map(Locale::parse)
+                .unwrap_or(Locale::En);
+            let res = validate_any(&source, filename.as_deref(), allow_tbd, locale);
             let payload = json!({
                 "valid": res.valid,
                 "specKey": res.document.as_ref().map(|d| d.spec_key.as_str()),
@@ -264,8 +275,8 @@ fn call_tool(name: &str, args: &Value) -> Value {
                     Ok(v) => v,
                     Err(e) => return tool_err(e),
                 };
-            let b_val = validate_any(&before, before_file.as_deref(), true);
-            let a_val = validate_any(&after, after_file.as_deref(), true);
+            let b_val = validate_any(&before, before_file.as_deref(), true, Locale::En);
+            let a_val = validate_any(&after, after_file.as_deref(), true, Locale::En);
             let b_ast_src = if is_markdown_hint(before_file.as_deref(), &before) {
                 extract_embedded_jiku(&before).combined_source
             } else {
@@ -314,7 +325,7 @@ fn call_tool(name: &str, args: &Value) -> Value {
                 .get("format")
                 .and_then(Value::as_str)
                 .unwrap_or("yaml");
-            let res = validate_any(&source, filename.as_deref(), true);
+            let res = validate_any(&source, filename.as_deref(), true, Locale::En);
             let Some(doc) = res.document else {
                 return tool_err(
                     serde_json::to_string_pretty(&json!({ "diagnostics": res.diagnostics }))
@@ -350,7 +361,7 @@ fn call_tool(name: &str, args: &Value) -> Value {
                 Ok(v) => v,
                 Err(e) => return tool_err(e),
             };
-            let res = validate_any(&source, filename.as_deref(), true);
+            let res = validate_any(&source, filename.as_deref(), true, Locale::En);
             let Some(doc) = res.document else {
                 return tool_err(
                     serde_json::to_string_pretty(&json!({ "diagnostics": res.diagnostics }))

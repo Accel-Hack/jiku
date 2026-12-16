@@ -3,11 +3,19 @@ import { addDirectedEdge, stronglyConnectedComponents } from "./directed-graph";
 import type { Block, BlockOf, SpecBlock, SpecDocument } from "./document";
 import { validateJsonSchemaExample } from "./json-schema-check";
 import {
+  type AcceptanceDecisionCheckResult,
   analyzeStateMachine,
   detectDecisionTableConflicts,
   detectDecisionTableGaps,
   verifyAcceptanceAgainstDecisionTables,
 } from "./logic";
+
+export type SpecLintLocale = "en" | "ja";
+
+export type SpecLintOptions = {
+  /** Diagnostic language (`"ja"` default for backward compatibility, `"en"` for English). */
+  locale?: SpecLintLocale;
+};
 
 export type SpecLintRule =
   | "unused_group"
@@ -57,11 +65,29 @@ function addWarning(
   });
 }
 
+function formatAcceptanceMismatchMessage(
+  result: AcceptanceDecisionCheckResult,
+  locale: SpecLintLocale,
+): string {
+  if (locale === "ja") return result.message;
+  const inputLabel = result.selection?.length ? ` (${result.selection.join(" / ")})` : "";
+  if (result.status === "uncovered") {
+    return `Acceptance case #${result.caseId}${inputLabel} matched no rule in decision table #${result.targetBlockId}.`;
+  }
+  if (result.status === "conflict") {
+    const matched = (result.matchedIndices ?? []).map((i) => `#${i + 1}`).join(", ");
+    return `Acceptance case #${result.caseId}${inputLabel} hit conflicting rules (${matched}) in decision table #${result.targetBlockId}.`;
+  }
+  const actual = (result.actualOutcomes ?? []).map((row) => row.join(" / ")).join("; ");
+  return `Acceptance case #${result.caseId}${inputLabel} expected "${result.expected}" but decision table #${result.targetBlockId} produced "${actual}".`;
+}
+
 function checkUnusedGroups(
   out: SpecLintWarning[],
   block: Pick<Block, "id" | "title" | "type">,
   groups: readonly { id: string; title: string }[] | undefined,
   items: readonly { group?: string }[],
+  locale: SpecLintLocale,
 ) {
   if (!groups?.length) return;
   const used = new Set(
@@ -69,13 +95,11 @@ function checkUnusedGroups(
   );
   for (const group of groups) {
     if (!used.has(group.id)) {
-      addWarning(
-        out,
-        block,
-        "unused_group",
-        `ブロック「${block.title}」(#${block.id}) のグループ「${group.title}」(${group.id}) はどの項目からも参照されていません。`,
-        group.id,
-      );
+      const msg =
+        locale === "en"
+          ? `Group "${group.title}" (#${group.id}) in block "${block.title}" (#${block.id}) is not referenced by any item.`
+          : `ブロック「${block.title}」(#${block.id}) のグループ「${group.title}」(${group.id}) はどの項目からも参照されていません。`;
+      addWarning(out, block, "unused_group", msg, group.id);
     }
   }
 }
@@ -89,7 +113,8 @@ function checkStateGraphDeadlocks(
     creation_transitions?: readonly { to: string }[];
     transitions: readonly { from: string; to: string }[];
   },
-  axisLabel?: string,
+  axisLabel: string | undefined,
+  locale: SpecLintLocale,
 ) {
   const outgoing = new Map<string, string[]>();
   for (const { from, to } of graph.transitions)
@@ -100,16 +125,15 @@ function checkStateGraphDeadlocks(
     ...(graph.creation_transitions ?? []).map((t) => t.to),
     ...graph.transitions.map((t) => t.to),
   ]);
-  const axisPrefix = axisLabel ? `（軸「${axisLabel}」）` : "";
+  const axisPrefixJa = axisLabel ? `（軸「${axisLabel}」）` : "";
+  const axisPrefixEn = axisLabel ? ` (axis "${axisLabel}")` : "";
   for (const state of reachableTargets) {
     if (!outgoing.has(state) && !terminals.has(state)) {
-      addWarning(
-        out,
-        block,
-        "state_deadlock",
-        `状態遷移「${block.title}」(#${block.id})${axisPrefix} の状態「${state}」は出口遷移がなく terminal にも登録されていません。`,
-        state,
-      );
+      const msg =
+        locale === "en"
+          ? `State "${state}" in #${block.id}${axisPrefixEn} has no outgoing transitions and is not declared terminal.`
+          : `状態遷移「${block.title}」(#${block.id})${axisPrefixJa} の状態「${state}」は出口遷移がなく terminal にも登録されていません。`;
+      addWarning(out, block, "state_deadlock", msg, state);
     }
   }
 
@@ -133,13 +157,11 @@ function checkStateGraphDeadlocks(
     )
       continue;
     states.sort();
-    addWarning(
-      out,
-      block,
-      "state_cycle_without_terminal",
-      `状態遷移「${block.title}」(#${block.id})${axisPrefix} の状態「${states.join("」「")}」は循環し、どの終端状態にも到達できません。`,
-      states[0],
-    );
+    const msg =
+      locale === "en"
+        ? `States (${states.join(", ")}) in #${block.id}${axisPrefixEn} form a cycle that cannot reach any terminal state.`
+        : `状態遷移「${block.title}」(#${block.id})${axisPrefixJa} の状態「${states.join("」「")}」は循環し、どの終端状態にも到達できません。`;
+    addWarning(out, block, "state_cycle_without_terminal", msg, states[0]);
   }
 }
 
@@ -148,9 +170,14 @@ function checkInvisibleCharacters(
   block: Pick<SpecBlock, "id" | "title" | "type">,
   value: unknown,
   path: string,
+  locale: SpecLintLocale,
 ) {
   if (typeof value === "string") {
     for (const hit of findInvisibleCharacters(value)) {
+      const message =
+        locale === "en"
+          ? `Field '${path}' in block #${block.id} contains ${hit.count} occurrence(s) of invisible character ${hit.codePoint} (first at UTF-16 index ${hit.index}).`
+          : `ブロック (#${block.id}) の ${path} に不可視文字 ${formatInvisibleCharacterHit(hit)}。エスケープ表記が実体の文字に置き換わっていないか確認してください。`;
       out.push({
         rule: "invisible_character",
         blockId: block.id,
@@ -160,14 +187,14 @@ function checkInvisibleCharacters(
         path,
         index: hit.index,
         count: hit.count,
-        message: `ブロック (#${block.id}) の ${path} に不可視文字 ${formatInvisibleCharacterHit(hit)}。エスケープ表記が実体の文字に置き換わっていないか確認してください。`,
+        message,
       });
     }
     return;
   }
   if (Array.isArray(value)) {
     value.forEach((item, index) => {
-      checkInvisibleCharacters(out, block, item, `${path}[${index}]`);
+      checkInvisibleCharacters(out, block, item, `${path}[${index}]`, locale);
     });
     return;
   }
@@ -178,6 +205,7 @@ function checkInvisibleCharacters(
         block,
         child,
         path ? `${path}.${key}` : key,
+        locale,
       );
     }
   }
@@ -186,10 +214,12 @@ function checkInvisibleCharacters(
 /** Collects only the `invisible_character` warnings of a spec document. */
 export function collectInvisibleCharacterWarnings(
   doc: Pick<SpecDocument, "blocks">,
+  options?: SpecLintOptions,
 ): SpecLintWarning[] {
+  const locale: SpecLintLocale = options?.locale ?? "ja";
   const out: SpecLintWarning[] = [];
   for (const block of doc.blocks) {
-    checkInvisibleCharacters(out, block, block, "");
+    checkInvisibleCharacters(out, block, block, "", locale);
   }
   return out;
 }
@@ -201,27 +231,37 @@ export function collectInvisibleCharacterWarnings(
  */
 export function collectSpecLintWarnings(
   doc: Pick<SpecDocument, "blocks"> & { spec_key?: string },
+  options?: SpecLintOptions,
 ): SpecLintWarning[] {
+  const locale: SpecLintLocale = options?.locale ?? "ja";
+  const isEn = locale === "en";
   const out: SpecLintWarning[] = [];
   for (const block of doc.blocks) {
     switch (block.type) {
       case "data_model": {
         if (block.mode === "physical") {
-          checkUnusedGroups(out, block, block.groups, block.tables);
+          checkUnusedGroups(out, block, block.groups, block.tables, locale);
         }
         break;
       }
       case "decision_table": {
         for (const conflict of detectDecisionTableConflicts(block)) {
-          const detail =
-            conflict.policy === "unique"
-              ? "重複します（unique 違反）"
-              : "異なる結果を返します（any 違反）";
+          const message = isEn
+            ? `Rules #${conflict.rowA + 1} and #${conflict.rowB + 1} in #${block.id} overlap on (${conflict.witness.join(" / ")}) — ${
+                conflict.policy === "unique"
+                  ? "violates hit_policy = unique."
+                  : "produces conflicting outcomes (violates hit_policy = any)."
+              }`
+            : `判定表「${block.title}」(#${block.id}) のルール #${conflict.rowA + 1} と #${conflict.rowB + 1} が共通入力（${conflict.witness.join(" / ")}）で${
+                conflict.policy === "unique"
+                  ? "重複します（unique 違反）"
+                  : "異なる結果を返します（any 違反）"
+              }。`;
           addWarning(
             out,
             block,
             "decision_table_conflict",
-            `判定表「${block.title}」(#${block.id}) のルール #${conflict.rowA + 1} と #${conflict.rowB + 1} が共通入力（${conflict.witness.join(" / ")}）で${detail}。`,
+            message,
             conflict.targetId,
           );
         }
@@ -232,19 +272,19 @@ export function collectSpecLintWarnings(
           const gaps = detectDecisionTableGaps(block);
           if (gaps.checked && gaps.uncoveredCount > 0) {
             const sample = gaps.sampleUncovered[0]?.join(" / ") ?? "";
-            addWarning(
-              out,
-              block,
-              "decision_table_gap",
-              `判定表「${block.title}」(#${block.id}) は宣言済みドメインの全 ${gaps.totalCombinations} 通りのうち ${gaps.uncoveredCount} 通りが未定義です（例: ${sample}）。`,
-              "gap",
-            );
+            const message = isEn
+              ? `${gaps.uncoveredCount} of ${gaps.totalCombinations} declared domain combination(s) in #${block.id} are uncovered (e.g. ${sample}).`
+              : `判定表「${block.title}」(#${block.id}) は宣言済みドメインの全 ${gaps.totalCombinations} 通りのうち ${gaps.uncoveredCount} 通りが未定義です（例: ${sample}）。`;
+            addWarning(out, block, "decision_table_gap", message, "gap");
           } else if (!gaps.checked && gaps.totalCombinations > 0) {
+            const message = isEn
+              ? `Decision table #${block.id} condition_domains (${gaps.totalCombinations}+ combinations) exceeded the completeness check limit.`
+              : `判定表「${block.title}」(#${block.id}) の宣言済みドメイン組合せ数（${gaps.totalCombinations} 通り以上）が上限を超えたため網羅性検査を打ち切りました。`;
             addWarning(
               out,
               block,
               "decision_table_gap_truncated",
-              `判定表「${block.title}」(#${block.id}) の宣言済みドメイン組合せ数（${gaps.totalCombinations} 通り以上）が上限を超えたため網羅性検査を打ち切りました。`,
+              message,
               "gap_truncated",
             );
           }
@@ -253,30 +293,34 @@ export function collectSpecLintWarnings(
       }
       case "state_transitions": {
         if (block.mode === "single") {
-          checkStateGraphDeadlocks(out, block, block);
+          checkStateGraphDeadlocks(out, block, block, undefined, locale);
           if (block.invariants?.length) {
             const analysis = analyzeStateMachine(block);
             for (const violation of analysis.invariantViolations) {
-              const traceText =
-                violation.trace.length > 0
-                  ? `（経路: ${violation.trace.map((s) => s.event).join(" → ")}）`
-                  : "（初期状態）";
+              const message = isEn
+                ? `Forbidden invariant "${violation.description ?? violation.invariantId}" (#${violation.invariantId}) in #${block.id} is reachable${
+                    violation.trace.length > 0
+                      ? ` via ${violation.trace.map((s) => s.event).join(" -> ")}`
+                      : " from the initial state"
+                  }.`
+                : `状態遷移「${block.title}」(#${block.id}) の禁止状態不変条件「${violation.description ?? violation.invariantId}」(${violation.invariantId}) に到達します${
+                    violation.trace.length > 0
+                      ? `（経路: ${violation.trace.map((s) => s.event).join(" → ")}）`
+                      : "（初期状態）"
+                  }。`;
               addWarning(
                 out,
                 block,
                 "state_invariant_violation",
-                `状態遷移「${block.title}」(#${block.id}) の禁止状態不変条件「${violation.description ?? violation.invariantId}」(${violation.invariantId}) に到達します${traceText}。`,
+                message,
                 violation.invariantId,
               );
             }
             if (analysis.truncated) {
-              addWarning(
-                out,
-                block,
-                "state_space_truncated",
-                `状態遷移「${block.title}」(#${block.id}) の状態探索が上限（${analysis.reachableStateCount} 状態）に達したため探索を打ち切りました。`,
-                "truncated",
-              );
+              const message = isEn
+                ? `State space exploration in #${block.id} reached the limit (${analysis.reachableStateCount} states).`
+                : `状態遷移「${block.title}」(#${block.id}) の状態探索が上限（${analysis.reachableStateCount} 状態）に達したため探索を打ち切りました。`;
+              addWarning(out, block, "state_space_truncated", message, "truncated");
             }
           }
         } else {
@@ -284,40 +328,47 @@ export function collectSpecLintWarnings(
             block.axes.map((axis) => [axis.id, axis.title]),
           );
           for (const axis of block.axes) {
-            checkStateGraphDeadlocks(out, block, axis, axis.title);
+            checkStateGraphDeadlocks(out, block, axis, axis.title, locale);
           }
           const analysis = analyzeStateMachine(block);
           if (!analysis.truncated) {
             for (const transition of analysis.unreachableTransitions) {
               const axisTitle =
                 axisTitleById.get(transition.axisId) ?? transition.axisId;
+              const message = isEn
+                ? `Transition "${transition.from ?? "*"} -> ${transition.to} : ${transition.event}" in #${block.id} (axis "${axisTitle}") is unreachable under requires.axes constraints.`
+                : `状態遷移「${block.title}」(#${block.id})（軸「${axisTitle}」）の遷移「${transition.from ?? "*"} -> ${transition.to} : ${transition.event}」は初期状態から requires.axes 制約を満たす経路で一度も発火できません。`;
               addWarning(
                 out,
                 block,
                 "state_unreachable_transition",
-                `状態遷移「${block.title}」(#${block.id})（軸「${axisTitle}」）の遷移「${transition.from ?? "*"} -> ${transition.to} : ${transition.event}」は初期状態から requires.axes 制約を満たす経路で一度も発火できません。`,
+                message,
                 transition.key,
               );
             }
           } else {
-            addWarning(
-              out,
-              block,
-              "state_space_truncated",
-              `状態遷移「${block.title}」(#${block.id}) の状態探索が上限（${analysis.reachableStateCount} 状態）に達したため探索を打ち切りました。`,
-              "truncated",
-            );
+            const message = isEn
+              ? `State space exploration in #${block.id} reached the limit (${analysis.reachableStateCount} states).`
+              : `状態遷移「${block.title}」(#${block.id}) の状態探索が上限（${analysis.reachableStateCount} 状態）に達したため探索を打ち切りました。`;
+            addWarning(out, block, "state_space_truncated", message, "truncated");
           }
           for (const violation of analysis.invariantViolations) {
-            const traceText =
-              violation.trace.length > 0
-                ? `（経路: ${violation.trace.map((s) => s.event).join(" → ")}）`
-                : "（初期状態）";
+            const message = isEn
+              ? `Forbidden invariant "${violation.description ?? violation.invariantId}" (#${violation.invariantId}) in #${block.id} is reachable${
+                  violation.trace.length > 0
+                    ? ` via ${violation.trace.map((s) => s.event).join(" -> ")}`
+                    : " from the initial state"
+                }.`
+              : `状態遷移「${block.title}」(#${block.id}) の禁止状態不変条件「${violation.description ?? violation.invariantId}」(${violation.invariantId}) に到達します${
+                  violation.trace.length > 0
+                    ? `（経路: ${violation.trace.map((s) => s.event).join(" → ")}）`
+                    : "（初期状態）"
+                }。`;
             addWarning(
               out,
               block,
               "state_invariant_violation",
-              `状態遷移「${block.title}」(#${block.id}) の禁止状態不変条件「${violation.description ?? violation.invariantId}」(${violation.invariantId}) に到達します${traceText}。`,
+              message,
               violation.invariantId,
             );
           }
@@ -330,13 +381,21 @@ export function collectSpecLintWarnings(
             block.request_body.content,
           )) {
             if (media.example === undefined) continue;
-            const issues = validateJsonSchemaExample(media.schema, media.example);
+            const issues = validateJsonSchemaExample(
+              media.schema,
+              media.example,
+              "$",
+              locale,
+            );
             if (issues.length > 0) {
+              const message = isEn
+                ? `API #${block.id} request_body (${mediaType}) example violates schema: ${issues[0]}`
+                : `API 操作「${block.title}」(#${block.id}) のリクエスト例（${mediaType}）がスキーマに適合しません: ${issues[0]}`;
               addWarning(
                 out,
                 block,
                 "api_example_invalid",
-                `API 操作「${block.title}」(#${block.id}) のリクエスト例（${mediaType}）がスキーマに適合しません: ${issues[0]}`,
+                message,
                 `request_body:${mediaType}`,
               );
             }
@@ -346,13 +405,21 @@ export function collectSpecLintWarnings(
           if (!response.content) continue;
           for (const [mediaType, media] of Object.entries(response.content)) {
             if (media.example === undefined) continue;
-            const issues = validateJsonSchemaExample(media.schema, media.example);
+            const issues = validateJsonSchemaExample(
+              media.schema,
+              media.example,
+              "$",
+              locale,
+            );
             if (issues.length > 0) {
+              const message = isEn
+                ? `API #${block.id} response ${status} (${mediaType}) example violates schema: ${issues[0]}`
+                : `API 操作「${block.title}」(#${block.id}) の応答 ${status} 例（${mediaType}）がスキーマに適合しません: ${issues[0]}`;
               addWarning(
                 out,
                 block,
                 "api_example_invalid",
-                `API 操作「${block.title}」(#${block.id}) の応答 ${status} 例（${mediaType}）がスキーマに適合しません: ${issues[0]}`,
+                message,
                 `response:${status}:${mediaType}`,
               );
             }
@@ -363,7 +430,7 @@ export function collectSpecLintWarnings(
       default:
         break;
     }
-    checkInvisibleCharacters(out, block, block, "");
+    checkInvisibleCharacters(out, block, block, "", locale);
   }
   if (doc.spec_key) {
     const acceptanceById = new Map(
@@ -389,7 +456,7 @@ export function collectSpecLintWarnings(
         out,
         block,
         "acceptance_case_mismatch",
-        result.message,
+        formatAcceptanceMismatchMessage(result, locale),
         result.caseId,
       );
     }
@@ -410,7 +477,9 @@ export type ProjectLintPageInput = {
  */
 export function collectCrossPageLintWarningsFromSummaries(
   pages: readonly ProjectLintPageInput[],
+  options?: SpecLintOptions,
 ): Map<string, SpecLintWarning[]> {
+  const locale: SpecLintLocale = options?.locale ?? "ja";
   const result = new Map<string, SpecLintWarning[]>();
   if (pages.length <= 1) return result;
 
@@ -450,7 +519,7 @@ export function collectCrossPageLintWarningsFromSummaries(
           warnings,
           block,
           "acceptance_case_mismatch",
-          item.message,
+          formatAcceptanceMismatchMessage(item, locale),
           item.caseId,
         );
       }
@@ -469,6 +538,7 @@ export function collectCrossPageLintWarningsFromSummaries(
  */
 export function collectProjectLintWarnings(
   pages: readonly Pick<SpecDocument, "spec_key" | "blocks">[],
+  options?: SpecLintOptions,
 ): Map<string, SpecLintWarning[]> {
   return collectCrossPageLintWarningsFromSummaries(
     pages.map((page) => ({
@@ -481,5 +551,6 @@ export function collectProjectLintWarnings(
           b.type === "acceptance_criteria",
       ),
     })),
+    options,
   );
 }

@@ -14,7 +14,8 @@ use jiku_core::{
     EdgeEndpoint, SectionNode, Span, Statement, Value,
 };
 use jiku_engine::{
-    format_jiku, format_markdown_jiku, validate_jiku, validate_markdown_jiku, SpanJson,
+    format_jiku, format_markdown_jiku, validate_jiku_with_locale, validate_markdown_jiku,
+    validate_markdown_jiku_with_locale, Locale, SpanJson,
 };
 use serde_json::{json, Value as JsonValue};
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -1060,9 +1061,14 @@ fn compute_rename(
     uri: &str,
     pos: LspPos,
     new_name: &str,
+    locale: Locale,
 ) -> Result<JsonValue, String> {
     let Some(doc) = index.by_uri.get(uri) else {
-        return Err("Document is not open.".to_string());
+        return Err(if locale.is_ja() {
+            "ドキュメントが開かれていません。".to_string()
+        } else {
+            "Document is not open.".to_string()
+        });
     };
 
     // Determine exact target definition (if cursor is on spec_key part of &KEY#anchor, rename KEY).
@@ -1084,7 +1090,11 @@ fn compute_rename(
     };
 
     let Some(def) = target_def else {
-        return Err("カーソル位置にリネーム可能な定義または参照がありません。".to_string());
+        return Err(if locale.is_ja() {
+            "カーソル位置にリネーム可能な定義または参照がありません。".to_string()
+        } else {
+            "No renameable definition or reference at cursor position.".to_string()
+        });
     };
 
     let is_spec_key = def.anchor.is_none();
@@ -1094,9 +1104,11 @@ fn compute_rename(
         is_valid_ident(new_name)
     };
     if !valid {
-        return Err(format!(
-            "リネーム先の識別子 \"{new_name}\" が Jiku の規則を満たしていません。"
-        ));
+        return Err(if locale.is_ja() {
+            format!("リネーム先の識別子 \"{new_name}\" が Jiku の規則を満たしていません。")
+        } else {
+            format!("Target identifier \"{new_name}\" is not a valid Jiku identifier.")
+        });
     }
 
     let mut changes: BTreeMap<String, Vec<JsonValue>> = BTreeMap::new();
@@ -1188,6 +1200,7 @@ fn compute_diagnostics(
     doc: &OpenDoc,
     open_docs: &HashMap<String, OpenDoc>,
     root_dirs: &[PathBuf],
+    locale: Locale,
 ) -> Vec<JsonValue> {
     let is_md = is_markdown_doc(uri, &doc.language_id);
     if is_md && !extract_embedded_jiku(&doc.text).has_jiku {
@@ -1195,9 +1208,9 @@ fn compute_diagnostics(
     }
 
     let res = if is_md {
-        validate_markdown_jiku(&doc.text, Some(uri_to_filename(uri)), true)
+        validate_markdown_jiku_with_locale(&doc.text, Some(uri_to_filename(uri)), true, locale)
     } else {
-        validate_jiku(&doc.text, true)
+        validate_jiku_with_locale(&doc.text, true, locale)
     };
 
     let mut out = Vec::new();
@@ -1239,12 +1252,17 @@ fn compute_diagnostics(
         for ref_occ in &indexed.references {
             let key = target_key(&ref_occ.target_spec_key, ref_occ.target_anchor.as_deref());
             if !index.definitions_by_target.contains_key(&key) {
+                let message = if locale.is_ja() {
+                    format!("参照先 `{key}` が見つかりません。")
+                } else {
+                    format!("Referenced target `{key}` was not found.")
+                };
                 out.push(json!({
                     "range": ref_occ.range.to_json(),
                     "severity": 1,
                     "code": "JIKU_REF_NOT_FOUND",
                     "source": "jiku",
-                    "message": format!("参照先 `{key}` が見つかりません。"),
+                    "message": message,
                 }));
             }
         }
@@ -1424,9 +1442,10 @@ fn publish_diagnostics_for<W: Write>(
     uri: &str,
     docs: &HashMap<String, OpenDoc>,
     root_dirs: &[PathBuf],
+    locale: Locale,
 ) {
     if let Some(doc) = docs.get(uri) {
-        let diags = compute_diagnostics(uri, doc, docs, root_dirs);
+        let diags = compute_diagnostics(uri, doc, docs, root_dirs, locale);
         let _ = write_lsp_message(
             writer,
             &json!({
@@ -1446,6 +1465,9 @@ pub fn run_lsp() -> ExitCode {
 
     let mut docs: HashMap<String, OpenDoc> = HashMap::new();
     let mut root_dirs: Vec<PathBuf> = Vec::new();
+    let mut locale = std::env::var("JIKU_LOCALE")
+        .map(|v| Locale::parse(&v))
+        .unwrap_or(Locale::En);
     let mut shutdown_requested = false;
 
     while let Ok(Some(msg)) = read_lsp_message(&mut reader) {
@@ -1460,6 +1482,14 @@ pub fn run_lsp() -> ExitCode {
             "initialize" => {
                 root_dirs.clear();
                 if let Some(p) = params {
+                    if let Some(loc_str) = p
+                        .get("initializationOptions")
+                        .and_then(|o| o.get("locale"))
+                        .and_then(JsonValue::as_str)
+                        .or_else(|| p.get("locale").and_then(JsonValue::as_str))
+                    {
+                        locale = Locale::parse(loc_str);
+                    }
                     if let Some(root_uri) = p.get("rootUri").and_then(JsonValue::as_str) {
                         if let Some(path) = file_uri_to_path(root_uri) {
                             root_dirs.push(path);
@@ -1543,7 +1573,7 @@ pub fn run_lsp() -> ExitCode {
                                 text: text.to_string(),
                             },
                         );
-                        publish_diagnostics_for(&mut writer, uri, &docs, &root_dirs);
+                        publish_diagnostics_for(&mut writer, uri, &docs, &root_dirs, locale);
                     }
                 }
             }
@@ -1564,7 +1594,7 @@ pub fn run_lsp() -> ExitCode {
                             if let Some(doc) = docs.get_mut(uri) {
                                 doc.text = new_text.to_string();
                             }
-                            publish_diagnostics_for(&mut writer, uri, &docs, &root_dirs);
+                            publish_diagnostics_for(&mut writer, uri, &docs, &root_dirs, locale);
                         }
                     }
                 }
@@ -1578,10 +1608,16 @@ pub fn run_lsp() -> ExitCode {
                     let mut open_uris: Vec<String> = docs.keys().cloned().collect();
                     open_uris.sort();
                     // Re-publish for saved doc and other open docs so cross-file refs stay fresh.
-                    publish_diagnostics_for(&mut writer, uri, &docs, &root_dirs);
+                    publish_diagnostics_for(&mut writer, uri, &docs, &root_dirs, locale);
                     for other_uri in open_uris {
                         if other_uri != uri {
-                            publish_diagnostics_for(&mut writer, &other_uri, &docs, &root_dirs);
+                            publish_diagnostics_for(
+                                &mut writer,
+                                &other_uri,
+                                &docs,
+                                &root_dirs,
+                                locale,
+                            );
                         }
                     }
                 }
@@ -1716,7 +1752,7 @@ pub fn run_lsp() -> ExitCode {
                     let payload = match (parse_position(params), new_name) {
                         (Some((uri, pos)), Some(name)) => {
                             let index = build_workspace_index(&uri, &docs, &root_dirs);
-                            match compute_rename(&index, &uri, pos, name) {
+                            match compute_rename(&index, &uri, pos, name, locale) {
                                 Ok(edit) => json!({ "jsonrpc": "2.0", "id": req_id, "result": edit }),
                                 Err(msg) => json!({
                                     "jsonrpc": "2.0",

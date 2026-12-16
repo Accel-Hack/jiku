@@ -142,7 +142,7 @@ async function mountPlayground(): Promise<void> {
     }
 
     const doc = res.document;
-    const warnings = collectSpecLintWarnings(doc);
+    const warnings = collectSpecLintWarnings(doc, { locale });
 
     if (activeTab === "oracle") {
       const oracle = extractSpecTestOracle(doc);

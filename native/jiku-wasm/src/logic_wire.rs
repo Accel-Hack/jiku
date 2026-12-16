@@ -1,6 +1,6 @@
 //! JSON RPC dispatcher for Layer 3 declarative verification logic & JSON Schema validation.
 
-use jiku_engine::json_schema::validate_json_schema_example;
+use jiku_engine::json_schema::validate_json_schema_example_with_locale;
 use jiku_engine::logic::acceptance_oracle::{
     SpecBehaviorDiffOptions, diff_permission_matrix_behavior, diff_spec_behavior,
     extract_spec_test_oracle, verify_acceptance_against_decision_tables,
@@ -131,6 +131,8 @@ struct ValidateJsonSchemaReq {
     value: JsonValue,
     #[serde(rename = "rootPath", default = "default_root_path")]
     root_path: String,
+    #[serde(default)]
+    locale: Option<String>,
 }
 
 fn default_root_path() -> String {
@@ -282,11 +284,19 @@ pub fn dispatch_logic_op(op: &str, payload: &str) -> Option<String> {
             }
         }
         "schema.validate" => match serde_json::from_str::<ValidateJsonSchemaReq>(payload) {
-            Ok(req) => to_json(&validate_json_schema_example(
-                &req.schema,
-                &req.value,
-                &req.root_path,
-            )),
+            Ok(req) => {
+                let locale_en = req
+                    .locale
+                    .as_deref()
+                    .map(|l| !jiku_engine::Locale::parse(l).is_ja())
+                    .unwrap_or(false);
+                to_json(&validate_json_schema_example_with_locale(
+                    &req.schema,
+                    &req.value,
+                    &req.root_path,
+                    locale_en,
+                ))
+            }
             Err(e) => err_json(e),
         },
         _ => return None,

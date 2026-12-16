@@ -6,7 +6,8 @@ mod mcp;
 use jiku_engine::{
     diff_jiku, export_openapi_json, export_openapi_yaml, export_sql_ddl, export_test_oracle_json,
     format_jiku, format_markdown_jiku, list_tbd, render_preview_html, render_svg, validate_jiku,
-    validate_markdown_jiku, ValidationResult,
+    validate_jiku_with_locale, validate_markdown_jiku, validate_markdown_jiku_with_locale, Locale,
+    ValidationResult,
 };
 use serde::Serialize;
 use std::collections::HashSet;
@@ -103,11 +104,24 @@ fn collect_inputs(paths: &[PathBuf]) -> Result<Vec<PathBuf>, String> {
 }
 
 fn validate_path(path: &Path, allow_tbd: bool) -> Result<ValidationResult, String> {
+    validate_path_with_locale(path, allow_tbd, Locale::En)
+}
+
+fn validate_path_with_locale(
+    path: &Path,
+    allow_tbd: bool,
+    locale: Locale,
+) -> Result<ValidationResult, String> {
     let content = fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
     if is_markdown(path) {
-        Ok(validate_markdown_jiku(&content, path.to_str(), allow_tbd))
+        Ok(validate_markdown_jiku_with_locale(
+            &content,
+            path.to_str(),
+            allow_tbd,
+            locale,
+        ))
     } else {
-        Ok(validate_jiku(&content, allow_tbd))
+        Ok(validate_jiku_with_locale(&content, allow_tbd, locale))
     }
 }
 
@@ -133,7 +147,8 @@ struct LintJsonDiag {
 fn cmd_lint(args: &[String]) -> ExitCode {
     let mut format = "text";
     let mut allow_tbd = false;
-    let mut locale = "en";
+    let env_locale = env::var("JIKU_LOCALE").unwrap_or_else(|_| "en".to_string());
+    let mut locale = env_locale.as_str();
     let mut targets = Vec::new();
     let mut i = 0;
     while i < args.len() {
@@ -153,6 +168,9 @@ fn cmd_lint(args: &[String]) -> ExitCode {
                     locale = l.as_str();
                 }
             }
+            s if s.starts_with("--locale=") => {
+                locale = &s["--locale=".len()..];
+            }
             "--allow-tbd" => allow_tbd = true,
             "--" => {
                 targets.extend(args[i + 1..].iter().map(PathBuf::from));
@@ -167,8 +185,9 @@ fn cmd_lint(args: &[String]) -> ExitCode {
         i += 1;
     }
 
+    let parsed_locale = Locale::parse(locale);
     if targets.is_empty() {
-        eprint!("{}", if locale == "ja" { HELP_JA } else { HELP_EN });
+        eprint!("{}", if parsed_locale.is_ja() { HELP_JA } else { HELP_EN });
         return ExitCode::from(2);
     }
 
@@ -184,7 +203,7 @@ fn cmd_lint(args: &[String]) -> ExitCode {
     let mut has_error = false;
     for file in &files {
         let fname = file.display().to_string();
-        match validate_path(file, allow_tbd) {
+        match validate_path_with_locale(file, allow_tbd, parsed_locale) {
             Ok(res) => {
                 for d in res.diagnostics {
                     if d.severity == "error" {
@@ -241,7 +260,7 @@ fn cmd_lint(args: &[String]) -> ExitCode {
         }
         let errors = report_diags.iter().filter(|d| d.severity == "error").count();
         let warns = report_diags.iter().filter(|d| d.severity == "warning").count();
-        if locale == "ja" {
+        if parsed_locale.is_ja() {
             println!("検査完了: {} ファイル、エラー {} 件、警告 {} 件", files.len(), errors, warns);
         } else {
             println!("Checked {} file(s): {} error(s), {} warning(s)", files.len(), errors, warns);
