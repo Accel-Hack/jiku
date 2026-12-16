@@ -3,8 +3,7 @@
  * editors/vscode/test/suite.js opens a page, waits for diagnostics from the
  * language server, and formats it.
  *
- * Not part of CI (VS Code is a large download); run it after changing the
- * extension or the server protocol. It uses a throwaway profile and workspace.
+ * CI runs this under Xvfb with a throwaway profile and workspace.
  *
  *   VSCODE_PATH=/path/to/code bun scripts/vscode-e2e.ts
  *   bun scripts/vscode-e2e.ts        # downloads VS Code into .work/vscode
@@ -31,15 +30,25 @@ function vscodeBinary(): string {
     const result = spawnSync(cmd, args, { stdio: "inherit" });
     if (result.status !== 0) throw new Error(`${cmd} failed`);
   };
-  run("curl", ["-fsSL", "-o", archive, `https://update.code.visualstudio.com/latest/${target}/stable`]);
+  run("curl", ["-fsSL", "--retry", "3", "-o", archive, `https://update.code.visualstudio.com/latest/${target}/stable`]);
   if (process.platform === "darwin") run("ditto", ["-x", "-k", archive, cache]);
   else run("tar", ["-xzf", archive, "-C", cache]);
   return app;
 }
 
-const page = `[spec A] "頁"\nversion = 1\n\n[[markdown #body]] "本文"\nbody = "[欠](spec://A#none)"\n`;
-const unformatted = `[spec A]   "頁"\nversion=1\n\n[[markdown #body]] "本文"\nbody = "x"\n`;
+const valid = `[spec A] "頁"
+version = 1
 
+[[acceptance_criteria #body]] "本文"
+[scenario] "S"
+given = "g"
+when = "w"
+then = "t"
+`;
+const page = valid + "ref = &A#none\n";
+const unformatted = valid.replace('A] "', 'A]   "').replace("version = 1", "version=1");
+
+mkdirSync(join(root, ".work"), { recursive: true });
 const binary = vscodeBinary();
 const work = mkdtempSync(join(root, ".work", "vscode-e2e-"));
 let status: number | null = null;
@@ -63,6 +72,7 @@ try {
       `--user-data-dir=${userData}`,
       `--extensions-dir=${join(work, "extensions")}`,
       "--disable-extensions",
+      "--disable-gpu",
       // The throwaway workspace was created above; trust it so the extension runs.
       "--disable-workspace-trust",
       "--skip-welcome",
