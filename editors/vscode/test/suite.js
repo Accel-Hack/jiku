@@ -39,11 +39,26 @@ async function run() {
     [[vscode.DiagnosticSeverity.Error, "JIKU_REF_NOT_FOUND", "jiku", 8, 6]],
   );
 
-  await editor.edit((edit) => edit.replace(new vscode.Range(0, 0, doc.lineCount, 0), unformatted));
-  await vscode.commands.executeCommand("editor.action.formatDocument");
-  assert.ok(doc.getText().startsWith('[spec A] "頁"\nversion = 1\n'), `not formatted:\n${doc.getText()}`);
-  // The fixed page has no findings once the edit pause has passed.
+  const edited = await editor.edit((edit) => edit.replace(new vscode.Range(0, 0, doc.lineCount, 0), unformatted));
+  assert.ok(edited, "VS Code rejected the fixture edit");
+  // Wait for didChange to reach the server before requesting edits. The active
+  // editor can lose focus while the workbench starts, so address the URI directly.
   await waitFor(() => (vscode.languages.getDiagnostics(doc.uri).length === 0 ? true : undefined));
+  assert.equal(doc.getText(), unformatted);
+  const edits = await vscode.commands.executeCommand(
+    "vscode.executeFormatDocumentProvider", doc.uri, { tabSize: 2, insertSpaces: true },
+  );
+  assert.ok(edits?.length, "Jiku returned no formatting edits");
+  const change = new vscode.WorkspaceEdit();
+  change.set(doc.uri, edits);
+  assert.ok(await vscode.workspace.applyEdit(change), "VS Code rejected the formatting edits");
+  const expected = unformatted
+    .replace('A]   "', 'A] "')
+    .replace("version=1", "version = 1")
+    .replace("\n[scenario]", "\n\n[scenario]");
+  await waitFor(() => doc.getText() !== unformatted ? true : undefined);
+  assert.equal(doc.getText(), expected);
+  assert.deepEqual(vscode.languages.getDiagnostics(doc.uri), []);
   console.log("jiku vscode e2e: diagnostics and formatting ok");
 }
 
