@@ -166,6 +166,9 @@ function verifyTarball(tarballPath: string): void {
       throw new Error("The installed CLI could not compare the packaged review example");
     }
     const versionOut = runOrThrow([cliBin, "--version"], tempRoot).trim();
+    const expected = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version;
+    if (versionOut !== `jiku ${expected}`) throw new Error(`Installed CLI version mismatch: ${versionOut}`);
+    runOrThrow(["node", join(root, "test/mcp-stdio.mjs"), join(installed, "dist/cli.js")], root);
     const lintOut = runOrThrow([cliBin, "lint", sampleMd], tempRoot).trim();
     const validJiku = JSON.stringify(
       '[spec S-1] "Ok"\nversion = 1\n\n[[decision_table #fee]] "Fee"\nhit_policy = unique\n| "Tier" => "Fee" |\n| --- => --- |\n| "pro" => "0" |\n',

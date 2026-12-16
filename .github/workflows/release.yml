@@ -15,6 +15,9 @@ permissions:
   contents: write
   id-token: write
 
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
+
 jobs:
   build-native:
     name: Native (${{ matrix.target }})
@@ -111,12 +114,15 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: package.json
+      - name: Check the release tag against all package versions
+        run: node test/release-version.mjs "$TAG"
       - run: bun install --frozen-lockfile
       - run: rustup target add wasm32-unknown-unknown
       - run: bun run build:wasm
       - run: bun run build
       - run: bun run pack:npm -- --out release-assets --verify
       - run: bun run pack:vsix -- --out release-assets
+      - run: npm publish --dry-run --ignore-scripts --access public ./release-assets/jiku-lang-jiku.tgz
       - uses: actions/upload-artifact@v4
         with:
           name: npm-and-wasm
@@ -149,13 +155,14 @@ jobs:
         working-directory: downloaded-assets
         run: |
           sha256sum jiku-* jiku_wasm.wasm > SHA256SUMS.txt
-          cat SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+          cmp "jiku-lang-jiku-${TAG#v}.tgz" jiku-lang-jiku.tgz
+          cmp "jiku-vscode-${TAG#v}.vsix" jiku-vscode.vsix
 
       - name: Create or update GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="${{ inputs.tag || github.ref_name }}"
           MAJOR="$(echo "$TAG" | sed -E 's/^(v[0-9]+)\..*/\1/')"
           VERSION="${TAG#v}"
 
@@ -219,7 +226,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="${{ inputs.tag || github.ref_name }}"
           # Only move major tag for stable semver tags (vX.Y.Z without prerelease suffix)
           if echo "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
             MAJOR="$(echo "$TAG" | sed -E 's/^(v[0-9]+)\..*/\1/')"
@@ -229,23 +235,19 @@ jobs:
             git push origin "refs/tags/${MAJOR}" --force
           fi
 
+      # Trusted publishing requires npm >= 11.5.1, newer than the Node 22 default.
+      - run: npm install --global npm@11
       - name: Publish @jiku-lang/jiku to npmjs.org
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
-          TAG="${{ inputs.tag || github.ref_name }}"
           VERSION="${TAG#v}"
           TARBALL="downloaded-assets/jiku-lang-jiku-${VERSION}.tgz"
-          if [ ! -f "$TARBALL" ]; then
-            TARBALL="downloaded-assets/jiku-lang-jiku.tgz"
-          fi
-          if [ -n "${NODE_AUTH_TOKEN:-}" ]; then
-            npm publish "$TARBALL" --access public --provenance
+          if [ -z "${NODE_AUTH_TOKEN:-}" ]; then unset NODE_AUTH_TOKEN; fi
+          if npm publish "$TARBALL" --access public --provenance; then
+            echo "Published @jiku-lang/jiku@${VERSION} to npm." >> "$GITHUB_STEP_SUMMARY"
           else
-            # Attempt npm Trusted Publishing (OIDC) without failing the GitHub Release if not yet enabled on npmjs.org.
-            if npm publish "$TARBALL" --access public --provenance; then
-              echo "Published @jiku-lang/jiku@${VERSION} via npm Trusted Publishing (OIDC)." >> "$GITHUB_STEP_SUMMARY"
-            else
-              echo "Skipped npmjs.org publish: neither NPM_TOKEN secret nor npm Trusted Publishing OIDC is configured yet. GitHub Release tarball is live at https://github.com/Accel-Hack/jiku/releases/download/${TAG}/jiku-lang-jiku-${VERSION}.tgz." >> "$GITHUB_STEP_SUMMARY"
-            fi
+            echo "::error::npm publication failed. Check the registry, Trusted Publishing or NPM_TOKEN."
+            echo "GitHub release available at https://github.com/Accel-Hack/jiku/releases/tag/${TAG}. npm publication failed." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
           fi

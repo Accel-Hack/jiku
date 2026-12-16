@@ -1,6 +1,6 @@
 [package]
 name = "jiku-core"
-version = "2.2.0"
+version = "2.3.0"
 edition = "2024"
 publish = false
 description = "Pure Rust, zero-dependency implementation of Jiku Layer 1 (Core) lexer, parser, canonical formatter, AST diff, and Markdown extractor."
