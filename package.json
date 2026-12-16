@@ -36,6 +36,7 @@
   "files": [
     "dist",
     "skills",
+    "examples/review",
     "spec/document.schema.json",
     "README.md",
     "LICENSE"

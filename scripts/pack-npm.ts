@@ -152,6 +152,19 @@ function verifyTarball(tarballPath: string): void {
     );
 
     const cliBin = join(tempRoot, "node_modules", ".bin", "jiku");
+    const installed = join(tempRoot, "node_modules", "@jiku-lang", "jiku");
+    const skill = "skills/jiku-spec-verification/SKILL.md";
+    if (readFileSync(join(installed, skill), "utf8") !== readFileSync(join(root, skill), "utf8")) {
+      throw new Error("Published agent instructions differ from the reviewed skill");
+    }
+    const review = join(installed, "examples/review");
+    const diff = JSON.parse(runOrThrow([
+      cliBin, "diff", join(review, "approved/shipping.md"), join(review, "proposed/shipping.md"),
+      "--format", "json",
+    ], tempRoot));
+    if (!diff.hasChanges || !diff.pages[0]?.behavior?.decisionTables[0]?.comparable) {
+      throw new Error("The installed CLI could not compare the packaged review example");
+    }
     const versionOut = runOrThrow([cliBin, "--version"], tempRoot).trim();
     const lintOut = runOrThrow([cliBin, "lint", sampleMd], tempRoot).trim();
     const validJiku = JSON.stringify(
@@ -247,6 +260,9 @@ function main(): void {
   mkdirSync(outDir, { recursive: true });
 
   cpSync(distDir, join(stageDir, "dist"), { recursive: true });
+  for (const folder of ["skills", "examples/review"]) {
+    cpSync(resolve(root, folder), join(stageDir, folder), { recursive: true });
+  }
   mkdirSync(join(stageDir, "spec"), { recursive: true });
   cpSync(
     resolve(root, "spec", "document.schema.json"),
@@ -277,6 +293,9 @@ function main(): void {
 
   const packOut = runOrThrow(["npm", "pack", "--pack-destination", outDir], stageDir).trim();
   const tarballName = packOut.split(/\r?\n/).pop()!.trim();
+  if (!tarballName.endsWith(".tgz") || !statSync(join(outDir, tarballName), { throwIfNoEntry: false })?.isFile()) {
+    throw new Error(`npm pack did not produce a tarball: ${packOut || "(no output)"}`);
+  }
   const versionedTarball = join(outDir, tarballName);
   const stableTarball = join(outDir, "jiku-lang-jiku.tgz");
   const standaloneWasm = join(outDir, "jiku_wasm.wasm");

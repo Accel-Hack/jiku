@@ -45,20 +45,29 @@ Install once (`curl -fsSL https://raw.githubusercontent.com/Accel-Hack/jiku/v2/i
 }
 ```
 
-### Option B: Node.js 22+ / Bun (`npx`)
+### Option B · Node.js 22+ and the release package
+
+Install the release in the project root. Use an absolute path if your MCP client starts in a different directory.
+
+```sh
+curl -fsSL https://github.com/Accel-Hack/jiku/releases/latest/download/jiku-lang-jiku.tgz -o /tmp/jiku.tgz
+npm install -D /tmp/jiku.tgz
+```
 
 ```json
 {
   "mcpServers": {
     "jiku": {
-      "command": "npx",
-      "args": ["-y", "https://github.com/Accel-Hack/jiku/releases/latest/download/jiku-lang-jiku.tgz", "mcp"]
+      "command": "node",
+      "args": ["node_modules/@jiku-lang/jiku/dist/cli.js", "mcp"]
     }
   }
 }
 ```
 
 ## 3. Install the Official Agent Skill (`SKILL.md`)
+
+Find the bundled skill at `node_modules/@jiku-lang/jiku/skills/jiku-spec-verification/SKILL.md`. For older releases, use the repository link below.
 
 Pair `jiku mcp` with [skills/jiku-spec-verification/SKILL.md](../skills/jiku-spec-verification/SKILL.md) to guide authors through all six blocks and the review steps below.
 
