@@ -173,4 +173,22 @@ describe("jiku-site zero-React static build", () => {
       expect(sqlOut.sql).toContain("orders");
     }
   });
+
+  test("markdown-embed preset extracts and verifies embedded jiku blocks with zero warnings in both locales", async () => {
+    const { validateJikuInput } = await import("@jiku-lang/jiku/spec-blocks");
+    const { collectSpecLintWarnings } = await import("@jiku-lang/jiku/lint");
+    const { PLAYGROUND_PRESETS } = await import("../src/playground-presets");
+
+    const mdPreset = PLAYGROUND_PRESETS.find((p) => p.id === "markdown-embed");
+    expect(mdPreset).toBeDefined();
+    for (const locale of ["ja", "en"] as const) {
+      const res = validateJikuInput(mdPreset!.source[locale], {
+        allowTbd: true,
+        filePath: "order-spec.md",
+      });
+      expect(res.valid).toBe(true);
+      expect(res.document?.blocks.length).toBe(2);
+      expect(collectSpecLintWarnings(res.document!)).toEqual([]);
+    }
+  });
 });

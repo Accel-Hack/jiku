@@ -224,7 +224,7 @@ forbid.axes.payment = [unpaid]`,
       en: "Markdown Embedded",
     },
     fileName: "order-spec.md",
-    playgroundPreset: "lint-demo",
+    playgroundPreset: "markdown-embed",
     variants: [
       {
         key: "after",

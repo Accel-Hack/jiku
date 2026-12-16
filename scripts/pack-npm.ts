@@ -61,6 +61,10 @@ function toPublishedExports(
       published[subpath] = "./dist/jiku_wasm.wasm";
       continue;
     }
+    if (subpath.startsWith("./grammars/")) {
+      published[subpath] = `./dist/grammars/${subpath.slice("./grammars/".length)}`;
+      continue;
+    }
     if (typeof val === "string") {
       if (val.startsWith("./src/") && val.endsWith(".ts")) {
         const rel = val.slice("./src/".length, -".ts".length);
@@ -163,10 +167,12 @@ function verifyTarball(tarballPath: string): void {
           'import { validateJikuWasm } from "@jiku-lang/jiku/wasm";',
           'import { analyzeStateMachine } from "@jiku-lang/jiku/logic";',
           'import { specKeyPattern } from "@jiku-lang/jiku/spec-uri";',
+          'import { highlightJikuInlineHtml } from "@jiku-lang/jiku/highlight";',
           `const src = ${validJiku};`,
           "const res = validateJikuWasm(src, false);",
           "const doc = parseSpecJiku(src);",
-          'if (!res.valid || doc.blocks.length !== 1 || typeof analyzeStateMachine !== "function" || !(specKeyPattern instanceof RegExp)) process.exit(1);',
+          'const hl = highlightJikuInlineHtml(src);',
+          'if (!res.valid || doc.blocks.length !== 1 || typeof analyzeStateMachine !== "function" || !(specKeyPattern instanceof RegExp) || !hl.includes("jk-hdr")) process.exit(1);',
           'console.log("node-esm-ok");',
         ].join(" "),
       ],
