@@ -20,7 +20,7 @@ Usage:
   jiku lint [--format text|json] [--allow-tbd] [--locale en|ja] <files/dirs...>
   jiku fmt  [--check] <files...>
   jiku diff [--format text|json] <before> <after>
-  jiku tbd  [--format text|json] <files/dirs...>
+  jiku tbd  [--strict] [--format text|json] <files/dirs...>
   jiku svg  <file> [-o <dir>]
   jiku --version | --help
 ";
@@ -32,7 +32,7 @@ jiku（純 Rust ネイティブ CLI・QuickJS 不使用）
   jiku lint [--format text|json] [--allow-tbd] [--locale en|ja] <ファイル/ディレクトリ...>
   jiku fmt  [--check] <ファイル...>
   jiku diff [--format text|json] <変更前> <変更後>
-  jiku tbd  [--format text|json] <ファイル/ディレクトリ...>
+  jiku tbd  [--strict] [--format text|json] <ファイル/ディレクトリ...>
   jiku svg  <ファイル> [-o <出力ディレクトリ>]
   jiku --version | --help
 ";
@@ -332,6 +332,7 @@ fn cmd_diff(args: &[String]) -> ExitCode {
 
 fn cmd_tbd(args: &[String]) -> ExitCode {
     let mut format = "text";
+    let mut strict = false;
     let mut targets = Vec::new();
     let mut i = 0;
     while i < args.len() {
@@ -340,6 +341,8 @@ fn cmd_tbd(args: &[String]) -> ExitCode {
             if let Some(f) = args.get(i) {
                 format = f.as_str();
             }
+        } else if args[i] == "--strict" {
+            strict = true;
         } else {
             targets.push(PathBuf::from(&args[i]));
         }
@@ -370,7 +373,11 @@ fn cmd_tbd(args: &[String]) -> ExitCode {
             println!("{file}: {} {}", item.path, note);
         }
     }
-    ExitCode::SUCCESS
+    if strict && !all.is_empty() {
+        ExitCode::from(1)
+    } else {
+        ExitCode::SUCCESS
+    }
 }
 
 fn cmd_svg(args: &[String]) -> ExitCode {

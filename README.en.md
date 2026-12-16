@@ -45,26 +45,30 @@ flowchart LR
 | **`contracts`** (2 contract blocks) | `api_operation`, `data_model` | Path placeholder parity, JSON Schema example checks, PK/FK/index integrity, OpenAPI & SQL DDL bidirectional sync + drift detection |
 | **Extensions** | `x-<org>.<name>` / `JikuBlockPack` | Domain-specific custom blocks & packs registered via `@jiku-lang/jiku/plugin` without bloating core |
 
+## Try in 1 Command
+
+Pick the runtime you already have—no `git clone` required.
+
+| Channel | Requirement | 1-Command Quick Start |
+| --- | --- | --- |
+| **Native Pure Rust CLI** | Linux / macOS (zero Node/Bun/Rust) | `curl -fsSL https://raw.githubusercontent.com/Accel-Hack/jiku/v2/install.sh \| sh` |
+| **Node.js 22+ (no install)** | Node.js 22+ | `npx --yes https://github.com/Accel-Hack/jiku/releases/latest/download/jiku-lang-jiku.tgz lint docs/order-spec.md` |
+| **npm / Bun** | Node.js 22+ or Bun 1.4+ | `npm install -D @jiku-lang/jiku` (or `npx --yes @jiku-lang/jiku@2 lint docs/`) |
+| **GitHub Action (PR Diff)** | GitHub Actions | `uses: Accel-Hack/jiku/.github/actions/jiku-diff@v2` |
+| **Browser Playground** | Browser only (WASM) | [jiku-lang.com/en/](https://jiku-lang.com/en/) |
+
+> Windows binaries (`jiku-x86_64-pc-windows-msvc.zip`), standalone `jiku_wasm.wasm`, and `SHA256SUMS.txt` are published on [GitHub Releases](https://github.com/Accel-Hack/jiku/releases/latest).
+
 ### Common Commands (Node.js 22+ / Bun / Pure Rust)
 
 | Goal | Command |
 | --- | --- |
-| Lint standalone `.jiku` & Markdown-embedded specs | `npx @jiku-lang/jiku lint docs/order-spec.md specs/` |
-| Switch CLI output language (`en` default / `ja`) | `npx @jiku-lang/jiku lint --locale ja specs/` |
-| Generate standalone zero-React visual diff HTML | `npx @jiku-lang/jiku diff --git main..HEAD --format html -o diff.html specs/` |
+| Lint standalone `.jiku` & Markdown-embedded specs | `jiku lint docs/order-spec.md specs/` |
+| Switch CLI output language (`en` default / `ja`) | `jiku lint --locale ja specs/` |
+| Generate standalone zero-React visual diff HTML | `jiku diff --git main..HEAD --format html -o diff.html specs/` |
 | Post PR behavioral diff via GitHub Action | `uses: Accel-Hack/jiku/.github/actions/jiku-diff@v2` |
-| Detect contract drift against OpenAPI / SQL DDL | `npx @jiku-lang/jiku drift --openapi openapi.json specs/` |
-| Run the zero-QuickJS Pure Rust CLI | `cargo run --manifest-path native/Cargo.toml -- lint examples/order-spec.md` |
-
-## Installation
-
-Requires **Node.js 22+** or **Bun 1.4+**, or Rust 1.85+ for the native workspace.
-
-```sh
-npm install -D @jiku-lang/jiku
-# or with Bun
-bun add -d @jiku-lang/jiku
-```
+| Detect contract drift against OpenAPI / SQL DDL | `jiku drift --openapi openapi.json specs/` |
+| Export deterministic JSON test oracles | `jiku export-cases specs/order.jiku` |
 
 ## Try in 30 seconds: 0-token verification & test oracles
 
@@ -121,15 +125,11 @@ input."Order Total" = "< $50"
 expected = "$5"
 ```
 
-Run directly with Node.js 22+ (after `bun run build`) or Bun (for Markdown-embedded specs, see [order-spec.md](examples/order-spec.md)):
+Verify both `.jiku` and Markdown-embedded specs ([order-spec.md](examples/order-spec.md)) right after installing `jiku`:
 
 ```sh
-git clone https://github.com/Accel-Hack/jiku.git
-cd jiku
-bun install --frozen-lockfile
-bun run build
-node dist/cli.js lint examples/verify-quickstart.en.jiku examples/order-spec.md
-node dist/cli.js export-cases examples/verify-quickstart.en.jiku
+curl -fsSL https://raw.githubusercontent.com/Accel-Hack/jiku/v2/install.sh | sh
+jiku lint examples/verify-quickstart.en.jiku examples/order-spec.md
 ```
 
 ## Verify specs and replay test oracles in TypeScript

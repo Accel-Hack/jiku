@@ -3,6 +3,30 @@
   "version": "2.0.0",
   "description": "Verifiable specs & visual behavioral diffs for Markdown and .jiku (zero React, Node.js 22+ / Bun / Pure Rust & WASM)",
   "license": "MIT",
+  "homepage": "https://jiku-lang.com",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Accel-Hack/jiku.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Accel-Hack/jiku/issues"
+  },
+  "keywords": [
+    "jiku",
+    "spec",
+    "specification",
+    "dsl",
+    "markdown",
+    "state-machine",
+    "decision-table",
+    "behavioral-diff",
+    "verification",
+    "wasm",
+    "rust"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
   "type": "module",
   "sideEffects": false,
   "engines": {
@@ -184,6 +208,7 @@
   "scripts": {
     "build:wasm": "bun scripts/build-wasm.ts",
     "build": "bun scripts/build-npm.ts",
+    "pack:npm": "bun scripts/pack-npm.ts",
     "prepublishOnly": "bun run build",
     "jiku": "bun src/cli.ts",
     "test": "bun test ./test",

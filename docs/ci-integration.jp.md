@@ -53,15 +53,20 @@ jobs:
 }
 ```
 
-## 3. 個別コマンドでの実行（Node.js 22+ / 純 Rust）
+## 3. 個別コマンドでの実行（純 Rust バイナリ / Node.js 22+）
 
 ```yaml
+# 方法 A: 純 Rust ネイティブバイナリ（高速・Node/Bun 不要）
+- run: curl -fsSL https://raw.githubusercontent.com/Accel-Hack/jiku/v2/install.sh | sh
+- run: ~/.local/bin/jiku fmt --check specs/
+- run: ~/.local/bin/jiku lint --locale ja docs/ specs/
+
+# 方法 B: Node.js 22+（ビジュアル差分 HTML・OpenAPI/SQL ドリフトを含む全機能）
 - uses: actions/setup-node@v4
   with:
     node-version: "22"
-- run: npx --yes @jiku-lang/jiku@2 fmt --check specs/
-- run: npx --yes @jiku-lang/jiku@2 lint --locale ja docs/ specs/
-- run: npx --yes @jiku-lang/jiku@2 diff --git origin/main..HEAD --format html -o diff.html specs/
+- run: npx --yes https://github.com/Accel-Hack/jiku/releases/latest/download/jiku-lang-jiku.tgz lint --locale ja docs/ specs/
+- run: npx --yes https://github.com/Accel-Hack/jiku/releases/latest/download/jiku-lang-jiku.tgz diff --git origin/main..HEAD --format html -o diff.html specs/
 ```
 
 ## 4. 終了コード
