@@ -55,6 +55,7 @@ import { formatSpecs } from "./tools/fmt";
 import { listJikuInputs, readUtf8File } from "./tools/inputs";
 import { lintSpecs } from "./tools/lint";
 import { runLanguageServer } from "./tools/lsp";
+import { runMcpServer } from "./tools/mcp";
 import {
   collectProjectTbds,
   formatTbdReportJson,
@@ -917,6 +918,11 @@ condition_domains."会員区分" = ["有料", "無料"]
 
       case "lsp": {
         runLanguageServer();
+        return 0;
+      }
+
+      case "mcp": {
+        await runMcpServer({ version: packageJson.version });
         return 0;
       }
 

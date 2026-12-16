@@ -35,6 +35,7 @@
   "packageManager": "bun@1.4.3",
   "files": [
     "dist",
+    "skills",
     "spec/document.schema.json",
     "README.md",
     "LICENSE"
@@ -98,6 +99,7 @@
     "./tools/lint": "./src/tools/lint.ts",
     "./tools/lint-page": "./src/tools/lint-page.ts",
     "./tools/lsp": "./src/tools/lsp.ts",
+    "./tools/mcp": "./src/tools/mcp.ts",
     "./tools/oracle-runner": "./src/tools/oracle-runner.ts",
     "./tools/tbd": "./src/tools/tbd.ts",
     "./native/Cargo.toml": "./native/Cargo.toml",

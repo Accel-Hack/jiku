@@ -130,6 +130,15 @@ export const DOC_ITEMS: Record<Locale, readonly DocNavItem[]> = {
       sourceFile: "docs/ci-integration.jp.md",
     },
     {
+      slug: "ai-agents",
+      group: "operations",
+      title: "AI コーディングエージェント & MCP ガイド",
+      shortTitle: "AI エージェント / MCP",
+      description:
+        "Claude Code / Cursor / Codex 向けの公式 SKILL.md とゼロ依存 stdio MCP サーバー（jiku mcp）導入手順。",
+      sourceFile: "docs/ai-agents.jp.md",
+    },
+    {
       slug: "governance",
       group: "operations",
       title: "適合性・Diff/Merge・運用仕様",
@@ -254,6 +263,15 @@ export const DOC_ITEMS: Record<Locale, readonly DocNavItem[]> = {
       description:
         "Automate format checks, cross-page lint, strict TBD release gates, semantic+behavioral diffs, and static site builds.",
       sourceFile: "docs/ci-integration.en.md",
+    },
+    {
+      slug: "ai-agents",
+      group: "operations",
+      title: "AI Coding Agents & MCP Guide",
+      shortTitle: "AI Agents / MCP",
+      description:
+        "Connect Claude Code, Cursor, Codex, and Antigravity via the official SKILL.md and zero-dependency jiku mcp stdio server.",
+      sourceFile: "docs/ai-agents.en.md",
     },
     {
       slug: "governance",

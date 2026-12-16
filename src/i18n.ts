@@ -42,6 +42,7 @@ export function cliHelpText(version: string, locale: JikuLocale): string {
   block <list|get|set|remove> ...                                       ブロック単位の参照・更新・削除
   init [dir]                                                            jiku.json と雛形仕様ページを生成
   lsp                                                                   Language Server Protocol サーバー起動
+  mcp                                                                   AI エージェント向け Model Context Protocol サーバー起動
 
 共通オプション:
   --locale <en|ja>  出力言語を切替（既定: en、環境変数 JIKU_LOCALE でも指定可）
@@ -68,6 +69,7 @@ Commands:
   block <list|get|set|remove> ...                                       Inspect or update individual blocks by #id
   init [dir]                                                            Scaffold jiku.json and starter spec
   lsp                                                                   Start the Language Server Protocol server
+  mcp                                                                   Start the Model Context Protocol server over stdio
 
 Global options:
   --locale <en|ja>  Output language (default: en, or set JIKU_LOCALE)
