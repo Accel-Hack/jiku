@@ -11,6 +11,7 @@ import {
 import { validateJikuInput } from "@jiku-lang/jiku/spec-blocks";
 import type { JikuPackRegistry } from "../specs/jiku/pack-registry";
 import {
+  comparisonLimit,
   diffSpecSources,
   formatSpecDiffMarkdown,
   type DiffSourceEntry,
@@ -1107,6 +1108,7 @@ export function renderVisualDiffHtml(
   let totalTransitionsAdded = 0;
   let totalTransitionsRemoved = 0;
   let totalDecisionChanges = 0;
+  let incompleteTables = 0;
   let totalNewDeadlocks = 0;
   let totalNewInvariants = 0;
   let totalPermChanges = 0;
@@ -1120,6 +1122,7 @@ export function renderVisualDiffHtml(
       totalNewInvariants += st.newlyViolatedInvariants.length;
     }
     for (const dt of page.behavior.decisionTables) {
+      if (!dt.comparable) incompleteTables++;
       totalDecisionChanges +=
         dt.changedOutcomes.length +
         dt.newlyCovered.length +
@@ -1166,7 +1169,7 @@ export function renderVisualDiffHtml(
               ? renderStateMachineSvg(afterBlock, { theme })
               : "";
         bodyParts.push(
-          `<div class="block-diff"><h3><code>#${escapeXml(st.blockId)}</code> State Machine (+${st.addedTransitions.length} / -${st.removedTransitions.length})</h3><div class="svg-wrap">${svg}</div></div>`,
+          `<div class="block-diff"><h3><code>#${escapeXml(st.blockId)}</code> State Machine (+${st.addedTransitions.length} / -${st.removedTransitions.length})</h3>${st.truncated ? "<p>Partial results. State exploration reached its limit.</p>" : ""}<div class="svg-wrap">${svg}</div></div>`,
         );
       }
 
@@ -1196,7 +1199,7 @@ export function renderVisualDiffHtml(
           ? `<table><thead><tr><th>Witness Input</th><th>Before</th><th>After</th></tr></thead><tbody>${rowsHtml}</tbody></table>`
           : "";
         bodyParts.push(
-          `<div class="block-diff"><h3><code>#${escapeXml(dt.blockId)}</code> Decision Table</h3><div class="svg-wrap">${svg}</div>${tableHtml}</div>`,
+          `<div class="block-diff"><h3><code>#${escapeXml(dt.blockId)}</code> Decision Table</h3>${dt.comparable ? "" : `<p><strong>Not comparable</strong> · ${comparisonLimit(dt.reason, "en")}</p>`}<div class="svg-wrap">${svg}</div>${tableHtml}</div>`,
         );
       }
 
@@ -1289,7 +1292,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;back
 <div class="kpi-grid">
   <div class="kpi"><div class="label">Changed Specs</div><div class="val">${diff.pages.length}</div></div>
   <div class="kpi"><div class="label">Transitions Δ</div><div class="val"><span class="added">+${totalTransitionsAdded}</span> / <span class="removed">-${totalTransitionsRemoved}</span></div></div>
-  <div class="kpi"><div class="label">Decision Cases Δ</div><div class="val">${totalDecisionChanges}</div></div>
+  <div class="kpi"><div class="label">Decision Cases Δ</div><div class="val">${incompleteTables ? `Incomplete (${incompleteTables} not compared)` : totalDecisionChanges}</div></div>
   <div class="kpi"><div class="label">New Deadlocks</div><div class="val${totalNewDeadlocks > 0 ? " warn" : ""}">${totalNewDeadlocks}</div></div>
   <div class="kpi"><div class="label">Invariant Violations</div><div class="val${totalNewInvariants > 0 ? " removed" : ""}">${totalNewInvariants}</div></div>
   <div class="kpi"><div class="label">Permissions Δ</div><div class="val">${totalPermChanges}</div></div>

@@ -194,6 +194,7 @@ export async function runCli(
     switch (command) {
       case "lint": {
         let partial = false;
+        let failOnWarnings = false;
         let checkCodeRefsFlag: boolean | undefined;
         let codeRootFlag: string | undefined;
         let format: "text" | "json" = "text";
@@ -202,6 +203,8 @@ export async function runCli(
           const arg = rest[i]!;
           if (arg === "--partial") {
             partial = true;
+          } else if (arg === "--fail-on-warnings") {
+            failOnWarnings = true;
           } else if (arg === "--check-code-refs") {
             checkCodeRefsFlag = true;
           } else if (arg === "--code-root") {
@@ -286,7 +289,7 @@ export async function runCli(
             })}\n`,
           );
         }
-        return errors.length > 0 ? 1 : 0;
+        return errors.length > 0 || (failOnWarnings && warnings.length > 0) ? 1 : 0;
       }
 
       case "fmt": {

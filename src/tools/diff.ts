@@ -316,6 +316,11 @@ export function loadGitDiffSources(
     );
   }
   const [baseRef, headRef] = parts;
+  for (const ref of [baseRef, headRef]) {
+    execFileSync("git", ["rev-parse", "--verify", "--end-of-options", ref + "^{commit}"], {
+      cwd, stdio: "ignore",
+    });
+  }
   const resolvedBase =
     sep === "..."
       ? execFileSync("git", ["merge-base", baseRef, headRef], {
@@ -344,6 +349,23 @@ export function diffGitRevisionRange(
 }
 
 const MAX_DIFF_EXAMPLES = 5;
+
+export function comparisonLimit(
+  reason: SpecBehaviorDiff["decisionTables"][number]["reason"],
+  locale: "ja" | "en",
+): string {
+  const ja = locale === "ja";
+  switch (reason) {
+    case "condition_count_changed":
+      return ja ? "条件列の数が変わりました" : "The number of condition columns changed";
+    case "combination_limit_exceeded":
+      return ja ? "入力の組み合わせが上限を超えました" : "Input combinations exceeded the limit";
+    case "no_concrete_choices":
+      return ja ? "比較用の具体的な入力がありません" : "No concrete inputs were available";
+    default:
+      return ja ? "比較を完了できませんでした" : "Comparison was incomplete";
+  }
+}
 
 function escapeMarkdownCell(text: string): string {
   return text.replaceAll("|", "\\|").replaceAll(/\r?\n/g, " ");
@@ -406,7 +428,9 @@ export function formatSpecDiffText(diff: SpecProjectDiffResult): string {
     }
     if (page.behavior) {
       for (const dt of page.behavior.decisionTables) {
-        lines.push(
+        if (!dt.comparable) {
+          lines.push(`  [行動差分] decision_table #${dt.blockId}: 比較不能（${comparisonLimit(dt.reason, "ja")}）`);
+        } else lines.push(
           `  [行動差分] decision_table #${dt.blockId}: 結果変更 ${dt.changedOutcomes.length} 件 / 新規カバー ${dt.newlyCovered.length} 件 / 未カバー化 ${dt.newlyUncovered.length} 件`,
         );
         for (const item of dt.changedOutcomes.slice(0, MAX_DIFF_EXAMPLES)) {
@@ -443,6 +467,7 @@ export function formatSpecDiffText(diff: SpecProjectDiffResult): string {
         }
       }
       for (const st of page.behavior.stateMachines) {
+        if (st.truncated) lines.push(`  #${st.blockId}: 探索上限に達したため、以下は部分的な結果です。`);
         const invSummary =
           st.newlyViolatedInvariants.length > 0 ||
           st.resolvedInvariantViolations.length > 0
@@ -524,7 +549,7 @@ export function formatSpecDiffText(diff: SpecProjectDiffResult): string {
 /** Formats a semantic + behavioral diff as PR-ready GitHub Flavored Markdown with concrete examples. */
 export function formatSpecDiffMarkdown(diff: SpecProjectDiffResult): string {
   if (!diff.hasChanges) {
-    return "## Jiku 仕様差分\n\n意味的な変更はありません（コメント・フォーマット変更のみ）。\n";
+    return "## Jiku 仕様差分\n\n検査対象の Jiku ブロックに意味的な変更はありません。Markdown 本文は比較対象外です。\n";
   }
   const lines: string[] = [
     "## Jiku 仕様差分サマリー",
@@ -554,7 +579,11 @@ export function formatSpecDiffMarkdown(diff: SpecProjectDiffResult): string {
   for (const page of diff.pages) {
     if (!page.behavior) continue;
     for (const dt of page.behavior.decisionTables) {
-      behaviorSections.push(
+      if (!dt.comparable) {
+        behaviorSections.push(
+          `- **\`${page.specKey}#${dt.blockId}\`** (判定表): ⚠️ 比較不能（${comparisonLimit(dt.reason, "ja")}）`,
+        );
+      } else behaviorSections.push(
         `- **\`${page.specKey}#${dt.blockId}\`** (判定表): 結果変更 ${dt.changedOutcomes.length} 件、新規カバー ${dt.newlyCovered.length} 件、未カバー化 ${dt.newlyUncovered.length} 件`,
       );
       const rows: string[] = [];
@@ -601,6 +630,7 @@ export function formatSpecDiffMarkdown(diff: SpecProjectDiffResult): string {
       }
     }
     for (const st of page.behavior.stateMachines) {
+      if (st.truncated) behaviorSections.push(`- ⚠️ #${st.blockId}: 探索上限に達したため、以下は部分的な結果です。`);
       const invSummary =
         st.newlyViolatedInvariants.length > 0 ||
         st.resolvedInvariantViolations.length > 0
