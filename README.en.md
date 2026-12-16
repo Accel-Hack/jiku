@@ -52,7 +52,7 @@ Pick the runtime you already have—no `git clone` required.
 | Channel | Requirement | 1-Command Quick Start |
 | --- | --- | --- |
 | **Native Pure Rust CLI** | Linux / macOS (zero Node/Bun/Rust) | `curl -fsSL https://raw.githubusercontent.com/Accel-Hack/jiku/v2/install.sh \| sh` |
-| **Node.js 22+ (no install)** | Node.js 22+ | `npx --yes https://github.com/Accel-Hack/jiku/releases/latest/download/jiku-lang-jiku.tgz lint docs/order-spec.md` |
+| **Node.js 22+ (Release tarball)** | Node.js 22+ (`curl` + `npm`, npm 12 safe) | `curl -fsSL https://github.com/Accel-Hack/jiku/releases/latest/download/jiku-lang-jiku.tgz -o /tmp/jiku.tgz && npm install -D /tmp/jiku.tgz && npx jiku lint docs/order-spec.md` |
 | **npm / Bun** | Node.js 22+ or Bun 1.4+ | `npm install -D @jiku-lang/jiku` (or `npx --yes @jiku-lang/jiku@2 lint docs/`) |
 | **GitHub Action (PR Diff)** | GitHub Actions | `uses: Accel-Hack/jiku/.github/actions/jiku-diff@v2` |
 | **Browser Playground** | Browser only (WASM) | [jiku-lang.com/en/](https://jiku-lang.com/en/) |

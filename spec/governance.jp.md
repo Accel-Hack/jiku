@@ -18,7 +18,7 @@ Jiku 仕様書群におけるキーワード **MUST**（必須）・**MUST NOT**
 | --- | --- | --- |
 | [grammar.md](./grammar.jp.md) | 第 2 節（字句と型）・第 3 節（EBNF / 先読み / 境界条件 / 正規形）・第 4 節（AST / 適合スイート形式）・第 5 節（Layer 1 診断コード） | 第 1 節（設計原則・他フォーマット比較）・第 6 節（`git diff` 連携） |
 | [layers.md](./layers.jp.md) | 第 1〜6 節（4 層 + レジストリの責務・依存方向・パック分離・受入基準・層別適合テスト、要件 ID `L-`） | — |
-| [lowering.md](./lowering.jp.md) | 第 1〜5 節（値変換・TBD・参照解決・メタデータ・全 40 種ブロック写像・`service` ID）・第 6 節（lint ルール）・第 7 節（埋め込み言語。入力ファイルは tooling.md へ移した） | — |
+| [lowering.md](./lowering.jp.md) | 第 1〜5 節（値変換・TBD・参照解決・メタデータ・標準 6 ブロック写像）・第 6 節（lint ルール）・第 7 節（埋め込み言語。入力ファイルは tooling.md へ移した） | — |
 | [references.md](./references.jp.md) | 第 1〜7 節（参照の文法・解決・プロジェクト） | — |
 | [migration.md](./migration.jp.md) | — | 全節（旧記法からの移行） |
 | [CHANGELOG.md](./CHANGELOG.jp.md) | — | 全節（改訂の記録） |
@@ -347,8 +347,7 @@ type JikuTbdChange = {
 | **正規形（Canonical Form）** | `formatJikuCore` / `formatSpecJiku` が生成する決定論的・べき等な `.jiku` 表現。 |
 | **Layer 1（Core Syntax）** | 外部依存ゼロ・スキーマ非依存の字句・構文解析・AST・正規フォーマット・セマンティック差分層（[layers.md](./layers.jp.md)）。 |
 | **Layer 2（Document Protocol）** | ページ封筒メタデータ・共通値制約・URI 参照・未決 `?`・`x-` 拡張ブロック・ページ単位 3-way マージを定める層。 |
-| **Layer 3（Block Catalog）** | 標準 40 種ブロックを相互独立の 3 パック（`base` / `software` / `embedded`）で構成し、`SpecDocument` JSON へ変換・検証する層。 |
-| **Layer 3+ Registry** | 組み込みクラウド `service` ID（60 種）など、外部都合で独立に増減する語彙レジストリ。 |
-| **Layer 4（Tooling & Renderer）** | CLI・LSP・エディタ・HTML/SVG レンダラー・ネイティブ lint など、Layer 1〜3 を消費するツール層。 |
+| **Layer 3（Block Catalog）** | 標準 6 ブロックを相互独立の 2 パック（`core` / `contracts`）＋拡張 `JikuBlockPack` で構成し、`SpecDocument` JSON へ変換・検証する層。 |
+| **Layer 4（Tooling & Visual）** | CLI・LSP・エディタ・Zero-React SVG/HTML ビジュアル差分・純 Rust/WASM エンジンなど、Layer 1〜3 を消費するツール層。 |
 | **Lowering（変換）** | Layer 1 AST のブロック／セクション／汎用ステートメントを `SpecDocument` JSON 構造へ展開する処理。 |
-| **ソフト警告（Soft Warning）** | スキーマ検証自体は通るが、推奨項目欠落や設計品質 lint（全 21 ルール）として報告される非ブロッキング診断。 |
+| **ソフト警告（Soft Warning）** | スキーマ検証自体は通るが、推奨項目欠落や設計品質 lint（12 ルール）として報告される非ブロッキング診断。 |

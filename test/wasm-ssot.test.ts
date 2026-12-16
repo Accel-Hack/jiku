@@ -6,6 +6,7 @@ import {
   diffJikuWasm,
   formatJikuWasm,
   initJikuWasm,
+  initJikuWasmSync,
   isJikuWasmReady,
   renderSvgWasm,
   validateJikuWasm,
@@ -37,7 +38,9 @@ hit_policy = unique
 `;
 
 describe("Rust+WASM single source of truth", () => {
-  test("initializes WASM runtime and exposes direct Rust engine entry points", async () => {
+  test("initializes WASM runtime (sync WebAssembly.Module and async) and exposes direct Rust engine entry points", async () => {
+    const wasmBytes = readFileSync(resolve(root, "wasm", "jiku_wasm.wasm"));
+    initJikuWasmSync(new WebAssembly.Module(wasmBytes));
     await initJikuWasm();
     expect(isJikuWasmReady()).toBe(true);
 

@@ -65,13 +65,17 @@ runs:
         if [ ! -f "$CLI_DIR/node_modules/@jiku-lang/jiku/dist/cli.js" ]; then
           VER="${{ inputs.version }}"
           if [ "$VER" = "latest" ] && npm view @jiku-lang/jiku@2 version >/dev/null 2>&1; then
-            PKG_SPEC="@jiku-lang/jiku@2"
-          elif [ "$VER" = "latest" ]; then
-            PKG_SPEC="https://github.com/Accel-Hack/jiku/releases/latest/download/jiku-lang-jiku.tgz"
+            npm install --prefix "$CLI_DIR" --no-save --no-audit --no-fund "@jiku-lang/jiku@2"
           else
-            PKG_SPEC="https://github.com/Accel-Hack/jiku/releases/download/${VER}/jiku-lang-jiku.tgz"
+            if [ "$VER" = "latest" ]; then
+              TARBALL_URL="https://github.com/Accel-Hack/jiku/releases/latest/download/jiku-lang-jiku.tgz"
+            else
+              TARBALL_URL="https://github.com/Accel-Hack/jiku/releases/download/${VER}/jiku-lang-jiku.tgz"
+            fi
+            curl -fsSL "$TARBALL_URL" -o "$CLI_DIR/jiku.tgz"
+            npm install --prefix "$CLI_DIR" --no-save --no-audit --no-fund "$CLI_DIR/jiku.tgz"
+            rm -f "$CLI_DIR/jiku.tgz"
           fi
-          npm install --prefix "$CLI_DIR" --no-save --no-audit --no-fund "$PKG_SPEC"
         fi
         echo "cmd=node ${CLI_DIR}/node_modules/@jiku-lang/jiku/dist/cli.js" >> "$GITHUB_OUTPUT"
 

@@ -6,10 +6,11 @@ import {
   callDirectDiffWasm,
   callDirectEngineWasm,
   initJikuWasm,
+  initJikuWasmSync,
   isJikuWasmReady,
 } from "./core/wasm-runtime";
 
-export { initJikuWasm, isJikuWasmReady };
+export { initJikuWasm, initJikuWasmSync, isJikuWasmReady };
 
 export type WasmDiagnostic = {
   code: string;

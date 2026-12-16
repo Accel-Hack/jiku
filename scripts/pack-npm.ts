@@ -57,6 +57,10 @@ function toPublishedExports(
     if (subpath === "./native/Cargo.toml" || subpath === "./examples/*") {
       continue;
     }
+    if (subpath === "./wasm/jiku_wasm.wasm") {
+      published[subpath] = "./dist/jiku_wasm.wasm";
+      continue;
+    }
     if (typeof val === "string") {
       if (val.startsWith("./src/") && val.endsWith(".ts")) {
         const rel = val.slice("./src/".length, -".ts".length);

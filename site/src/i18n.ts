@@ -169,7 +169,7 @@ export const DOC_ITEMS: Record<Locale, readonly DocNavItem[]> = {
       title: "参照実装の構成",
       shortTitle: "参照実装の構成",
       description:
-        "TypeScript 参照実装・純 Rust Layer 1（jiku-core）・Layer 4 プラグイン・ミューテーションテストと E2E の構成。",
+        "Pure Rust + WASM 単一正本（jiku-core / jiku-engine）・薄 TS ラッパー・BlockPack・ミューテーションテストの構成。",
       sourceFile: "ARCHITECTURE.jp.md",
     },
     {
@@ -297,7 +297,7 @@ export const DOC_ITEMS: Record<Locale, readonly DocNavItem[]> = {
       title: "Reference Implementation Architecture",
       shortTitle: "Architecture",
       description:
-        "TypeScript 4-layer map, zero-dependency pure Rust Layer 1 (jiku-core), Layer 4 plugins, mutation testing, and E2E.",
+        "Pure Rust + WASM single source of truth (jiku-core / jiku-engine), thin TS wrappers, BlockPack, and mutation testing.",
       sourceFile: "ARCHITECTURE.en.md",
     },
     {
@@ -400,7 +400,7 @@ export const SITE_COPY = {
           cells: [
             { label: "◎ 1記法", tone: "strong" as const },
             { label: "◎ 要素3-Way", tone: "strong" as const },
-            { label: "◎ 19ルール", tone: "strong" as const },
+            { label: "◎ 12ルール", tone: "strong" as const },
             { label: "◎ HTML/SVG", tone: "strong" as const },
           ],
           role: "背景＋検証可能な業務ルール IR",
@@ -461,7 +461,7 @@ export const SITE_COPY = {
             "## 状態遷移\n\n申請者は差し戻された申請を再提出できる。\n\n```jiku\n[[state_transitions #states]] \"業務上の状態\"\n... \n```",
           useCase: "自然言語の背景説明＋埋め込み jiku ブロック",
           summary:
-            "既存の Markdown に壊れやすいルールだけ ```jiku で埋め込み、jiku import で検証済みブロックへ昇格できます。",
+            "既存の Markdown に壊れやすいルールだけ ```jiku で埋め込み、jiku lint / diff でそのまま検証できます。",
           specLabel: "CommonMark",
           specHref: "https://spec.commonmark.org/0.31.2/",
         },
@@ -506,17 +506,17 @@ export const SITE_COPY = {
     architecture: {
       kicker: "4 LAYERS + 6 STANDARD BLOCKS",
       title: "4 層 + パック拡張構成と 6 種の標準ブロック",
-      lead: "Layer 1 を 4 種の汎用文に凍結し、TS 参照実装とゼロ依存の純 Rust 実装（jiku-core）で 100% 適合を保証しています。",
+      lead: "Pure Rust（jiku-core + jiku-engine）→ WASM を唯一の正本とし、TypeScript は薄い型付きラッパーとして提供します。",
       diagramTitle: "4 層 + 拡張パックの依存方向",
       diagramBadge: "spec/layers.jp.md",
       layers: [
         {
           number: "L1",
           name: "Core Syntax",
-          badge: "4 汎用文 · TS & Pure Rust",
+          badge: "4 汎用文 · Pure Rust & WASM SSOT",
           summary:
-            "property・edge・pipe_row・pipe_sep のみ。ドメイン語彙ゼロで解析・正規形・差分を完結（純 Rust jiku-core 同梱）。",
-          details: ["Zero-Indent", "Canonical Format", "Pure Rust jiku-core"],
+            "property・edge・pipe_row・pipe_sep のみ。依存ゼロの純 Rust jiku-core を WASM 経由で共有。",
+          details: ["Zero-Indent", "Canonical Format", "Pure Rust + WASM"],
           docSlug: "grammar",
         },
         {
@@ -542,8 +542,8 @@ export const SITE_COPY = {
           name: "Tools & Visual Diff",
           badge: "jiku CLI · LSP · Zero-React SVG",
           summary:
-            "統合 jiku CLI・Zero-React ビジュアル差分 HTML/SVG・対話型 LSP（VS Code / Neovim）・オラクル実行・Rust ネイティブ。",
-          details: ["Unified jiku CLI", "OpenAPI / SQL Drift", "Zero-React SVG"],
+            "1 コマンド導入の純 Rust ネイティブ CLI・Node 22+ CLI・Zero-React SVG 差分・GitHub Action @v2・LSP を提供。",
+          details: ["1-Command CLI", "OpenAPI / SQL Drift", "Zero-React SVG"],
           docSlug: "tooling",
         },
       ] as readonly LayerInfo[],
@@ -565,34 +565,34 @@ export const SITE_COPY = {
     quickstart: {
       kicker: "GET STARTED & ECOSYSTEM",
       title: "取込・0 トークン検証・ビジュアル差分・契約出力を 1 つの CLI で。",
-      lead: "統合 jiku CLI・LSP・Layer 4 x- プラグイン・純 Rust jiku-core まで標準同梱しています。",
-      installTitle: "統合 jiku CLI クイックスタート",
-      codeTitle: "TypeScript から検証・テストオラクル実行・契約出力",
+      lead: "純 Rust 単体バイナリ・Node.js 22+ / Bun・WASM・GitHub Action @v2 まで標準同梱しています。",
+      installTitle: "1 コマンド クイックスタート",
+      codeTitle: "TypeScript / WASM から検証・テストオラクル実行・契約出力",
       copyLabel: "コピー",
       copiedLabel: "コピー済み",
       toolingCards: [
         {
-          title: "コア構文 & 純 Rust jiku-core",
-          entry: "@jiku-lang/jiku/core · native/jiku-core",
+          title: "Pure Rust & WASM 単一正本",
+          entry: "@jiku-lang/jiku/wasm · native/jiku-core · jiku-engine",
           description:
-            "TS 実装に加え、外部依存ゼロの純 Rust Layer 1 クレート jiku-core で適合テスト 100% 準拠。",
-          code: "cargo test --locked --manifest-path native/Cargo.toml -p jiku-core",
-          docSlug: "grammar",
+            "純 Rust ワークスペースを WASM へコンパイルし、ネイティブ CLI・Node 22+・Bun・Cloudflare Workers・ブラウザで共有。",
+          code: "curl -fsSL https://raw.githubusercontent.com/Accel-Hack/jiku/v2/install.sh | sh",
+          docSlug: "architecture",
         },
         {
-          title: "宣言的ロジック・不変条件 & 19 Lint",
+          title: "宣言的ロジック・不変条件 & 12 Lint",
           entry: "@jiku-lang/jiku/spec-blocks · /lint · /logic",
           description:
-            "状態不変条件・判定表ドメイン・API JSON Schema 例・用語集禁止語を 0 トークンで検証。",
+            "状態不変条件・区間判定表の衝突/網羅・API JSON Schema 例・受入クロス照合を 0 トークンで検証。",
           code: 'import { analyzeStateMachine, extractSpecTestOracle } from "@jiku-lang/jiku/logic";',
           docSlug: "lowering",
         },
         {
-          title: "統合 jiku CLI・取込・ビジュアル差分 HTML",
-          entry: "jiku import · lint · diff --format html · tbd · build",
+          title: "統合 jiku CLI・ビジュアル差分 HTML & GitHub Action",
+          entry: "jiku lint · diff --format html · tbd · Action @v2",
           description:
-            "Markdown/OpenAPI/SQL 取込、ビジュアル差分 HTML、PR 向け行動差分 Markdown、静的サイトを生成。",
-          code: "bun x jiku diff --git main..HEAD --format html -o diff.html",
+            "Markdown 埋め込み / .jiku の検証、Zero-React ビジュアル差分 HTML、PR 行動差分コメントを自動化。",
+          code: "jiku diff --git main..HEAD --format html -o diff.html specs/",
           docSlug: "ci-integration",
         },
         {
@@ -600,7 +600,7 @@ export const SITE_COPY = {
           entry: "@jiku-lang/jiku/exporters · /tools/drift · /tools/oracle-runner",
           description:
             "OpenAPI 3.1・SQL DDL 出力、契約ドリフト検知、code:// 行範囲検証、実装関数へのオラクルリプレイ。",
-          code: "bun x jiku drift --openapi openapi.json specs/",
+          code: "jiku drift --openapi openapi.json specs/",
           docSlug: "tooling",
         },
         {
@@ -608,36 +608,36 @@ export const SITE_COPY = {
           entry: "jiku lsp · editors/vscode · editors/neovim · tree-sitter-jiku",
           description:
             "診断・補完・ホバー・定義ジャンプ・クロスファイルリネーム・VS Code ライブプレビューを提供。",
-          code: "bun x jiku lsp   # VS Code / Neovim 言語サーバー",
+          code: "jiku lsp   # VS Code / Neovim 言語サーバー",
           docSlug: "tooling",
         },
         {
-          title: "React レンダラー & Layer 4 x- プラグイン",
-          entry: "@jiku-lang/jiku/renderer · /tools/extension-validators",
+          title: "Zero-React SVG & BlockPack プラグイン",
+          entry: "@jiku-lang/jiku/visual · /plugin · /tools/extension-validators",
           description:
-            "DocumentView の extensionRenderers と JSON Schema 拡張バリデータで独自 x-* ブロックを安全に拡張。",
-          code: 'import { createJsonSchemaExtensionValidator } from "@jiku-lang/jiku/tools/extension-validators";',
+            "依存ゼロの純 SVG 状態図・判定表描画と、JikuBlockPack / JSON Schema による安全な拡張ブロック登録。",
+          code: 'import { renderStateMachineSvg } from "@jiku-lang/jiku/visual";',
           docSlug: "architecture",
         },
       ] as readonly ToolingCard[],
     },
     featuredExamples: {
       kicker: "LIVE RENDERED EXAMPLES",
-      title: "本物の Jiku レンダラーで生成した実作例",
-      lead: "サイトのビルド時に実際の .jiku 原稿から生成した対話型 HTML です。シミュレーターや文書間リンクをそのまま操作できます。",
+      title: "本物の Jiku エンジンで生成した実作例",
+      lead: "サイトのビルド時に実際の .jiku / Markdown 原稿から生成した Zero-React プレビューです。",
       viewAll: "全作例ギャラリーを見る",
       openHtml: "HTML を開く",
       editInPlayground: "Playground で開く",
     },
     cta: {
       title: "仕様書を、読んで・比較して・検証できるテキストへ。",
-      lead: "インストール不要のブラウザ Playground で今すぐ書き心地を試せます。",
+      lead: "インストール不要の WASM Playground または 1 コマンド CLI で今すぐ試せます。",
       primary: "Playground を開く",
       secondary: "GitHub リポジトリ",
     },
     playground: {
       title: "Jiku Playground",
-      lead: "Markdown・OpenAPI・SQL 取込、19 種の 0 トークン検証、ビジュアル振る舞い差分、テストオラクル抽出をブラウザ上で即体験。",
+      lead: "Markdown・OpenAPI・SQL 取込、12 種の 0 トークン検証、ビジュアル振る舞い差分、テストオラクル抽出を WASM エンジンで即体験。",
       presetLabel: "作例プリセット",
       formatBtn: "整形",
       shareBtn: "URL 共有",
@@ -657,7 +657,7 @@ export const SITE_COPY = {
       statusBlocks: "ブロック",
       emptyDiagnostics:
         "構文エラー・スキーマ違反・設計品質 lint の警告はありません。",
-      loadingMessage: "Jiku エンジンを読み込み中...",
+      loadingMessage: "Jiku WASM エンジンを読み込み中...",
       loadingPhases: ["文章", "判定表", "状態遷移"] as const,
       loadingExample: "作例を読み込み中...",
       editorLabel: "Jiku ソースエディタ",
@@ -670,19 +670,19 @@ export const SITE_COPY = {
     },
     examplesPage: {
       title: "作例ギャラリー",
-      lead: "全ページをビルド時に実 .jiku ファイルから生成。シミュレーター・画面遷移・文書間リンクをそのまま操作できます。",
+      lead: "全ページをビルド時に実 .jiku / Markdown 原稿から生成。0 トークン検証と Zero-React SVG 描画を確認できます。",
       openHtml: "レンダリング HTML を開く",
       editInPlayground: "Playground で編集",
       viewSource: "GitHub 原稿",
       blocksUnit: "ブロック",
-      catalogBannerTitle: "経費精算 12 文書仕様書カタログ（文書間リンク対応）",
+      catalogBannerTitle: "クロスリンク仕様書カタログ（API / DB / ルール）",
       catalogBannerBody:
-        "ワークフロー・ルール・画面・API・DB・運用・テストの 12 文書を &RULE-001#approval のような型付き参照で相互リンクした作例です。",
-      catalogOpenBtn: "CATALOG.html から探索を始める",
+        "業務ルール・API 契約・データモデルの 3 文書を &RULE-001#approval のような型付き参照で相互リンクした作例です。",
+      catalogOpenBtn: "カタログ作例を見る",
     },
     docsPage: {
       title: "Jiku 仕様書・ドキュメント",
-      lead: "言語仕様 v1.0・4 層設計・40 標準ブロック・ツール連携・参照実装をフロー図と表付きで公開しています。",
+      lead: "言語仕様 v2.0・4 層設計・標準 6 ブロック（2 パック）＋ BlockPack・Pure Rust/WASM 実装をフロー図と表付きで公開しています。",
       groups: {
         core: "コア仕様（Layer 1–2）",
         catalog: "ブロックと変換（Layer 3）",
@@ -802,7 +802,7 @@ export const SITE_COPY = {
           cells: [
             { label: "Best · 1 syntax", tone: "strong" as const },
             { label: "Best · 3-way", tone: "strong" as const },
-            { label: "Best · 19 rules", tone: "strong" as const },
+            { label: "Best · 12 rules", tone: "strong" as const },
             { label: "Best · HTML/SVG", tone: "strong" as const },
           ],
           role: "Prose + verifiable business rules IR",
@@ -863,7 +863,7 @@ export const SITE_COPY = {
             "## State Transitions\n\nEmployees can edit and resubmit returned claims.\n\n```jiku\n[[state_transitions #states]] \"Approval States\"\n...\n```",
           useCase: "Narrative rationale + embedded ```jiku rule blocks",
           summary:
-            "Embed ```jiku blocks only for fragile rules inside existing Markdown; jiku import lifts them into verified blocks.",
+            "Embed ```jiku blocks only for fragile rules inside existing Markdown and verify them directly with jiku lint & diff.",
           specLabel: "CommonMark",
           specHref: "https://spec.commonmark.org/0.31.2/",
         },
@@ -908,17 +908,17 @@ export const SITE_COPY = {
     architecture: {
       kicker: "4 LAYERS + 6 STANDARD BLOCKS",
       title: "4 layers + pluggable packs, backed by 6 standard blocks",
-      lead: "Layer 1 freezes 4 domain-free primitives—verified 100% in both TypeScript and zero-dependency Pure Rust (jiku-core).",
+      lead: "Pure Rust (jiku-core + jiku-engine) compiled to WASM is the single source of truth, with thin typed TypeScript wrappers.",
       diagramTitle: "4-Layer + Block Pack Dependency Flow",
       diagramBadge: "spec/layers.en.md",
       layers: [
         {
           number: "L1",
           name: "Core Syntax",
-          badge: "4 primitives · TS & Pure Rust",
+          badge: "4 primitives · Pure Rust & WASM SSOT",
           summary:
-            "Only property, edge, pipe_row, and pipe_sep. Zero domain vocabulary; 100% conformance in TS and Pure Rust (jiku-core).",
-          details: ["Zero-Indent", "Canonical Format", "Pure Rust jiku-core"],
+            "Only property, edge, pipe_row, and pipe_sep. Zero-dependency Pure Rust jiku-core shared via WASM.",
+          details: ["Zero-Indent", "Canonical Format", "Pure Rust + WASM"],
           docSlug: "grammar",
         },
         {
@@ -944,8 +944,8 @@ export const SITE_COPY = {
           name: "Tools & Visual Diff",
           badge: "jiku CLI · LSP · Zero-React SVG",
           summary:
-            "Unified jiku CLI, zero-React visual diff HTML/SVG, interactive LSP (VS Code / Neovim), oracle runner, and native Rust.",
-          details: ["Unified jiku CLI", "OpenAPI / SQL Drift", "Zero-React SVG"],
+            "1-command Pure Rust native CLI, Node 22+ CLI, zero-React SVG visual diffs, GitHub Action @v2, and interactive LSP.",
+          details: ["1-Command CLI", "OpenAPI / SQL Drift", "Zero-React SVG"],
           docSlug: "tooling",
         },
       ] as readonly LayerInfo[],
@@ -967,34 +967,34 @@ export const SITE_COPY = {
     quickstart: {
       kicker: "GET STARTED & ECOSYSTEM",
       title: "Import, verify, render visual diffs, and export with one CLI.",
-      lead: "One toolkit covering unified jiku CLI, interactive LSP, Layer 4 x- plugins, and Pure Rust jiku-core.",
-      installTitle: "Unified jiku CLI Quick Start",
-      codeTitle: "Validate, replay test oracles & export in TypeScript",
+      lead: "Ships standalone Pure Rust binaries, Node.js 22+ / Bun, WASM, and GitHub Action @v2.",
+      installTitle: "1-Command Quick Start",
+      codeTitle: "Validate, replay test oracles & export in TypeScript / WASM",
       copyLabel: "Copy",
       copiedLabel: "Copied",
       toolingCards: [
         {
-          title: "Core Syntax & Pure Rust jiku-core",
-          entry: "@jiku-lang/jiku/core · native/jiku-core",
+          title: "Pure Rust & WASM Single Source of Truth",
+          entry: "@jiku-lang/jiku/wasm · native/jiku-core · jiku-engine",
           description:
-            "TS core plus zero-dependency Pure Rust jiku-core crate passing 100% of core conformance fixtures.",
-          code: "cargo test --locked --manifest-path native/Cargo.toml -p jiku-core",
-          docSlug: "grammar",
+            "Pure Rust workspace compiled to WASM—shared across native CLI, Node 22+, Bun, Cloudflare Workers, and browsers.",
+          code: "curl -fsSL https://raw.githubusercontent.com/Accel-Hack/jiku/v2/install.sh | sh",
+          docSlug: "architecture",
         },
         {
-          title: "Declarative Logic, Invariants & 19 Lint Rules",
+          title: "Declarative Logic, Invariants & 12 Lint Rules",
           entry: "@jiku-lang/jiku/spec-blocks · /lint · /logic",
           description:
-            "Verify [invariant #id] reachability, closed decision domains, JSON Schema examples, and glossary terms in 0 tokens.",
+            "Verify [invariant #id] reachability, interval decision tables, JSON Schema examples, and acceptance cross-checks in 0 tokens.",
           code: 'import { analyzeStateMachine, extractSpecTestOracle } from "@jiku-lang/jiku/logic";',
           docSlug: "lowering",
         },
         {
-          title: "Unified jiku CLI, Import & Visual Diff HTML",
-          entry: "jiku import · lint · diff --format html · tbd · build",
+          title: "Unified jiku CLI, Visual Diff HTML & GitHub Action",
+          entry: "jiku lint · diff --format html · tbd · Action @v2",
           description:
-            "Import Markdown/OpenAPI/SQL, render standalone visual diff HTML and PR Markdown diffs, and build static sites.",
-          code: "bun x jiku diff --git main..HEAD --format html -o diff.html",
+            "Lint Markdown-embedded & .jiku specs, render standalone zero-React visual diff HTML, and post PR behavioral diffs.",
+          code: "jiku diff --git main..HEAD --format html -o diff.html specs/",
           docSlug: "ci-integration",
         },
         {
@@ -1002,7 +1002,7 @@ export const SITE_COPY = {
           entry: "@jiku-lang/jiku/exporters · /tools/drift · /tools/oracle-runner",
           description:
             "Export OpenAPI 3.1 & SQL DDL, detect contract drift, check code:// line bounds, and replay test oracles.",
-          code: "bun x jiku drift --openapi openapi.json specs/",
+          code: "jiku drift --openapi openapi.json specs/",
           docSlug: "tooling",
         },
         {
@@ -1010,15 +1010,15 @@ export const SITE_COPY = {
           entry: "jiku lsp · editors/vscode · editors/neovim · tree-sitter-jiku",
           description:
             "Span-accurate diagnostics, completion, hover, go-to-definition, cross-file rename, and VS Code Live Preview.",
-          code: "bun x jiku lsp   # VS Code / Neovim language server",
+          code: "jiku lsp   # VS Code / Neovim language server",
           docSlug: "tooling",
         },
         {
-          title: "React Renderer & Layer 4 x- Plugins",
-          entry: "@jiku-lang/jiku/renderer · /tools/extension-validators",
+          title: "Zero-React SVG & BlockPack Plugins",
+          entry: "@jiku-lang/jiku/visual · /plugin · /tools/extension-validators",
           description:
-            "Extend DocumentView with custom extensionRenderers and enforce x-* schemas via JSON Schema validators.",
-          code: 'import { createJsonSchemaExtensionValidator } from "@jiku-lang/jiku/tools/extension-validators";',
+            "Zero-dependency pure SVG state/decision diagrams and pluggable JikuBlockPack / JSON Schema extension validation.",
+          code: 'import { renderStateMachineSvg } from "@jiku-lang/jiku/visual";',
           docSlug: "architecture",
         },
       ] as readonly ToolingCard[],
@@ -1026,20 +1026,20 @@ export const SITE_COPY = {
     featuredExamples: {
       kicker: "LIVE RENDERED EXAMPLES",
       title: "Real specifications verified and rendered by Jiku itself",
-      lead: "Compiled from real .jiku files during site build—explore counterexample replay, simulators, and cross-links live.",
+      lead: "Compiled from real .jiku and Markdown files during site build with zero-React SVG rendering.",
       viewAll: "Browse all examples",
       openHtml: "Open HTML",
       editInPlayground: "Open in Playground",
     },
     cta: {
       title: "Bridge natural language and code with verifiable specifications.",
-      lead: "Import Markdown/OpenAPI/SQL or try 0-token verification & visual diffs right in your browser.",
+      lead: "Try 0-token verification right in the WASM Playground or install the native CLI in 1 command.",
       primary: "Open Playground",
       secondary: "View on GitHub",
     },
     playground: {
       title: "Jiku Playground",
-      lead: "Import Markdown, OpenAPI, or SQL—run 19 deterministic checks, inspect visual behavioral diffs, and extract test oracles in-browser.",
+      lead: "Import Markdown, OpenAPI, or SQL—run 12 deterministic checks, inspect visual behavioral diffs, and extract test oracles via WASM.",
       presetLabel: "Preset",
       formatBtn: "Format",
       shareBtn: "Share URL",
@@ -1059,7 +1059,7 @@ export const SITE_COPY = {
       statusBlocks: "Blocks",
       emptyDiagnostics:
         "No syntax errors, schema issues, or design-quality lint warnings.",
-      loadingMessage: "Loading Jiku engine...",
+      loadingMessage: "Loading Jiku WASM engine...",
       loadingPhases: ["Prose", "Decision Table", "State Flow"] as const,
       loadingExample: "Loading example...",
       editorLabel: "Jiku source editor",
@@ -1072,19 +1072,19 @@ export const SITE_COPY = {
     },
     examplesPage: {
       title: "Examples Gallery",
-      lead: "Compiled at build time from real .jiku files—explore interactive simulators, screen flows, and cross-document references.",
+      lead: "Compiled at build time from real .jiku and Markdown files—explore 0-token verification and zero-React SVG diagrams.",
       openHtml: "Open Rendered HTML",
       editInPlayground: "Edit in Playground",
       viewSource: "GitHub Source",
       blocksUnit: "blocks",
-      catalogBannerTitle: "12-Document Expense Approval Catalog (Cross-Linked)",
+      catalogBannerTitle: "Cross-Linked Spec Catalog (API / DB / Rules)",
       catalogBannerBody:
-        "12 specs—workflow, rules, UI, API, DB, runbook, and tests—connected via live typed references like &RULE-001#approval.",
-      catalogOpenBtn: "Explore from CATALOG.html",
+        "3 specs—business rules, API contract, and data model—connected via live typed references like &RULE-001#approval.",
+      catalogOpenBtn: "Explore Catalog Examples",
     },
     docsPage: {
       title: "Jiku Specification & Guides",
-      lead: "Complete v1.0 specification, 4-layer architecture, 40 blocks, and tooling guides with flowcharts and summary tables.",
+      lead: "Complete v2.0 specification, 4-layer architecture, 6 standard blocks (2 packs) + BlockPack, and Pure Rust/WASM guides.",
       groups: {
         core: "Core Specification (Layer 1–2)",
         catalog: "Blocks & Lowering (Layer 3)",

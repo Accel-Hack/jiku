@@ -1,6 +1,6 @@
 [package]
 name = "jiku-wasm"
-version = "2.0.0"
+version = "2.0.1"
 edition = "2024"
 publish = false
 description = "WASM-ready JSON & linear-memory C-ABI bindings for jiku-engine (zero QuickJS, zero wasm-bindgen required)."

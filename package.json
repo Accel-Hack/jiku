@@ -1,6 +1,6 @@
 {
   "name": "@jiku-lang/jiku",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Verifiable specs & visual behavioral diffs for Markdown and .jiku (zero React, Node.js 22+ / Bun / Pure Rust & WASM)",
   "license": "MIT",
   "homepage": "https://jiku-lang.com",
@@ -177,7 +177,11 @@
       },
       "default": "./src/wasm.ts"
     },
-    "./wasm/jiku_wasm.wasm": "./dist/jiku_wasm.wasm",
+    "./wasm/jiku_wasm.wasm": {
+      "bun": "./wasm/jiku_wasm.wasm",
+      "node": "./dist/jiku_wasm.wasm",
+      "default": "./wasm/jiku_wasm.wasm"
+    },
     "./soft-warnings": "./src/specs/soft-warnings.ts",
     "./document-json-schema": "./src/specs/document-json-schema.ts",
     "./exporters": "./src/specs/exporters.ts",
