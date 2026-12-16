@@ -7,7 +7,13 @@
   </picture>
 </p>
 
-<p align="center"><strong>Jiku v2.0</strong> — An open-source verifiable specification DSL & visual behavioral diff engine for <strong>Markdown-embedded <code>```jiku</code> blocks</strong> and standalone <code>.jiku</code> files. Zero React. Node.js 22+ / Bun / Pure Rust &amp; WASM.</p>
+<p align="center"><strong>Jiku — The Specification Language for the AI Era</strong></p>
+
+# See what changes. Catch what breaks.
+
+Review an AI-generated change with the people who own the rule. See who pays more or which sequence allows an unpaid shipment. Start with one rule in your existing Markdown.
+
+**AI writes. Machines verify. Humans decide.**
 
 <p align="center">
   <a href="https://jiku-lang.com/en/">Official Site & Playground</a> ·
@@ -22,20 +28,32 @@
   <a href="native/README.en.md">Pure Rust & WASM</a>
 </p>
 
-## Overview
+## Review a shipping change
 
-Keep writing rationale in Markdown. Embed **` ```jiku `** fences (or standalone `.jiku` files) for the fragile rules that prose cannot check—state machines, decision tables, permissions, acceptance cases, APIs, and data models—and get **0-token deterministic verification**, **behavioral PR diffs**, and **zero-React SVG/HTML visual diffs**.
+The [proposal](examples/review/proposed/shipping.md) raises the [approved](examples/review/approved/shipping.md) free shipping threshold from $50 to $60. Which customers start paying shipping?
 
-```mermaid
-flowchart LR
-  IN1["Markdown Docs<br/>(embedded ```jiku fences)"] --> IR
-  IN2["Standalone .jiku<br/>(6 standard blocks + x- packs)"] --> IR
-  IN3["OpenAPI / SQL DDL"] --> IR
-  IR["Jiku v2 Engine<br/>TS (Node 22+/Bun) · Pure Rust · WASM"]
-  IR --> OUT1["0-Token Verification<br/>BFS model check, intervals, drift"]
-  IR --> OUT2["PR Behavioral Diff<br/>GitHub Action + Zero-React SVG/HTML"]
-  IR --> OUT3["Executable Oracles<br/>Deterministic JSON test cases"]
+| Customer | Order | Before | After |
+| --- | --- | --- | --- |
+| Free member | $55 | Free | **$5** |
+| Pro member | $55 | Free | Free |
+
+[Try it in the browser](https://jiku-lang.com/en/) · [Use an AI agent](docs/ai-agents.en.md) · [Review a PR](docs/ci-integration.en.md)
+
+From a checkout with Bun installed, run the following to see representative inputs whose outcomes changed.
+
+```sh
+bun install --frozen-lockfile
+bun src/cli.ts diff examples/review/approved/shipping.md examples/review/proposed/shipping.md --format markdown
 ```
+
+| Principle | Review question | Mechanism |
+| --- | --- | --- |
+| **AI-Native** | Can we trace a proposed edit? | Markdown fences, stable IDs, one fact per line, canonical format |
+| **Verifiable** | Can a forbidden state be reached? | Deterministic state exploration and decision checks without an LLM |
+| **Reviewable** | Whose outcome changes? | Concrete inputs, permission changes and counterexample traces |
+| **Executable** | Does the implementation agree? | Exported test cases and adapters for existing functions |
+
+Checks cover the rules you model. Prose and unconnected code stay outside their scope. Review incomplete searches and incomparable inputs before approving the business decision.
 
 ## Standard 6 Blocks + Pluggable Packs
 
@@ -52,14 +70,13 @@ Pick the runtime you already have—no `git clone` required.
 | Channel | Requirement | 1-Command Quick Start |
 | --- | --- | --- |
 | **Native Pure Rust CLI** | Linux / macOS (zero Node/Bun/Rust) | `curl -fsSL https://raw.githubusercontent.com/Accel-Hack/jiku/v2/install.sh \| sh` |
-| **Node.js 22+ (Release tarball)** | Node.js 22+ (`curl` + `npm`, npm 12 safe) | `curl -fsSL https://github.com/Accel-Hack/jiku/releases/latest/download/jiku-lang-jiku.tgz -o /tmp/jiku.tgz && npm install -D /tmp/jiku.tgz && npx jiku lint docs/order-spec.md` |
-| **npm / Bun** | Node.js 22+ or Bun 1.4+ | `npm install -D @jiku-lang/jiku` (or `npx --yes @jiku-lang/jiku@2 lint docs/`) |
+| **Node.js 22+ (Release tarball)** | Node.js 22+ (`curl` + `npm`, npm 12 safe) | `curl -fsSL https://github.com/Accel-Hack/jiku/releases/latest/download/jiku-lang-jiku.tgz -o /tmp/jiku.tgz && npm install -D /tmp/jiku.tgz && npx jiku --version` |
 | **GitHub Action (PR Diff)** | GitHub Actions | `uses: Accel-Hack/jiku/.github/actions/jiku-diff@v2` |
 | **Browser Playground** | Browser only (WASM) | [jiku-lang.com/en/](https://jiku-lang.com/en/) |
 
 > Windows binaries (`jiku-x86_64-pc-windows-msvc.zip`), standalone `jiku_wasm.wasm`, and `SHA256SUMS.txt` are published on [GitHub Releases](https://github.com/Accel-Hack/jiku/releases/latest).
 
-### Common Commands (Node.js 22+ / Bun / Pure Rust)
+### Commands for Node.js 22+ or Bun
 
 | Goal | Command |
 | --- | --- |
@@ -70,7 +87,7 @@ Pick the runtime you already have—no `git clone` required.
 | Detect contract drift against OpenAPI / SQL DDL | `jiku drift --openapi openapi.json specs/` |
 | Export deterministic JSON test oracles | `jiku export-cases specs/order.jiku` |
 
-## Try in 30 seconds: 0-token verification & test oracles
+## Find a counterexample and check an implementation
 
 [verify-quickstart.en.jiku](examples/verify-quickstart.en.jiku) combines a closed-domain decision table, a multi-axis state machine with `[invariant]`, and cross-checked acceptance cases (remove `requires.axes.payment = [captured]` to trigger the shortest counterexample trace).
 

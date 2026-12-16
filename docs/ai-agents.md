@@ -1,6 +1,6 @@
 # AI Coding Agents & MCP Guide (`jiku mcp` + `SKILL.md`)
 
-Give Claude Code, Cursor, Codex, Antigravity, or any MCP-compatible agent a deterministic **0-Token verification loop** over `.jiku` and Markdown-embedded ```` ```jiku ```` specifications.
+**AI writes. Machines verify. Humans decide.**
 
 ```mermaid
 flowchart LR
@@ -52,7 +52,7 @@ Install once (`curl -fsSL https://raw.githubusercontent.com/Accel-Hack/jiku/v2/i
   "mcpServers": {
     "jiku": {
       "command": "npx",
-      "args": ["-y", "@jiku-lang/jiku", "mcp"]
+      "args": ["-y", "https://github.com/Accel-Hack/jiku/releases/latest/download/jiku-lang-jiku.tgz", "mcp"]
     }
   }
 }
@@ -60,7 +60,7 @@ Install once (`curl -fsSL https://raw.githubusercontent.com/Accel-Hack/jiku/v2/i
 
 ## 3. Install the Official Agent Skill (`SKILL.md`)
 
-Pair `jiku mcp` with [skills/jiku-spec-verification/SKILL.md](../skills/jiku-spec-verification/SKILL.md) so the agent writes valid 6-block Jiku syntax on the first pass and runs `jiku_lint` before finishing edits.
+Pair `jiku mcp` with [skills/jiku-spec-verification/SKILL.md](../skills/jiku-spec-verification/SKILL.md) to guide authors through all six blocks and the review steps below.
 
 | Agent | Recommended Skill Path |
 | --- | --- |
@@ -71,7 +71,12 @@ Pair `jiku mcp` with [skills/jiku-spec-verification/SKILL.md](../skills/jiku-spe
 
 ## 4. Recommended Agent Workflow
 
-1. **Author inside Markdown**: Embed ```` ```jiku ```` blocks directly in `docs/*.md` or PR design documents.
-2. **Verify at 0 Tokens**: Call `jiku_lint` after every edit to catch deadlocks, forbidden invariants, decision-table conflicts/gaps, and stale acceptance cases deterministically.
-3. **Format & Diff**: Run `jiku_format` for clean canonical diffs and `jiku_diff` to report exact behavioral impact in PR descriptions.
-4. **Export Contracts**: Run `jiku_export` (`openapi`, `sql`, `oracle`) or `jiku_render_svg` for downstream code generation and review visuals.
+| Owner | Action | Evidence for review |
+| --- | --- | --- |
+| AI | Keep an approved baseline and edit the requested rule | Intent and constraints that must remain true |
+| Tools | Run `jiku_lint`, `jiku_diff` and connected implementation checks | Counterexamples, changed inputs and coverage gaps |
+| Human | Review affected customers and forbidden outcomes | Approve, revise or defer |
+
+Keep approved expectations independent of generated code. Exporting a test oracle leaves implementation verification pending until its cases run.
+
+**Try this prompt** “Raise the free shipping threshold from $50 to $60. Compare a $55 order for each tier, including unchanged outcomes. Leave approval to me.”

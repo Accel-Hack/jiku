@@ -16,10 +16,10 @@ Jiku は「**汎用的なテキスト構文の普及しやすさ**」と「**Git
 flowchart TB
   L4["Layer 4: Tooling & Renderer (CLI / LSP / HTML・SVG / native lint)"]
   L3I["Layer 3: Catalog Index (SpecDocument 合成・マニフェスト・lint・要素マージ)"]
-  L3B["L3 Pack: base (15種)"]
-  L3S["L3 Pack: software (24種)"]
-  L3E["L3 Pack: embedded (1種 / 5モード)"]
-  REG["Layer 3+ Registry (cloud service ID 60種)"]
+  L3B["Core · 4 behavior blocks"]
+  L3S["Contracts · API and data model"]
+  L3E["External block packs"]
+  REG["External vocabulary registry"]
   L2["Layer 2: Document Protocol (ページ封筒・URI参照・? 未決・x- 拡張)"]
   L1["Layer 1: Core Syntax (4種の汎用文・字句・正規形・AST差分)"]
 
@@ -43,7 +43,7 @@ flowchart TB
 | **Layer 1** | Core Syntax（コア構文） | [grammar.md](./grammar.jp.md), [governance.md 第 3 節](./governance.jp.md#3-ast-semantic-diff-仕様) | 極めて低い（破壊変更は `v2.0`） | なし |
 | **Layer 2** | Document Protocol（文書プロトコル） | [lowering.md 第 1〜3・4.5 節](./lowering.jp.md), [references.md](./references.jp.md), [governance.md 第 2.3・4 節](./governance.jp.md) | 低い | なし（構文変換アダプタのみ Layer 1 を橋渡し） |
 | **Layer 3** | Block Catalog（標準ブロック・パック） | [blocks.md](./blocks.jp.md), [lowering.md 第 4・6・7 節](./lowering.jp.md), [document.schema.json](./document.schema.json) | 中（`v1.x` で後方互換に追加可） | Layer 2（`software` パックのみ Registry 可） |
-| **Layer 3+** | Registry（外部語彙レジストリ） | [lowering.md 第 5 節](./lowering.jp.md#5-組み込み-service-id-一覧全-60-種) | 外部事情で独立に増加 | なし |
+| **Layer 3+** | Registry（外部語彙レジストリ） | [lowering.md 第 5 節](./lowering.jp.md) | 外部事情で独立に増加 | なし |
 | **Layer 4** | Tooling & Renderer（ツール・表示） | [tooling.md](./tooling.jp.md), [governance.md 第 6 節](./governance.jp.md#6-表示renderer要件), [i18n.md](./i18n.jp.md) | 高い | Layer 1〜3, Registry |
 
 - **L-1** 仕様と参照実装の依存グラフは上の表の方向に厳密に従う非巡回有向グラフ（DAG）でなければならず、上位層から下位層への逆依存や循環依存を設けてはなりません（**MUST NOT**）。

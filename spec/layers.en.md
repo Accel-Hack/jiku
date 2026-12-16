@@ -16,10 +16,10 @@ To balance **broad adoption as a clean text syntax** with **Git diff review, AI 
 flowchart TB
   L4["Layer 4: Tooling & Renderer (CLI / LSP / HTML & SVG / native lint)"]
   L3I["Layer 3: Catalog Index (SpecDocument assembly, manifest, lint, element merge)"]
-  L3B["L3 Pack: base (15 blocks)"]
-  L3S["L3 Pack: software (24 blocks)"]
-  L3E["L3 Pack: embedded (1 block / 5 modes)"]
-  REG["Layer 3+ Registry (60 cloud service IDs)"]
+  L3B["Core · 4 behavior blocks"]
+  L3S["Contracts · API and data model"]
+  L3E["External block packs"]
+  REG["External vocabulary registry"]
   L2["Layer 2: Document Protocol (page envelope, URIs, ? TBD, x- extensions)"]
   L1["Layer 1: Core Syntax (4 generic statements, lexer, canonical form, AST diff)"]
 
@@ -43,7 +43,7 @@ flowchart TB
 | **Layer 1** | Core Syntax | [grammar.en.md](grammar.en.md), [governance.en.md §3](governance.en.md#3-ast-semantic-diff) | Very low (breaking changes require `v2.0`) | none |
 | **Layer 2** | Document Protocol | [lowering.en.md §1–3, §4.5](lowering.en.md), [references.en.md](references.en.md), [governance.en.md §2.3, §4](governance.en.md) | Low | none (only syntax adapters bridge Layer 1) |
 | **Layer 3** | Block Catalog (packs) | [blocks.en.md](blocks.en.md), [lowering.en.md §4, §6, §7](lowering.en.md), [document.schema.json](document.schema.json) | Medium (additive in `v1.x`) | Layer 2 (`software` pack may also use Registry) |
-| **Layer 3+** | Registry (external vocabularies) | [lowering.en.md §5](lowering.en.md#5-built-in-service-ids) | Evolves independently | none |
+| **Layer 3+** | Registry (external vocabularies) | [lowering.en.md §5](lowering.en.md#5-block-packs-and-external-registries) | Evolves independently | none |
 | **Layer 4** | Tooling & Renderer | [tooling.en.md](tooling.en.md), [governance.en.md §6](governance.en.md#6-renderer-requirements), [i18n.en.md](i18n.en.md) | High | Layers 1–3, Registry |
 
 - **L-1** The dependency graph of both the specification and the reference implementation MUST remain a strict directed acyclic graph (DAG) following the table above; upward dependencies and cycles are forbidden (**MUST NOT**).

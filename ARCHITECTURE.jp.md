@@ -4,6 +4,13 @@
 
 参照実装（`src/`）は [spec/layers.jp.md](spec/layers.jp.md) の **4 層 + 拡張パック構成**に従います。依存規則・パック独立・循環 import 不在は `test/code-health.test.ts` と `test/boundaries.test.ts` が自動検証します（PR レビューは [docs/layer-review-guide.jp.md](docs/layer-review-guide.jp.md)、開発・ドキュメント規則は [AGENTS.md](AGENTS.md)）。
 
+| 原則 | 実装の責務 |
+| --- | --- |
+| AI-Native | 固定 ID と正規形を保ち、Markdown からルールを抽出する |
+| Verifiable | 同じ入力を同じ規則で検査し、打ち切りを伝える |
+| Reviewable | 変更前後の結果と反例を人に示す |
+| Executable | 期待値を既存の関数と照合し、未接続の箇所を返す |
+
 ```mermaid
 flowchart TD
   CLI["cli (Layer 4 CLI)"] --> TOOLS["tools (Layer 4 CLI/LSP/Drift)"]

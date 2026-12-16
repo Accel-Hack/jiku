@@ -1,6 +1,6 @@
 # AI コーディングエージェント & MCP ガイド（`jiku mcp` + `SKILL.md`）
 
-Claude Code・Cursor・Codex・Antigravity などの AI エージェントに、`.jiku` や Markdown 埋め込み ```` ```jiku ```` 仕様に対する **0 トークン決定的検証ループ**を組み込みます。
+**AIが書き、機械が検証し、人が決める。**
 
 ```mermaid
 flowchart LR
@@ -52,7 +52,7 @@ flowchart LR
   "mcpServers": {
     "jiku": {
       "command": "npx",
-      "args": ["-y", "@jiku-lang/jiku", "mcp"]
+      "args": ["-y", "https://github.com/Accel-Hack/jiku/releases/latest/download/jiku-lang-jiku.tgz", "mcp"]
     }
   }
 }
@@ -60,7 +60,7 @@ flowchart LR
 
 ## 3. 公式エージェントスキル（`SKILL.md`）の導入
 
-[skills/jiku-spec-verification/SKILL.md](../skills/jiku-spec-verification/SKILL.md) を併用すると、エージェントが標準 6 ブロックを最初から正しく記述し、編集完了前に `jiku_lint` を自動で実行します。
+[skills/jiku-spec-verification/SKILL.md](../skills/jiku-spec-verification/SKILL.md) を使って標準 6 ブロックの記法とレビュー手順を共有します。
 
 | エージェント | 推奨配置先 |
 | --- | --- |
@@ -71,7 +71,12 @@ flowchart LR
 
 ## 4. 推奨エージェントワークフロー
 
-1. **Markdown へ直接記述**: 既存の `docs/*.md` や設計書に ```` ```jiku ```` ブロックを埋め込む。
-2. **0 トークン自動検証**: 編集ごとに `jiku_lint` を呼び、デッドロック・禁止不変条件・判定表の競合／漏れ・受入基準ズレを決定的に潰す。
-3. **整形と行動差分**: `jiku_format` で正規化し、`jiku_diff` の結果を PR 本文の行動影響サマリーへ反映する。
-4. **契約エクスポート**: `jiku_export`（`openapi` / `sql` / `oracle`）や `jiku_render_svg` で実装・レビュー資産を生成する。
+| 担当 | 作業 | レビューに残すもの |
+| --- | --- | --- |
+| AI | 承認済みの版を保存し、依頼されたルールだけを編集 | 変更理由と変えてはいけない条件 |
+| 検査ツール | `jiku_lint` と `jiku_diff`、必要なら実装照合を実行 | 反例、結果が変わる入力、比較不能・未検査の範囲 |
+| 人 | 影響を受ける顧客と禁止条件を確認 | 採用、修正、保留の判断 |
+
+実装に合わせて承認済みの期待値を自動で書き換えないでください。テストケースを出力しただけでは実装は未検査です。
+
+**依頼例**　「無料配送の下限を 50 ドルから 60 ドルに変更してください。会員区分ごとに 55 ドルの注文の送料を比較し、変わらない例も示してください。承認は私が行います。」
