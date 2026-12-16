@@ -59,10 +59,10 @@ async function mountPlayground(): Promise<void> {
         <span>${isJa ? "プリセット" : "Preset"}</span>
         <select id="pg-preset">${presetOptions}</select>
       </label>
-      <div class="pg-tabs" role="tablist">
-        <button type="button" data-tab="visual" class="pg-tab active">${isJa ? "ビジュアル & 検証" : "Visual & Lint"}</button>
-        <button type="button" data-tab="oracle" class="pg-tab">${isJa ? "テストオラクル" : "Test Oracle"}</button>
-        <button type="button" data-tab="contracts" class="pg-tab">OpenAPI / SQL</button>
+      <div class="pg-tabs" role="group" aria-label="${isJa ? "出力" : "Output"}">
+        <button type="button" data-tab="visual" class="pg-tab active" aria-pressed="true">${isJa ? "ビジュアル & 検証" : "Visual & Lint"}</button>
+        <button type="button" data-tab="oracle" class="pg-tab" aria-pressed="false">${isJa ? "テストオラクル" : "Test Oracle"}</button>
+        <button type="button" data-tab="contracts" class="pg-tab" aria-pressed="false">OpenAPI / SQL</button>
       </div>
     </div>
     <div class="pg-split">
@@ -237,7 +237,7 @@ async function mountPlayground(): Promise<void> {
   });
 
   editor.addEventListener("keydown", (event) => {
-    if (event.key === "Tab") {
+    if (event.key === "Tab" && !event.shiftKey) {
       event.preventDefault();
       const start = editor.selectionStart;
       const end = editor.selectionEnd;
@@ -253,7 +253,10 @@ async function mountPlayground(): Promise<void> {
   for (const btn of tabButtons) {
     btn.addEventListener("click", () => {
       activeTab = (btn.dataset.tab as typeof activeTab) ?? "visual";
-      for (const b of tabButtons) b.classList.toggle("active", b === btn);
+      for (const b of tabButtons) {
+        b.classList.toggle("active", b === btn);
+        b.setAttribute("aria-pressed", String(b === btn));
+      }
       render();
     });
   }
