@@ -1,6 +1,6 @@
 {
   "name": "@jiku-lang/jiku",
-  "version": "2.0.2",
+  "version": "2.1.0",
   "description": "Verifiable specs & visual behavioral diffs for Markdown and .jiku (zero React, Node.js 22+ / Bun / Pure Rust & WASM)",
   "license": "MIT",
   "homepage": "https://jiku-lang.com",
