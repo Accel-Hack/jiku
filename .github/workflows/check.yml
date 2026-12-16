@@ -24,6 +24,7 @@ jobs:
       - run: bun run build
       - run: node dist/cli.js --help
       - run: node test/mcp-stdio.mjs
+      - run: bun run test:parity
       - name: Verify VS Code diagnostics and formatting
         # Install the official package so Electron can use its sandbox helper.
         run: |

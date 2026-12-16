@@ -111,6 +111,7 @@ export const decisionTable = v.pipe(
   }, "condition_domains のキーには判定表の条件列名を指定してください。"),
   v.check((b) => {
     if (!b.condition_domains) return true;
+    const numberRe = /^-?\d+(?:\.\d+)?$/;
     const numPredOrRangeRe =
       /^(?:(?:<=|>=|<|>|!=)\s*-?\d+(?:\.\d+)?|-?\d+(?:\.\d+)?\.\.<?-?\d+(?:\.\d+)?|-?\d+(?:\.\d+)?)$/;
     const neqStringRe =
@@ -119,10 +120,12 @@ export const decisionTable = v.pipe(
       item: string,
       allowed: ReadonlySet<string>,
       numericDomain: boolean,
+      finiteNumbers: boolean,
     ): boolean => {
       const trimmed = item.trim();
       if (trimmed === "*" || allowed.has(trimmed)) return true;
       if (numericDomain && numPredOrRangeRe.test(trimmed)) return true;
+      if (finiteNumbers && numPredOrRangeRe.test(trimmed) && !numberRe.test(trimmed)) return true;
       const neqMatch = neqStringRe.exec(trimmed);
       if (neqMatch) {
         let target: string;
@@ -143,6 +146,7 @@ export const decisionTable = v.pipe(
       const domain = b.condition_domains[b.conditions[i]!];
       if (!domain) continue;
       const allowed = new Set(domain);
+      const finiteNumbers = domain.every((d) => numberRe.test(d.trim()));
       const numericDomain = domain.some((d) =>
         /^(?:(?:<=|>=|<|>|!=)\s*-?\d+(?:\.\d+)?|-?\d+(?:\.\d+)?\.\.<?-?\d+(?:\.\d+)?)$/.test(
           d.trim(),
@@ -152,9 +156,9 @@ export const decisionTable = v.pipe(
         const cell = rule.values[i];
         if (cell === undefined) continue;
         if (Array.isArray(cell)) {
-          if (!cell.every((item) => isCellAllowed(item, allowed, numericDomain)))
+          if (!cell.every((item) => isCellAllowed(item, allowed, numericDomain, finiteNumbers)))
             return false;
-        } else if (!isCellAllowed(cell, allowed, numericDomain)) {
+        } else if (!isCellAllowed(cell, allowed, numericDomain, finiteNumbers)) {
           return false;
         }
       }
