@@ -1,7 +1,8 @@
-#!/usr/bin/env bun
-import { existsSync } from "node:fs";
+#!/usr/bin/env node
+import { existsSync, realpathSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   exportSpecToOpenApi,
   exportSpecToSqlDdl,
@@ -15,6 +16,14 @@ import { parseJikuInput } from "@jiku-lang/jiku/spec-blocks";
 import { specKeyPattern } from "@jiku-lang/jiku/spec-uri";
 import packageJson from "../package.json";
 import { buildSpecDiffHtml } from "./diff-report";
+import {
+  cliHelpText,
+  formatCliMessage,
+  isSupportedLocale,
+  type JikuLocale,
+  localizeDiagnosticMessage,
+  resolveLocale,
+} from "./i18n";
 import { getBlock, listBlocks, removeBlock, setBlock } from "./tools/block";
 import { checkCodeReferences } from "./tools/code-refs";
 import {
@@ -63,31 +72,6 @@ const defaultIo: CliIo = {
   stderr: (chunk) => process.stderr.write(chunk),
 };
 
-const HELP_TEXT = `jiku ${packageJson.version} — Jiku 仕様言語 統合 CLI
-
-使い方:
-  jiku <command> [options] [args...]
-
-コマンド:
-  lint [--partial] [--check-code-refs] [--format text|json] [paths...]  仕様ページの検証・参照検査・論理検証 lint
-  fmt [--check] [--format text|json] [paths...]                         正規形への整形（--check で差分検証）
-  diff <before> <after> [--format text|markdown|json|html] [-o <file>]  ファイル／ディレクトリ間の意味・行動・ビジュアル差分
-  diff --git <base>..<head> [paths...] [--format ...] [-o <file>]       Git リビジョン間の意味・行動・ビジュアル差分
-  tbd [--strict] [--format text|json] [paths...]                        未確定の ? リテラル一覧（--strict で CI ゲート）
-  import [openapi|sql] <file> [--spec-key <KEY>] [-o <file>]            OpenAPI / SQL DDL から取り込み
-  export <openapi|sql> [paths...] [-o <file>] [--format json|yaml]      OpenAPI 3.1 / SQL DDL 契約エクスポート
-  drift <--openapi <file>|--sql <file>> [paths...] [--format text|json] 外部 OpenAPI / SQL DDL との契約ドリフト検出
-  convert <file.jiku|file.json> [-o <out>]                              .jiku ⇔ SpecDocument JSON 変換
-  export-cases [--format json] [paths...]                               実装テスト用テストオラクル JSON 抽出
-  block <list|get|set|remove> ...                                       ブロック単位の参照・更新・削除
-  init [dir]                                                            jiku.json と雛形仕様ページを生成
-  lsp                                                                   Language Server Protocol サーバー起動
-
-共通オプション:
-  -h, --help      このヘルプを表示して終了（終了ステータス 0）
-  -v, --version   バージョンを表示して終了（終了ステータス 0）
-`;
-
 function resolveDefaultInputs(
   positional: readonly string[],
   cwd: string,
@@ -124,6 +108,52 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+function extractLocaleFlag(argv: readonly string[]): {
+  locale: JikuLocale;
+  args: string[];
+  invalidLocale?: string;
+} {
+  let explicit: string | undefined;
+  const filtered: string[] = [];
+  let passthrough = false;
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i]!;
+    if (passthrough) {
+      filtered.push(arg);
+      continue;
+    }
+    if (arg === "--") {
+      passthrough = true;
+      filtered.push(arg);
+      continue;
+    }
+    if (arg === "--locale") {
+      const next = argv[++i];
+      if (!next || !isSupportedLocale(next)) {
+        return {
+          locale: resolveLocale(),
+          args: filtered,
+          invalidLocale: next ?? "(missing)",
+        };
+      }
+      explicit = next;
+    } else if (arg.startsWith("--locale=")) {
+      const val = arg.slice("--locale=".length);
+      if (!isSupportedLocale(val)) {
+        return {
+          locale: resolveLocale(),
+          args: filtered,
+          invalidLocale: val,
+        };
+      }
+      explicit = val;
+    } else {
+      filtered.push(arg);
+    }
+  }
+  return { locale: resolveLocale(explicit), args: filtered };
+}
+
 /**
  * Executes the unified `jiku` CLI following `spec/tooling.md` exit codes:
  * - `0`: success (including warnings only, `--help`, `--version`)
@@ -135,14 +165,23 @@ export async function runCli(
   io: CliIo = defaultIo,
 ): Promise<number> {
   const cwd = io.cwd ?? process.cwd();
-  const [command, ...rest] = argv;
+  const parsedLocale = extractLocaleFlag(argv);
+  if (parsedLocale.invalidLocale !== undefined) {
+    io.stderr(
+      `${formatCliMessage("invalid_locale", parsedLocale.locale, { value: parsedLocale.invalidLocale })}\n`,
+    );
+    return 2;
+  }
+  const locale = parsedLocale.locale;
+  const helpText = cliHelpText(packageJson.version, locale);
+  const [command, ...rest] = parsedLocale.args;
 
   if (!command || command === "-h" || command === "--help" || command === "help") {
     if (!command) {
-      io.stderr(`${HELP_TEXT}`);
+      io.stderr(`${helpText}`);
       return 2;
     }
-    io.stdout(HELP_TEXT);
+    io.stdout(helpText);
     return 0;
   }
   if (command === "-v" || command === "--version") {
@@ -226,16 +265,24 @@ export async function runCli(
             else warnings.push(`${d.file}: ${d.message}`);
           }
         }
+        const localizedDiagnostics = diagnostics.map((d) => ({
+          ...d,
+          message: localizeDiagnosticMessage(d.code, d.message, locale),
+        }));
         if (format === "json") {
           io.stdout(
-            `${formatToolReportJson({ version: 1, files: res.files, diagnostics })}\n`,
+            `${formatToolReportJson({ version: 1, files: res.files, diagnostics: localizedDiagnostics })}\n`,
           );
         } else {
-          for (const d of diagnostics) {
+          for (const d of localizedDiagnostics) {
             io.stderr(`${formatToolDiagnosticText(d)}\n`);
           }
           io.stdout(
-            `${res.files} ファイル、エラー ${errors.length} 件、警告 ${warnings.length} 件\n`,
+            `${formatCliMessage("lint_summary", locale, {
+              files: res.files,
+              errors: errors.length,
+              warnings: warnings.length,
+            })}\n`,
           );
         }
         return errors.length > 0 ? 1 : 0;
@@ -418,7 +465,11 @@ export async function runCli(
           await mkdir(dirname(outPath), { recursive: true });
           await writeFile(outPath, output, "utf8");
           io.stdout(
-            `差分レポート（${format}）を ${outPath} に出力しました（変更ページ ${diff.pages.length} 件）。\n`,
+            `${formatCliMessage("diff_written", locale, {
+              format,
+              outPath,
+              pages: diff.pages.length,
+            })}\n`,
           );
         } else {
           io.stdout(output);
@@ -870,16 +921,26 @@ condition_domains."会員区分" = ["有料", "無料"]
       }
 
       default:
-        io.stderr(`未知のコマンドです: ${command}\n`);
+        io.stderr(`${formatCliMessage("unknown_command", locale, { command })}\n`);
         return 2;
     }
   } catch (error) {
-    io.stderr(`エラー: ${errorMessage(error)}\n`);
+    io.stderr(`${formatCliMessage("runtime_error", locale, { message: errorMessage(error) })}\n`);
     return 1;
   }
 }
 
-if (import.meta.main) {
+function isDirectEntry(): boolean {
+  const entry = process.argv[1];
+  if (!entry) return false;
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(resolve(entry));
+  } catch {
+    return fileURLToPath(import.meta.url) === resolve(entry);
+  }
+}
+
+if (isDirectEntry()) {
   const code = await runCli(process.argv.slice(2));
   process.exit(code);
 }

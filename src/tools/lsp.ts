@@ -5,7 +5,7 @@
  *   bun src/tools/lsp.ts      # speaks LSP over stdin/stdout
  */
 import { readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   formatJikuInput,
@@ -629,4 +629,14 @@ export function runLanguageServer(
   });
 }
 
-if (import.meta.main) runLanguageServer();
+function isDirectEntry(): boolean {
+  const entry = process.argv[1];
+  if (!entry) return false;
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(resolve(entry));
+  } catch {
+    return fileURLToPath(import.meta.url) === resolve(entry);
+  }
+}
+
+if (isDirectEntry()) runLanguageServer();

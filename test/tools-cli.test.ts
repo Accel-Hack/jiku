@@ -396,11 +396,52 @@ hit_policy = unique
       "reports/diff.html",
     ]);
     expect(fileRes.code).toBe(0);
-    expect(fileRes.stdout).toContain("差分レポート（html）");
+    expect(fileRes.stdout).toContain("Wrote html diff report");
     const htmlPath = join(dir, "reports/diff.html");
     expect(existsSync(htmlPath)).toBe(true);
     const html = readFileSync(htmlPath, "utf8");
     expect(html).toContain("<title>PR Visual Diff</title>");
     expect(html).toContain("Content-Security-Policy");
+
+    const jaFileRes = await invokeCli([
+      "diff",
+      "--locale",
+      "ja",
+      beforePath,
+      afterPath,
+      "--format",
+      "html",
+      "-o",
+      "reports/diff-ja.html",
+    ]);
+    expect(jaFileRes.code).toBe(0);
+    expect(jaFileRes.stdout).toContain("差分レポート（html）");
+  });
+
+  test("CLI defaults to English (--locale en) and supports --locale ja", async () => {
+    const enHelp = await invokeCli(["--help"]);
+    expect(enHelp.code).toBe(0);
+    expect(enHelp.stdout).toContain("Usage:");
+    expect(enHelp.stdout).toContain("--locale <en|ja>");
+
+    const jaHelp = await invokeCli(["--help", "--locale", "ja"]);
+    expect(jaHelp.code).toBe(0);
+    expect(jaHelp.stdout).toContain("使い方:");
+
+    const invalid = await invokeCli(["--locale=fr", "--help"]);
+    expect(invalid.code).toBe(2);
+    expect(invalid.stdout).toBe("");
+    expect(invalid.stderr).toContain("Invalid --locale value");
+
+    const badFile = join(dir, "broken.jiku");
+    await writeFile(badFile, '[[state_transitions #s]] "States"\ndraft -> done : "go"\n');
+    const enLint = await invokeCli(["lint", badFile]);
+    expect(enLint.code).toBe(1);
+    expect(enLint.stderr).toContain("Missing [spec KEY]");
+    expect(enLint.stdout).toContain("Checked 1 file(s)");
+
+    const jaLint = await invokeCli(["lint", "--locale=ja", badFile]);
+    expect(jaLint.code).toBe(1);
+    expect(jaLint.stdout).toContain("1 ファイル、エラー");
   });
 });

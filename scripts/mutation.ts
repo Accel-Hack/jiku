@@ -377,8 +377,8 @@ export const mutants: readonly Mutant[] = [
     id: "cli-usage-exit-2",
     rule: "Unknown CLI subcommands exit with status 2 and write nothing to stdout (tooling.md T-2, T-3).",
     file: "src/cli.ts",
-    from: "      default:\n        io.stderr(`未知のコマンドです: ${command}\\n`);\n        return 2;",
-    to: "      default:\n        io.stderr(`未知のコマンドです: ${command}\\n`);\n        return 1;",
+    from: '      default:\n        io.stderr(`${formatCliMessage("unknown_command", locale, { command })}\\n`);\n        return 2;',
+    to: '      default:\n        io.stderr(`${formatCliMessage("unknown_command", locale, { command })}\\n`);\n        return 1;',
   },
   {
     id: "cli-tbd-strict-exit-1",

@@ -1,0 +1,105 @@
+name: Jiku Spec Lint & Behavioral Diff
+description: Validate .jiku and Markdown-embedded Jiku specs and post behavioral diff summaries to pull requests.
+
+inputs:
+  paths:
+    description: Space-separated list of .jiku / .md files or directories to check.
+    required: false
+    default: "."
+  base-ref:
+    description: Base git ref for diffing (defaults to PR base SHA or HEAD~1).
+    required: false
+    default: ""
+  head-ref:
+    description: Head git ref for diffing (defaults to HEAD).
+    required: false
+    default: "HEAD"
+  locale:
+    description: CLI output locale (en or ja).
+    required: false
+    default: "en"
+  strict-tbd:
+    description: Fail when unresolved ? TBD markers remain.
+    required: false
+    default: "false"
+  comment-pr:
+    description: Post or update a PR comment with the behavioral diff Markdown report.
+    required: false
+    default: "true"
+  token:
+    description: GitHub token with pull-requests:write permission for PR comments.
+    required: false
+    default: ${{ github.token }}
+
+outputs:
+  has-diff:
+    description: Whether behavioral or structural spec changes were detected ("true" or "false").
+    value: ${{ steps.diff.outputs.has_diff }}
+  report-path:
+    description: Path to the generated Markdown diff report.
+    value: ${{ steps.diff.outputs.report_path }}
+
+runs:
+  using: composite
+  steps:
+    - name: Setup Node.js 22
+      uses: actions/setup-node@v4
+      with:
+        node-version: "22"
+
+    - name: Run Jiku lint
+      shell: bash
+      run: |
+        set -euo pipefail
+        CLI_CMD="npx --yes @jiku-lang/jiku@2"
+        if [ -f "./dist/cli.js" ]; then
+          CLI_CMD="node ./dist/cli.js"
+        fi
+        $CLI_CMD lint --locale "${{ inputs.locale }}" ${{ inputs.paths }}
+        if [ "${{ inputs.strict-tbd }}" = "true" ]; then
+          $CLI_CMD tbd --strict --locale "${{ inputs.locale }}" ${{ inputs.paths }}
+        fi
+
+    - name: Compute behavioral diff
+      id: diff
+      shell: bash
+      run: |
+        set -euo pipefail
+        CLI_CMD="npx --yes @jiku-lang/jiku@2"
+        if [ -f "./dist/cli.js" ]; then
+          CLI_CMD="node ./dist/cli.js"
+        fi
+        BASE_REF="${{ inputs.base-ref }}"
+        if [ -z "$BASE_REF" ]; then
+          if [ -n "${GITHUB_BASE_REF:-}" ]; then
+            BASE_REF="origin/${GITHUB_BASE_REF}"
+          else
+            BASE_REF="HEAD~1"
+          fi
+        fi
+        REPORT_FILE="${RUNNER_TEMP:-/tmp}/jiku-diff-report.md"
+        $CLI_CMD diff --git "${BASE_REF}..${{ inputs.head-ref }}" --format markdown -o "$REPORT_FILE" ${{ inputs.paths }} || true
+        echo "report_path=$REPORT_FILE" >> "$GITHUB_OUTPUT"
+        if [ -s "$REPORT_FILE" ]; then
+          echo "has_diff=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "has_diff=false" >> "$GITHUB_OUTPUT"
+        fi
+
+    - name: Post PR behavioral diff comment
+      if: inputs.comment-pr == 'true' && github.event_name == 'pull_request' && steps.diff.outputs.has_diff == 'true'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+      run: |
+        set -euo pipefail
+        MARKER="<!-- jiku-behavioral-diff -->"
+        BODY_FILE="${RUNNER_TEMP:-/tmp}/jiku-pr-comment.md"
+        {
+          echo "$MARKER"
+          echo "## Jiku Behavioral Spec Diff"
+          echo ""
+          cat "${{ steps.diff.outputs.report_path }}"
+        } > "$BODY_FILE"
+        gh pr comment "${{ github.event.pull_request.number }}" --body-file "$BODY_FILE" --edit-last || \
+          gh pr comment "${{ github.event.pull_request.number }}" --body-file "$BODY_FILE"

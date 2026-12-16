@@ -76,7 +76,21 @@ ${blocksHtml}
 `;
 }
 
-if (import.meta.main) {
+import { realpathSync } from "node:fs";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+function isDirectEntry(): boolean {
+  const entry = process.argv[1];
+  if (!entry) return false;
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(resolve(entry));
+  } catch {
+    return fileURLToPath(import.meta.url) === resolve(entry);
+  }
+}
+
+if (isDirectEntry()) {
   const [inputPath, outputPath] = process.argv.slice(2);
   if (!inputPath || !outputPath) {
     process.stderr.write("Usage: preview.ts <input.jiku|input.md> <output.html>\n");

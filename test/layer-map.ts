@@ -90,7 +90,7 @@ export function layerOf(file: string): Layer {
     if (!mapped) throw new Error(`Unclassified module in src/specs/: ${file}`);
     return mapped;
   }
-  if (file.startsWith("src/tools/")) return "tools";
+  if (file.startsWith("src/tools/") || file === "src/i18n.ts") return "tools";
   if (file.startsWith("src/visual/")) return "visual";
   return "app";
 }

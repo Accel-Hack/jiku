@@ -7,84 +7,68 @@
   </picture>
 </p>
 
-<p align="center">Jiku は、自然言語の背景説明と「検証できる業務ルール（状態遷移・判定表・権限・API・DB）」を 1 ファイルでつなぎ、<br>
-<strong>0 トークンの決定論的検証・対話型プレビュー・複数人／複数 AI での衝突しない並走編集</strong>を実現するオープンソースの仕様 IR（中間表現）です。</p>
+<p align="center"><strong>Jiku v2.0</strong> — <strong>Markdown 埋め込み（<code>```jiku</code>）</strong>と独立 <code>.jiku</code> の双方を第一級に扱う、検証可能な仕様 DSL &amp; ビジュアル行動差分エンジン。Zero React・Node.js 22+ / Bun / 純 Rust &amp; WASM 対応。</p>
 
 <p align="center">
   <a href="https://jiku-lang.com">公式ドキュメント & Playground</a> ·
   <a href="spec/grammar.jp.md">言語仕様</a> ·
   <a href="spec/layers.jp.md">レイヤー設計</a> ·
-  <a href="spec/blocks.jp.md">ブロックの書き方</a> ·
-  <a href="spec/lowering.jp.md">変換・カタログ仕様</a> ·
+  <a href="spec/blocks.jp.md">標準 6 ブロック</a> ·
+  <a href="spec/lowering.jp.md">変換・lint 仕様</a> ·
   <a href="spec/references.jp.md">参照と名前解決</a> ·
   <a href="spec/tooling.jp.md">ツール連携仕様</a> ·
-  <a href="spec/i18n.jp.md">国際化と言語</a> ·
-  <a href="spec/rationale.jp.md">設計判断と非目標</a> ·
-  <a href="spec/CHANGELOG.jp.md">仕様の変更履歴</a> ·
-  <a href="spec/migration.jp.md">移行ガイド</a> ·
   <a href="spec/governance.jp.md">適合性・運用仕様</a> ·
-  <a href="docs/layer-review-guide.jp.md">レビューガイド</a> ·
-  <a href="examples/spec-catalog/README.jp.md">作例集</a>
+  <a href="docs/ci-integration.jp.md">CI & GitHub Action</a> ·
+  <a href="native/README.jp.md">純 Rust & WASM</a>
 </p>
 
 ## 全体像
 
-Jiku は、自然言語の背景説明と既存契約（Markdown / OpenAPI / SQL / コード）を、**0 トークンの決定論的検証**と**ビジュアル提示**につなぐ仕様 IR（中間表現）です。
+背景説明はいつもの Markdown のまま。自然言語だけでは見落としやすい業務ルール（状態遷移・判定表・権限・受入基準・API・DB）だけを **` ```jiku `** フェンスまたは独立 `.jiku` で記述し、**0 トークンの決定論的検証**・**PR 行動差分**・**Zero-React SVG/HTML ビジュアル差分**を自動生成します。
 
 ```mermaid
 flowchart LR
-  IN1["Markdown<br/>(jiku 埋込対応)"] --> IR
-  IN2["AI / チーム並走編集<br/>(1事実1行・3-Wayマージ)"] --> IR
+  IN1["Markdown 仕様書<br/>(```jiku フェンス埋込)"] --> IR
+  IN2["独立 .jiku ファイル<br/>(標準6ブロック + x- パック)"] --> IR
   IN3["OpenAPI / SQL DDL"] --> IR
-  IR["Jiku 仕様 IR (.jiku)<br/>40種ブロック・不変#id"]
-  IR --> OUT1["0-Token 検証<br/>デッドロック・矛盾・ドリフト"]
-  IR --> OUT2["対話型 HTML 仕様書<br/>反例再生・What-If検証"]
-  IR --> OUT3["ビジュアル差分 HTML<br/>状態SVG・具体入力・権限"]
-  IR --> OUT4["契約出力 & テスト<br/>OpenAPI・SQL・オラクル"]
+  IR["Jiku v2 エンジン<br/>TS (Node 22+/Bun) · 純 Rust · WASM"]
+  IR --> OUT1["0-Token 検証<br/>BFSモデル検査・区間判定・ドリフト"]
+  IR --> OUT2["PR 行動差分<br/>GitHub Action + Zero-React SVG/HTML"]
+  IR --> OUT3["テストオラクル出力<br/>決定論的 JSON テストケース"]
 ```
 
-## 4 つの設計柱と土台
+## 標準 6 ブロック + プラグインパック構成
 
-| 柱 | 解決する課題 | Jiku の仕組み |
+| パック | ブロック種別 | Jiku の機械検証・差分機能 |
 | --- | --- | --- |
-| **AI が書きやすい** | LLM の記法ブレ・構文エラー | インデント 0・1 事実 1 行・1 記法正規形 |
-| **複数人・複数 AI でも使いやすい** | 空白コンフリクト・改題時のリンク切れ | 不変 `#id`・要素レベル 3-Way マージ・正規形 |
-| **レンダリングしやすい ＝ 人が見やすい** | 生ソースを追うレビュー負担 | 状態遷移図・判定表シミュレーター・反例ステップ再生を HTML/SVG 化 |
-| **差分をビジュアル描画できる** | 行単位 diff では振る舞いの影響が見えない | `jiku diff --format html` で SVG 状態差分・具体入力・Role×Action 権限差分を描画 |
-| **土台: 0 トークン決定論的検証** | LLM レビューの確率的な見落とし・トークン消費 | BFS モデル検査・判定表衝突/網羅検査・`jiku drift`・テストオラクル実行 |
+| **`core`**（振る舞い 4 種） | `state_transitions`, `decision_table`, `permission_matrix`, `acceptance_criteria` | BFS モデル検査（`set_flags`・`sync`・`[invariant]`・デッドロック）、区間判定表の衝突/網羅検査（`<`, `<=`, `>`, `>=`, `!=`, `a..b`, `a..<b`）、権限マトリクス差分、受入ケースのクロス実行 |
+| **`contracts`**（契約 2 種） | `api_operation`, `data_model` | パス変数整合、JSON Schema `example` 検証、PK/FK/索引整合、OpenAPI / SQL DDL の双方向変換＆ドリフト検知 |
+| **拡張機構** | `x-<org>.<name>` / `JikuBlockPack` | コアを肥大化させずに `@jiku-lang/jiku/plugin` で製品固有ブロック群を外部パック化 |
 
-詳しい背景と採用しない機能は [設計判断と非目標](spec/rationale.jp.md) を参照してください。
-
-### よく使うコマンド（既存 Markdown からの段階導入〜CI）
+### よく使うコマンド（Node.js 22+ / Bun / 純 Rust）
 
 | 目的 | コマンド |
 | --- | --- |
-| 既存 Markdown（埋め込み `jiku` 含む）を取り込む | `bun x jiku import docs/order-spec.md -o specs/ORDER.jiku` |
-| 0 トークン検証（モデル検査・判定表・`code://`） | `bun x jiku lint --check-code-refs specs/` |
-| ビジュアル差分 HTML を出力（オフライン完結） | `bun x jiku diff --git main..HEAD --format html -o diff.html specs/` |
-| PR 本文向けの振る舞い差分 Markdown | `bun x jiku diff --git main..HEAD --format markdown specs/` |
-| OpenAPI / SQL DDL との契約ドリフト検知 | `bun x jiku drift --openapi openapi.json specs/` |
-
-### 既存フォーマットとの役割分担
-
-| 形式 | 得意な領域 | 仕様管理での弱点 | Jiku との連携 |
-| --- | --- | --- | --- |
-| **Markdown** ([CommonMark](https://spec.commonmark.org/0.31.2/)) | 背景・経緯・意思決定 | 矛盾・網羅漏れを機械検証不可 | `markdown` ブロック同居・`jiku import` で取込 |
-| **OpenAPI / SQL** | API・DB の実装契約 | 状態遷移・判定表・権限を横断表現しにくい | 双方向 import/export ＋ `jiku drift` |
-| **JSON / YAML / TOML** ([JSON](https://www.rfc-editor.org/rfc/rfc8259) / [YAML](https://yaml.org/spec/1.2.2/) / [TOML](https://toml.io/en/v1.1.0)) | 設定・機械間交換 | インデント衝突・コメント不可・差分が荒れる | Layer 2 で JSON Schema 準拠 JSON へ無損失変換 |
-| **Jiku** ([ブロック仕様](spec/blocks.jp.md)) | 背景＋検証可能な業務ルール | 汎用プログラミング言語ではない | 既存形式と人間・CI をつなぐ仕様 IR |
+| `.jiku` および Markdown 埋め込み仕様を検証 | `npx @jiku-lang/jiku lint docs/order-spec.md specs/` |
+| CLI 出力言語を切り替え（既定 `en` / `ja`） | `npx @jiku-lang/jiku lint --locale ja specs/` |
+| Zero-React ビジュアル差分 HTML を出力 | `npx @jiku-lang/jiku diff --git main..HEAD --format html -o diff.html specs/` |
+| GitHub Action で PR 行動差分を自動コメント | `uses: Accel-Hack/jiku/.github/actions/jiku-diff@v2` |
+| OpenAPI / SQL DDL との契約ドリフト検知 | `npx @jiku-lang/jiku drift --openapi openapi.json specs/` |
+| QuickJS 不使用の純 Rust ネイティブ CLI 実行 | `cargo run --manifest-path native/Cargo.toml -- lint examples/order-spec.md` |
 
 ## インストール
 
+**Node.js 22+** または **Bun 1.4+**、ネイティブ版は Rust 1.85+ に対応します。
+
 ```sh
-bun add github:Accel-Hack/jiku
+npm install -D @jiku-lang/jiku
+# または Bun
+bun add -d @jiku-lang/jiku
 ```
 
-特定コミット固定は `github:Accel-Hack/jiku#<commit-sha>` を指定します。
+## 30 秒で試す：0 トークン検証・テストオラクル
 
-## 30 秒で試す：0 トークン検証・テストオラクル・対話型 HTML
-
-[verify-quickstart.jiku](examples/verify-quickstart.jiku) は背景・判定表・多軸状態遷移（禁止状態 `[invariant]` 付き）・受入基準を 1 ファイルにまとめた作例です（`requires.axes.payment = [captured]` を外すと未決済出荷の最短反例を即検出します）。
+[verify-quickstart.jiku](examples/verify-quickstart.jiku) は判定表・多軸状態遷移（禁止状態 `[invariant]` 付き）・受入基準を 1 ファイルにまとめた作例です（`requires.axes.payment = [captured]` を外すと未決済出荷の最短反例を即検出します）。
 
 ```jiku
 [spec VERIFY-QUICKSTART] "注文と送料の検証可能な仕様"
@@ -137,15 +121,15 @@ input."注文金額" = "5000円未満"
 expected = "550円"
 ```
 
-Bun 1.4.3 で次を実行すると、0 トークン検証・テストオラクル抽出・Markdown 埋め込み仕様の検証まで手元で試せます（Markdown 埋め込み例は [order-spec.md](examples/order-spec.md) を参照）。
+Node.js 22+（`bun run build` 後）または Bun で次を実行すると、0 トークン検証・テストオラクル抽出・Markdown 埋め込み仕様の検証まで手元で試せます（Markdown 埋め込み例は [order-spec.md](examples/order-spec.md) を参照）。
 
 ```sh
 git clone https://github.com/Accel-Hack/jiku.git
 cd jiku
 bun install --frozen-lockfile
-bun run jiku lint examples/verify-quickstart.jiku
-bun run jiku lint examples/order-spec.md
-bun run jiku export-cases examples/verify-quickstart.jiku
+bun run build
+node dist/cli.js lint --locale ja examples/verify-quickstart.jiku examples/order-spec.md
+node dist/cli.js export-cases examples/verify-quickstart.jiku
 ```
 
 ## コードから検証・オラクル実行・差分比較する
@@ -176,11 +160,11 @@ assertSpecOraclePassed(
 | 用途 | 入口 / ツール | 主な API・仕様 |
 | --- | --- | --- |
 | 構文解析・整形・AST 差分・Markdown 抽出 | `@jiku-lang/jiku/core`, `native/jiku-core` | `parseJikuCore`, `formatJikuCore`, `diffJikuAst`, `extractEmbeddedJiku`（[構文仕様](spec/grammar.jp.md)・[適合データ](spec/conformance/)） |
-| 検証・書き戻し・3-Way マージ・パック | `@jiku-lang/jiku/spec-blocks`, `@jiku-lang/jiku/merge`, `@jiku-lang/jiku/packs` | `validateSpecJiku`, `formatSpecJiku`, `createPackRegistry`（[JSON Schema](spec/document.schema.json)） |
-| ロジック検証・行動差分・テストオラクル | `@jiku-lang/jiku/logic`, `@jiku-lang/jiku/tools/oracle-runner` | `analyzeStateMachine`, `detectDecisionTableConflicts`, `diffSpecBehavior`, `extractSpecTestOracle` |
-| OpenAPI / SQL / Code 連携 | `@jiku-lang/jiku/importers`, `exporters`, `tools/drift`, `tools/code-refs` | 双方向変換・契約ドリフト・行範囲／`#symbol:` 検証 |
-| Zero-React ビジュアル差分・SVG | `@jiku-lang/jiku/visual` | `renderStateMachineSvg`, `renderDecisionTableSvg`, `renderVisualDiffHtml` |
-| CLI・LSP・エディタ | `jiku` CLI（`lint`/`fmt`/`diff`/`tbd`/`import`/`export`/`drift`/`merge`/`lsp`） | [ツール連携仕様](spec/tooling.jp.md)・[ネイティブ lint](native/README.jp.md)・[VS Code / Neovim](editors/README.jp.md) |
+| 検証・書き戻し・3-Way マージ・パック | `@jiku-lang/jiku`, `@jiku-lang/jiku/merge`, `@jiku-lang/jiku/plugin` | `validateSpecJiku`, `formatSpecJiku`, `createPackRegistry`（[JSON Schema](spec/document.schema.json)） |
+| ロジック検証・行動差分・テストオラクル | `@jiku-lang/jiku/logic`, `@jiku-lang/jiku/oracle` | `analyzeStateMachine`, `detectDecisionTableConflicts`, `diffSpecBehavior`, `extractSpecTestOracle` |
+| 純 Rust エンジン & WASM | `native/jiku-engine`, `native/jiku-wasm` | QuickJS 不使用の検証・BFS モデル検査・区間判定・SVG・C-ABI WASM（[ネイティブ版 README](native/README.jp.md)） |
+| Zero-React ビジュアル差分・SVG | `@jiku-lang/jiku/visual`, `@jiku-lang/jiku/diff-report` | `renderStateMachineSvg`, `renderDecisionTableSvg`, `renderVisualDiffHtml` |
+| CLI・i18n・LSP・GitHub Action | `jiku` CLI（`--locale en\|ja`）, `.github/actions/jiku-diff` | [ツール連携仕様](spec/tooling.jp.md)・[CI 連携ガイド](docs/ci-integration.jp.md)・[VS Code / Neovim](editors/README.jp.md) |
 
 ## 開発
 
@@ -188,5 +172,7 @@ assertSpecOraclePassed(
 
 ```sh
 bun run typecheck
+bun run build
 bun run test
+cargo test --workspace --manifest-path native/Cargo.toml
 ```

@@ -7,6 +7,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: package.json
@@ -16,8 +19,12 @@ jobs:
       - run: bun scripts/spec-index.ts --check
       - run: bun run typecheck
       - run: bun run site:typecheck
+      - run: bun run build
+      - run: node dist/cli.js --help
+      - run: node dist/cli.js lint examples/verify-quickstart.jiku examples/order-spec.md
       - run: bun run test
       - run: bun test ./site/test
       - run: bun run site:build
       - run: bun run test:mutation
-      - run: cargo test --locked --manifest-path native/Cargo.toml -p jiku-core
+      - run: cargo test --workspace --manifest-path native/Cargo.toml
+      - run: cargo run --manifest-path native/Cargo.toml -- lint examples/verify-quickstart.jiku examples/order-spec.md

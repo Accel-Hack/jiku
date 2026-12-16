@@ -5,8 +5,16 @@ import { allowedDependencies, layerOf } from "./layer-map";
 
 const root = resolve(import.meta.dir, "..");
 const read = (file: string) => readFileSync(resolve(root, file), "utf8");
-const pkg = JSON.parse(read("package.json")) as { exports: Record<string, string> };
-const entryFiles = new Set(Object.values(pkg.exports).map((p) => p.replace(/^\.\//, "")));
+type ExportEntry = string | { bun?: string; default?: string; import?: string; node?: string };
+const pkg = JSON.parse(read("package.json")) as { exports: Record<string, ExportEntry> };
+const entryFiles = new Set(
+  Object.values(pkg.exports)
+    .map((entry) =>
+      typeof entry === "string" ? entry : (entry.bun ?? entry.default ?? entry.import ?? ""),
+    )
+    .filter(Boolean)
+    .map((p) => p.replace(/^\.\//, "")),
+);
 
 const sourceFiles = [...new Bun.Glob("src/**/*.{ts,tsx}").scanSync(root)].sort();
 const allCode = [
@@ -14,7 +22,6 @@ const allCode = [
   ...new Bun.Glob("test/**/*.{ts,tsx}").scanSync(root),
   ...new Bun.Glob("native/test/**/*.ts").scanSync(root),
   ...new Bun.Glob("src/**/*.js").scanSync(root),
-  "native/build.rs",
   ...new Bun.Glob("native/src/**/*.rs").scanSync(root),
 ].map((file) => [file, read(file)] as const);
 
@@ -51,10 +58,11 @@ test("internal modules export nothing that only their own file uses", () => {
 });
 
 const aliasTargets = new Map(
-  Object.entries(pkg.exports).map(([key, path]) => [
-    `@jiku-lang/jiku${key.slice(1)}`,
-    path.replace(/^\.\//, ""),
-  ]),
+  Object.entries(pkg.exports).map(([key, entry]) => {
+    const path =
+      typeof entry === "string" ? entry : (entry.bun ?? entry.default ?? entry.import ?? "");
+    return [`@jiku-lang/jiku${key.slice(1)}`, path.replace(/^\.\//, "")];
+  }),
 );
 const sourceSet = new Set(
   [...new Bun.Glob("src/**/*.{ts,tsx,js}").scanSync(root)].map((f) => f),
