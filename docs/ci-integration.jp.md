@@ -39,6 +39,8 @@ jobs:
         with:
           paths: "docs/ specs/"
           locale: "ja"
+          fail-on-warnings: "true"
+          require-comparable: "true"
           strict-tbd: ${{ github.ref == 'refs/heads/main' }}
 ```
 
@@ -87,3 +89,6 @@ jobs:
 Node.js / Bun 版の `jiku lint --fail-on-warnings specs/` は禁止状態や探索打ち切りを含む警告で終了コード 1 を返します。既定では警告のみなら 0 です。比較不能な判定表は条件列と入力範囲を人が確認してください。
 
 実装照合は接続した関数だけが対象です。`runSpecOracleSuite` の `unchecked` に未接続のブロックと不明な ID が出ます。`assertSpecOraclePassed(report)` は照合 0 件で失敗します。全対象の接続を必須にする場合は `assertSpecOraclePassed(report, { requireAll: true })` を使います。
+
+
+Action の `fail-on-warnings` は現在の警告すべて、`require-comparable` は比較不能な判定表と打ち切られた状態差分を対象にします。いずれも既定は `false`。差分なしとフォークの PR は新規コメントを投稿しません。実行サマリーには毎回記録します。
