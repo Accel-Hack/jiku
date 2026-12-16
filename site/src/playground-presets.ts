@@ -252,4 +252,102 @@ primary_key = [id]
 `,
     },
   },
+  {
+    id: "markdown-embed",
+    label: { ja: "Markdown 埋め込み仕様（order-spec.md）", en: "Markdown-Embedded Spec (order-spec.md)" },
+    summary: {
+      ja: "通常の Markdown 文書内に ```jiku ブロックを混在させ、抽出・0-Token 検証・純 SVG 描画を実行。",
+      en: "Embeds fenced ```jiku blocks directly inside Markdown prose for 0-token verification and live SVG rendering.",
+    },
+    source: {
+      ja: `# 注文・送料仕様書（Markdown 埋め込み）
+
+背景や業務意図は通常の Markdown で記述し、検証したいルールだけを \`\`\`jiku に書きます。
+
+## 送料判定ポリシー
+
+有料会員、または 5,000 円以上の注文は送料無料とします。
+
+\`\`\`jiku
+[[decision_table #shipping]] "送料判定ルール"
+hit_policy = unique
+condition_domains."会員区分" = ["有料", "無料"]
+condition_domains."注文金額" = ["5000円以上", "5000円未満"]
+| "会員区分" | "注文金額" => "送料" |
+| --- | --- => --- |
+| "有料" | "*" => "無料" |
+| "無料" | "5000円以上" => "無料" |
+| "無料" | "5000円未満" => "550円" |
+\`\`\`
+
+## 注文・決済ライフサイクル
+
+未決済のまま出荷できないことを不変条件で保証します。
+
+\`\`\`jiku
+[[state_transitions #lifecycle]] "注文・決済ライフサイクル"
+mode = multi
+
+[axis #order] "注文"
+initial = draft
+terminal = [shipped]
+draft -> confirmed : "注文確定"
+confirmed -> shipped : "出荷確定" { requires.axes.payment = [captured] }
+
+[axis #payment] "決済"
+initial = unpaid
+terminal = [captured]
+unpaid -> captured : "決済確定" { requires.axes.order = [confirmed] }
+
+[invariant #no_unpaid_ship] "未決済のまま出荷禁止"
+forbid.axes.order = [shipped]
+forbid.axes.payment = [unpaid]
+\`\`\`
+`,
+      en: `# Order & Shipping Specification (Markdown-Embedded)
+
+Keep design context in normal Markdown and put verifiable logic in fenced \`\`\`jiku blocks.
+
+## Shipping Policy
+
+Pro members and Free members spending at least $50 receive free shipping.
+
+\`\`\`jiku
+[[decision_table #shipping]] "Shipping Fee Rules"
+hit_policy = unique
+condition_domains.tier = ["pro", "free"]
+condition_domains.total = [">= $50", "< $50"]
+| "tier" | "total" => "shipping" |
+| --- | --- => --- |
+| "pro" | "*" => "free" |
+| "free" | ">= $50" => "free" |
+| "free" | "< $50" => "$5" |
+\`\`\`
+
+## Order & Payment Lifecycle
+
+An invariant forbids shipping an unpaid order.
+
+\`\`\`jiku
+[[state_transitions #lifecycle]] "Order & Payment Lifecycle"
+mode = multi
+
+[axis #order] "Order"
+initial = draft
+terminal = [shipped]
+draft -> confirmed : "confirm"
+confirmed -> shipped : "ship" { requires.axes.payment = [captured] }
+
+[axis #payment] "Payment"
+initial = unpaid
+terminal = [captured]
+unpaid -> captured : "capture" { requires.axes.order = [confirmed] }
+
+[invariant #no_unpaid_ship] "Never ship an unpaid order"
+forbid.axes.order = [shipped]
+forbid.axes.payment = [unpaid]
+\`\`\`
+`,
+    },
+  },
 ];

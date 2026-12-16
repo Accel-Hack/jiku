@@ -52,6 +52,8 @@
     "./packs/core": "./src/packs/core.ts",
     "./packs/contracts": "./src/packs/contracts.ts",
     "./visual": "./src/visual/index.ts",
+    "./highlight": "./src/visual/highlight.ts",
+    "./grammars/jiku.tmLanguage.json": "./editors/vscode/syntaxes/jiku.tmLanguage.json",
     "./oracle": "./src/tools/oracle-runner.ts",
     "./spec-blocks": "./src/specs/jiku/index.ts",
     "./merge": "./src/specs/merge/index.ts",

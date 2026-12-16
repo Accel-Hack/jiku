@@ -3,7 +3,7 @@
  * Builds the Node.js 22+ & Bun ESM npm distribution into `dist/`.
  * Bundles all public entry points cleanly with shared chunks and emits TypeScript declarations.
  */
-import { chmodSync, copyFileSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 const root = resolve(import.meta.dir, "..");
@@ -65,6 +65,18 @@ if (!existsSync(wasmSrc)) {
   process.exit(1);
 }
 copyFileSync(wasmSrc, resolve(distDir, "jiku_wasm.wasm"));
+
+const grammarsDistDir = resolve(distDir, "grammars");
+mkdirSync(grammarsDistDir, { recursive: true });
+for (const [subpath, val] of Object.entries(pkg.exports)) {
+  if (!subpath.startsWith("./grammars/") || typeof val !== "string") continue;
+  const srcFile = resolve(root, val.replace(/^\.\//, ""));
+  if (!existsSync(srcFile)) {
+    console.error(`[jiku build] Missing grammar export target: ${srcFile}`);
+    process.exit(1);
+  }
+  copyFileSync(srcFile, resolve(grammarsDistDir, subpath.slice("./grammars/".length)));
+}
 
 for (const binFile of ["cli.js", "tools/lsp.js", "visual/preview.js"]) {
   const full = resolve(distDir, binFile);

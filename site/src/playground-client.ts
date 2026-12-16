@@ -1,8 +1,16 @@
 /**
  * Zero-React interactive browser playground for Jiku v2.
- * Uses @jiku-lang/jiku/spec-blocks, /lint, /logic, /exporters, and /visual directly.
+ * Uses @jiku-lang/jiku/core, /highlight, /spec-blocks, /lint, /logic, /exporters,
+ * and /visual directly on top of the Pure Rust + WASM engine.
  */
+import {
+  extractEmbeddedJiku,
+  formatJikuCore,
+  parseJikuCore,
+  replaceMarkdownJikuFences,
+} from "@jiku-lang/jiku/core";
 import { exportSpecToOpenApi, exportSpecToSqlDdl } from "@jiku-lang/jiku/exporters";
+import { highlightJikuAutoHtml } from "@jiku-lang/jiku/highlight";
 import { collectSpecLintWarnings } from "@jiku-lang/jiku/lint";
 import { extractSpecTestOracle } from "@jiku-lang/jiku/logic";
 import { validateJikuInput } from "@jiku-lang/jiku/spec-blocks";
@@ -21,12 +29,17 @@ function esc(s: string): string {
     .replaceAll('"', "&quot;");
 }
 
+function isMarkdownSource(src: string): boolean {
+  return /(?:^|\n)\s*(?:`{3,}|~{3,})\s*jiku\b/i.test(src);
+}
+
 async function mountPlayground(): Promise<void> {
   const root = document.getElementById("jiku-playground-root");
   if (!root) return;
   const locale = root.dataset.locale === "en" ? "en" : "ja";
+  const isJa = locale === "ja";
   const wasmUrl = root.dataset.wasm ?? "/assets/v/jiku_wasm.wasm";
-  root.innerHTML = `<p class="pg-muted">${locale === "en" ? "Loading Rust/WASM engine..." : "Rust/WASM エンジンを読み込み中..."}</p>`;
+  root.innerHTML = `<p class="pg-muted">${isJa ? "Rust/WASM エンジンを読み込み中..." : "Loading Rust/WASM engine..."}</p>`;
   try {
     await initJikuWasm(wasmUrl);
   } catch (err) {
@@ -42,44 +55,89 @@ async function mountPlayground(): Promise<void> {
   root.innerHTML = `
     <div class="pg-toolbar">
       <label class="pg-label">
-        <span>${locale === "en" ? "Preset" : "プリセット"}</span>
+        <span>${isJa ? "プリセット" : "Preset"}</span>
         <select id="pg-preset">${presetOptions}</select>
       </label>
       <div class="pg-tabs" role="tablist">
-        <button type="button" data-tab="visual" class="pg-tab active">${locale === "en" ? "Visual & Lint" : "ビジュアル & 検証"}</button>
-        <button type="button" data-tab="oracle" class="pg-tab">${locale === "en" ? "Test Oracle" : "テストオラクル"}</button>
+        <button type="button" data-tab="visual" class="pg-tab active">${isJa ? "ビジュアル & 検証" : "Visual & Lint"}</button>
+        <button type="button" data-tab="oracle" class="pg-tab">${isJa ? "テストオラクル" : "Test Oracle"}</button>
         <button type="button" data-tab="contracts" class="pg-tab">OpenAPI / SQL</button>
       </div>
     </div>
     <div class="pg-split">
-      <textarea id="pg-editor" class="pg-editor" spellcheck="false"></textarea>
+      <div class="pg-editor-shell">
+        <div class="pg-editor-head">
+          <div class="showcase-file-meta">
+            <span class="window-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span id="pg-mode-label" class="showcase-filename">playground.jiku</span>
+            <span id="pg-mode-pill" class="pg-mode-pill">.jiku</span>
+          </div>
+          <div class="pg-editor-actions">
+            <button type="button" id="pg-format-btn" class="copy-btn">${isJa ? "整形 (fmt)" : "Format"}</button>
+          </div>
+        </div>
+        <div class="pg-editor-body">
+          <div id="pg-gutter" class="pg-gutter" aria-hidden="true"></div>
+          <div class="pg-editor-stage">
+            <pre id="pg-highlight" class="pg-highlight" aria-hidden="true"></pre>
+            <textarea id="pg-editor" class="pg-editor-input" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" aria-label="${isJa ? "Jiku ソースエディタ" : "Jiku source editor"}"></textarea>
+          </div>
+        </div>
+      </div>
       <div id="pg-output" class="pg-output"></div>
     </div>
   `;
 
   const select = document.getElementById("pg-preset") as HTMLSelectElement;
   const editor = document.getElementById("pg-editor") as HTMLTextAreaElement;
+  const highlightPre = document.getElementById("pg-highlight") as HTMLPreElement;
+  const gutter = document.getElementById("pg-gutter") as HTMLDivElement;
+  const modeLabel = document.getElementById("pg-mode-label") as HTMLSpanElement;
+  const modePill = document.getElementById("pg-mode-pill") as HTMLSpanElement;
+  const formatBtn = document.getElementById("pg-format-btn") as HTMLButtonElement;
   const output = document.getElementById("pg-output") as HTMLDivElement;
   const tabButtons = [...root.querySelectorAll<HTMLButtonElement>(".pg-tab")];
   let activeTab: "visual" | "oracle" | "contracts" = "visual";
 
+  const syncScroll = () => {
+    highlightPre.scrollTop = editor.scrollTop;
+    highlightPre.scrollLeft = editor.scrollLeft;
+    gutter.scrollTop = editor.scrollTop;
+  };
+
+  const renderHighlight = (src: string, isMd: boolean) => {
+    const highlighted = highlightJikuAutoHtml(src, isMd ? "markdown" : "jiku");
+    highlightPre.innerHTML = src.endsWith("\n") ? `${highlighted} ` : highlighted;
+    const lineCount = src.split("\n").length;
+    const nums: string[] = [];
+    for (let i = 1; i <= lineCount; i += 1) {
+      nums.push(`<span>${i}</span>`);
+    }
+    gutter.innerHTML = nums.join("");
+    modeLabel.textContent = isMd ? "playground.md" : "playground.jiku";
+    modePill.textContent = isMd ? "Markdown + ```jiku" : "Standalone .jiku";
+    syncScroll();
+  };
+
   const render = () => {
     const src = editor.value;
-    const isMd = /^\s*#/m.test(src) && src.includes("```jiku");
+    const isMd = isMarkdownSource(src);
+    renderHighlight(src, isMd);
+
     const res = validateJikuInput(src, {
       allowTbd: true,
       filePath: isMd ? "playground.md" : "playground.jiku",
     });
 
     const errorHtml = res.diagnostics.length
-      ? `<div class="pg-card pg-errors"><h3>${locale === "en" ? "Diagnostics" : "構文・スキーマ診断"} (${res.diagnostics.length})</h3><ul>${res.diagnostics
+      ? `<div class="pg-card pg-errors"><h3>${isJa ? "構文・スキーマ診断" : "Diagnostics"} (${res.diagnostics.length})</h3><ul>${res.diagnostics
           .map((d) => `<li><code>${esc(d.code)}</code> ${esc(d.message)}</li>`)
           .join("")}</ul></div>`
       : "";
 
     if (!res.document) {
       output.innerHTML =
-        errorHtml || `<p class="pg-muted">${locale === "en" ? "Invalid specification." : "仕様を解析できませんでした。"}</p>`;
+        errorHtml || `<p class="pg-muted">${isJa ? "仕様を解析できませんでした。" : "Invalid specification."}</p>`;
       return;
     }
 
@@ -102,10 +160,10 @@ async function mountPlayground(): Promise<void> {
     }
 
     const warnHtml = warnings.length
-      ? `<div class="pg-card pg-warnings"><h3>${locale === "en" ? "0-Token Verification Findings" : "0-Token 検証結果"} (${warnings.length})</h3><ul>${warnings
+      ? `<div class="pg-card pg-warnings"><h3>${isJa ? "0-Token 検証結果" : "0-Token Verification Findings"} (${warnings.length})</h3><ul>${warnings
           .map((w) => `<li><code>${esc(w.rule)}</code> <strong>#${esc(w.blockId)}</strong> — ${esc(w.message)}</li>`)
           .join("")}</ul></div>`
-      : `<div class="pg-card pg-ok"><strong>${locale === "en" ? "0-Token Verified" : "0-Token 検証合格"}</strong> — ${doc.blocks.length} ${locale === "en" ? "blocks, 0 warnings." : "ブロック、警告 0 件。"}</div>`;
+      : `<div class="pg-card pg-ok"><strong>${isJa ? "0-Token 検証合格" : "0-Token Verified"}</strong> — ${doc.blocks.length} ${isJa ? "ブロック、警告 0 件。" : "blocks, 0 warnings."}</div>`;
 
     const visuals = doc.blocks
       .map((block) => {
@@ -125,9 +183,44 @@ async function mountPlayground(): Promise<void> {
   const loadPreset = (id: string) => {
     const preset = PLAYGROUND_PRESETS.find((p) => p.id === id) ?? PLAYGROUND_PRESETS[0]!;
     editor.value = preset.source[locale];
+    editor.scrollTop = 0;
+    editor.scrollLeft = 0;
     render();
   };
 
+  formatBtn.addEventListener("click", () => {
+    const src = editor.value;
+    if (isMarkdownSource(src)) {
+      const extracted = extractEmbeddedJiku(src);
+      if (extracted.fences.length > 0) {
+        const replacements = extracted.fences.map((fence) => {
+          const parsed = parseJikuCore(fence.rawBody);
+          if (parsed.diagnostics.some((d) => d.severity === "error")) return fence.rawBody;
+          return formatJikuCore(parsed.ast).replace(/\n$/, "");
+        });
+        editor.value = replaceMarkdownJikuFences(src, extracted.fences, replacements);
+      }
+    } else {
+      const parsed = parseJikuCore(src);
+      if (!parsed.diagnostics.some((d) => d.severity === "error")) {
+        editor.value = formatJikuCore(parsed.ast);
+      }
+    }
+    render();
+  });
+
+  editor.addEventListener("keydown", (event) => {
+    if (event.key === "Tab") {
+      event.preventDefault();
+      const start = editor.selectionStart;
+      const end = editor.selectionEnd;
+      editor.value = `${editor.value.slice(0, start)}  ${editor.value.slice(end)}`;
+      editor.selectionStart = editor.selectionEnd = start + 2;
+      render();
+    }
+  });
+
+  editor.addEventListener("scroll", syncScroll);
   select.addEventListener("change", () => loadPreset(select.value));
   editor.addEventListener("input", render);
   for (const btn of tabButtons) {
