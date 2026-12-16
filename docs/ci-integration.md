@@ -39,6 +39,8 @@ jobs:
         with:
           paths: "docs/ specs/"
           locale: "en"
+          fail-on-warnings: "true"
+          require-comparable: "true"
           strict-tbd: ${{ github.ref == 'refs/heads/main' }}
 ```
 
@@ -87,3 +89,6 @@ Every command follows [tooling section 2](../spec/tooling.en.md#2-exit-status-an
 On Node.js / Bun, `jiku lint --fail-on-warnings specs/` exits with 1 on warnings, including invariant violations and truncated searches. The default remains 0 for warnings alone. Review the input columns and domains when a decision table cannot be compared.
 
 Only connected functions are tested. Inspect `runSpecOracleSuite`'s `unchecked` field for unbound blocks and unknown IDs. `assertSpecOraclePassed(report)` rejects a run with zero checks. Use `assertSpecOraclePassed(report, { requireAll: true })` to require every adapter.
+
+
+The Action's `fail-on-warnings` covers all current warnings. `require-comparable` rejects incomparable tables and truncated state diffs. Both default to `false`. Runs without changes and fork PRs skip new comments. Check the job summary for each run.

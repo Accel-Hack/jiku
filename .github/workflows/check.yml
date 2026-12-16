@@ -23,6 +23,7 @@ jobs:
       - run: bun run site:typecheck
       - run: bun run build
       - run: node dist/cli.js --help
+      - run: bash test/review-action.sh
       - run: node dist/cli.js lint examples/verify-quickstart.jiku examples/order-spec.md
       - run: bun run pack:npm -- --verify
       - run: bun run test

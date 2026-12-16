@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+set -euo pipefail
+read -r -a paths <<< "${PATHS//$'\n'/ }"
+if (( ${#paths[@]} == 0 )); then
+  echo "Specify at least one input path" >&2
+  exit 2
+fi
+for path in "${paths[@]}"; do
+  if [[ "$path" == -* ]]; then echo "Use ./ for paths starting with a dash" >&2; exit 2; fi
+done
+out=$(mktemp -d "$RUNNER_TEMP/jiku-review.XXXXXX")
+cli=(node "$JIKU_CLI")
+"${cli[@]}" lint --locale "$LOCALE" --format json "${paths[@]}" > "$out/lint.json" || {
+  cat "$out/lint.json" >&2
+  exit 1
+}
+if [[ "$STRICT_TBD" == true ]]; then
+  "${cli[@]}" tbd --strict --locale "$LOCALE" "${paths[@]}"
+fi
+# Validate refs even on older v2 releases that interpret missing revisions as empty trees.
+base=$(git rev-parse --verify --end-of-options "$BASE_REF^{commit}")
+head=$(git rev-parse --verify --end-of-options "$HEAD_REF^{commit}")
+for format in json markdown; do
+  "${cli[@]}" diff --git "$base..$head" --format "$format" -o "$out/$format" "${paths[@]}"
+done
+node "$GITHUB_ACTION_PATH/summary.mjs" "$out"

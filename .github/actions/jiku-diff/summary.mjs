@@ -1,0 +1,28 @@
+import { appendFileSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
+const dir = process.argv[2];
+const read = (name) => readFileSync(join(dir, name), "utf8");
+const { diagnostics } = JSON.parse(read("lint.json"));
+const { hasChanges, pages } = JSON.parse(read("json"));
+if (typeof hasChanges !== "boolean" || !Array.isArray(pages) || !Array.isArray(diagnostics)) {
+  throw new Error("Invalid Jiku review output");
+}
+const warnings = diagnostics.filter((d) => d.severity === "warning");
+const incomplete = pages.flatMap(({ behavior }) => behavior ? [
+  ...behavior.decisionTables.filter((d) => !d.comparable),
+  ...behavior.stateMachines.filter((s) => s.truncated),
+] : []);
+const blocked = (process.env.FAIL_WARNINGS === "true" && warnings.length > 0) ||
+  (process.env.REQUIRE_COMPARABLE === "true" && incomplete.length > 0);
+const summary = [
+  "### Jiku",
+  `Warnings: ${warnings.length} · Incomplete comparisons: ${incomplete.length}`,
+  ...warnings.map((w) => `- ${w.code} · ${w.message}`),
+  ...incomplete.map((item) => `- #${item.blockId} · ${item.reason ?? "state_space_truncated"}`),
+  "",
+].join("\n");
+const report = join(dir, "markdown");
+if (!read("markdown").trim()) throw new Error("Missing Jiku report");
+appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + "\n" + read("markdown"));
+appendFileSync(process.env.GITHUB_OUTPUT, `has_diff=${hasChanges}\nreport_path=${report}\nblocked=${blocked}\n`);

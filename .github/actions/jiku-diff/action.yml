@@ -22,6 +22,14 @@ inputs:
     description: Fail when unresolved ? TBD markers remain.
     required: false
     default: "false"
+  fail-on-warnings:
+    description: Reject warnings, including invariant violations and truncated checks.
+    required: false
+    default: "false"
+  require-comparable:
+    description: Reject changed tables that cannot be compared and truncated state diffs.
+    required: false
+    default: "false"
   comment-pr:
     description: Post or update a PR comment with the behavioral diff Markdown report.
     required: false
@@ -51,81 +59,63 @@ runs:
       with:
         node-version: "22"
 
-    - name: Resolve Jiku CLI
+    - name: Install the selected Jiku release
       id: cli
       shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
       run: |
         set -euo pipefail
-        if [ -f "./dist/cli.js" ]; then
-          echo "cmd=node ./dist/cli.js" >> "$GITHUB_OUTPUT"
-          exit 0
+        dir=$(mktemp -d "$RUNNER_TEMP/jiku-cli.XXXXXX")
+        if [[ "$VERSION" == latest ]]; then
+          release=latest/download
+        elif [[ "$VERSION" =~ ^v[0-9]+[.][0-9]+[.][0-9]+([-+][a-zA-Z0-9.-]+)?$ ]]; then
+          release="download/$VERSION"
+        else
+          echo "Expected latest or a release tag such as v2.2.0" >&2
+          exit 2
         fi
-        CLI_DIR="${RUNNER_TEMP:-/tmp}/jiku-cli"
-        mkdir -p "$CLI_DIR"
-        if [ ! -f "$CLI_DIR/node_modules/@jiku-lang/jiku/dist/cli.js" ]; then
-          VER="${{ inputs.version }}"
-          if [ "$VER" = "latest" ] && npm view @jiku-lang/jiku@2 version >/dev/null 2>&1; then
-            npm install --prefix "$CLI_DIR" --no-save --no-audit --no-fund "@jiku-lang/jiku@2"
-          else
-            if [ "$VER" = "latest" ]; then
-              TARBALL_URL="https://github.com/Accel-Hack/jiku/releases/latest/download/jiku-lang-jiku.tgz"
-            else
-              TARBALL_URL="https://github.com/Accel-Hack/jiku/releases/download/${VER}/jiku-lang-jiku.tgz"
-            fi
-            curl -fsSL "$TARBALL_URL" -o "$CLI_DIR/jiku.tgz"
-            npm install --prefix "$CLI_DIR" --no-save --no-audit --no-fund "$CLI_DIR/jiku.tgz"
-            rm -f "$CLI_DIR/jiku.tgz"
-          fi
-        fi
-        echo "cmd=node ${CLI_DIR}/node_modules/@jiku-lang/jiku/dist/cli.js" >> "$GITHUB_OUTPUT"
+        curl -fsSL "https://github.com/Accel-Hack/jiku/releases/$release/jiku-lang-jiku.tgz" -o "$dir/jiku.tgz"
+        npm install --prefix "$dir" --ignore-scripts --no-save --no-audit --no-fund "$dir/jiku.tgz"
+        echo "path=$dir/node_modules/@jiku-lang/jiku/dist/cli.js" >> "$GITHUB_OUTPUT"
 
-    - name: Run Jiku lint
-      shell: bash
-      run: |
-        set -euo pipefail
-        CLI_CMD="${{ steps.cli.outputs.cmd }}"
-        $CLI_CMD lint --locale "${{ inputs.locale }}" ${{ inputs.paths }}
-        if [ "${{ inputs.strict-tbd }}" = "true" ]; then
-          $CLI_CMD tbd --strict --locale "${{ inputs.locale }}" ${{ inputs.paths }}
-        fi
-
-    - name: Compute behavioral diff
+    - name: Check specs and compare revisions
       id: diff
       shell: bash
-      run: |
-        set -euo pipefail
-        CLI_CMD="${{ steps.cli.outputs.cmd }}"
-        BASE_REF="${{ inputs.base-ref }}"
-        if [ -z "$BASE_REF" ]; then
-          if [ -n "${GITHUB_BASE_REF:-}" ]; then
-            BASE_REF="origin/${GITHUB_BASE_REF}"
-          else
-            BASE_REF="HEAD~1"
-          fi
-        fi
-        REPORT_FILE="${RUNNER_TEMP:-/tmp}/jiku-diff-report.md"
-        $CLI_CMD diff --git "${BASE_REF}..${{ inputs.head-ref }}" --format markdown -o "$REPORT_FILE" ${{ inputs.paths }} || true
-        echo "report_path=$REPORT_FILE" >> "$GITHUB_OUTPUT"
-        if [ -s "$REPORT_FILE" ]; then
-          echo "has_diff=true" >> "$GITHUB_OUTPUT"
-        else
-          echo "has_diff=false" >> "$GITHUB_OUTPUT"
-        fi
+      env:
+        JIKU_CLI: ${{ steps.cli.outputs.path }}
+        PATHS: ${{ inputs.paths }}
+        LOCALE: ${{ inputs.locale }}
+        BASE_REF: ${{ inputs.base-ref || github.event.pull_request.base.sha || 'HEAD~1' }}
+        HEAD_REF: ${{ inputs.head-ref }}
+        STRICT_TBD: ${{ inputs.strict-tbd }}
+        FAIL_WARNINGS: ${{ inputs.fail-on-warnings }}
+        REQUIRE_COMPARABLE: ${{ inputs.require-comparable }}
+      run: bash "$GITHUB_ACTION_PATH/review.sh"
 
     - name: Post PR behavioral diff comment
-      if: inputs.comment-pr == 'true' && github.event_name == 'pull_request' && steps.diff.outputs.has_diff == 'true'
+      if: inputs.comment-pr == 'true' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && steps.diff.outputs.has_diff == 'true'
       shell: bash
       env:
         GH_TOKEN: ${{ inputs.token }}
+        REPORT: ${{ steps.diff.outputs.report_path }}
+        PR: ${{ github.event.pull_request.number }}
       run: |
         set -euo pipefail
-        MARKER="<!-- jiku-behavioral-diff -->"
-        BODY_FILE="${RUNNER_TEMP:-/tmp}/jiku-pr-comment.md"
-        {
-          echo "$MARKER"
-          echo "## Jiku Behavioral Spec Diff"
-          echo ""
-          cat "${{ steps.diff.outputs.report_path }}"
-        } > "$BODY_FILE"
-        gh pr comment "${{ github.event.pull_request.number }}" --body-file "$BODY_FILE" --edit-last || \
-          gh pr comment "${{ github.event.pull_request.number }}" --body-file "$BODY_FILE"
+        marker="<!-- jiku-behavioral-diff -->"
+        body="$REPORT.comment"
+        { echo "$marker"; echo '## Jiku Behavioral Spec Diff'; echo; cat "$REPORT"; } > "$body"
+        endpoint="repos/$GITHUB_REPOSITORY/issues"
+        existing=$(gh api --paginate "$endpoint/$PR/comments" --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- jiku-behavioral-diff -->"))) | .id' | sed -n '1p')
+        if [[ -n "$existing" ]]; then
+          gh api -X PATCH "$endpoint/comments/$existing" -F "body=@$body" --silent
+        else
+          gh pr comment "$PR" --body-file "$body"
+        fi
+
+    - name: Enforce review policy
+      if: steps.diff.outputs.blocked == 'true'
+      shell: bash
+      run: |
+        echo "::error::Review the Jiku warnings and incomplete comparisons in the job summary."
+        exit 1
