@@ -1,6 +1,7 @@
-//! Pure Rust native `jiku` CLI (zero QuickJS): lint, fmt, diff, tbd, svg, preview, export, lsp.
+//! Pure Rust native `jiku` CLI (zero QuickJS): lint, fmt, diff, tbd, svg, preview, export, lsp, mcp.
 
 mod lsp;
+mod mcp;
 
 use jiku_engine::{
     diff_jiku, export_openapi_json, export_openapi_yaml, export_sql_ddl, export_test_oracle_json,
@@ -28,6 +29,7 @@ Usage:
   jiku preview <file> [output.html]
   jiku export  --target openapi|sql|oracle [--format yaml|json] [-o <file>] <file>
   jiku lsp     (Language Server Protocol over stdio for .jiku & Markdown)
+  jiku mcp     (Model Context Protocol server over stdio for AI coding agents)
   jiku --version | --help
 ";
 
@@ -43,6 +45,7 @@ jiku（純 Rust ネイティブ CLI・QuickJS 不使用）
   jiku preview <ファイル> [出力.html]
   jiku export  --target openapi|sql|oracle [--format yaml|json] [-o <出力ファイル>] <ファイル>
   jiku lsp     (.jiku / Markdown 対応 stdio 言語サーバー)
+  jiku mcp     (AI コーディングエージェント向け stdio MCP サーバー)
   jiku --version | --help
 ";
 
@@ -574,6 +577,7 @@ fn main() -> ExitCode {
         "preview" => cmd_preview(&args[1..]),
         "export" => cmd_export(&args[1..]),
         "lsp" => lsp::run_lsp(),
+        "mcp" => mcp::run_mcp(),
         _ => cmd_lint(&args),
     }
 }

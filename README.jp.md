@@ -165,6 +165,7 @@ assertSpecOraclePassed(
 | 純 Rust エンジン & WASM | `native/jiku-engine`, `native/jiku-wasm` | QuickJS 不使用の検証・BFS モデル検査・区間判定・SVG・C-ABI WASM（[ネイティブ版 README](native/README.jp.md)） |
 | Zero-React ビジュアル差分・SVG | `@jiku-lang/jiku/visual`, `@jiku-lang/jiku/diff-report` | `renderStateMachineSvg`, `renderDecisionTableSvg`, `renderVisualDiffHtml` |
 | CLI・i18n・LSP・GitHub Action | `jiku` CLI（`--locale en\|ja`）, `.github/actions/jiku-diff` | [ツール連携仕様](spec/tooling.jp.md)・[CI 連携ガイド](docs/ci-integration.jp.md)・[VS Code / Neovim](editors/README.jp.md) |
+| AI エージェント & MCP | `jiku mcp`, `skills/jiku-spec-verification/SKILL.md` | ゼロ依存 stdio MCP（5 ツール）＆ 公式ポータブルスキル（[AI エージェントガイド](docs/ai-agents.jp.md)） |
 
 ## 開発
 

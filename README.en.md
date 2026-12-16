@@ -165,6 +165,7 @@ The [showcase](examples/jiku-showcase.jiku) shows all 6 standard block types plu
 | Pure Rust engine & WASM | `native/jiku-engine`, `native/jiku-wasm` | Zero-QuickJS validation, BFS model checker, interval verifier, SVG & C-ABI WASM ([Native README](native/README.en.md)) |
 | Zero-React visual diff & SVG | `@jiku-lang/jiku/visual`, `@jiku-lang/jiku/diff-report` | `renderStateMachineSvg`, `renderDecisionTableSvg`, `renderVisualDiffHtml` |
 | CLI, i18n, LSP & GitHub Action | `jiku` CLI (`--locale en\|ja`), `.github/actions/jiku-diff` | [Tooling](spec/tooling.en.md) · [CI Guide](docs/ci-integration.en.md) · [VS Code & Neovim](editors/README.en.md) |
+| AI Coding Agents & MCP | `jiku mcp`, `skills/jiku-spec-verification/SKILL.md` | Zero-dependency stdio MCP (5 tools) & portable agent skill ([AI Agents Guide](docs/ai-agents.en.md)) |
 
 ## Development
 

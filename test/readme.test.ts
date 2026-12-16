@@ -20,7 +20,7 @@ test("ARCHITECTURE.md matches the English edition", async () => {
   expect(entry).toBe(english);
 });
 
-for (const docName of ["layer-review-guide", "ci-integration"]) {
+for (const docName of ["layer-review-guide", "ci-integration", "ai-agents"]) {
   test(`docs/${docName}.md matches the English edition`, async () => {
     const docs = join(import.meta.dir, "..", "docs");
     const [entry, english] = await Promise.all(
