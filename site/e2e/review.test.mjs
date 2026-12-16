@@ -1,0 +1,78 @@
+import assert from "node:assert/strict";
+import { scenario } from "./browser.mjs";
+
+async function fitsViewport(page) {
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  assert.ok(overflow <= 0, `horizontal overflow: ${overflow}px`);
+}
+
+for (const locale of ["ja", "en"]) {
+  const ja = locale === "ja";
+  const home = ja ? "/" : "/en/";
+  const free = ja ? "無料" : "Free";
+  for (const width of [390, 1280]) {
+    scenario(`shipping-${locale}-${width}`, width, async (page, origin) => {
+      await page.goto(origin + home);
+      await fitsViewport(page);
+      if (width === 390) {
+        const menu = page.locator("#mobile-menu-toggle");
+        await menu.press("Enter");
+        assert.equal(await menu.getAttribute("aria-expanded"), "true");
+        await page.keyboard.press("Escape");
+        assert.equal(await menu.getAttribute("aria-expanded"), "false");
+        assert.ok(await menu.evaluate(el => el === document.activeElement));
+      }
+
+      const tier = page.getByRole("combobox", { name: ja ? "会員区分" : "Membership" });
+      const total = page.getByRole("slider", { name: ja ? "注文額" : "Order total" });
+      const check = async (amount, before, after) => {
+        assert.equal(await total.getAttribute("aria-valuetext"), "$" + amount);
+        assert.equal(await page.locator("#old-fee").innerText(), before);
+        assert.equal(await page.locator("#new-fee").innerText(), after);
+      };
+      await check(55, free, "$5");
+      await tier.selectOption({ index: 1 });
+      await check(55, free, free);
+      await tier.selectOption({ index: 0 });
+      await total.press("Home");
+      for (let value = 40; value <= 70; value++) {
+        if (value > 40) await total.press("ArrowRight");
+        await check(value, value < 50 ? "$5" : free, value < 60 ? "$5" : free);
+      }
+
+      await page.locator(".shipping-body a").click();
+      await page.waitForURL(origin + home + "playground/?preset=shipping-review");
+      const impact = page.locator("[data-review-impact]");
+      assert.match(await impact.innerText(), /55.*\$5/);
+      await fitsViewport(page);
+      const editor = page.getByRole("textbox", { name: ja ? "Jiku ソースエディタ" : "Jiku source editor" });
+      const proposed = await editor.inputValue();
+      await editor.fill(proposed.replaceAll("60", "50"));
+      assert.match(await impact.innerText(), ja ? /送料の変更はありません/ : /No fee changes/);
+      await editor.fill(proposed.replace("#shipping", "#other"));
+      assert.match(await impact.innerText(), ja ? /比較不能/ : /Cannot compare/);
+      await editor.fill("[spec");
+      await page.locator(".pg-errors").waitFor();
+      assert.equal(await impact.count(), 0);
+      await editor.fill(proposed);
+      await page.locator("#pg-format-btn").click();
+      assert.match(await impact.innerText(), /55.*\$5/);
+      assert.ok((await editor.inputValue()).startsWith("# Shipping policy"));
+
+      await page.locator('[data-tab="oracle"]').click();
+      assert.equal(await page.locator('[data-tab="oracle"]').getAttribute("aria-pressed"), "true");
+      assert.equal(await page.locator('[data-tab="visual"]').getAttribute("aria-pressed"), "false");
+      const oracle = JSON.parse(await page.locator("#pg-output code").innerText());
+      assert.ok(oracle.decisionTables.length);
+      await page.locator("#pg-preset").selectOption("api-and-db");
+      await page.locator('[data-tab="contracts"]').click();
+      const contracts = await page.locator("#pg-output").innerText();
+      assert.match(contracts, /openapi: .*3\.1/i);
+      assert.match(contracts, /CREATE TABLE/i);
+      await page.locator('[data-tab="visual"]').click();
+      await page.locator("#pg-preset").selectOption("lint-demo");
+      await page.locator(".pg-warnings").waitFor();
+      assert.equal(await impact.count(), 0);
+    });
+  }
+}
