@@ -5,11 +5,13 @@
  * rename, document symbols, and live Webview preview (spec/tooling.en.md 7).
  */
 "use strict";
+const { pathToFileURL } = require("node:url");
 const vscode = require("vscode");
 const {
   JikuClient,
   findRenderer,
   hasEmbeddedJikuFence,
+  renderNativePreviewHtml,
   renderPreviewHtml,
   resolveServerLaunch,
 } = require("./client");
@@ -63,6 +65,7 @@ async function activate(context) {
     return;
   }
   const rendererScript = launch.serverPath && !launch.isNative ? findRenderer(launch.serverPath) : undefined;
+  const rootUri = folders[0] ? pathToFileURL(folders[0]).href : null;
   output.appendLine(`starting ${launch.command} ${launch.args.join(" ")}`);
   client = new JikuClient(launch.command, launch.args, {
     onDiagnostics: (uri, diagnostics) =>
@@ -79,7 +82,7 @@ async function activate(context) {
     onExit: (code) => output.appendLine(`language server exited (${code})`),
   });
   try {
-    await client.start();
+    await client.start(rootUri);
   } catch (error) {
     vscode.window.showErrorMessage(`Jiku: cannot start the language server: ${error}`);
     client = undefined;
@@ -95,12 +98,16 @@ async function activate(context) {
   async function updatePreview(doc) {
     const entry = previews.get(doc.uri.toString());
     if (!entry) return;
-    if (!rendererScript) {
-      entry.panel.webview.html = previewErrorHtml("src/visual/preview.ts が見つかりません。");
-      return;
-    }
     try {
-      const html = await renderPreviewHtml(launch.command, rendererScript, doc.uri.fsPath, doc.getText());
+      let html;
+      if (launch.isNative) {
+        html = await renderNativePreviewHtml(launch.command, doc.uri.fsPath, doc.getText());
+      } else if (rendererScript) {
+        html = await renderPreviewHtml(launch.command, rendererScript, doc.uri.fsPath, doc.getText());
+      } else {
+        entry.panel.webview.html = previewErrorHtml("src/visual/preview.ts が見つかりません。");
+        return;
+      }
       if (previews.has(doc.uri.toString())) {
         entry.panel.webview.html = html;
       }

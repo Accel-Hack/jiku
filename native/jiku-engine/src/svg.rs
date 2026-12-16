@@ -1,5 +1,6 @@
 //! Zero-dependency pure Rust SVG renderer for `state_transitions` and `decision_table` blocks.
 
+use crate::lint::LintWarning;
 use crate::model::{ConditionCell, DecisionTableBlock, SpecBlock, SpecDocument, StateTransitionsBlock};
 use crate::state_machine::analyze_state_machine;
 use serde::{Deserialize, Serialize};
@@ -101,7 +102,7 @@ pub fn render_state_machine_svg(block: &StateTransitionsBlock) -> String {
 
     let mut svg = String::new();
     svg.push_str(&format!(
-        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {width} {height}\" width=\"{width}\" height=\"{height}\" role=\"img\" aria-label=\"{}\">\n",
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {width} {height}\" width=\"{width}\" height=\"{height}\" style=\"max-width:100%;height:auto;display:block;\" role=\"img\" aria-label=\"{}\">\n",
         escape_xml(&block.title)
     ));
     svg.push_str("<defs><marker id=\"jiku-arrow\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto-start-reverse\"><path d=\"M 0 1 L 10 5 L 0 9 z\" fill=\"#475569\"/></marker></defs>\n");
@@ -175,7 +176,7 @@ pub fn render_decision_table_svg(block: &DecisionTableBlock) -> String {
 
     let mut svg = String::new();
     svg.push_str(&format!(
-        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {width} {height}\" width=\"{width}\" height=\"{height}\" role=\"img\" aria-label=\"{}\">\n",
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {width} {height}\" width=\"{width}\" height=\"{height}\" style=\"max-width:100%;height:auto;display:block;\" role=\"img\" aria-label=\"{}\">\n",
         escape_xml(&block.title)
     ));
     svg.push_str(&format!(
@@ -256,4 +257,73 @@ pub fn render_document_svgs(doc: &SpecDocument) -> Vec<SvgOutput> {
         }
     }
     out
+}
+
+/// Renders a zero-React, CSP-hardened standalone HTML preview for editor Webviews
+/// (e.g. VS Code `Jiku: Open Live Preview` backed directly by the Pure Rust binary).
+pub fn render_preview_html(doc: &SpecDocument, warnings: &[LintWarning]) -> String {
+    let warn_html = if warnings.is_empty() {
+        format!(
+            "<section class=\"card ok\"><strong>0-Token Verified</strong> — {} block(s), 0 warnings.</section>",
+            doc.blocks.len()
+        )
+    } else {
+        let items: String = warnings
+            .iter()
+            .map(|w| {
+                format!(
+                    "<li><code>{}</code> <strong>#{}</strong>: {}</li>",
+                    escape_xml(&w.rule),
+                    escape_xml(&w.block_id),
+                    escape_xml(&w.message)
+                )
+            })
+            .collect();
+        format!(
+            "<section class=\"card warn\"><h2>0-Token Findings ({})</h2><ul>{items}</ul></section>",
+            warnings.len()
+        )
+    };
+
+    let mut blocks_html = String::new();
+    for blk in &doc.blocks {
+        match blk {
+            SpecBlock::StateTransitions(st) => {
+                blocks_html.push_str(&format!(
+                    "<section class=\"card\" id=\"{}\">{}</section>\n",
+                    escape_xml(&st.id),
+                    render_state_machine_svg(st)
+                ));
+            }
+            SpecBlock::DecisionTable(dt) => {
+                blocks_html.push_str(&format!(
+                    "<section class=\"card\" id=\"{}\">{}</section>\n",
+                    escape_xml(&dt.id),
+                    render_decision_table_svg(dt)
+                ));
+            }
+            _ => {
+                let json_body = serde_json::to_string_pretty(blk).unwrap_or_default();
+                blocks_html.push_str(&format!(
+                    "<section class=\"card\" id=\"{}\"><h2>{} <small>#{} ({})</small></h2><pre>{}</pre></section>\n",
+                    escape_xml(blk.id()),
+                    escape_xml(blk.title()),
+                    escape_xml(blk.id()),
+                    escape_xml(blk.block_type()),
+                    escape_xml(&json_body)
+                ));
+            }
+        }
+    }
+
+    let lang = doc.lang.as_deref().unwrap_or("ja");
+    format!(
+        "<!doctype html>\n<html lang=\"{}\">\n<head>\n<meta charset=\"utf-8\"/>\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"/>\n<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'\"/>\n<title>{}</title>\n<style>\nbody{{margin:0;padding:24px;font-family:system-ui,-apple-system,sans-serif;background:#f8fafc;color:#0f172a;line-height:1.5}}\n.wrap{{max-width:960px;margin:0 auto}}\nheader{{margin-bottom:16px}}h1{{margin:0 0 4px;font-size:22px}}.meta{{color:#475569;font-size:13px;font-family:ui-monospace,monospace}}\n.card{{background:#fff;border:1px solid #dce4f0;border-radius:10px;padding:16px;margin-bottom:14px;overflow-x:auto}}\n.ok{{background:#ecfdf5;border-color:#a7f3d0;color:#0f6841}}\n.warn{{background:#fffbeb;border-color:#fcd34d;color:#92400e}}\npre{{background:#0b1220;color:#e2e8f0;padding:12px;border-radius:8px;overflow-x:auto;font-size:12px}}\n</style>\n</head>\n<body>\n<div class=\"wrap\">\n<header>\n  <h1>{}</h1>\n  <div class=\"meta\">{}</div>\n</header>\n{}\n{}\n</div>\n</body>\n</html>\n",
+        escape_xml(lang),
+        escape_xml(&doc.title),
+        escape_xml(&doc.title),
+        escape_xml(&doc.spec_key),
+        warn_html,
+        blocks_html
+    )
 }

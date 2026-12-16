@@ -164,6 +164,52 @@ function renderPreviewHtml(runtime, rendererScript, sourceFilePath, text) {
   });
 }
 
+/**
+ * Renders unsaved `.jiku` or Markdown-embedded `.md` source text into standalone HTML
+ * directly via the Pure Rust native `jiku preview <in> <out>` binary (zero Node/Bun runtime).
+ * @param {string} jikuBinary
+ * @param {string | undefined} sourceFilePath
+ * @param {string} text
+ * @returns {Promise<string>}
+ */
+function renderNativePreviewHtml(jikuBinary, sourceFilePath, text) {
+  return new Promise((resolveHtml, rejectHtml) => {
+    const dir = mkdtempSync(join(tmpdir(), "jiku-native-preview-"));
+    const isMarkdown =
+      (sourceFilePath ? /\.(?:md|markdown)$/i.test(sourceFilePath) : false) ||
+      hasEmbeddedJikuFence(text);
+    const inputPath = join(dir, isMarkdown ? "preview.md" : "preview.jiku");
+    const outputPath = join(dir, "preview.html");
+    const cleanup = () => {
+      try {
+        rmSync(dir, { recursive: true, force: true });
+      } catch {
+        // Ignore cleanup errors on temp directories.
+      }
+    };
+    try {
+      writeFileSync(inputPath, text, "utf8");
+    } catch (error) {
+      cleanup();
+      return rejectHtml(error);
+    }
+    execFile(jikuBinary, ["preview", inputPath, outputPath], { maxBuffer: 16 * 1024 * 1024 }, (error, _stdout, stderr) => {
+      if (error) {
+        cleanup();
+        return rejectHtml(new Error((stderr || error.message).trim()));
+      }
+      try {
+        const html = readFileSync(outputPath, "utf8");
+        cleanup();
+        resolveHtml(html);
+      } catch (readErr) {
+        cleanup();
+        rejectHtml(readErr);
+      }
+    });
+  });
+}
+
 /** @param {string} folder */
 function isJikuPackage(folder) {
   try {
@@ -236,8 +282,11 @@ class JikuClient {
     this.child = undefined;
   }
 
-  /** Starts the server and completes the initialize handshake. */
-  async start() {
+  /**
+   * Starts the server and completes the initialize handshake.
+   * @param {string | null} [rootUri]
+   */
+  async start(rootUri = null) {
     const child = spawn(this.command, [...this.args], { stdio: ["pipe", "pipe", "pipe"] });
     this.child = child;
     child.stdout.on("data", createReader((message) => this.receive(message)));
@@ -252,7 +301,7 @@ class JikuClient {
       child.once("spawn", resolveSpawn);
       child.once("error", rejectSpawn);
     });
-    const result = await this.request("initialize", { processId: process.pid, rootUri: null, capabilities: {} });
+    const result = await this.request("initialize", { processId: process.pid, rootUri, capabilities: {} });
     this.notify("initialized", {});
     return result;
   }
@@ -316,6 +365,7 @@ module.exports = {
   findServer,
   frame,
   hasEmbeddedJikuFence,
+  renderNativePreviewHtml,
   renderPreviewHtml,
   resolveServerLaunch,
 };
