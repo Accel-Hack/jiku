@@ -3,6 +3,7 @@
 //! Built directly on top of `jiku-core` with zero QuickJS or JavaScript runtime dependencies.
 
 pub mod diff;
+pub mod exporters;
 pub mod intervals;
 pub mod json_schema;
 pub mod lint;
@@ -15,6 +16,9 @@ pub use diff::{
     BehaviorDiffResult, DecisionDiffSummary, PermissionChange, PermissionDiffSummary,
     StateDiffSummary, compute_behavior_diff,
 };
+pub use exporters::{
+    export_openapi_json, export_openapi_yaml, export_sql_ddl, export_test_oracle_json,
+};
 pub use intervals::{
     DecisionConflict, DecisionGapResult, Predicate, detect_decision_table_conflicts,
     detect_decision_table_gaps, evaluate_decision_table, parse_cell_predicate,
@@ -22,14 +26,15 @@ pub use intervals::{
 };
 pub use lint::{LintWarning, collect_lint_warnings};
 pub use model::{
-    EngineDiagnostic, PositionJson, STANDARD_BLOCK_TYPES, SpanJson, SpecBlock, SpecDocument,
-    TbdItem, lower_ast,
+    DataModelColumnDef, DataModelFk, DataModelIndex, EngineDiagnostic, PositionJson,
+    STANDARD_BLOCK_TYPES, SpanJson, SpecBlock, SpecDocument, TbdItem, lower_ast,
 };
 pub use state_machine::{InvariantViolation, StateAnalysis, TraceStep, analyze_state_machine};
 pub use svg::{SvgOutput, render_decision_table_svg, render_document_svgs, render_state_machine_svg};
 
 use jiku_core::{
     extract_embedded_jiku, format_jiku_core, parse_jiku_core, remap_span_from_markdown,
+    replace_markdown_jiku_fences,
 };
 use serde::{Deserialize, Serialize};
 
@@ -191,6 +196,25 @@ pub fn format_jiku(source: &str) -> Result<String, Vec<EngineDiagnostic>> {
         return Err(errors);
     }
     Ok(format_jiku_core(&parsed.ast))
+}
+
+/// Formats each embedded ```jiku fence inside a Markdown file in-place while
+/// preserving surrounding Markdown prose, line endings, and BOM byte-for-byte.
+pub fn format_markdown_jiku(markdown: &str) -> Result<String, Vec<EngineDiagnostic>> {
+    let extracted = extract_embedded_jiku(markdown);
+    if !extracted.has_jiku {
+        return Ok(markdown.to_string());
+    }
+    let mut replacements = Vec::with_capacity(extracted.fences.len());
+    for fence in &extracted.fences {
+        let formatted = format_jiku(&fence.raw_body)?;
+        replacements.push(formatted.trim_end_matches('\n').to_string());
+    }
+    Ok(replace_markdown_jiku_fences(
+        markdown,
+        &extracted.fences,
+        &replacements,
+    ))
 }
 
 pub fn diff_jiku(before: &str, after: &str) -> BehaviorDiffResult {

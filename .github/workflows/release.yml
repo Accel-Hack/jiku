@@ -60,6 +60,7 @@ jobs:
           BIN="native/target/${{ matrix.target }}/release/jiku"
           "$BIN" --version
           "$BIN" lint examples/verify-quickstart.jiku examples/order-spec.md
+          "$BIN" export --target oracle examples/verify-quickstart.jiku >/dev/null
 
       - name: Smoke test native binary (Windows)
         if: matrix.smoke && runner.os == 'Windows'
@@ -68,6 +69,7 @@ jobs:
           $bin = "native/target/${{ matrix.target }}/release/jiku.exe"
           & $bin --version
           & $bin lint examples/verify-quickstart.jiku examples/order-spec.md
+          & $bin export --target oracle examples/verify-quickstart.jiku | Out-Null
 
       - name: Package archive (Unix)
         if: matrix.archive == 'tar.gz'
