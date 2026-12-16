@@ -50,12 +50,50 @@ describe("jiku-site zero-React static build", () => {
 
       const homeHtml = await readFile(join(outDir, "index.html"), "utf8");
       expect(homeHtml).toContain('rel="canonical" href="https://jiku-lang.com/"');
+      expect(homeHtml).toContain('src="/assets/jiku-logo.svg"');
+      expect(homeHtml).toContain('id="mobile-menu-toggle"');
+      expect(homeHtml).toContain('id="mobile-nav-drawer"');
+      // Header GitHub link must be an icon-only SVG link (no plain text regression)
+      const ghHeaderMatch = homeHtml.match(
+        /<a class="gh-link"[^>]*>([\s\S]*?)<\/a>/,
+      );
+      expect(ghHeaderMatch).not.toBeNull();
+      expect(ghHeaderMatch![0]).toContain('aria-label="Jiku on GitHub"');
+      expect(ghHeaderMatch![1]!.trim()).toMatch(/^<svg\b[\s\S]*<\/svg>$/);
       expect(homeHtml).toContain("state_transitions");
       expect(homeHtml).toContain("decision_table");
       expect(homeHtml).toContain("data_model");
+      expect(homeHtml).toContain('data-showcase-root');
+      expect(homeHtml).toContain('data-showcase-tab="decision-conflict"');
+      expect(homeHtml).toContain('data-showcase-tab="state-invariants"');
+      expect(homeHtml).toContain('data-showcase-tab="markdown-embed"');
+      expect(homeHtml).toContain('data-variant-btn="before"');
+      expect(homeHtml).toContain('data-variant-btn="after"');
+      expect(homeHtml).toContain('data-qs-tab="native"');
+      expect(homeHtml).toContain('data-qs-tab="action"');
+      expect(homeHtml).toContain('class="jk-code"');
+      expect(homeHtml).toContain('Behavioral Diff');
       expect(homeHtml).toContain('data-home-diagram="workflow"');
       expect(homeHtml).toContain('data-home-diagram="layers"');
       expect(homeHtml).toContain("<svg ");
+
+      // Every diagram/visual SVG emitted on home, docs, and examples must be responsive (max-width:100%;height:auto)
+      for (const pageFile of [
+        "index.html",
+        "en/index.html",
+        "examples/verify-quickstart.html",
+        "examples/jiku-showcase.html",
+        "docs/layers/index.html",
+        "docs/architecture/index.html",
+      ]) {
+        const html = await readFile(join(outDir, pageFile), "utf8");
+        const diagramSvgs = [...html.matchAll(/<svg\b[^>]*role="img"[^>]*>/g)].map((m) => m[0]);
+        expect(diagramSvgs.length).toBeGreaterThan(0);
+        for (const tag of diagramSvgs) {
+          expect(tag).toContain("max-width:100%");
+          expect(tag).toContain("height:auto");
+        }
+      }
 
       const pgHtml = await readFile(join(outDir, "playground/index.html"), "utf8");
       const pgScript = /src="(\/assets\/v\/playground\.[^"]+\.js)"/.exec(pgHtml);
@@ -71,6 +109,7 @@ describe("jiku-site zero-React static build", () => {
         const docHtml = await readFile(join(outDir, mermaidDoc), "utf8");
         expect(docHtml).not.toMatch(/href="(?!https?:\/\/)[^"]*\.md(?:#[^"]*)?"/);
         expect(docHtml).toContain('data-doc-mermaid="svg"');
+        expect(docHtml).toContain('class="doc-toc"');
         expect(docHtml).toContain("<svg ");
       }
     } finally {

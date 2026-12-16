@@ -19,6 +19,7 @@ const MIME_TYPES: Record<string, string> = {
   ".xml": "application/xml; charset=utf-8",
   ".txt": "text/plain; charset=utf-8",
   ".jiku": "text/plain; charset=utf-8",
+  ".wasm": "application/wasm",
 };
 
 function contentTypeFor(filePath: string): string {
@@ -29,9 +30,9 @@ function contentTypeFor(filePath: string): string {
 
 function resolveStaticFile(pathname: string): { filePath: string; status: number } | { redirect: string } {
   const decoded = decodeURIComponent(pathname);
-  if (decoded === "/ja") return { redirect: "/" };
-  if (decoded === "/spec") return { redirect: "/docs/" };
-  if (decoded === "/en/spec") return { redirect: "/en/docs/" };
+  if (decoded === "/ja" || decoded === "/ja/") return { redirect: "/" };
+  if (decoded === "/spec" || decoded === "/spec/") return { redirect: "/docs/" };
+  if (decoded === "/en/spec" || decoded === "/en/spec/") return { redirect: "/en/docs/" };
 
   const safePath = resolve(DIST_DIR, `.${decoded}`);
   if (!safePath.startsWith(DIST_DIR)) {
