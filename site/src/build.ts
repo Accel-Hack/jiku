@@ -13,6 +13,7 @@ import {
   renderDecisionTableSvg,
   renderStateMachineSvg,
 } from "@jiku-lang/jiku/visual";
+import { renderShippingReview } from "./shipping-review";
 import { EXAMPLE_ENTRIES } from "./examples-catalog";
 import {
   renderBehavioralDiffShowcase,
@@ -23,6 +24,7 @@ import {
   DOC_ITEMS,
   GITHUB_REPO_URL,
   SITE_ORIGIN,
+  SITE_COPY,
   alternateLocalePath,
   localePath,
   type Locale,
@@ -225,11 +227,7 @@ function renderShell(opts: {
         <a href="${escapeHtml(localePath(opts.locale, "/"))}" aria-label="Jiku Home">
           <img src="/assets/jiku-logo.svg" alt="Jiku" width="78" height="34" loading="lazy" decoding="async"/>
         </a>
-        <p>${
-          isJa
-            ? "Markdown 埋め込みと単体 .jiku に対応した、Pure Rust + WASM 駆動の 0 トークン決定論的検証・ビジュアル差分 DSL。"
-            : "Pure Rust + WASM verifiable specification & visual behavioral-diff DSL for Markdown and standalone .jiku files."
-        }</p>
+        <p>${SITE_COPY[opts.locale].motto}</p>
       </div>
       <div class="footer-col">
         <h3>${isJa ? "仕様を学ぶ" : "Learn"}</h3>
@@ -260,7 +258,7 @@ function renderShell(opts: {
       </div>
     </div>
     <div class="footer-bottom">
-      <span>Jiku — Verifiable Spec &amp; Visual-Diff DSL (MIT License)</span>
+      <span>Jiku — ${SITE_COPY[opts.locale].tagline} · MIT</span>
       <span>@jiku-lang/jiku v${escapeHtml(opts.assets.jikuVersion)}</span>
     </div>
   </div>
@@ -276,12 +274,12 @@ async function renderHomePage(locale: Locale, assets: SiteAssets): Promise<strin
 
   const workflowMermaid = isJa
     ? `flowchart LR
-  MD["Markdown (.md)<br/>fenced jiku blocks"] --> LINT["jiku lint<br/>0-Token 決定論的検証"]
+  MD["Markdown (.md)<br/>fenced jiku blocks"] --> LINT["jiku lint<br/>ルール検証"]
   JIKU["Standalone (.jiku)<br/>6 標準ブロック + x-"] --> LINT
   LINT --> DIFF["jiku diff --format html<br/>SVG 行動・意味差分"]
   LINT --> BRIDGE["OpenAPI / SQL / Oracle<br/>契約・テスト自動生成"]`
     : `flowchart LR
-  MD["Markdown (.md)<br/>fenced jiku blocks"] --> LINT["jiku lint<br/>0-Token Verification"]
+  MD["Markdown (.md)<br/>fenced jiku blocks"] --> LINT["jiku lint<br/>Deterministic checks"]
   JIKU["Standalone (.jiku)<br/>6 Standard Blocks + x-"] --> LINT
   LINT --> DIFF["jiku diff --format html<br/>SVG Behavioral Diff"]
   LINT --> BRIDGE["OpenAPI / SQL / Oracle<br/>Contracts & Test Oracles"]`;
@@ -313,48 +311,30 @@ async function renderHomePage(locale: Locale, assets: SiteAssets): Promise<strin
     })
     .join("\n");
 
-  const statsHtml = isJa
-    ? `<dl class="hero-metrics">
-      <div class="hero-metric"><dt>LLM 推論コスト</dt><dd>0 トークン</dd></div>
-      <div class="hero-metric"><dt>単一正本エンジン</dt><dd>Pure Rust + WASM</dd></div>
-      <div class="hero-metric"><dt>標準ブロック体系</dt><dd>6 標準 + x- 拡張</dd></div>
-      <div class="hero-metric"><dt>描画アーキテクチャ</dt><dd>Zero React · 純 SVG</dd></div>
-    </dl>`
-    : `<dl class="hero-metrics">
-      <div class="hero-metric"><dt>LLM Verification Cost</dt><dd>0 Tokens</dd></div>
-      <div class="hero-metric"><dt>Single Engine SSOT</dt><dd>Pure Rust + WASM</dd></div>
-      <div class="hero-metric"><dt>Block Architecture</dt><dd>6 Standard + x-</dd></div>
-      <div class="hero-metric"><dt>Rendering Stack</dt><dd>Zero React · Pure SVG</dd></div>
-    </dl>`;
+  const copy = SITE_COPY[locale];
 
   const quickStartChecklist = isJa
     ? `<ul class="qs-points">
         <li><strong>5 プラットフォーム単体バイナリ</strong> — macOS / Linux / Windows でランタイム不要</li>
-        <li><strong>PR 自動レビュー</strong> — <code>@v2</code> Action が行動差分と Lint 結果をコメント投稿</li>
+        <li><strong>PR 自動レビュー</strong> — <code>@v2</code> Action で判定の変化を確認</li>
         <li><strong>ユニバーサル WASM</strong> — Node.js 22+・Bun・ブラウザ・Cloudflare Workers で同一挙動</li>
       </ul>`
     : `<ul class="qs-points">
         <li><strong>5-Platform Native Binary</strong> — zero runtime dependencies on macOS, Linux, and Windows</li>
-        <li><strong>Automated PR Reviews</strong> — <code>@v2</code> Action posts behavioral SVG diffs on every pull request</li>
+        <li><strong>Automated PR Reviews</strong> — <code>@v2</code> Action reports behavioral changes in pull requests</li>
         <li><strong>Universal WASM Engine</strong> — identical semantics across Node 22+, Bun, browsers, and Workers</li>
       </ul>`;
 
   const body = `
 <section class="hero">
   <div class="container">
+    <div class="review-grid">
     <div class="hero-intro">
-      <h1>${
-        isJa
-          ? "Markdown に書ける、<br/>0 トークン検証＆差分 DSL。"
-          : "Verifiable specs &amp; visual diffs,<br/>right inside Markdown."
-      }</h1>
-      <p class="hero-lead">${
-        isJa
-          ? "状態遷移・判定表・権限・受入基準・API・DB の 6 ブロックを Pure Rust + WASM エンジンで決定論的に検証。矛盾・デッドロック・PR の行動差分を純 SVG で可視化します。"
-          : "Embed 6 verifiable spec blocks in Markdown or standalone .jiku files. A Pure Rust + WASM engine catches conflicts, deadlocks, and PR behavioral diffs in 0 tokens—rendered as pure SVG."
-      }</p>
+      <p class="hero-tag">${copy.tagline}</p>
+      <h1>${copy.headline[0]}<br/><span>${copy.headline[1]}</span></h1>
+      <p class="hero-lead">${copy.lead}</p>
       <div class="hero-actions">
-        <a class="btn primary btn-lg" href="${escapeHtml(localePath(locale, "/playground/"))}">${isJa ? "Playground で試す" : "Try Playground"} ${ICONS.arrowRight(15)}</a>
+        <a class="btn primary btn-lg" href="${localePath(locale, "/playground/")}?preset=shipping-review">${isJa ? "変更を試す" : "Try a change"} ${ICONS.arrowRight(15)}</a>
         <a class="btn btn-lg" href="${escapeHtml(localePath(locale, "/docs/"))}">${isJa ? "仕様ドキュメント" : "Read Docs"}</a>
         <a class="hero-release-link" href="${escapeHtml(`${GITHUB_REPO_URL}/releases/latest`)}" target="_blank" rel="noopener noreferrer">
           <span class="release-dot" aria-hidden="true"></span>
@@ -363,8 +343,26 @@ async function renderHomePage(locale: Locale, assets: SiteAssets): Promise<strin
         </a>
       </div>
     </div>
+    ${renderShippingReview(locale)}
+    </div>
+  </div>
+</section>
+<section class="review-principles">
+  <div class="container">
+    <h2>${copy.motto}</h2>
+    <div class="review-pillars">${copy.pillars.map(([tag, title, body], index) =>
+      `<article><span>0${index + 1} / ${tag}</span><h3>${title}</h3><p>${body}</p></article>`,
+    ).join("")}</div>
+  </div>
+</section>
+<section class="section">
+  <div class="container">
+    <div class="section-head">
+      <span class="section-eyebrow">Verification</span>
+      <h2>${isJa ? "矛盾が起きる条件を確かめる" : "Find the conditions that cause a conflict"}</h2>
+      <p class="section-lead">${isJa ? "修正前と修正後を切り替えて、どのルールで警告が消えるかを確認できます。" : "Switch between the original and revised rules to see which edit resolves a warning."}</p>
+    </div>
     ${renderHeroShowcase(locale)}
-    ${statsHtml}
   </div>
 </section>
 
@@ -392,7 +390,7 @@ async function renderHomePage(locale: Locale, assets: SiteAssets): Promise<strin
   <div class="container">
     <div class="section-head">
       <span class="section-eyebrow">Behavioral Diff</span>
-      <h2>${isJa ? "行差分ではなく、「振る舞いの差分」をレビューする" : "Review Behavioral Diffs, Not Just Text Lines"}</h2>
+      <h2>${isJa ? "状態遷移の変化をレビューする" : "Review changes to a workflow"}</h2>
       <p class="section-lead">${
         isJa
           ? "テキスト差分では見落としがちなデッドロック解消・遷移追加・禁止状態への回帰を、<code>jiku diff</code> が純 SVG の行動差分として即座に描画します。"
@@ -458,7 +456,7 @@ async function renderHomePage(locale: Locale, assets: SiteAssets): Promise<strin
   <div class="container">
     <div class="cta-band">
       <div class="cta-copy">
-        <h2>${isJa ? 'ブラウザで、<span class="nowrap">0 トークン</span>検証を今すぐ体験。' : "Experience 0-Token Verification in Your Browser."}</h2>
+        <h2>${isJa ? '最初のルールを検証しよう。' : "Check your first rule in the browser."}</h2>
         <p>${
           isJa
             ? "インストール不要。Pure Rust + WASM エンジンがブラウザ上で直接動き、矛盾検知・純 SVG 描画・OpenAPI/SQL 生成まで試せます。"
@@ -476,10 +474,8 @@ async function renderHomePage(locale: Locale, assets: SiteAssets): Promise<strin
   return renderShell({
     locale,
     pagePath: "/",
-    title: isJa ? "Jiku v2 — 検証可能な仕様 & ビジュアル差分 DSL" : "Jiku v2 — Verifiable Spec & Visual-Diff DSL",
-    description: isJa
-      ? "Markdown 埋め込みと単体 .jiku に対応した Pure Rust + WASM 駆動の 0 トークン決定論的検証・ビジュアル差分 DSL。"
-      : "Pure Rust + WASM verifiable spec & visual-diff DSL for Markdown-embedded and standalone .jiku files.",
+    title: `Jiku — ${copy.tagline}`,
+    description: copy.headline.join(isJa ? "" : " ") + " " + copy.lead,
     activeNav: "home",
     assets,
     body,
@@ -560,7 +556,7 @@ function renderExamplesIndex(locale: Locale, assets: SiteAssets): string {
       : "Jiku v2 examples covering all 6 standard blocks and Markdown embedding",
     activeNav: "examples",
     assets,
-    body: `<section class="section"><div class="container"><div class="section-head"><span class="section-eyebrow">Examples</span><h1>${isJa ? "作例集" : "Examples"}</h1><p class="section-lead">${isJa ? "Markdown 埋め込み・単体 .jiku・大規模データモデルなど、すべて 0 トークン検証済みの実例です。" : "Verified examples spanning Markdown-embedded specs, standalone .jiku files, and large data models."}</p></div><div class="grid">${cards}</div></div></section>`,
+    body: `<section class="section"><div class="container"><div class="section-head"><span class="section-eyebrow">Examples</span><h1>${isJa ? "作例集" : "Examples"}</h1><p class="section-lead">${isJa ? "Markdown 埋め込み・単体 .jiku・大規模データモデルなど、すべて ルール検証済みの実例です。" : "Verified examples spanning Markdown-embedded specs, standalone .jiku files, and large data models."}</p></div><div class="grid">${cards}</div></div></section>`,
   });
 }
 
@@ -617,7 +613,7 @@ async function renderExampleDetailPage(
     body: `<section class="section"><div class="container">
       <p style="margin-bottom:12px"><a href="/examples/">← 作例集へ戻る</a></p>
       <div class="section-head">
-        <div style="margin-bottom:8px"><span class="badge ${validated.valid ? "is-ok" : ""}">${validated.valid ? "0-Token Verified" : "Diagnostics"} (${warnings.length} warnings)</span></div>
+        <div style="margin-bottom:8px"><span class="badge ${validated.valid ? "is-ok" : ""}">${validated.valid ? "Parsed" : "Diagnostics"} (${warnings.length} warnings)</span></div>
         <h1>${escapeHtml(entry.title.ja)}</h1>
         <p class="section-lead">${escapeHtml(entry.summary.ja)}</p>
       </div>
@@ -647,8 +643,8 @@ function renderPlaygroundPage(
     pagePath: "/playground/",
     title: "Playground — Jiku",
     description: isJa
-      ? "ブラウザ内で Jiku 仕様の 0 トークン検証・SVG 可視化・OpenAPI/SQL エクスポートを体験。"
-      : "In-browser Jiku Playground for 0-token verification, SVG visualization, and OpenAPI/SQL export.",
+      ? "ブラウザ内で Jiku 仕様の ルール検証・SVG 可視化・OpenAPI/SQL エクスポートを体験。"
+      : "In-browser Jiku Playground for rule checks, SVG visualization, and OpenAPI/SQL export.",
     activeNav: "playground",
     assets,
     extraScripts: [playgroundJsPath],
@@ -658,8 +654,8 @@ function renderPlaygroundPage(
         <h1>Jiku Playground</h1>
         <p class="section-lead">${
           isJa
-            ? "ブラウザ上で Pure Rust + WASM エンジンを直接実行し、0 トークン検証・純 SVG 描画・テストオラクル・OpenAPI/SQL 生成をリアルタイムに確認できます。"
-            : "Run the Pure Rust + WASM engine directly in your browser for real-time 0-token verification, pure SVG rendering, test oracles, and OpenAPI/SQL export."
+            ? "ブラウザ上で Pure Rust + WASM エンジンを直接実行し、ルール検証・純 SVG 描画・テストオラクル・OpenAPI/SQL 生成をリアルタイムに確認できます。"
+            : "Run the Pure Rust + WASM engine directly in your browser for real-time rule checks, pure SVG rendering, test oracles, and OpenAPI/SQL export."
         }</p>
       </div>
       <div id="jiku-playground-root" data-locale="${locale}" data-wasm="${escapeHtml(wasmPath)}"></div>

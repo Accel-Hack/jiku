@@ -75,7 +75,7 @@ condition_domains.total = [">= $50", "< $50"]
       },
       {
         key: "after",
-        label: { ja: "After（修正済み）", en: "After (Verified)" },
+        label: { ja: "After（修正済み）", en: "After (Revised)" },
         filePath: "shipping.jiku",
         mode: "jiku",
         addedLines: [11, 12],
@@ -228,7 +228,7 @@ forbid.axes.payment = [unpaid]`,
     variants: [
       {
         key: "after",
-        label: { ja: "Markdown 抽出・検証", en: "Markdown Verified" },
+        label: { ja: "Markdown 抽出・検証", en: "Markdown checks" },
         filePath: "order-spec.md",
         mode: "markdown",
         source: {
@@ -308,7 +308,7 @@ function renderVariantBody(variant: ShowcaseVariant, locale: Locale): string {
       ? `<div class="showcase-status is-warn">
           <div class="showcase-status-head">
             <span class="status-dot is-warn" aria-hidden="true"></span>
-            <strong>${isJa ? `0-Token 検証: ${warnings.length} 件の欠陥を検出` : `0-Token Lint: ${warnings.length} issue${warnings.length > 1 ? "s" : ""} detected`}</strong>
+            <strong>${isJa ? `検査結果 · ${warnings.length} 件の警告` : `Lint · ${warnings.length} issue${warnings.length > 1 ? "s" : ""} detected`}</strong>
           </div>
           <ul class="showcase-diag-list">${warnings
             .map(
@@ -326,8 +326,8 @@ function renderVariantBody(variant: ShowcaseVariant, locale: Locale): string {
                   ? `${variant.filePath} から ${validated.document.blocks.length} ブロック抽出 · 警告 0 件`
                   : `Extracted ${validated.document.blocks.length} block from ${variant.filePath} · 0 warnings`
                 : isJa
-                  ? "0-Token 検証合格 · 矛盾・ギャップ・禁止状態 0 件"
-                  : "0-Token Verified · 0 conflicts, gaps, or violations"
+                  ? "検査したルールに警告はありません"
+                  : "No warnings for the rules checked"
             }</strong>
           </div>
         </div>`;
@@ -418,7 +418,7 @@ export function renderQuickStartConsole(locale: Locale): string {
       label: isJa ? "Native CLI" : "Native CLI",
       fileLabel: "terminal · macOS / Linux / Windows",
       code: `curl -fsSL https://raw.githubusercontent.com/Accel-Hack/jiku/v2/install.sh | sh
-jiku lint docs/order-spec.md`,
+jiku --version`,
       note: isJa
         ? "Node.js / Bun 不要の Pure Rust 単体バイナリを 1 コマンドで配置し、Markdown と .jiku を即検証。"
         : "Zero-runtime Pure Rust binary for 5 platforms—validates both Markdown and .jiku files instantly.",
@@ -431,8 +431,8 @@ jiku lint docs/order-spec.md`,
   with:
     paths: "docs/ specs/"`,
       note: isJa
-        ? "PR ごとに決定論的 Lint と行動差分コメント（SVG HTML レポート）を自動投稿。"
-        : "Posts deterministic lint findings and behavioral SVG diff summaries automatically on every PR.",
+        ? "履歴を取得してから実行。検証結果はジョブのサマリーで確認できます。"
+        : "Fetch the Git history first. See the job summary for results.",
     },
     {
       id: "wasm",
@@ -441,7 +441,7 @@ jiku lint docs/order-spec.md`,
       code: `curl -fsSL \\
   https://github.com/Accel-Hack/jiku/releases/latest/download/jiku-lang-jiku.tgz \\
   -o /tmp/jiku.tgz
-npm install -D /tmp/jiku.tgz && npx jiku lint docs/`,
+npm install -D /tmp/jiku.tgz && npx jiku --version`,
       note: isJa
         ? "同一の Rust/WASM バイナリを TypeScript API・CI・ブラウザ・Cloudflare Workers から直接呼び出し。"
         : "Invoke the exact same Rust/WASM engine from Node.js 22+, Bun, browsers, or Cloudflare Workers.",

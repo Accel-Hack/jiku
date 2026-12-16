@@ -2,6 +2,12 @@
 
 Bilingual (Japanese / English) static homepage, interactive browser Playground, rendered Examples Gallery, and Specification portal for **Jiku** (`@jiku-lang/jiku`), deployed to **Cloudflare Workers Static Assets**.
 
+| Surface | What to verify |
+| --- | --- |
+| `/` and `/en/` | The shipping slider compares the two Markdown files in `examples/review/`. Check $49, $50, $59 and $60 for both tiers. |
+| `/playground/?preset=shipping-review` | Change both rule thresholds and the domain to 50. The live comparison should show no fee changes. |
+| `/docs/ai-agents/` | Review the handoff between authors, verification tools and human reviewers. |
+
 ## Local Development
 
 Run from the repository root (`bun install --frozen-lockfile` first):
