@@ -1,6 +1,6 @@
 {
   "name": "@jiku-lang/jiku",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "description": "Verifiable specs & visual behavioral diffs for Markdown and .jiku (zero React, Node.js 22+ / Bun / Pure Rust & WASM)",
   "license": "MIT",
   "homepage": "https://jiku-lang.com",
@@ -43,102 +43,18 @@
     "jiku": "./dist/cli.js"
   },
   "exports": {
-    ".": {
-      "bun": "./src/specs/jiku/index.ts",
-      "node": {
-        "types": "./dist/specs/jiku/index.d.ts",
-        "import": "./dist/specs/jiku/index.js"
-      },
-      "default": "./src/specs/jiku/index.ts"
-    },
-    "./cli": {
-      "bun": "./src/cli.ts",
-      "node": {
-        "types": "./dist/cli.d.ts",
-        "import": "./dist/cli.js"
-      },
-      "default": "./src/cli.ts"
-    },
-    "./i18n": {
-      "bun": "./src/i18n.ts",
-      "node": {
-        "types": "./dist/i18n.d.ts",
-        "import": "./dist/i18n.js"
-      },
-      "default": "./src/i18n.ts"
-    },
-    "./diff-report": {
-      "bun": "./src/diff-report.ts",
-      "node": {
-        "types": "./dist/diff-report.d.ts",
-        "import": "./dist/diff-report.js"
-      },
-      "default": "./src/diff-report.ts"
-    },
-    "./core": {
-      "bun": "./src/core/index.ts",
-      "node": {
-        "types": "./dist/core/index.d.ts",
-        "import": "./dist/core/index.js"
-      },
-      "default": "./src/core/index.ts"
-    },
-    "./plugin": {
-      "bun": "./src/specs/jiku/pack-registry.ts",
-      "node": {
-        "types": "./dist/specs/jiku/pack-registry.d.ts",
-        "import": "./dist/specs/jiku/pack-registry.js"
-      },
-      "default": "./src/specs/jiku/pack-registry.ts"
-    },
-    "./packs/core": {
-      "bun": "./src/packs/core.ts",
-      "node": {
-        "types": "./dist/packs/core.d.ts",
-        "import": "./dist/packs/core.js"
-      },
-      "default": "./src/packs/core.ts"
-    },
-    "./packs/contracts": {
-      "bun": "./src/packs/contracts.ts",
-      "node": {
-        "types": "./dist/packs/contracts.d.ts",
-        "import": "./dist/packs/contracts.js"
-      },
-      "default": "./src/packs/contracts.ts"
-    },
-    "./visual": {
-      "bun": "./src/visual/index.ts",
-      "node": {
-        "types": "./dist/visual/index.d.ts",
-        "import": "./dist/visual/index.js"
-      },
-      "default": "./src/visual/index.ts"
-    },
-    "./oracle": {
-      "bun": "./src/tools/oracle-runner.ts",
-      "node": {
-        "types": "./dist/tools/oracle-runner.d.ts",
-        "import": "./dist/tools/oracle-runner.js"
-      },
-      "default": "./src/tools/oracle-runner.ts"
-    },
-    "./spec-blocks": {
-      "bun": "./src/specs/jiku/index.ts",
-      "node": {
-        "types": "./dist/specs/jiku/index.d.ts",
-        "import": "./dist/specs/jiku/index.js"
-      },
-      "default": "./src/specs/jiku/index.ts"
-    },
-    "./merge": {
-      "bun": "./src/specs/merge/index.ts",
-      "node": {
-        "types": "./dist/specs/merge/index.d.ts",
-        "import": "./dist/specs/merge/index.js"
-      },
-      "default": "./src/specs/merge/index.ts"
-    },
+    ".": "./src/specs/jiku/index.ts",
+    "./cli": "./src/cli.ts",
+    "./i18n": "./src/i18n.ts",
+    "./diff-report": "./src/diff-report.ts",
+    "./core": "./src/core/index.ts",
+    "./plugin": "./src/specs/jiku/pack-registry.ts",
+    "./packs/core": "./src/packs/core.ts",
+    "./packs/contracts": "./src/packs/contracts.ts",
+    "./visual": "./src/visual/index.ts",
+    "./oracle": "./src/tools/oracle-runner.ts",
+    "./spec-blocks": "./src/specs/jiku/index.ts",
+    "./merge": "./src/specs/merge/index.ts",
     "./text": "./src/text.ts",
     "./block-fields": "./src/specs/block-fields.ts",
     "./protocol": "./src/specs/protocol.ts",
@@ -153,35 +69,10 @@
     "./spec-uri": "./src/specs/spec-uri.ts",
     "./references": "./src/specs/references.ts",
     "./spec-link": "./src/specs/spec-link.ts",
-    "./lint": {
-      "bun": "./src/specs/lint.ts",
-      "node": {
-        "types": "./dist/specs/lint.d.ts",
-        "import": "./dist/specs/lint.js"
-      },
-      "default": "./src/specs/lint.ts"
-    },
-    "./logic": {
-      "bun": "./src/specs/logic.ts",
-      "node": {
-        "types": "./dist/specs/logic.d.ts",
-        "import": "./dist/specs/logic.js"
-      },
-      "default": "./src/specs/logic.ts"
-    },
-    "./wasm": {
-      "bun": "./src/wasm.ts",
-      "node": {
-        "types": "./dist/wasm.d.ts",
-        "import": "./dist/wasm.js"
-      },
-      "default": "./src/wasm.ts"
-    },
-    "./wasm/jiku_wasm.wasm": {
-      "bun": "./wasm/jiku_wasm.wasm",
-      "node": "./dist/jiku_wasm.wasm",
-      "default": "./wasm/jiku_wasm.wasm"
-    },
+    "./lint": "./src/specs/lint.ts",
+    "./logic": "./src/specs/logic.ts",
+    "./wasm": "./src/wasm.ts",
+    "./wasm/jiku_wasm.wasm": "./wasm/jiku_wasm.wasm",
     "./soft-warnings": "./src/specs/soft-warnings.ts",
     "./document-json-schema": "./src/specs/document-json-schema.ts",
     "./exporters": "./src/specs/exporters.ts",
