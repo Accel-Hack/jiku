@@ -1,11 +1,15 @@
 {
   "name": "jiku-vscode",
   "displayName": "Jiku",
-  "description": "Syntax highlighting, live preview, LSP intelligence, diagnostics, and formatting for .jiku specification pages",
-  "version": "0.7.0",
+  "description": "Syntax highlighting, live SVG preview, LSP intelligence, diagnostics, and formatting for .jiku files and Markdown-embedded ```jiku blocks",
+  "version": "2.0.2",
   "publisher": "jiku-lang",
   "license": "MIT",
-  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Accel-Hack/jiku.git"
+  },
+  "homepage": "https://jiku-lang.com",
   "engines": {
     "vscode": "^1.75.0"
   },
@@ -15,11 +19,15 @@
     "Linters",
     "Snippets"
   ],
+  "activationEvents": [
+    "onLanguage:jiku",
+    "onLanguage:markdown"
+  ],
   "main": "./extension.js",
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": false,
-      "description": "The extension runs the language server installed in the workspace (node_modules/@jiku-lang/jiku)."
+      "description": "The extension runs the language server installed in the workspace (node_modules/@jiku-lang/jiku) or the native jiku binary."
     }
   },
   "contributes": {
@@ -41,12 +49,23 @@
         "language": "jiku",
         "scopeName": "source.jiku",
         "path": "./syntaxes/jiku.tmLanguage.json"
+      },
+      {
+        "scopeName": "markdown.jiku.codeblock",
+        "path": "./syntaxes/jiku.markdown.injection.json",
+        "injectTo": [
+          "text.html.markdown"
+        ]
       }
     ],
     "snippets": [
       {
         "language": "jiku",
         "path": "./snippets/jiku.json"
+      },
+      {
+        "language": "markdown",
+        "path": "./snippets/markdown.json"
       }
     ],
     "commands": [
@@ -59,7 +78,7 @@
     "menus": {
       "editor/title": [
         {
-          "when": "editorLangId == jiku",
+          "when": "editorLangId == jiku || editorLangId == markdown",
           "command": "jiku.preview",
           "group": "navigation"
         }
@@ -71,13 +90,13 @@
         "jiku.server.path": {
           "type": "string",
           "default": "",
-          "description": "Path to the language server script (src/tools/lsp.ts). Empty: use node_modules/@jiku-lang/jiku in the workspace, or the workspace itself when it is the jiku repository.",
+          "description": "Path to the language server script (src/tools/lsp.ts or dist/tools/lsp.js) or native jiku binary. Empty: auto-detect workspace @jiku-lang/jiku, then native `jiku lsp` on PATH.",
           "scope": "machine"
         },
         "jiku.server.runtime": {
           "type": "string",
           "default": "bun",
-          "description": "Command that runs the server script.",
+          "description": "Command that runs TypeScript server scripts (Node.js is used automatically for dist/tools/lsp.js when runtime is default).",
           "scope": "machine"
         }
       }

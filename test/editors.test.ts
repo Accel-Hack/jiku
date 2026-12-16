@@ -155,13 +155,49 @@ test("TextMate grammar, VS Code snippets, and pure Layer 1 Tree-sitter grammar a
     expect(typeof mod.exports.rules[ruleName]).toBe("function");
   }
 
-  // Highlights query stays synced between tree-sitter-jiku and Neovim.
+  // Highlights & Markdown injection queries stay synced between tree-sitter-jiku and Neovim.
   const tsHighlights = readFileSync(join(root, "editors/tree-sitter-jiku/queries/highlights.scm"), "utf8");
   const nvimHighlights = readFileSync(join(root, "editors/neovim/queries/jiku/highlights.scm"), "utf8");
   expect(nvimHighlights).toBe(tsHighlights);
+
+  const tsMdInject = readFileSync(join(root, "editors/tree-sitter-jiku/queries/markdown-injections.scm"), "utf8");
+  const nvimMdInject = readFileSync(join(root, "editors/neovim/queries/markdown/injections.scm"), "utf8");
+  expect(nvimMdInject).toBe(tsMdInject);
+  expect(tsMdInject).toContain('injection.language "jiku"');
+
+  // 4. VS Code Markdown injection grammar & Markdown snippets are valid.
+  const vscodePkg = JSON.parse(readFileSync(join(root, "editors/vscode/package.json"), "utf8"));
+  const mdGrammarEntry = vscodePkg.contributes.grammars.find(
+    (g: any) => g.scopeName === "markdown.jiku.codeblock",
+  );
+  expect(mdGrammarEntry).toBeDefined();
+  expect(mdGrammarEntry.injectTo).toContain("text.html.markdown");
+
+  const mdInjText = readFileSync(
+    join(root, "editors/vscode/syntaxes/jiku.markdown.injection.json"),
+    "utf8",
+  );
+  const mdInj = JSON.parse(mdInjText);
+  expect(mdInj.scopeName).toBe("markdown.jiku.codeblock");
+  expect(mdInj.injectionSelector).toContain("text.html.markdown");
+  expect(mdInjText).toContain("source.jiku");
+  checkRegexes(mdInj);
+
+  const { validateJikuInput } = await import("@jiku-lang/jiku/spec-blocks");
+  const mdSnippets = JSON.parse(
+    readFileSync(join(root, "editors/vscode/snippets/markdown.json"), "utf8"),
+  );
+  for (const [name, def] of Object.entries<any>(mdSnippets)) {
+    const expanded = `# Markdown Snippet\n\n${expandSnippet(def.body)}\n`;
+    const validated = validateJikuInput(expanded, { filePath: "snippet.md", allowTbd: false });
+    expect(
+      validated.valid,
+      `markdown snippet "${name}" failed validation: ${validated.diagnostics.map((d) => d.message).join("; ")}`,
+    ).toBe(true);
+  }
 });
 
-test("renderPreviewHtml renders valid Jiku source into standalone HTML", async () => {
+test("renderPreviewHtml renders valid Jiku and Markdown-embedded Jiku into standalone HTML", async () => {
   const renderer = findRenderer(server)!;
   const html = await renderPreviewHtml(
     "bun",
@@ -172,6 +208,34 @@ test("renderPreviewHtml renders valid Jiku source into standalone HTML", async (
   expect(html).toContain("<!doctype html>");
   expect(html).toContain("ライブプレビュー");
   expect(html).toContain("プレビュー本文");
+
+  const mdHtml = await renderPreviewHtml(
+    "bun",
+    renderer,
+    join(dir, "P.md"),
+    '# Markdown Preview\n\n```jiku\n[[decision_table #fee]] "送料"\nhit_policy = unique\n| "会員" => "送料" |\n| --- => --- |\n| "有料" => "無料" |\n```\n',
+  );
+  expect(mdHtml).toContain("<!doctype html>");
+  expect(mdHtml).toContain("Markdown Preview");
+  expect(mdHtml).toContain("送料");
+});
+
+test("pack:vsix produces a valid Open Packaging Conventions .vsix archive with Markdown injection", async () => {
+  const { buildVsix } = await import("../scripts/build-vsix");
+  const vsixOut = join(dir, "vsix-out");
+  const built = buildVsix(vsixOut);
+  const bytes = readFileSync(built.versionedPath);
+  // PKZIP local file header magic
+  expect(bytes.subarray(0, 4).toString("binary")).toBe("PK\x03\x04");
+  expect(built.entryNames).toContain("[Content_Types].xml");
+  expect(built.entryNames).toContain("extension.vsixmanifest");
+  expect(built.entryNames).toContain("extension/package.json");
+  expect(built.entryNames).toContain("extension/extension.js");
+  expect(built.entryNames).toContain("extension/client.js");
+  expect(built.entryNames).toContain("extension/syntaxes/jiku.tmLanguage.json");
+  expect(built.entryNames).toContain("extension/syntaxes/jiku.markdown.injection.json");
+  expect(built.entryNames).toContain("extension/snippets/jiku.json");
+  expect(built.entryNames).toContain("extension/snippets/markdown.json");
 });
 
 test("the VS Code extension wires documents, diagnostics, formatting, LSP intelligence, and live preview", async () => {
@@ -353,6 +417,38 @@ test("the VS Code extension wires documents, diagnostics, formatting, LSP intell
 
   listeners.onDidCloseTextDocument!(doc);
   expect(collection.has(uri)).toBe(false);
+
+  // Markdown-embedded ```jiku document receives diagnostics & live preview; plain Markdown is ignored.
+  const plainMdPath = join(dir, "PLAIN.md");
+  const plainMdUri = pathToFileURL(plainMdPath).href;
+  const plainMdDoc = {
+    languageId: "markdown",
+    fileName: plainMdPath,
+    uri: { fsPath: plainMdPath, toString: () => plainMdUri },
+    getText: () => "# Just Markdown\n\nNo jiku fences here.\n",
+    version: 1,
+  };
+  listeners.onDidOpenTextDocument!(plainMdDoc);
+  await Bun.sleep(60);
+  expect(collection.has(plainMdUri)).toBe(false);
+
+  const mdPath = join(dir, "EMBED.md");
+  const mdUri = pathToFileURL(mdPath).href;
+  const mdDoc = {
+    languageId: "markdown",
+    fileName: mdPath,
+    uri: { fsPath: mdPath, toString: () => mdUri },
+    getText: () =>
+      '# Embedded Spec\n\n```jiku\n[[acceptance_criteria #ac]] "AC"\n[scenario] "S"\ngiven = "g"\nwhen = "w"\nthen = "t"\nref = &EMBED#missing\n```\n',
+    version: 1,
+  };
+  activeDoc = mdDoc;
+  listeners.onDidOpenTextDocument!(mdDoc);
+  for (let i = 0; i < 100 && !collection.has(mdUri); i++) await Bun.sleep(20);
+  expect(collection.get(mdUri)!.map((d) => d.code)).toContain("JIKU_REF_NOT_FOUND");
+  listeners.onDidCloseTextDocument!(mdDoc);
+  expect(collection.has(mdUri)).toBe(false);
+
   await extension.deactivate();
 });
 

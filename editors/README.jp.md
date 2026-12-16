@@ -2,48 +2,50 @@
 
 [English](README.en.md) · [日本語](README.jp.md)
 
-どちらの連携も、jiku の言語サーバー（`src/tools/lsp.ts`、[tooling 第 7 節](../spec/tooling.jp.md#7-エディタと-lsp)）を Bun で起動します。入力中の診断・全体整形・補完・ホバー・定義ジャンプ・参照検索・クロスファイルのリネーム・アウトラインに加え、シンタックスハイライトが使えます。`PATH` に Bun が必要です。
+VS Code・Neovim・Tree-sitter のいずれでも、単体 `.jiku` ファイルと **Markdown 埋め込み（` ```jiku `）** の両方でシンタックスハイライト・リアルタイム診断・整形・補完・ホバー・定義ジャンプ・参照検索・リネーム・アウトラインが使えます。
 
-サーバーは上位ディレクトリに `jiku.json`（`inputs` による非再帰の明示列挙）があればその入力集合、なければ編集中のページと同じディレクトリにある保存済みの `.jiku` ファイルをまとめて検査します。
+| エディタ | ハイライト（`.jiku`） | Markdown 内 ` ```jiku ` | LSP サーバー | ライブプレビュー |
+| --- | --- | --- | --- | --- |
+| **VS Code** (`editors/vscode`) | TextMate (`source.jiku`) | Injection Grammar (`text.html.markdown`) | 自動検出（`dist/tools/lsp.js` / `src/tools/lsp.ts` / ネイティブ `jiku lsp`） | ✅ `.jiku` / `.md` 対応 |
+| **Neovim** (`editors/neovim`) | Vim syntax + Tree-sitter | `queries/markdown/injections.scm` | 組み込み LSP（`.jiku` & ` ```jiku ` を含む `.md`） | — |
+| **Zed / Helix 等** (`editors/tree-sitter-jiku`) | Layer 1 Tree-sitter | `queries/markdown-injections.scm` | `jiku lsp` / `bun src/tools/lsp.ts` | — |
 
 ## VS Code
 
-`editors/vscode` は依存もビルドも不要な拡張機能です。TextMate シンタックスハイライト（`"""markdown` / `"""html` / `"""mermaid` / `"""sql` / `"""json` / `"""ts` / `"""bash` 埋め込み言語対応）、主要ブロックスニペット、全 LSP 機能、およびサイドバイサイドのライブプレビューコマンド（`Jiku: Open Live Preview` / `jiku.preview`）を含みます。
+`editors/vscode` は依存ゼロの拡張機能です。GitHub Releases の `.vsix` から 1 コマンドで導入できます。
 
-1. このリポジトリから入れます。`editors/vscode` を `~/.vscode/extensions/jiku-vscode` にコピーするかリンクを張り、VS Code を再読み込みします。
-2. `node_modules` に `@jiku-lang/jiku` があるフォルダ、または jiku リポジトリそのものを開くと、拡張機能がそこからサーバーを見つけます。それ以外のフォルダでは、ユーザー設定の `jiku.server.path` にサーバーのスクリプトを指定します。
+```sh
+curl -fsSL https://github.com/Accel-Hack/jiku/releases/latest/download/jiku-vscode.vsix -o /tmp/jiku-vscode.vsix
+code --install-extension /tmp/jiku-vscode.vsix
+```
+
+リポジトリからローカルビルドする場合は `bun run pack:vsix` で `.work/release/jiku-vscode.vsix` を生成するか、`editors/vscode` を `~/.vscode/extensions/jiku-vscode` へリンクします。
 
 | 設定 | 既定値 | 意味 |
 | --- | --- | --- |
-| `jiku.server.path` | 空（ワークスペースから探す） | `src/tools/lsp.ts` のパス |
-| `jiku.server.runtime` | `bun` | スクリプトを実行するコマンド |
+| `jiku.server.path` | 空（自動検出） | `dist/tools/lsp.js` / `src/tools/lsp.ts` / ネイティブ `jiku` バイナリのパス |
+| `jiku.server.runtime` | `bun` | スクリプト実行コマンド（`dist/tools/lsp.js` は自動で `node` を選択） |
 
-どちらの設定も、ユーザー（マシン）設定でだけ指定でき、ワークスペースでは指定できません。また、[制限モード](https://code.visualstudio.com/docs/editor/workspace-trust)では拡張機能は動きません。ワークスペースに入っているサーバーを実行するので、信頼していないフォルダに実行するコードを選ばせないためです。
+ワークスペース内に `@jiku-lang/jiku` が無い場合は、`PATH` 上のネイティブ `jiku` バイナリ（`jiku lsp`）へ自動フォールバックします。[制限モード](https://code.visualstudio.com/docs/editor/workspace-trust)では拡張機能は無効になります。
 
 ## Neovim
 
-`editors/neovim` は Neovim（0.9 以降）の組み込み LSP クライアントに加え、標準 Vim シンタックスファイル（`syntax/jiku.vim`・`ftdetect/jiku.vim`）と Tree-sitter クエリ（`queries/jiku/highlights.scm`）を含みます。プラグインマネージャーは不要です。
+`editors/neovim` は Neovim 0.9 以降の組み込み LSP に加え、`syntax/jiku.vim`・`queries/jiku/highlights.scm`・`queries/markdown/injections.scm` を同梱しています。
 
 ```lua
 vim.opt.runtimepath:append("/path/to/jiku/editors/neovim")
 require("jiku").setup()
 -- サーバーを明示する場合:
--- require("jiku").setup({ cmd = { "bun", "/path/to/jiku/src/tools/lsp.ts" } })
+-- require("jiku").setup({ cmd = { "jiku", "lsp" } })
 ```
 
-`cmd` を指定しない場合は、編集中のファイルから上のディレクトリへ `node_modules/@jiku-lang/jiku` または jiku リポジトリを探し、見つかったサーバーを実行します。信頼していないリポジトリのページを開くときは `cmd` を指定してください。整形は `:lua vim.lsp.buf.format()` です。
+`cmd` 省略時はワークスペースの `@jiku-lang/jiku` → `PATH` 上のネイティブ `jiku lsp` の順に自動検出します。Markdown バッファでは ` ```jiku ` フェンスを含む場合のみ LSP がアタッチされます。
 
 ## Tree-sitter 文法（Zed / Helix / Neovim / GitHub 向け）
 
-`editors/tree-sitter-jiku` は Layer 1 構文のみを記述した純粋な Tree-sitter 文法定義（`grammar.js`）と、ハイライト（`queries/highlights.scm`）・アウトライン（`queries/outline.scm`）・埋め込み言語注入（`queries/injections.scm`）・コーパステスト（`test/corpus/basics.txt`）を提供します。Layer 3 ブロック名をハードコードしないため、将来のブロック追加や `x-*` 拡張ブロックでも文法更新は不要です。
+`editors/tree-sitter-jiku` は Layer 1 構文のみを記述した文法定義（`grammar.js`）と、`queries/highlights.scm`・`queries/outline.scm`・`queries/injections.scm`・`queries/markdown-injections.scm` を提供します。Layer 3 ブロック名をハードコードしないため、`x-*` 拡張ブロックも文法更新なしでハイライトされます。
 
 ## テスト
 
-- `bun run test` で `test/editors.test.ts` が実行されます。次の 4 つを確かめます。
-  - VS Code 用クライアントと本物のサーバーとのやりとり・プレビュー HTML 生成
-  - 拡張機能と VS Code API 代役との接続（診断・整形・補完・ホバー・定義ジャンプ・参照検索・リネーム・アウトライン・ライブプレビュー）
-  - TextMate / Tree-sitter / スニペットの構文整合性検証
-  - ヘッドレスの Neovim でのシンタックス・LSP 診断・整形動作
-
-  CI では Neovim をインストールします。ローカルで `nvim` がないときは、Neovim のテストは飛ばします。
-- `bun scripts/vscode-e2e.ts` は、使い捨てのプロファイルで本物の VS Code に拡張機能を入れて確かめます。`VSCODE_PATH` を指定しなければ VS Code を `.work/vscode` にダウンロードします。ダウンロードが大きいため、CI には含めていません。
+- `bun run test` が `test/editors.test.ts` を実行し、TextMate / Markdown Injection / Tree-sitter / スニペット / VS Code 拡張（`.jiku`・`.md`）/ `.vsix` パッケージ生成 / ヘッドレス Neovim を検証します。
+- `bun scripts/vscode-e2e.ts` で実 VS Code 上の E2E 検証も行えます（`VSCODE_PATH` 省略時は `.work/vscode` へ取得）。
