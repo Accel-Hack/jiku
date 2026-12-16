@@ -45,20 +45,29 @@ flowchart LR
 }
 ```
 
-### 方法 B: Node.js 22+ / Bun（`npx`）
+### 方法 B：Node.js 22+ と配布パッケージ
+
+GitHub Release から取得したパッケージをプロジェクト直下にインストールします。MCP クライアントの作業ディレクトリが異なる場合は絶対パスを指定します。
+
+```sh
+curl -fsSL https://github.com/Accel-Hack/jiku/releases/latest/download/jiku-lang-jiku.tgz -o /tmp/jiku.tgz
+npm install -D /tmp/jiku.tgz
+```
 
 ```json
 {
   "mcpServers": {
     "jiku": {
-      "command": "npx",
-      "args": ["-y", "https://github.com/Accel-Hack/jiku/releases/latest/download/jiku-lang-jiku.tgz", "mcp"]
+      "command": "node",
+      "args": ["node_modules/@jiku-lang/jiku/dist/cli.js", "mcp"]
     }
   }
 }
 ```
 
 ## 3. 公式エージェントスキル（`SKILL.md`）の導入
+
+同梱ファイルは `node_modules/@jiku-lang/jiku/skills/jiku-spec-verification/SKILL.md` です。旧版では下記のリポジトリから取得できます。
 
 [skills/jiku-spec-verification/SKILL.md](../skills/jiku-spec-verification/SKILL.md) を使って標準 6 ブロックの記法とレビュー手順を共有します。
 

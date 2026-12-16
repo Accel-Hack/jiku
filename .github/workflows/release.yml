@@ -162,15 +162,18 @@ jobs:
           cat > /tmp/release-notes.md <<EOF
           ## Jiku ${TAG}
 
-          Single-source-of-truth **Pure Rust + zero-dependency WASM** engine with thin TypeScript wrappers, Markdown-embedded \`\`\`jiku verification, full native \`en|ja\` engine diagnostics, zero-runtime cross-file LSP & \`jiku preview\`, built-in stdio MCP server (\`jiku mcp\`) + official \`SKILL.md\`, behavioral PR diffs, and VS Code/Neovim Markdown highlighting.
+          **The Specification Language for the AI Era**
 
-          ### Try in 1 Command
+          AI writes. Machines verify. Humans decide.
+
+          Review changes to rules in Markdown. Jiku checks modeled behavior locally and shows concrete examples for human review. Try the [shipping comparison](https://jiku-lang.com/en/playground/?preset=shipping-review).
+
+          ### Get started
 
           #### 1. Native Pure Rust CLI, LSP & MCP (zero Node/Bun/Rust runtime required)
           \`\`\`sh
           curl -fsSL https://raw.githubusercontent.com/Accel-Hack/jiku/${MAJOR}/install.sh | sh
-          jiku lint docs/order-spec.md
-          jiku preview docs/order-spec.md preview.html
+          jiku --version
           \`\`\`
 
           #### 2. AI Coding Agents (Claude Code / Cursor / Codex / Antigravity)
@@ -184,11 +187,11 @@ jobs:
           code --install-extension /tmp/jiku-vscode.vsix
           \`\`\`
 
-          #### 4. Node.js 22+ / Bun (no install)
+          #### 4. Node.js 22+ · compare both packaged examples
           \`\`\`sh
-          npx --yes https://github.com/Accel-Hack/jiku/releases/download/${TAG}/jiku-lang-jiku-${VERSION}.tgz lint docs/order-spec.md
-          # Or once published on npmjs.org:
-          npx --yes @jiku-lang/jiku@${MAJOR#v} lint docs/order-spec.md
+          curl -fsSL https://github.com/Accel-Hack/jiku/releases/download/${TAG}/jiku-lang-jiku.tgz -o /tmp/jiku.tgz
+          npm install -D /tmp/jiku.tgz
+          npx jiku diff node_modules/@jiku-lang/jiku/examples/review/approved/shipping.md node_modules/@jiku-lang/jiku/examples/review/proposed/shipping.md
           \`\`\`
 
           #### 5. GitHub Action (PR Behavioral Diff)
