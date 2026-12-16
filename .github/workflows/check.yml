@@ -25,7 +25,11 @@ jobs:
       - run: node dist/cli.js --help
       - run: node test/mcp-stdio.mjs
       - name: Verify VS Code diagnostics and formatting
-        run: xvfb-run -a bun scripts/vscode-e2e.ts
+        # Install the official package so Electron can use its sandbox helper.
+        run: |
+          curl -fsSL --retry 3 https://update.code.visualstudio.com/latest/linux-deb-x64/stable -o "$RUNNER_TEMP/code.deb"
+          sudo apt-get install -y "$RUNNER_TEMP/code.deb"
+          VSCODE_PATH=/usr/share/code/code xvfb-run -a bun scripts/vscode-e2e.ts
       - run: bash test/review-action.sh
       - run: node dist/cli.js lint examples/verify-quickstart.jiku examples/order-spec.md
       - run: bun run pack:npm -- --verify
