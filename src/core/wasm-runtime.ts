@@ -211,6 +211,13 @@ export function initJikuWasmSync(
   cachedExports = instantiateSync(source);
 }
 
+function extractWasmExports(
+  result: WebAssembly.Instance | WebAssembly.WebAssemblyInstantiatedSource,
+): WasmExports {
+  const instance = "instance" in result ? result.instance : result;
+  return instance.exports as unknown as WasmExports;
+}
+
 /**
  * Initializes the Rust WASM engine asynchronously (required in browser environments;
  * optional in Node.js 22+ and Bun where initialization also happens synchronously on demand).
@@ -241,7 +248,7 @@ export async function initJikuWasm(
         }
         const bytes = await resp.arrayBuffer();
         const result = await WebAssembly.instantiate(bytes, {});
-        cachedExports = result.instance.exports as unknown as WasmExports;
+        cachedExports = extractWasmExports(result);
         return;
       }
 
@@ -253,7 +260,7 @@ export async function initJikuWasm(
         if (typeof WebAssembly.instantiateStreaming === "function") {
           try {
             const result = await WebAssembly.instantiateStreaming(resp.clone(), {});
-            cachedExports = result.instance.exports as unknown as WasmExports;
+            cachedExports = extractWasmExports(result);
             return;
           } catch {
             // Fall back to ArrayBuffer instantiation if MIME type is not application/wasm.
@@ -261,19 +268,19 @@ export async function initJikuWasm(
         }
         const bytes = await resp.arrayBuffer();
         const result = await WebAssembly.instantiate(bytes, {});
-        cachedExports = result.instance.exports as unknown as WasmExports;
+        cachedExports = extractWasmExports(result);
         return;
       }
 
       if (source instanceof ArrayBuffer || ArrayBuffer.isView(source)) {
         const result = await WebAssembly.instantiate(toArrayBuffer(source), {});
-        cachedExports = result.instance.exports as unknown as WasmExports;
+        cachedExports = extractWasmExports(result);
         return;
       }
 
       const bytes = await source.arrayBuffer();
       const result = await WebAssembly.instantiate(bytes, {});
-      cachedExports = result.instance.exports as unknown as WasmExports;
+      cachedExports = extractWasmExports(result);
     } finally {
       pendingInit = null;
     }
