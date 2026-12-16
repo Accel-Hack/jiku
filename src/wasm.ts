@@ -7,10 +7,13 @@ import {
   callDirectEngineWasm,
   initJikuWasm,
   initJikuWasmSync,
+  invokeWasmJson,
   isJikuWasmReady,
 } from "./core/wasm-runtime";
 
 export { initJikuWasm, initJikuWasmSync, isJikuWasmReady };
+
+export type WasmLocale = "en" | "ja";
 
 export type WasmDiagnostic = {
   code: string;
@@ -60,7 +63,18 @@ export type WasmSvgOutput = {
 };
 
 /** Validates standalone `.jiku` source directly in Rust+WASM (`jiku-engine`). */
-export function validateJikuWasm(source: string, allowTbd = false): WasmValidationResult {
+export function validateJikuWasm(
+  source: string,
+  allowTbd = false,
+  locale?: WasmLocale,
+): WasmValidationResult {
+  if (locale) {
+    return invokeWasmJson<WasmValidationResult>("engine.validate", {
+      source,
+      allowTbd,
+      locale,
+    });
+  }
   return callDirectEngineWasm<WasmValidationResult>("validate", source, allowTbd);
 }
 
@@ -68,7 +82,17 @@ export function validateJikuWasm(source: string, allowTbd = false): WasmValidati
 export function validateMarkdownJikuWasm(
   markdown: string,
   allowTbd = false,
+  locale?: WasmLocale,
+  filename?: string,
 ): WasmValidationResult {
+  if (locale || filename) {
+    return invokeWasmJson<WasmValidationResult>("engine.validate_markdown", {
+      markdown,
+      allowTbd,
+      ...(locale ? { locale } : {}),
+      ...(filename ? { filename } : {}),
+    });
+  }
   return callDirectEngineWasm<WasmValidationResult>("validate_markdown", markdown, allowTbd);
 }
 

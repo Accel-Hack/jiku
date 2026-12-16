@@ -241,7 +241,7 @@ export async function runCli(
           io.stderr("入力ファイルまたはディレクトリを指定するか、jiku.json を配置してください。\n");
           return 2;
         }
-        const res = await lintSpecs(resolved.inputs, { partial });
+        const res = await lintSpecs(resolved.inputs, { partial, locale });
         const shouldCheckCode = checkCodeRefsFlag ?? resolved.checkCodeRefs ?? false;
         const diagnostics = [...res.diagnostics];
         const errors = [...res.errors];

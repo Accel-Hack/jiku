@@ -227,6 +227,59 @@ pub fn invoke_json(op: &str, payload: &str) -> String {
                 Err(e) => err_json(e),
             }
         }
+        "engine.validate" => {
+            #[derive(serde::Deserialize)]
+            struct Req {
+                source: String,
+                #[serde(rename = "allowTbd", default)]
+                allow_tbd: bool,
+                #[serde(default)]
+                locale: Option<String>,
+            }
+            match serde_json::from_str::<Req>(payload) {
+                Ok(req) => {
+                    let loc = req
+                        .locale
+                        .as_deref()
+                        .map(jiku_engine::Locale::parse)
+                        .unwrap_or(jiku_engine::Locale::En);
+                    to_json(&jiku_engine::validate_jiku_with_locale(
+                        &req.source,
+                        req.allow_tbd,
+                        loc,
+                    ))
+                }
+                Err(e) => err_json(e),
+            }
+        }
+        "engine.validate_markdown" => {
+            #[derive(serde::Deserialize)]
+            struct Req {
+                markdown: String,
+                #[serde(default)]
+                filename: Option<String>,
+                #[serde(rename = "allowTbd", default)]
+                allow_tbd: bool,
+                #[serde(default)]
+                locale: Option<String>,
+            }
+            match serde_json::from_str::<Req>(payload) {
+                Ok(req) => {
+                    let loc = req
+                        .locale
+                        .as_deref()
+                        .map(jiku_engine::Locale::parse)
+                        .unwrap_or(jiku_engine::Locale::En);
+                    to_json(&jiku_engine::validate_markdown_jiku_with_locale(
+                        &req.markdown,
+                        req.filename.as_deref(),
+                        req.allow_tbd,
+                        loc,
+                    ))
+                }
+                Err(e) => err_json(e),
+            }
+        }
         other => err_json(format!("unknown WASM operation: {other}")),
     }
 }

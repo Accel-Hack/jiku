@@ -127,9 +127,15 @@ describe("jiku-site zero-React static build", () => {
       const res = validateSpecJiku(lintDemo!.source[locale], { allowTbd: true });
       expect(res.valid).toBe(true);
       expect(res.document).toBeDefined();
-      const rules = new Set(collectSpecLintWarnings(res.document!).map((w) => w.rule));
+      const warnings = collectSpecLintWarnings(res.document!, { locale });
+      const rules = new Set(warnings.map((w) => w.rule));
       expect(rules.has("decision_table_conflict")).toBe(true);
       expect(rules.has("state_deadlock")).toBe(true);
+      if (locale === "en") {
+        for (const w of warnings) {
+          expect(/[\u3040-\u30ff\u4e00-\u9faf]/.test(w.message)).toBe(false);
+        }
+      }
     }
   });
 
@@ -143,10 +149,16 @@ describe("jiku-site zero-React static build", () => {
       const res = validateSpecJiku(preset!.source[locale], { allowTbd: true });
       expect(res.valid).toBe(true);
       expect(res.document).toBeDefined();
-      const rules = new Set(collectSpecLintWarnings(res.document!).map((w) => w.rule));
+      const warnings = collectSpecLintWarnings(res.document!, { locale });
+      const rules = new Set(warnings.map((w) => w.rule));
       expect(rules.has("state_invariant_violation")).toBe(true);
       expect(rules.has("decision_table_gap")).toBe(true);
       expect(rules.has("api_example_invalid")).toBe(true);
+      if (locale === "en") {
+        for (const w of warnings) {
+          expect(/[\u3040-\u30ff\u4e00-\u9faf]/.test(w.message)).toBe(false);
+        }
+      }
     }
   });
 

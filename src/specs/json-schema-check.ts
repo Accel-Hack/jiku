@@ -12,10 +12,12 @@ export function validateJsonSchemaExample(
   schema: unknown,
   value: unknown,
   rootPath = "$",
+  locale?: "en" | "ja",
 ): string[] {
   return invokeWasmJson<string[]>("schema.validate", {
     schema: schema ?? null,
     value: value ?? null,
     rootPath,
+    ...(locale ? { locale } : {}),
   });
 }

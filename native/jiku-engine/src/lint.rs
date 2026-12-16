@@ -1,4 +1,5 @@
-//! Pure Rust Layer 3 design-quality linter (all 12 Jiku v2 lint rules).
+//! Pure Rust Layer 3 design-quality linter (all 12 Jiku v2 lint rules) with
+//! native bilingual diagnostics (`Locale::En` and `Locale::Ja`).
 
 use crate::intervals::{
     detect_decision_table_conflicts, detect_decision_table_gaps, evaluate_decision_table,
@@ -8,6 +9,29 @@ use crate::state_machine::analyze_state_machine;
 use serde::{Deserialize, Serialize};
 use serde_json::Value as JsonValue;
 use std::collections::{HashMap, HashSet};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Locale {
+    #[default]
+    En,
+    Ja,
+}
+
+impl Locale {
+    pub fn parse(raw: &str) -> Self {
+        let lower = raw.trim().to_ascii_lowercase();
+        if lower == "ja" || lower.starts_with("ja-") || lower.starts_with("ja_") {
+            Locale::Ja
+        } else {
+            Locale::En
+        }
+    }
+
+    pub fn is_ja(self) -> bool {
+        matches!(self, Locale::Ja)
+    }
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct LintWarning {
@@ -62,6 +86,7 @@ fn is_forbidden_invisible(ch: char) -> bool {
 fn check_invisible_strings(
     all_strings: &[(String, String, String, String)],
     doc: &SpecDocument,
+    locale: Locale,
     out: &mut Vec<LintWarning>,
 ) {
     let title_by_id: HashMap<&str, &str> = doc.blocks.iter().map(|b| (b.id(), b.title())).collect();
@@ -79,29 +104,45 @@ fn check_invisible_strings(
         }
         for (cp, (first_idx, count)) in hits {
             let code_point = format!("U+{cp:04X}");
+            let message = if locale.is_ja() {
+                format!(
+                    "ブロック (#{block_id}) の {path} に不可視文字 {code_point} が {count} 箇所含まれています。"
+                )
+            } else {
+                format!(
+                    "Block #{block_id} field '{path}' contains {count} occurrence(s) of invisible character {code_point}."
+                )
+            };
             out.push(LintWarning {
                 rule: "invisible_character".to_string(),
                 block_id: block_id.clone(),
                 block_title: title_by_id.get(block_id.as_str()).copied().unwrap_or("").to_string(),
                 block_type: block_type.clone(),
                 target_id: None,
-                code_point: Some(code_point.clone()),
+                code_point: Some(code_point),
                 path: Some(path.clone()),
                 index: Some(first_idx),
                 count: Some(count),
-                message: format!(
-                    "Block #{block_id} field '{path}' contains {count} occurrence(s) of invisible character {code_point}."
-                ),
+                message,
             });
         }
     }
 }
 
 /// Delegates JSON Schema example validation to `crate::json_schema`.
-fn validate_json_schema_example(schema: &JsonValue, example: &JsonValue) -> Option<String> {
-    crate::json_schema::validate_json_schema_example(schema, example, "$")
-        .into_iter()
-        .next()
+fn validate_json_schema_example(
+    schema: &JsonValue,
+    example: &JsonValue,
+    locale: Locale,
+) -> Option<String> {
+    crate::json_schema::validate_json_schema_example_with_locale(
+        schema,
+        example,
+        "$",
+        !locale.is_ja(),
+    )
+    .into_iter()
+    .next()
 }
 
 fn resolve_same_page_decision_table<'a>(
@@ -122,6 +163,15 @@ pub fn collect_lint_warnings(
     doc: &SpecDocument,
     all_strings: &[(String, String, String, String)],
 ) -> Vec<LintWarning> {
+    collect_lint_warnings_with_locale(doc, all_strings, Locale::En)
+}
+
+pub fn collect_lint_warnings_with_locale(
+    doc: &SpecDocument,
+    all_strings: &[(String, String, String, String)],
+    locale: Locale,
+) -> Vec<LintWarning> {
+    let ja = locale.is_ja();
     let mut out = Vec::new();
     let mut decision_tables: HashMap<&str, &DecisionTableBlock> = HashMap::new();
     for blk in &doc.blocks {
@@ -135,90 +185,165 @@ pub fn collect_lint_warnings(
             SpecBlock::StateTransitions(st) => {
                 let analysis = analyze_state_machine(st);
                 for dl in analysis.deadlocks {
-                    push_warn(
-                        &mut out,
-                        blk,
-                        "state_deadlock",
-                        Some(dl.clone()),
-                        format!("State '{dl}' in #{} has no outgoing transitions and is not terminal.", st.id),
-                    );
+                    let msg = if ja {
+                        format!(
+                            "状態遷移「{}」(#{}) の状態「{dl}」は出口遷移がなく terminal にも登録されていません。",
+                            st.title, st.id
+                        )
+                    } else {
+                        format!(
+                            "State '{dl}' in #{} has no outgoing transitions and is not declared terminal.",
+                            st.id
+                        )
+                    };
+                    push_warn(&mut out, blk, "state_deadlock", Some(dl), msg);
                 }
                 for cyc in analysis.cycles_without_terminal {
-                    push_warn(
-                        &mut out,
-                        blk,
-                        "state_cycle_without_terminal",
-                        Some(cyc.clone()),
-                        format!("Cycle containing '{cyc}' in #{} cannot reach any terminal state.", st.id),
-                    );
+                    let msg = if ja {
+                        format!(
+                            "状態遷移「{}」(#{}) の状態「{cyc}」を含む循環は終端状態に到達できません。",
+                            st.title, st.id
+                        )
+                    } else {
+                        format!(
+                            "Cycle containing '{cyc}' in #{} cannot reach any terminal state.",
+                            st.id
+                        )
+                    };
+                    push_warn(&mut out, blk, "state_cycle_without_terminal", Some(cyc), msg);
                 }
                 for unreach in analysis.unreachable_transitions {
+                    let msg = if ja {
+                        format!(
+                            "状態遷移「{}」(#{}) の遷移「{unreach}」は初期状態から到達できません。",
+                            st.title, st.id
+                        )
+                    } else {
+                        format!(
+                            "Transition '{unreach}' in #{} is unreachable from the initial state.",
+                            st.id
+                        )
+                    };
                     push_warn(
                         &mut out,
                         blk,
                         "state_unreachable_transition",
-                        Some(unreach.clone()),
-                        format!("Transition '{unreach}' in #{} is unreachable.", st.id),
+                        Some(unreach),
+                        msg,
                     );
                 }
                 for viol in analysis.invariant_violations {
+                    let steps = viol.trace.len();
+                    let msg = if ja {
+                        format!(
+                            "状態遷移「{}」(#{}) の禁止不変条件 '#{}' に {steps} ステップで到達します。",
+                            st.title, st.id, viol.invariant_id
+                        )
+                    } else {
+                        format!(
+                            "Forbidden invariant '#{}' in #{} is reachable in {steps} step(s).",
+                            viol.invariant_id, st.id
+                        )
+                    };
                     push_warn(
                         &mut out,
                         blk,
                         "state_invariant_violation",
                         Some(viol.invariant_id.clone()),
-                        format!(
-                            "Invariant '#{}' in #{} is reachable in {} step(s).",
-                            viol.invariant_id,
-                            st.id,
-                            viol.trace.len()
-                        ),
+                        msg,
                     );
                 }
                 if analysis.truncated {
+                    let msg = if ja {
+                        format!(
+                            "状態遷移「{}」(#{}) の状態空間探索が上限（2,048 状態）に達しました。",
+                            st.title, st.id
+                        )
+                    } else {
+                        format!(
+                            "State space exploration in #{} reached the 2,048-state limit.",
+                            st.id
+                        )
+                    };
                     push_warn(
                         &mut out,
                         blk,
                         "state_space_truncated",
                         Some("truncated".to_string()),
-                        format!("State space exploration in #{} reached the 2,048-state limit.", st.id),
+                        msg,
                     );
                 }
             }
             SpecBlock::DecisionTable(dt) => {
                 for conflict in detect_decision_table_conflicts(dt) {
+                    let msg = if ja {
+                        format!(
+                            "判定表「{}」(#{}) のルール #{} と #{} が競合しています（hit_policy = {} 違反）。",
+                            dt.title,
+                            dt.id,
+                            conflict.row_a + 1,
+                            conflict.row_b + 1,
+                            conflict.policy
+                        )
+                    } else {
+                        format!(
+                            "Decision table #{} ({}) has overlapping rules at rows #{} and #{}.",
+                            dt.id,
+                            conflict.policy,
+                            conflict.row_a + 1,
+                            conflict.row_b + 1
+                        )
+                    };
                     push_warn(
                         &mut out,
                         blk,
                         "decision_table_conflict",
                         Some(format!("{}-{}", conflict.row_a, conflict.row_b)),
-                        format!(
-                            "Decision table #{} ({}) has overlapping rules at rows {} and {}.",
-                            dt.id, conflict.policy, conflict.row_a, conflict.row_b
-                        ),
+                        msg,
                     );
                 }
                 let gaps = detect_decision_table_gaps(dt);
                 if gaps.truncated {
+                    let msg = if ja {
+                        format!(
+                            "判定表「{}」(#{}) の condition_domains 組合せ数が上限（64 通り）を超えました。",
+                            dt.title, dt.id
+                        )
+                    } else {
+                        format!(
+                            "Decision table #{} condition_domains exceed the 64-combination limit.",
+                            dt.id
+                        )
+                    };
                     push_warn(
                         &mut out,
                         blk,
                         "decision_table_gap_truncated",
                         Some("gap_truncated".to_string()),
-                        format!("Decision table #{} condition_domains exceed 64 combinations.", dt.id),
+                        msg,
                     );
                 } else if !gaps.uncovered.is_empty() {
+                    let sample = gaps.uncovered[0].join(" / ");
+                    let msg = if ja {
+                        format!(
+                            "判定表「{}」(#{}) の宣言済みドメインに {} 件の未定義組合せがあります（例: {sample}）。",
+                            dt.title,
+                            dt.id,
+                            gaps.uncovered.len()
+                        )
+                    } else {
+                        format!(
+                            "Decision table #{} has {} uncovered domain combination(s) (e.g. {sample}).",
+                            dt.id,
+                            gaps.uncovered.len()
+                        )
+                    };
                     push_warn(
                         &mut out,
                         blk,
                         "decision_table_gap",
                         Some("gap".to_string()),
-                        format!(
-                            "Decision table #{} has {} uncovered domain combination(s) (e.g. {:?}).",
-                            dt.id,
-                            gaps.uncovered.len(),
-                            gaps.uncovered[0]
-                        ),
+                        msg,
                     );
                 }
             }
@@ -230,7 +355,9 @@ pub fn collect_lint_warnings(
                             .as_deref()
                             .or(sc.ref_target.as_deref());
                         let Some(uri) = target_ref else { continue };
-                        let Some(dt) = resolve_same_page_decision_table(doc, uri, &decision_tables) else {
+                        let Some(dt) =
+                            resolve_same_page_decision_table(doc, uri, &decision_tables)
+                        else {
                             continue;
                         };
                         let mut input_vec = Vec::with_capacity(dt.conditions.len());
@@ -253,41 +380,68 @@ pub fn collect_lint_warnings(
                         match evaluate_decision_table(dt, &input_vec) {
                             Ok(Some(outcomes)) => {
                                 let joined = outcomes.join(", ");
-                                if joined != case.expected && outcomes.first().map(String::as_str) != Some(case.expected.as_str()) {
+                                if joined != case.expected
+                                    && outcomes.first().map(String::as_str)
+                                        != Some(case.expected.as_str())
+                                {
+                                    let msg = if ja {
+                                        format!(
+                                            "受入ケース #{} の期待値 '{}' が判定表 #{} の結果 '{}' と一致しません。",
+                                            case.id, case.expected, dt.id, joined
+                                        )
+                                    } else {
+                                        format!(
+                                            "Acceptance case #{} expected '{}' but decision table #{} produced '{}'.",
+                                            case.id, case.expected, dt.id, joined
+                                        )
+                                    };
                                     push_warn(
                                         &mut out,
                                         blk,
                                         "acceptance_case_mismatch",
                                         Some(case.id.clone()),
-                                        format!(
-                                            "Acceptance case #{} expected '{}' but decision table #{} produced '{}'.",
-                                            case.id, case.expected, dt.id, joined
-                                        ),
+                                        msg,
                                     );
                                 }
                             }
                             Ok(None) => {
-                                push_warn(
-                                    &mut out,
-                                    blk,
-                                    "acceptance_case_mismatch",
-                                    Some(case.id.clone()),
+                                let msg = if ja {
+                                    format!(
+                                        "受入ケース #{} の入力が判定表 #{} のどのルールにも一致しません。",
+                                        case.id, dt.id
+                                    )
+                                } else {
                                     format!(
                                         "Acceptance case #{} inputs matched no rule in decision table #{}.",
                                         case.id, dt.id
-                                    ),
-                                );
-                            }
-                            Err(err) => {
+                                    )
+                                };
                                 push_warn(
                                     &mut out,
                                     blk,
                                     "acceptance_case_mismatch",
                                     Some(case.id.clone()),
+                                    msg,
+                                );
+                            }
+                            Err(err) => {
+                                let msg = if ja {
+                                    format!(
+                                        "受入ケース #{} の評価で判定表 #{} のルール競合が発生しました: {err}",
+                                        case.id, dt.id
+                                    )
+                                } else {
                                     format!(
                                         "Acceptance case #{} hit conflict in decision table #{}: {err}.",
                                         case.id, dt.id
-                                    ),
+                                    )
+                                };
+                                push_warn(
+                                    &mut out,
+                                    blk,
+                                    "acceptance_case_mismatch",
+                                    Some(case.id.clone()),
+                                    msg,
                                 );
                             }
                         }
@@ -297,13 +451,24 @@ pub fn collect_lint_warnings(
             SpecBlock::ApiOperation(api) => {
                 for (media, payload) in &api.request_body {
                     if let (Some(schema), Some(example)) = (&payload.schema, &payload.example) {
-                        if let Some(err) = validate_json_schema_example(schema, example) {
+                        if let Some(err) = validate_json_schema_example(schema, example, locale) {
+                            let msg = if ja {
+                                format!(
+                                    "API 操作「{}」(#{}) のリクエスト例（{media}）がスキーマに適合しません: {err}",
+                                    api.title, api.id
+                                )
+                            } else {
+                                format!(
+                                    "API #{} request_body ({media}) example violates schema: {err}",
+                                    api.id
+                                )
+                            };
                             push_warn(
                                 &mut out,
                                 blk,
                                 "api_example_invalid",
                                 Some(format!("request_body:{media}")),
-                                format!("API #{} request_body ({media}) example violates schema: {err}.", api.id),
+                                msg,
                             );
                         }
                     }
@@ -311,16 +476,26 @@ pub fn collect_lint_warnings(
                 for (status, media_map) in &api.responses {
                     for (media, payload) in media_map {
                         if let (Some(schema), Some(example)) = (&payload.schema, &payload.example) {
-                            if let Some(err) = validate_json_schema_example(schema, example) {
+                            if let Some(err) =
+                                validate_json_schema_example(schema, example, locale)
+                            {
+                                let msg = if ja {
+                                    format!(
+                                        "API 操作「{}」(#{}) の応答 {status} 例（{media}）がスキーマに適合しません: {err}",
+                                        api.title, api.id
+                                    )
+                                } else {
+                                    format!(
+                                        "API #{} response {status} ({media}) example violates schema: {err}",
+                                        api.id
+                                    )
+                                };
                                 push_warn(
                                     &mut out,
                                     blk,
                                     "api_example_invalid",
                                     Some(format!("response:{status}:{media}")),
-                                    format!(
-                                        "API #{} response {status} ({media}) example violates schema: {err}.",
-                                        api.id
-                                    ),
+                                    msg,
                                 );
                             }
                         }
@@ -336,13 +511,18 @@ pub fn collect_lint_warnings(
                         .collect();
                     for g in &dm.groups {
                         if !used.contains(g.id.as_str()) {
-                            push_warn(
-                                &mut out,
-                                blk,
-                                "unused_group",
-                                Some(g.id.clone()),
-                                format!("Group '#{}' in data_model #{} is not referenced by any table.", g.id, dm.id),
-                            );
+                            let msg = if ja {
+                                format!(
+                                    "データモデル「{}」(#{}) のグループ '#{}' はどのテーブルからも参照されていません。",
+                                    dm.title, dm.id, g.id
+                                )
+                            } else {
+                                format!(
+                                    "Group '#{}' in data_model #{} is not referenced by any table.",
+                                    g.id, dm.id
+                                )
+                            };
+                            push_warn(&mut out, blk, "unused_group", Some(g.id.clone()), msg);
                         }
                     }
                 }
@@ -351,6 +531,6 @@ pub fn collect_lint_warnings(
         }
     }
 
-    check_invisible_strings(all_strings, doc, &mut out);
+    check_invisible_strings(all_strings, doc, locale, &mut out);
     out
 }

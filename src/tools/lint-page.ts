@@ -13,6 +13,7 @@ import { isExtensionBlock } from "@jiku-lang/jiku/protocol";
 import {
   collectCrossPageLintWarningsFromSummaries,
   type ProjectLintPageInput,
+  type SpecLintLocale,
   type SpecLintWarning,
 } from "@jiku-lang/jiku/lint";
 import { collectSpecSoftWarnings } from "@jiku-lang/jiku/soft-warnings";
@@ -23,6 +24,7 @@ import type { JikuDiagnostic, JikuSpan } from "../core/types";
 
 export type InspectLintPageOptions = {
   registry?: JikuPackRegistry;
+  locale?: SpecLintLocale;
 };
 
 /** One page-level finding, before the file name is attached. */
@@ -37,6 +39,7 @@ export type LintPageReference = ReturnType<typeof collectSpecReferences>[number]
 
 export type CrossPageLintPageInput = ProjectLintPageInput & {
   spans?: Record<string, JikuSpan>;
+  locale?: SpecLintLocale;
 };
 
 export type LintPageExtensionBlock = {
@@ -250,7 +253,10 @@ export function inspectLintPageDiagnostics(
       ? page
       : { ...page, blocks: builtInBlocks };
 
-  const { lintWarnings } = collectSpecSoftWarnings(builtInPage);
+  const { lintWarnings } = collectSpecSoftWarnings(
+    builtInPage,
+    options?.locale ? { locale: options.locale } : undefined,
+  );
   const warnings: LintPageDiagnostic[] = [];
   const packErrors: LintPageDiagnostic[] = [];
   for (const warning of lintWarnings) {
@@ -359,6 +365,7 @@ export function inspectLintPageDiagnostics(
         b.type === "acceptance_criteria",
     ),
     spans: crossPageSpans,
+    ...(options?.locale ? { locale: options.locale } : {}),
   };
   const extensionBlocks: LintPageExtensionBlock[] = [];
   for (const block of page.blocks) {
@@ -387,7 +394,11 @@ export function inspectLintPageDiagnostics(
 export function inspectCrossPageLintDiagnostics(
   pages: readonly CrossPageLintPageInput[],
 ): Record<string, LintPageDiagnostic[]> {
-  const byKey = collectCrossPageLintWarningsFromSummaries(pages);
+  const locale = pages.find((p) => p.locale)?.locale;
+  const byKey = collectCrossPageLintWarningsFromSummaries(
+    pages,
+    locale ? { locale } : undefined,
+  );
   const spansByKey = new Map<string, Record<string, JikuSpan> | undefined>();
   for (const page of pages) {
     spansByKey.set(page.spec_key, page.spans);

@@ -71,6 +71,11 @@ export const MCP_TOOL_DEFINITIONS: readonly McpToolDefinition[] = [
           type: "boolean",
           description: "Allow unresolved `?` TBD markers without failing validation (default: true).",
         },
+        locale: {
+          type: "string",
+          enum: ["en", "ja"],
+          description: "Diagnostic language ('en' default, or 'ja').",
+        },
       },
     },
   },
@@ -245,9 +250,12 @@ export class JikuMcpServer {
         const resolved = resolveInput(args, "source", "path", "filename");
         if ("error" in resolved) return toolErr(resolved.error);
         const allowTbd = typeof args.allow_tbd === "boolean" ? args.allow_tbd : true;
+        const locale = args.locale === "ja" ? "ja" : "en";
         const filePath = effectiveFilePath(resolved.filename, resolved.source);
         const res = validateJikuInput(resolved.source, { allowTbd, filePath });
-        const warnings = res.document ? collectSpecLintWarnings(res.document) : [];
+        const warnings = res.document
+          ? collectSpecLintWarnings(res.document, { locale })
+          : [];
         return toolOk(
           JSON.stringify(
             {
