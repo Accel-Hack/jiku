@@ -81,3 +81,9 @@ Every command follows [tooling section 2](../spec/tooling.en.md#2-exit-status-an
 | `0` | Success | Zero errors (including warnings only, `--help`, `--version`) | Output / summary |
 | `1` | Failure | Validation error, unformatted file (`fmt --check`), unresolved TBD (`tbd --strict`), or I/O failure | Per command |
 | `2` | Usage error | Missing argument, unknown option, or invalid option value | Empty |
+
+### Review coverage in a pull request
+
+On Node.js / Bun, `jiku lint --fail-on-warnings specs/` exits with 1 on warnings, including invariant violations and truncated searches. The default remains 0 for warnings alone. Review the input columns and domains when a decision table cannot be compared.
+
+Only connected functions are tested. Inspect `runSpecOracleSuite`'s `unchecked` field for unbound blocks and unknown IDs. `assertSpecOraclePassed(report)` rejects a run with zero checks. Use `assertSpecOraclePassed(report, { requireAll: true })` to require every adapter.

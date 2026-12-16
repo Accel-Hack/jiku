@@ -21,6 +21,8 @@ export type OracleCheckReport = {
   passed: number;
   failed: number;
   failures: OracleFailure[];
+  /** Blocks without a bound adapter or executable cases, and unknown adapter IDs. */
+  unchecked?: string[];
 };
 
 export type DecisionTableImplementation = (
@@ -395,20 +397,41 @@ export function runSpecOracleSuite(
   const failures: OracleFailure[] = [];
   let total = 0;
 
+  const unchecked = new Set<string>();
+  const groups = {
+    decisionTables: oracle.decisionTables,
+    stateMachines: oracle.stateMachines,
+    permissionMatrices: oracle.permissionChecks,
+    acceptanceCases: oracle.acceptanceCases,
+  };
+  for (const group of Object.keys(groups) as (keyof SpecOracleAdapters)[]) {
+    const ids = new Set(groups[group].map((entry) => entry.blockId));
+    for (const id of ids) {
+      if (!Object.hasOwn(adapters[group] ?? {}, id) || !adapters[group]?.[id]) unchecked.add(`${group}#${id}`);
+    }
+    for (const id of Object.keys(adapters[group] ?? {})) {
+      if (!ids.has(id)) unchecked.add(`${group}#${id} (unknown ID)`);
+    }
+  }
+
   if (adapters.decisionTables) {
     for (const dt of oracle.decisionTables) {
+      if (!Object.hasOwn(adapters.decisionTables, dt.blockId)) continue;
       const impl = adapters.decisionTables[dt.blockId];
       if (!impl) continue;
       const r = verifyDecisionTableImplementation(dt, impl);
+      if (!r.total) unchecked.add(`decisionTables#${dt.blockId}`);
       total += r.total;
       failures.push(...r.failures);
     }
   }
   if (adapters.stateMachines) {
     for (const st of oracle.stateMachines) {
+      if (!Object.hasOwn(adapters.stateMachines, st.blockId)) continue;
       const impl = adapters.stateMachines[st.blockId];
       if (!impl) continue;
       const r = verifyStateMachineImplementation(st, impl);
+      if (!r.total) unchecked.add(`stateMachines#${st.blockId}`);
       total += r.total;
       failures.push(...r.failures);
     }
@@ -421,9 +444,11 @@ export function runSpecOracleSuite(
       else byBlock.set(check.blockId, [check]);
     }
     for (const [blockId, checks] of byBlock.entries()) {
+      if (!Object.hasOwn(adapters.permissionMatrices, blockId)) continue;
       const impl = adapters.permissionMatrices[blockId];
       if (!impl) continue;
       const r = verifyPermissionMatrixImplementation(checks, impl);
+      if (!r.total) unchecked.add(`permissionMatrices#${blockId}`);
       total += r.total;
       failures.push(...r.failures);
     }
@@ -436,9 +461,11 @@ export function runSpecOracleSuite(
       else byBlock.set(c.blockId, [c]);
     }
     for (const [blockId, cases] of byBlock.entries()) {
+      if (!Object.hasOwn(adapters.acceptanceCases, blockId)) continue;
       const impl = adapters.acceptanceCases[blockId];
       if (!impl) continue;
       const r = verifyAcceptanceCasesImplementation(cases, impl);
+      if (!r.total) unchecked.add(`acceptanceCases#${blockId}`);
       total += r.total;
       failures.push(...r.failures);
     }
@@ -449,11 +476,19 @@ export function runSpecOracleSuite(
     passed: total - failures.length,
     failed: failures.length,
     failures,
+    unchecked: [...unchecked],
   };
 }
 
 /** Throws a formatted AssertionError-style Error if any oracle check failed. */
-export function assertSpecOraclePassed(report: OracleCheckReport): void {
+export function assertSpecOraclePassed(
+  report: OracleCheckReport,
+  options: { requireAll?: boolean } = {},
+): void {
+  if (report.total === 0) throw new Error("Jiku oracle verification ran zero checks");
+  if (options.requireAll && report.unchecked?.length) {
+    throw new Error(`Unchecked Jiku adapters: ${report.unchecked.join(", ")}`);
+  }
   if (report.failed === 0) return;
   const lines = report.failures.map(
     (f) =>

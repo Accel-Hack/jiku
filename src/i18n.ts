@@ -29,7 +29,7 @@ export function cliHelpText(version: string, locale: JikuLocale): string {
   jiku <command> [options] [args...]
 
 コマンド:
-  lint [--partial] [--check-code-refs] [--format text|json] [paths...]  仕様（.jiku / .md）の検証・参照検査・論理検証 lint
+  lint [--partial] [--fail-on-warnings] [--check-code-refs] [--format text|json] [paths...]  仕様（.jiku / .md）の検証・参照検査・論理検証 lint
   fmt [--check] [--format text|json] [paths...]                         正規形への整形（--check で差分検証）
   diff <before> <after> [--format text|markdown|json|html] [-o <file>]  ファイル／ディレクトリ間の意味・行動・ビジュアル差分
   diff --git <base>..<head> [paths...] [--format ...] [-o <file>]       Git リビジョン間の意味・行動・ビジュアル差分
@@ -56,7 +56,7 @@ Usage:
   jiku <command> [options] [args...]
 
 Commands:
-  lint [--partial] [--check-code-refs] [--format text|json] [paths...]  Validate .jiku / Markdown specs, refs, and logic lint
+  lint [--partial] [--fail-on-warnings] [--check-code-refs] [--format text|json] [paths...]  Validate .jiku / Markdown specs, refs, and logic lint
   fmt [--check] [--format text|json] [paths...]                         Format to canonical syntax (--check verifies formatting)
   diff <before> <after> [--format text|markdown|json|html] [-o <file>]  Semantic, behavioral, and visual diff between paths
   diff --git <base>..<head> [paths...] [--format ...] [-o <file>]       Semantic, behavioral, and visual diff across git refs

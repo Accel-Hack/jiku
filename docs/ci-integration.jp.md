@@ -81,3 +81,9 @@ jobs:
 | `0` | 成功 | エラー 0 件（警告のみ・`--help`・`--version` を含む） | 出力／サマリー |
 | `1` | 失敗 | 検証エラー、未整形ファイル（`fmt --check`）、未決 TBD 残存（`tbd --strict`）、I/O エラー | コマンド別 |
 | `2` | 使い方誤り | 引数不足・未知オプション・不正なオプション値 | 空 |
+
+### PR で検査範囲を確認する
+
+Node.js / Bun 版の `jiku lint --fail-on-warnings specs/` は禁止状態や探索打ち切りを含む警告で終了コード 1 を返します。既定では警告のみなら 0 です。比較不能な判定表は条件列と入力範囲を人が確認してください。
+
+実装照合は接続した関数だけが対象です。`runSpecOracleSuite` の `unchecked` に未接続のブロックと不明な ID が出ます。`assertSpecOraclePassed(report)` は照合 0 件で失敗します。全対象の接続を必須にする場合は `assertSpecOraclePassed(report, { requireAll: true })` を使います。
