@@ -12,7 +12,16 @@ import { pathToFileURL } from "node:url";
 
 const root = resolve(import.meta.dir, "..");
 const server = join(root, "src/tools/lsp.ts");
-const { JikuClient, createReader, findRenderer, findServer, frame, renderPreviewHtml } = require("../editors/vscode/client.js");
+const {
+  JikuClient,
+  createReader,
+  findRenderer,
+  findServer,
+  frame,
+  renderNativePreviewHtml,
+  renderPreviewHtml,
+  resolveServerLaunch,
+} = require("../editors/vscode/client.js");
 
 let dir: string;
 beforeAll(() => {
@@ -218,6 +227,26 @@ test("renderPreviewHtml renders valid Jiku and Markdown-embedded Jiku into stand
   expect(mdHtml).toContain("<!doctype html>");
   expect(mdHtml).toContain("Markdown Preview");
   expect(mdHtml).toContain("送料");
+});
+
+test("resolveServerLaunch detects native binaries and renderNativePreviewHtml invokes `jiku preview`", async () => {
+  const { chmodSync } = await import("node:fs");
+  const fakeBin = join(dir, "jiku-native-stub");
+  writeFileSync(
+    fakeBin,
+    `#!/bin/sh\nif [ "$1" = "preview" ]; then\n  printf '<!doctype html><html><body>native-ok:%s</body></html>' "$(basename "$2")" > "$3"\n  exit 0\nfi\nexit 1\n`,
+    "utf8",
+  );
+  chmodSync(fakeBin, 0o755);
+
+  const launch = resolveServerLaunch([], fakeBin, undefined);
+  expect(launch).toEqual({ command: fakeBin, args: ["lsp"], serverPath: fakeBin, isNative: true });
+
+  const jikuHtml = await renderNativePreviewHtml(fakeBin, join(dir, "demo.jiku"), '[spec A] "A"\nversion = 1\n');
+  expect(jikuHtml).toContain("native-ok:preview.jiku");
+
+  const mdHtml = await renderNativePreviewHtml(fakeBin, join(dir, "demo.md"), "# Doc\n\n```jiku\n```\n");
+  expect(mdHtml).toContain("native-ok:preview.md");
 });
 
 test("pack:vsix produces a valid Open Packaging Conventions .vsix archive with Markdown injection", async () => {

@@ -1,11 +1,11 @@
-//! Pure Rust native `jiku` CLI (zero QuickJS): lint, fmt, diff, tbd, svg, export, lsp.
+//! Pure Rust native `jiku` CLI (zero QuickJS): lint, fmt, diff, tbd, svg, preview, export, lsp.
 
 mod lsp;
 
 use jiku_engine::{
     diff_jiku, export_openapi_json, export_openapi_yaml, export_sql_ddl, export_test_oracle_json,
-    format_jiku, format_markdown_jiku, list_tbd, render_svg, validate_jiku, validate_markdown_jiku,
-    ValidationResult,
+    format_jiku, format_markdown_jiku, list_tbd, render_preview_html, render_svg, validate_jiku,
+    validate_markdown_jiku, ValidationResult,
 };
 use serde::Serialize;
 use std::collections::HashSet;
@@ -20,13 +20,14 @@ const HELP_EN: &str = "\
 jiku (Pure Rust native CLI, zero QuickJS)
 
 Usage:
-  jiku lint   [--format text|json] [--allow-tbd] [--locale en|ja] <files/dirs...>
-  jiku fmt    [--check] <files...>
-  jiku diff   [--format text|json] <before> <after>
-  jiku tbd    [--strict] [--format text|json] <files/dirs...>
-  jiku svg    <file> [-o <dir>]
-  jiku export --target openapi|sql|oracle [--format yaml|json] [-o <file>] <file>
-  jiku lsp    (Language Server Protocol over stdio for .jiku & Markdown)
+  jiku lint    [--format text|json] [--allow-tbd] [--locale en|ja] <files/dirs...>
+  jiku fmt     [--check] <files...>
+  jiku diff    [--format text|json] <before> <after>
+  jiku tbd     [--strict] [--format text|json] <files/dirs...>
+  jiku svg     <file> [-o <dir>]
+  jiku preview <file> [output.html]
+  jiku export  --target openapi|sql|oracle [--format yaml|json] [-o <file>] <file>
+  jiku lsp     (Language Server Protocol over stdio for .jiku & Markdown)
   jiku --version | --help
 ";
 
@@ -34,13 +35,14 @@ const HELP_JA: &str = "\
 jiku（純 Rust ネイティブ CLI・QuickJS 不使用）
 
 使い方:
-  jiku lint   [--format text|json] [--allow-tbd] [--locale en|ja] <ファイル/ディレクトリ...>
-  jiku fmt    [--check] <ファイル...>
-  jiku diff   [--format text|json] <変更前> <変更後>
-  jiku tbd    [--strict] [--format text|json] <ファイル/ディレクトリ...>
-  jiku svg    <ファイル> [-o <出力ディレクトリ>]
-  jiku export --target openapi|sql|oracle [--format yaml|json] [-o <出力ファイル>] <ファイル>
-  jiku lsp    (.jiku / Markdown 対応 stdio 言語サーバー)
+  jiku lint    [--format text|json] [--allow-tbd] [--locale en|ja] <ファイル/ディレクトリ...>
+  jiku fmt     [--check] <ファイル...>
+  jiku diff    [--format text|json] <変更前> <変更後>
+  jiku tbd     [--strict] [--format text|json] <ファイル/ディレクトリ...>
+  jiku svg     <ファイル> [-o <出力ディレクトリ>]
+  jiku preview <ファイル> [出力.html]
+  jiku export  --target openapi|sql|oracle [--format yaml|json] [-o <出力ファイル>] <ファイル>
+  jiku lsp     (.jiku / Markdown 対応 stdio 言語サーバー)
   jiku --version | --help
 ";
 
@@ -514,6 +516,40 @@ fn cmd_export(args: &[String]) -> ExitCode {
     ExitCode::SUCCESS
 }
 
+fn cmd_preview(args: &[String]) -> ExitCode {
+    if args.is_empty() {
+        eprintln!("Usage: jiku preview <file> [output.html]");
+        return ExitCode::from(2);
+    }
+    let input_path = PathBuf::from(&args[0]);
+    let out_path = args.get(1).map(String::as_str);
+
+    let res = match validate_path(&input_path, true) {
+        Ok(r) => r,
+        Err(e) => {
+            eprintln!("{e}");
+            return ExitCode::from(1);
+        }
+    };
+    let Some(doc) = res.document else {
+        for d in &res.diagnostics {
+            eprintln!("{}: [{}] {}", input_path.display(), d.code, d.message);
+        }
+        return ExitCode::from(1);
+    };
+
+    let html = render_preview_html(&doc, &res.warnings);
+    if let Some(target) = out_path {
+        if let Err(e) = fs::write(target, &html) {
+            eprintln!("Failed to write {target}: {e}");
+            return ExitCode::from(1);
+        }
+    } else {
+        print!("{html}");
+    }
+    ExitCode::SUCCESS
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
     if args.is_empty() {
@@ -535,6 +571,7 @@ fn main() -> ExitCode {
         "diff" => cmd_diff(&args[1..]),
         "tbd" => cmd_tbd(&args[1..]),
         "svg" => cmd_svg(&args[1..]),
+        "preview" => cmd_preview(&args[1..]),
         "export" => cmd_export(&args[1..]),
         "lsp" => lsp::run_lsp(),
         _ => cmd_lint(&args),

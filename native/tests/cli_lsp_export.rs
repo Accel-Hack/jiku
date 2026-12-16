@@ -4,7 +4,7 @@
 //! - `jiku lsp` stdio JSON-RPC session (initialize, didOpen, diagnostics, symbols, hover, completion, formatting, shutdown/exit)
 
 use serde_json::{json, Value};
-use std::io::{BufRead, BufReader, Read, Write};
+use std::io::{BufRead, BufReader, Write};
 use std::process::{Command, Stdio};
 
 const BIN: &str = env!("CARGO_BIN_EXE_jiku");
@@ -335,3 +335,288 @@ hit_policy = unique
     let status = child.wait().unwrap();
     assert!(status.success(), "jiku lsp exited with {status}");
 }
+
+#[test]
+fn native_preview_renders_jiku_and_markdown_html() {
+    let dir = std::env::temp_dir().join(format!("jiku-native-preview-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+
+    let jiku_path = dir.join("flow.jiku");
+    std::fs::write(
+        &jiku_path,
+        r#"[spec ORDER] "Order Lifecycle"
+version = 1
+
+[[state_transitions #order_flow]] "Order Flow"
+mode = single
+initial = draft
+terminal = [shipped]
+[transitions]
+draft -> paid : "pay"
+paid -> shipped : "ship"
+
+[[decision_table #shipping]] "Shipping Fee"
+hit_policy = unique
+condition_domains.tier = ["pro", "free"]
+| "tier" => "fee" |
+| --- => --- |
+| "pro" => "0" |
+| "free" => "5" |
+"#,
+    )
+    .unwrap();
+
+    let out_html = dir.join("flow.html");
+    let run = Command::new(BIN)
+        .args(["preview"])
+        .arg(&jiku_path)
+        .arg(&out_html)
+        .output()
+        .unwrap();
+    assert!(run.status.success(), "stderr: {}", String::from_utf8_lossy(&run.stderr));
+    let html = std::fs::read_to_string(&out_html).unwrap();
+    assert!(html.starts_with("<!doctype html>"), "got:\n{html}");
+    assert!(html.contains("Order Lifecycle"));
+    assert!(html.contains("<svg "));
+    assert!(html.contains("0-Token Verified"));
+
+    let md_path = dir.join("spec.md");
+    std::fs::write(
+        &md_path,
+        "# Checkout Spec\n\n```jiku\n[[decision_table #fee]] \"Fee\"\nhit_policy = unique\n| \"tier\" => \"fee\" |\n| --- => --- |\n| \"pro\" => \"0\" |\n```\n",
+    )
+    .unwrap();
+    let md_run = Command::new(BIN)
+        .args(["preview"])
+        .arg(&md_path)
+        .output()
+        .unwrap();
+    assert!(md_run.status.success(), "stderr: {}", String::from_utf8_lossy(&md_run.stderr));
+    let md_html = String::from_utf8(md_run.stdout).unwrap();
+    assert!(md_html.starts_with("<!doctype html>"));
+    assert!(md_html.contains("Checkout Spec"));
+    assert!(md_html.contains("<svg "));
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn native_lsp_cross_file_definition_references_rename_and_broken_ref_diagnostics() {
+    let dir = std::env::temp_dir().join(format!("jiku-native-lsp-xref-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+
+    let core_path = dir.join("core.jiku");
+    std::fs::write(
+        &core_path,
+        r#"[spec CORE] "Core Rules"
+version = 1
+
+[[decision_table #shipping]] "Shipping Fee"
+hit_policy = unique
+| "tier" => "fee" |
+| --- => --- |
+| "pro" => "0" |
+"#,
+    )
+    .unwrap();
+
+    let consumer_path = dir.join("consumer.md");
+    let consumer_text = r#"# Consumer Spec
+
+```jiku
+[[acceptance_criteria #ac]] "Checkout AC"
+[scenario] "Free shipping"
+given = "Pro tier"
+when = "Checkout"
+then = "Fee is 0"
+ref = &CORE#shipping
+broken = &CORE#missing
+```
+"#;
+    std::fs::write(&consumer_path, consumer_text).unwrap();
+
+    let root_uri = format!("file://{}", dir.to_string_lossy().replace('\\', "/"));
+    let core_uri = format!("file://{}", core_path.to_string_lossy().replace('\\', "/"));
+    let consumer_uri = format!("file://{}", consumer_path.to_string_lossy().replace('\\', "/"));
+
+    let mut child = Command::new(BIN)
+        .arg("lsp")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::inherit())
+        .spawn()
+        .expect("failed to spawn jiku lsp");
+
+    let mut stdin = child.stdin.take().unwrap();
+    let mut stdout = BufReader::new(child.stdout.take().unwrap());
+
+    send_lsp(
+        &mut stdin,
+        &json!({
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": { "processId": null, "rootUri": root_uri, "capabilities": {} }
+        }),
+    );
+    let init = read_lsp(&mut stdout);
+    assert_eq!(init["result"]["capabilities"]["definitionProvider"], true);
+    assert_eq!(init["result"]["capabilities"]["referencesProvider"], true);
+    assert_eq!(
+        init["result"]["capabilities"]["renameProvider"]["prepareProvider"],
+        true
+    );
+    send_lsp(&mut stdin, &json!({ "jsonrpc": "2.0", "method": "initialized", "params": {} }));
+
+    // Open consumer.md only — core.jiku is discovered from sibling/workspace on disk!
+    send_lsp(
+        &mut stdin,
+        &json!({
+            "jsonrpc": "2.0",
+            "method": "textDocument/didOpen",
+            "params": {
+                "textDocument": {
+                    "uri": consumer_uri,
+                    "languageId": "markdown",
+                    "version": 1,
+                    "text": consumer_text,
+                }
+            }
+        }),
+    );
+    let diag_msg = read_lsp(&mut stdout);
+    let diags = diag_msg["params"]["diagnostics"].as_array().unwrap();
+    let ref_errors: Vec<&Value> = diags
+        .iter()
+        .filter(|d| d["code"] == "JIKU_REF_NOT_FOUND")
+        .collect();
+    assert_eq!(
+        ref_errors.len(),
+        1,
+        "expected exactly 1 broken ref (&CORE#missing), got: {diags:?}"
+    );
+    assert!(ref_errors[0]["message"].as_str().unwrap().contains("CORE#missing"));
+
+    // Line 8 (0-indexed): `ref = &CORE#shipping` -> col 14 is inside `shipping`
+    let ref_pos = json!({ "line": 8, "character": 14 });
+
+    // 1. Go to definition -> core.jiku
+    send_lsp(
+        &mut stdin,
+        &json!({
+            "jsonrpc": "2.0",
+            "id": 2,
+            "method": "textDocument/definition",
+            "params": {
+                "textDocument": { "uri": consumer_uri },
+                "position": ref_pos,
+            }
+        }),
+    );
+    let def_resp = read_lsp(&mut stdout);
+    assert_eq!(def_resp["result"]["uri"], core_uri);
+    assert_eq!(def_resp["result"]["range"]["start"]["line"], 3);
+
+    // 2. Hover on &CORE#shipping shows target title
+    send_lsp(
+        &mut stdin,
+        &json!({
+            "jsonrpc": "2.0",
+            "id": 3,
+            "method": "textDocument/hover",
+            "params": {
+                "textDocument": { "uri": consumer_uri },
+                "position": ref_pos,
+            }
+        }),
+    );
+    let hover_resp = read_lsp(&mut stdout);
+    assert!(hover_resp["result"]["contents"]["value"]
+        .as_str()
+        .unwrap()
+        .contains("Shipping Fee"));
+
+    // 3. References across workspace -> declaration in core.jiku + usage in consumer.md
+    send_lsp(
+        &mut stdin,
+        &json!({
+            "jsonrpc": "2.0",
+            "id": 4,
+            "method": "textDocument/references",
+            "params": {
+                "textDocument": { "uri": consumer_uri },
+                "position": ref_pos,
+                "context": { "includeDeclaration": true },
+            }
+        }),
+    );
+    let refs_resp = read_lsp(&mut stdout);
+    let refs_arr = refs_resp["result"].as_array().unwrap();
+    assert_eq!(refs_arr.len(), 2, "expected 2 locations, got: {refs_arr:?}");
+    assert!(refs_arr.iter().any(|l| l["uri"] == core_uri));
+    assert!(refs_arr.iter().any(|l| l["uri"] == consumer_uri));
+
+    // 4. Prepare rename
+    send_lsp(
+        &mut stdin,
+        &json!({
+            "jsonrpc": "2.0",
+            "id": 5,
+            "method": "textDocument/prepareRename",
+            "params": {
+                "textDocument": { "uri": consumer_uri },
+                "position": ref_pos,
+            }
+        }),
+    );
+    let prep_resp = read_lsp(&mut stdout);
+    assert_eq!(prep_resp["result"]["placeholder"], "shipping");
+
+    // 5. Cross-file rename -> updates both core.jiku and consumer.md
+    send_lsp(
+        &mut stdin,
+        &json!({
+            "jsonrpc": "2.0",
+            "id": 6,
+            "method": "textDocument/rename",
+            "params": {
+                "textDocument": { "uri": consumer_uri },
+                "position": ref_pos,
+                "newName": "shipping_v2",
+            }
+        }),
+    );
+    let rename_resp = read_lsp(&mut stdout);
+    let changes = rename_resp["result"]["changes"].as_object().unwrap();
+    assert_eq!(changes[&core_uri][0]["newText"], "shipping_v2");
+    assert_eq!(changes[&consumer_uri][0]["newText"], "shipping_v2");
+
+    // 6. Reject invalid identifier on rename
+    send_lsp(
+        &mut stdin,
+        &json!({
+            "jsonrpc": "2.0",
+            "id": 7,
+            "method": "textDocument/rename",
+            "params": {
+                "textDocument": { "uri": consumer_uri },
+                "position": ref_pos,
+                "newName": "123-invalid",
+            }
+        }),
+    );
+    let bad_rename = read_lsp(&mut stdout);
+    assert_eq!(bad_rename["error"]["code"], -32602);
+
+    // Shutdown
+    send_lsp(&mut stdin, &json!({ "jsonrpc": "2.0", "id": 8, "method": "shutdown", "params": null }));
+    let _ = read_lsp(&mut stdout);
+    send_lsp(&mut stdin, &json!({ "jsonrpc": "2.0", "method": "exit", "params": null }));
+    drop(stdin);
+    let status = child.wait().unwrap();
+    assert!(status.success());
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+

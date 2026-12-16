@@ -30,7 +30,10 @@ pub use model::{
     STANDARD_BLOCK_TYPES, SpanJson, SpecBlock, SpecDocument, TbdItem, lower_ast,
 };
 pub use state_machine::{InvariantViolation, StateAnalysis, TraceStep, analyze_state_machine};
-pub use svg::{SvgOutput, render_decision_table_svg, render_document_svgs, render_state_machine_svg};
+pub use svg::{
+    SvgOutput, render_decision_table_svg, render_document_svgs, render_preview_html,
+    render_state_machine_svg,
+};
 
 use jiku_core::{
     extract_embedded_jiku, format_jiku_core, parse_jiku_core, remap_span_from_markdown,
