@@ -2,7 +2,7 @@
 # Jiku v2 one-line installer (Pure Rust native binary, zero Node/Bun/Rust runtime required).
 # Usage:
 #   curl -fsSL https://raw.githubusercontent.com/Accel-Hack/jiku/v2/install.sh | sh
-#   JIKU_VERSION=v2.0.0 curl -fsSL https://raw.githubusercontent.com/Accel-Hack/jiku/v2/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/Accel-Hack/jiku/v2/install.sh | JIKU_VERSION=v2.3.0 sh
 set -eu
 
 REPO="${JIKU_REPO:-Accel-Hack/jiku}"
@@ -48,8 +48,8 @@ verify_sha256() {
 
   expected="$(awk -v name="$archive_name" '$2 == name || $2 == ("*" name) { print $1; exit }' "$sums_file")"
   if [ -z "$expected" ]; then
-    echo "Warning: checksum entry for $archive_name not found in SHA256SUMS.txt; skipping verification." >&2
-    return 0
+    echo "Missing checksum for $archive_name in SHA256SUMS.txt." >&2
+    return 1
   fi
 
   if command -v sha256sum >/dev/null 2>&1; then
@@ -57,8 +57,8 @@ verify_sha256() {
   elif command -v shasum >/dev/null 2>&1; then
     actual="$(shasum -a 256 "$file" | awk '{ print $1 }')"
   else
-    echo "Warning: neither sha256sum nor shasum found; skipping checksum verification." >&2
-    return 0
+    echo "A SHA256 utility (sha256sum or shasum) is required." >&2
+    return 1
   fi
 
   if [ "$actual" != "$expected" ]; then
@@ -90,9 +90,8 @@ main() {
   echo "Downloading ${archive} (${VERSION})..."
   curl -fsSL "${base_url}/${archive}" -o "${tmp_dir}/${archive}"
 
-  if curl -fsSL "${base_url}/SHA256SUMS.txt" -o "${tmp_dir}/SHA256SUMS.txt" 2>/dev/null; then
-    verify_sha256 "${tmp_dir}/${archive}" "${tmp_dir}/SHA256SUMS.txt" "$archive"
-  fi
+  curl -fsSL "${base_url}/SHA256SUMS.txt" -o "${tmp_dir}/SHA256SUMS.txt"
+  verify_sha256 "${tmp_dir}/${archive}" "${tmp_dir}/SHA256SUMS.txt" "$archive"
 
   tar -xzf "${tmp_dir}/${archive}" -C "$tmp_dir"
   mkdir -p "$INSTALL_DIR"

@@ -11,6 +11,7 @@
  * - `jiku_render_svg`
  */
 import { readFileSync } from "node:fs";
+import packageJson from "../../package.json";
 import { exportSpecToOpenApi, exportSpecToSqlDdl } from "@jiku-lang/jiku/exporters";
 import { collectSpecLintWarnings } from "@jiku-lang/jiku/lint";
 import { extractSpecTestOracle } from "@jiku-lang/jiku/logic";
@@ -187,7 +188,7 @@ export class JikuMcpServer {
   private readonly renderSvg: (source: string) => WasmSvgOutput[];
 
   constructor(options: JikuMcpServerOptions = {}) {
-    this.version = options.version ?? "2.2.0";
+    this.version = options.version ?? packageJson.version;
     this.renderSvg = options.renderSvg ?? renderSvgWasm;
   }
 
