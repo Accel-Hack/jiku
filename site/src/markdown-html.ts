@@ -6,6 +6,7 @@
 import { posix } from "node:path";
 import { EXAMPLE_ENTRIES } from "./examples-catalog";
 import { DOC_ITEMS, localePath, type Locale } from "./i18n";
+import { highlightJikuInlineHtml } from "./jiku-highlight";
 import { renderMermaidSourceToSvgTemplate } from "./mermaid-svg";
 
 export type TocHeading = {
@@ -138,11 +139,16 @@ export function renderMarkdownDocument(
       if (lang === "mermaid") {
         const svg = renderMermaidSourceToSvgTemplate(body);
         out.push(
-          `<figure class="doc-diagram-figure" data-doc-mermaid="svg">${svg || `<pre><code>${escapeHtml(body)}</code></pre>`}</figure>`,
+          `<figure class="doc-diagram-figure" data-doc-mermaid="svg">${svg || `<pre class="code-block"><code>${escapeHtml(body)}</code></pre>`}</figure>`,
         );
       } else {
+        const label = lang || "text";
+        const copyLabel = locale === "ja" ? "コピー" : "Copy";
+        const copiedLabel = locale === "ja" ? "コピー済み" : "Copied";
+        const codeInner =
+          label === "jiku" ? highlightJikuInlineHtml(body) : escapeHtml(body);
         out.push(
-          `<pre class="code-block"><code class="language-${escapeHtml(lang || "text")}">${escapeHtml(body)}</code></pre>`,
+          `<div class="code-frame"><div class="code-frame-head"><span class="code-frame-label">${escapeHtml(label)}</span><button type="button" class="copy-btn" data-copy-text="${escapeHtml(body)}" data-copied-label="${escapeHtml(copiedLabel)}"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="7" width="9" height="9" rx="1.6"/><path d="M13 7V5.6A1.6 1.6 0 0 0 11.4 4H5.6A1.6 1.6 0 0 0 4 5.6v5.8A1.6 1.6 0 0 0 5.6 13H7"/></svg><span>${escapeHtml(copyLabel)}</span></button></div><pre class="code-block"><code class="language-${escapeHtml(label)}">${codeInner}</code></pre></div>`,
         );
       }
       continue;

@@ -1,0 +1,148 @@
+/**
+ * Lightweight zero-dependency client script for jiku-lang.com:
+ * - Mobile header menu drawer toggle
+ * - Homepage interactive Live Split Showcase (tabs + Before/After toggle)
+ * - Quick Start command console tab switcher
+ * - Code copy buttons with clean raw source extraction & visual feedback
+ */
+function setupMobileMenu(): void {
+  const toggle = document.getElementById("mobile-menu-toggle");
+  const drawer = document.getElementById("mobile-nav-drawer");
+  if (!toggle || !drawer) return;
+
+  const setOpen = (open: boolean) => {
+    toggle.setAttribute("aria-expanded", String(open));
+    drawer.hidden = !open;
+  };
+
+  toggle.addEventListener("click", () => {
+    const isOpen = toggle.getAttribute("aria-expanded") === "true";
+    setOpen(!isOpen);
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !drawer.hidden) {
+      setOpen(false);
+      toggle.focus();
+    }
+  });
+}
+
+function setupHeroShowcase(): void {
+  const roots = document.querySelectorAll<HTMLElement>("[data-showcase-root]");
+  for (const root of roots) {
+    const tabs = [...root.querySelectorAll<HTMLButtonElement>("[data-showcase-tab]")];
+    const panels = [...root.querySelectorAll<HTMLElement>("[data-showcase-panel]")];
+
+    const activateTab = (id: string) => {
+      for (const tab of tabs) {
+        const active = tab.dataset.showcaseTab === id;
+        tab.classList.toggle("is-active", active);
+        tab.setAttribute("aria-selected", String(active));
+      }
+      for (const panel of panels) {
+        panel.hidden = panel.dataset.showcasePanel !== id;
+      }
+    };
+
+    for (const tab of tabs) {
+      tab.addEventListener("click", () => {
+        if (tab.dataset.showcaseTab) activateTab(tab.dataset.showcaseTab);
+      });
+    }
+
+    for (const panel of panels) {
+      const variantBtns = [...panel.querySelectorAll<HTMLButtonElement>("[data-variant-btn]")];
+      const variantPanels = [...panel.querySelectorAll<HTMLElement>("[data-variant-panel]")];
+      for (const btn of variantBtns) {
+        btn.addEventListener("click", () => {
+          const key = btn.dataset.variantBtn;
+          if (!key) return;
+          for (const b of variantBtns) {
+            const active = b.dataset.variantBtn === key;
+            b.classList.toggle("is-active", active);
+            b.setAttribute("aria-pressed", String(active));
+          }
+          for (const vp of variantPanels) {
+            vp.hidden = vp.dataset.variantPanel !== key;
+          }
+        });
+      }
+    }
+  }
+}
+
+function setupQuickStartTabs(): void {
+  const roots = document.querySelectorAll<HTMLElement>("[data-qs-root]");
+  for (const root of roots) {
+    const tabs = [...root.querySelectorAll<HTMLButtonElement>("[data-qs-tab]")];
+    const panels = [...root.querySelectorAll<HTMLElement>("[data-qs-panel]")];
+    for (const tab of tabs) {
+      tab.addEventListener("click", () => {
+        const id = tab.dataset.qsTab;
+        if (!id) return;
+        for (const t of tabs) {
+          const active = t.dataset.qsTab === id;
+          t.classList.toggle("is-active", active);
+          t.setAttribute("aria-selected", String(active));
+        }
+        for (const p of panels) {
+          p.hidden = p.dataset.qsPanel !== id;
+        }
+      });
+    }
+  }
+}
+
+function readCopySource(btn: HTMLButtonElement): string {
+  if (typeof btn.dataset.copyText === "string" && btn.dataset.copyText.length > 0) {
+    return btn.dataset.copyText;
+  }
+  const container = btn.closest(".code-frame, .showcase-code-pane, .diff-code-pane, .qs-panel");
+  const code = container?.querySelector("code");
+  if (!code) return "";
+  const lines = code.querySelectorAll<HTMLElement>(".jk-code-text");
+  if (lines.length > 0) {
+    return [...lines].map((el) => el.textContent ?? "").join("\n");
+  }
+  return code.textContent ?? "";
+}
+
+function setupCopyButtons(): void {
+  const buttons = document.querySelectorAll<HTMLButtonElement>(".copy-btn");
+  for (const btn of buttons) {
+    btn.addEventListener("click", async () => {
+      const code = readCopySource(btn);
+      if (!code) return;
+      try {
+        await navigator.clipboard.writeText(code);
+        const label = btn.querySelector("span");
+        const prev = label?.textContent ?? "";
+        const copiedText = btn.dataset.copiedLabel ?? "Copied";
+        btn.classList.add("is-copied");
+        if (label) label.textContent = copiedText;
+        window.setTimeout(() => {
+          btn.classList.remove("is-copied");
+          if (label) label.textContent = prev;
+        }, 1600);
+      } catch {
+        // Clipboard API unavailable in insecure context
+      }
+    });
+  }
+}
+
+function initSite(): void {
+  setupMobileMenu();
+  setupHeroShowcase();
+  setupQuickStartTabs();
+  setupCopyButtons();
+}
+
+if (typeof document !== "undefined") {
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initSite);
+  } else {
+    initSite();
+  }
+}

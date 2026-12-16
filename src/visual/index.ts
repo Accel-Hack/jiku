@@ -337,6 +337,8 @@ function renderAxisGroup(
     }
   }
 
+  const edgeLabelParts: string[] = [];
+
   for (const edge of axis.edges) {
     const toPos = layout.positions.get(edge.to);
     if (!toPos) continue;
@@ -376,7 +378,7 @@ function renderAxisGroup(
       const cy = (sy + ty) / 2 + (idx - (total - 1) / 2) * 20;
       pathD = `M ${sx} ${sy} Q ${cx} ${cy} ${tx} ${ty}`;
       labelX = cx;
-      labelY = cy - 8;
+      labelY = Math.min(cy - 8, toPos.y - 12);
     } else if (edge.from === edge.to) {
       const cx = toPos.x + toPos.w / 2;
       const topY = toPos.y;
@@ -445,11 +447,15 @@ function renderAxisGroup(
         : edge.kind === "removed"
           ? palette.removed
           : palette.border;
-    parts.push(
-      `<rect x="${Math.round(labelX - pillW / 2)}" y="${Math.round(labelY - 11)}" width="${pillW}" height="18" rx="9" fill="${pillBg}" stroke="${pillStroke}" stroke-width="1"/>`,
+    const pillX = Math.max(
+      14,
+      Math.min(bandW - pillW - 14, Math.round(labelX - pillW / 2)),
     );
-    parts.push(
-      `<text x="${Math.round(labelX)}" y="${Math.round(labelY + 1)}" text-anchor="middle" font-size="10.5" font-weight="${edge.kind === "normal" ? "500" : "700"}" fill="${edge.kind === "normal" ? palette.text : stroke}">${escapeXml(labelText)}</text>`,
+    edgeLabelParts.push(
+      `<rect x="${pillX}" y="${Math.round(labelY - 11)}" width="${pillW}" height="18" rx="9" fill="${pillBg}" stroke="${pillStroke}" stroke-width="1"/>`,
+    );
+    edgeLabelParts.push(
+      `<text x="${Math.round(pillX + pillW / 2)}" y="${Math.round(labelY + 1)}" text-anchor="middle" font-size="10.5" font-weight="${edge.kind === "normal" ? "500" : "700"}" fill="${edge.kind === "normal" ? palette.text : stroke}">${escapeXml(labelText)}</text>`,
     );
   }
 
@@ -521,6 +527,7 @@ function renderAxisGroup(
     }
   }
 
+  parts.push(...edgeLabelParts);
   parts.push("</g></g>");
   return { svg: parts.join(""), width: bandW, height: bandH };
 }
@@ -534,7 +541,7 @@ function renderSvgShell(
   body: string,
 ): string {
   return [
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="${escapeXml(title)}" style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:${palette.bg};border-radius:10px;">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="${escapeXml(title)}" style="max-width:100%;height:auto;display:block;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:${palette.bg};border-radius:10px;">`,
     `<title>${escapeXml(title)}</title>`,
     `<defs>`,
     `<marker id="${markerPrefix}-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="${palette.borderStrong}"/></marker>`,
@@ -629,9 +636,15 @@ export function renderStateMachineSvg(
     y += rendered.height + 8;
   }
 
+  const metaText = `#${block.id} · ${model.multiAxis ? `${model.axes.length} axes` : "single-axis"}`;
+  maxWidth = Math.max(
+    maxWidth,
+    Math.ceil(estimateTextWidth(block.title, 8.8) + estimateTextWidth(metaText, 6.8) + 64),
+  );
+
   const headerSvg = [
     `<text x="18" y="27" font-size="14" font-weight="700" fill="${palette.text}">${escapeXml(block.title)}</text>`,
-    `<text x="${maxWidth - 18}" y="27" text-anchor="end" font-size="11" fill="${palette.textMuted}">#${escapeXml(block.id)} · ${model.multiAxis ? `${model.axes.length} axes` : "single-axis"}</text>`,
+    `<text x="${maxWidth - 18}" y="27" text-anchor="end" font-size="11" fill="${palette.textMuted}">${escapeXml(metaText)}</text>`,
     `<line x1="12" y1="38" x2="${maxWidth - 12}" y2="38" stroke="${palette.border}" stroke-width="1"/>`,
   ].join("");
 
@@ -806,9 +819,18 @@ export function renderStateMachineDiffSvg(
     y += rendered.height + 8;
   }
 
+  const diffTitleText = `${after.title} — Behavioral Diff`;
+  const diffSummaryText = `+${behaviorDiff.addedTransitions.length} / -${behaviorDiff.removedTransitions.length} transitions · Deadlocks +${behaviorDiff.newlyDeadlocked.length} · Invariants +${behaviorDiff.newlyViolatedInvariants.length}`;
+  maxWidth = Math.max(
+    maxWidth,
+    Math.ceil(
+      estimateTextWidth(diffTitleText, 8.8) + estimateTextWidth(diffSummaryText, 6.6) + 64,
+    ),
+  );
+
   const legendSvg = [
-    `<text x="18" y="25" font-size="14" font-weight="700" fill="${palette.text}">${escapeXml(after.title)} — Behavioral Diff</text>`,
-    `<text x="${maxWidth - 18}" y="25" text-anchor="end" font-size="11" fill="${palette.textMuted}">+${behaviorDiff.addedTransitions.length} / -${behaviorDiff.removedTransitions.length} transitions · Deadlocks +${behaviorDiff.newlyDeadlocked.length} · Invariants +${behaviorDiff.newlyViolatedInvariants.length}</text>`,
+    `<text x="18" y="25" font-size="14" font-weight="700" fill="${palette.text}">${escapeXml(diffTitleText)}</text>`,
+    `<text x="${maxWidth - 18}" y="25" text-anchor="end" font-size="11" fill="${palette.textMuted}">${escapeXml(diffSummaryText)}</text>`,
     // Legend chips
     `<rect x="18" y="36" width="12" height="10" rx="3" fill="${palette.addedBg}" stroke="${palette.added}" stroke-width="1.5"/>`,
     `<text x="35" y="45" font-size="10.5" fill="${palette.textMuted}">Added</text>`,
@@ -885,21 +907,7 @@ export function renderDecisionTableSvg(
   });
 
   const pad = 16;
-  const dividerGap = 14;
-  const condTotalW = colWidths
-    .slice(0, condCount)
-    .reduce((sum, w) => sum + w, 0);
-  const outTotalW = colWidths
-    .slice(condCount)
-    .reduce((sum, w) => sum + w, 0);
-
-  const tableW = rowNumW + condTotalW + dividerGap + outTotalW;
-  const width = Math.max(420, tableW + pad * 2);
-  const topBarH = 48;
-  const headerH = 34;
-  const rowH = 32;
-  const height = topBarH + headerH + block.rules.length * rowH + pad + 12;
-
+  const dividerGap = 28;
   const policy = block.hit_policy ?? "first";
   const statusLabel =
     conflicts.length > 0
@@ -920,14 +928,43 @@ export function renderDecisionTableSvg(
         ? palette.deadlockBg
         : palette.addedBg;
 
+  const statusW = estimateTextWidth(statusLabel, 6.8) + 22;
+  const policyText = `hit_policy: ${policy}`;
+  const policyW = estimateTextWidth(policyText, 6.6) + 20;
+  const titleW = estimateTextWidth(block.title, 8.6);
+  const minHeaderInnerW = titleW + policyW + statusW + 32;
+
+  const baseTableW =
+    rowNumW +
+    colWidths.reduce((sum, w) => sum + w, 0) +
+    dividerGap;
+  const targetTableW = Math.max(420 - pad * 2, baseTableW, minHeaderInnerW);
+  if (targetTableW > baseTableW && colWidths.length > 0) {
+    const extraPerCol = (targetTableW - baseTableW) / colWidths.length;
+    for (let i = 0; i < colWidths.length; i += 1) {
+      colWidths[i] = Math.round(colWidths[i]! + extraPerCol);
+    }
+  }
+
+  const condTotalW = colWidths
+    .slice(0, condCount)
+    .reduce((sum, w) => sum + w, 0);
+  const outTotalW = colWidths
+    .slice(condCount)
+    .reduce((sum, w) => sum + w, 0);
+
+  const tableW = rowNumW + condTotalW + dividerGap + outTotalW;
+  const width = Math.max(420, tableW + pad * 2);
+  const topBarH = 48;
+  const headerH = 34;
+  const rowH = 32;
+  const height = topBarH + headerH + block.rules.length * rowH + pad + 12;
+
   const parts: string[] = [];
   // Title bar
   parts.push(
     `<text x="${pad}" y="29" font-size="14" font-weight="700" fill="${palette.text}">${escapeXml(block.title)}</text>`,
   );
-  const statusW = estimateTextWidth(statusLabel, 6.8) + 20;
-  const policyText = `hit_policy: ${policy}`;
-  const policyW = estimateTextWidth(policyText, 6.6) + 18;
   const statusX = width - pad - statusW;
   const policyX = statusX - policyW - 8;
 

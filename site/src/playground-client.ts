@@ -138,7 +138,13 @@ async function mountPlayground(): Promise<void> {
     });
   }
 
-  loadPreset(PLAYGROUND_PRESETS[0]!.id);
+  const params = new URLSearchParams(window.location.search);
+  const requestedPreset = params.get("preset");
+  const initialPreset =
+    PLAYGROUND_PRESETS.find((p) => p.id === requestedPreset)?.id ??
+    PLAYGROUND_PRESETS[0]!.id;
+  select.value = initialPreset;
+  loadPreset(initialPreset);
 }
 
 if (typeof document !== "undefined") {
