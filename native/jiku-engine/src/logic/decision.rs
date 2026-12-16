@@ -1202,3 +1202,34 @@ pub fn diff_decision_table_behavior(
         removed_conflicts,
     }
 }
+
+#[cfg(test)]
+mod interval_tests {
+    use super::*;
+
+    #[test]
+    fn touching_bounds_intersect_only_when_both_include_the_endpoint() {
+        for low_closed in [true, false] {
+            for high_closed in [true, false] {
+                let left = NumericInterval {
+                    low: -1.0,
+                    high: 0.0,
+                    low_closed: true,
+                    high_closed,
+                };
+                let right = NumericInterval {
+                    low: 0.0,
+                    high: 1.0,
+                    low_closed,
+                    high_closed: true,
+                };
+                assert_eq!(interval_contains(left, 0.0), high_closed);
+                assert_eq!(interval_contains(right, 0.0), low_closed);
+                assert_eq!(
+                    intersect_two_intervals(left, right).is_some(),
+                    low_closed && high_closed
+                );
+            }
+        }
+    }
+}

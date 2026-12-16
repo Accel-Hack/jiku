@@ -30,6 +30,41 @@ export type Mutant = {
 /** TypeScript host/protocol/adapter/tooling mutants executed against `bun test`. */
 export const mutants: readonly Mutant[] = [
   {
+    id: "review-action-comparable",
+    rule: "A required comparison blocks incomplete reviews (review Action).",
+    file: ".github/actions/jiku-diff/summary.mjs",
+    from: "process.env.REQUIRE_COMPARABLE === \"true\"",
+    to: "false",
+  },
+  {
+    id: "review-warning-exit",
+    rule: "Strict lint rejects warnings (CLI).",
+    file: "src/cli.ts",
+    from: "failOnWarnings && warnings.length > 0",
+    to: "false",
+  },
+  {
+    id: "review-oracle-empty",
+    rule: "Empty oracle runs cannot establish coverage (oracle runner).",
+    file: "src/tools/oracle-runner.ts",
+    from: "if (report.total === 0)",
+    to: "if (false)",
+  },
+  {
+    id: "review-oracle-partial",
+    rule: "Strict oracle suites must cover every target (oracle runner).",
+    file: "src/tools/oracle-runner.ts",
+    from: "options.requireAll && report.unchecked?.length",
+    to: "false",
+  },
+  {
+    id: "review-comparison-limit",
+    rule: "An incomparable decision table cannot claim zero changes (diff).",
+    file: "src/tools/diff.ts",
+    from: "\n        if (!dt.comparable) {",
+    to: "\n        if (false) {",
+  },
+  {
     id: "lint-same-page-ref-severity",
     rule: "A missing anchor on the same page is an error (references.md 7 rule 2)",
     file: "src/tools/lint.ts",
@@ -299,6 +334,27 @@ export const mutants: readonly Mutant[] = [
 
 /** Rust single-source-of-truth engine mutants executed via `--rust` against `cargo test`. */
 export const rustMutants: readonly Mutant[] = [
+  {
+    id: "rust-interval-lower",
+    rule: "Numeric partitions distinguish open and closed bounds (lowering.md 4.4).",
+    file: "native/jiku-engine/src/logic/decision.rs",
+    from: "x >= iv.low",
+    to: "x > iv.low",
+  },
+  {
+    id: "rust-interval-upper",
+    rule: "Numeric partitions distinguish open and closed bounds (lowering.md 4.4).",
+    file: "native/jiku-engine/src/logic/decision.rs",
+    from: "x <= iv.high",
+    to: "x < iv.high",
+  },
+  {
+    id: "rust-interval-touch",
+    rule: "Numeric partitions distinguish open and closed bounds (lowering.md 4.4).",
+    file: "native/jiku-engine/src/logic/decision.rs",
+    from: "iv.low_closed && iv.high_closed",
+    to: "iv.low_closed || iv.high_closed",
+  },
   {
     id: "rust-lex-leading-zero",
     rule: "Numbers have no leading zero (grammar.md 3.2)",

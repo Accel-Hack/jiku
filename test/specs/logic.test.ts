@@ -23,7 +23,7 @@ import {
   isDecisionWildcard,
   verifyAcceptanceAgainstDecisionTables,
 } from "@jiku-lang/jiku/logic";
-import { parseSpecJiku } from "@jiku-lang/jiku/spec-blocks";
+import { formatSpecJiku, parseSpecJiku } from "@jiku-lang/jiku/spec-blocks";
 import { validateJsonSchemaExample } from "../../src/specs/json-schema-check";
 
 const EXAMPLES_DIR = resolve(import.meta.dir, "../../examples");
@@ -1153,3 +1153,31 @@ forbid.axes.payment = [unpaid]
 
 
 
+
+test("generated numeric partitions round-trip and agree with arithmetic at both endpoints", () => {
+  for (const threshold of [-10, -1, 0, 0.5, 1, 2, 50, 60, 10000]) {
+    for (const closed of [false, true]) {
+      const source = `[spec PRICE] "Shipping"
+version = 1
+
+[[decision_table #fee]] "Fee"
+hit_policy = unique
+| "amount" => "fee" |
+| --- => --- |
+| ${closed ? "<=" : "<"} ${threshold} => "paid" |
+| ${closed ? ">" : ">="} ${threshold} => "free" |
+`;
+      const doc = parseSpecJiku(source);
+      const roundTrip = parseSpecJiku(formatSpecJiku(doc));
+      expect(roundTrip).toEqual(doc);
+      const table = roundTrip.blocks[0] as BlockOf<"decision_table">;
+      expect(detectDecisionTableConflicts(table)).toEqual([]);
+      for (const x of [threshold - 1, threshold - 0.25, threshold, threshold + 0.25, threshold + 1]) {
+        const paid = closed ? x <= threshold : x < threshold;
+        const actual = evaluateDecisionTable(table, [String(x)]);
+        expect(actual.matchedIndices).toEqual([paid ? 0 : 1]);
+        expect(actual.outcomes).toEqual([[paid ? "paid" : "free"]]);
+      }
+    }
+  }
+});
