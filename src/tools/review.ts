@@ -1,5 +1,5 @@
 import type { SpecDocument } from "@jiku-lang/jiku/document";
-import type { SpecBehaviorDiff } from "@jiku-lang/jiku/logic";
+import { contractChanges, type SpecBehaviorDiff } from "@jiku-lang/jiku/logic";
 import type { JikuValidationResult } from "@jiku-lang/jiku/spec-blocks";
 
 type Impact = "breaking" | "impact" | "incomplete" | "unchanged";
@@ -17,6 +17,7 @@ export type Review = {
   impact: Impact;
   complete: boolean;
   findings: Finding[];
+  approvals: string[];
   unchecked: string[];
 };
 type ReviewInput = { file: string; validation: JikuValidationResult };
@@ -29,7 +30,8 @@ export function summarizeReview(findings: Finding[]): Review {
       : incomplete ? "incomplete" : findings.length ? "impact" : "unchanged",
     complete: !incomplete,
     findings,
-    unchecked: ["markdown_prose", "implementation", ...new Set(
+    approvals: [...new Set(findings.filter(f => ["invariant_removed", "invariant_changed", "permission_escalated"].includes(f.reason)).map(f => f.reason))],
+    unchecked: ["markdown_prose", "implementation", "full_schema_compatibility", ...new Set(
       findings.filter(f => f.impact === "incomplete").map(f => f.reason),
     )],
   };
@@ -74,6 +76,13 @@ export function reviewFindings(before?: ReviewInput, after?: ReviewInput, behavi
       add("impact", "block_added", id, block.type, "Exercise the new contract");
       continue;
     }
+    if (old.type === "state_transitions" || old.type === "api_operation") {
+      for (const c of contractChanges(old, block)) {
+        const test = old.type === "api_operation" ? "Replay the old request and validate the new response against the previous schema"
+          : "Restore the approved protection or obtain approval for changing it";
+        add(c.impact, c.reason, id, c.example, test);
+      }
+    }
     if (old.type === "api_operation" && block.type === "api_operation") {
       for (const loss of apiLosses(old, block)) {
         add("breaking", "api_contract_removed", id, loss, "Replay the previous request and assert its response");
@@ -109,7 +118,9 @@ export function reviewFindings(before?: ReviewInput, after?: ReviewInput, behavi
   for (const matrix of behavior?.permissionMatrices ?? []) {
     for (const c of matrix.changes) {
       const revoked = c.beforeLevel === "allow" && c.afterLevel !== "allow";
-      add(revoked ? "breaking" : "impact", revoked ? "permission_revoked" : "permission_changed",
+      const grant = c.afterLevel === "allow" && c.beforeLevel !== "allow"
+        || c.afterLevel === "conditional" && c.beforeLevel === "deny";
+      add(revoked ? "breaking" : "impact", revoked ? "permission_revoked" : grant ? "permission_escalated" : "permission_changed",
         matrix.blockId, `${c.roleId} · ${c.action} · ${c.beforeLevel ?? "—"} → ${c.afterLevel ?? "—"}`,
         "Test authorized and denied roles");
     }

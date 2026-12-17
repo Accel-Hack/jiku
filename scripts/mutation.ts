@@ -30,6 +30,20 @@ export type Mutant = {
 /** TypeScript host/protocol/adapter/tooling mutants executed against `bun test`. */
 export const mutants: readonly Mutant[] = [
   {
+    id: "approved-guard",
+    rule: "Deleting a protection cannot hide an old invariant violation.",
+    file: "src/tools/review.ts",
+    from: "contractChanges(old, block)",
+    to: "[] as ReturnType<typeof contractChanges>",
+  },
+  {
+    id: "approved-grant",
+    rule: "New grants require a distinct review reason.",
+    file: "src/tools/review.ts",
+    from: 'grant ? "permission_escalated"',
+    to: 'false ? "permission_escalated"',
+  },
+  {
     id: "review-action-comparable",
     rule: "A required comparison blocks incomplete reviews (review Action).",
     file: ".github/actions/jiku-diff/summary.mjs",

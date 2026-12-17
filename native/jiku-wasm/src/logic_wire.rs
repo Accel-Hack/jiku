@@ -141,6 +141,10 @@ fn default_root_path() -> String {
 
 pub fn dispatch_logic_op(op: &str, payload: &str) -> Option<String> {
     let out = match op {
+        "logic.contract_changes" => match serde_json::from_str::<[JsonValue; 2]>(payload) {
+            Ok([before, after]) => to_json(&jiku_engine::logic::contracts::compare(&before, &after)),
+            Err(e) => err_json(e),
+        },
         "logic.build_state_machine_model" => {
             match serde_json::from_str::<InputStateTransitionsBlock>(payload) {
                 Ok(block) => to_json(&build_state_machine_model(&block)),

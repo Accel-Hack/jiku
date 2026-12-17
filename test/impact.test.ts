@@ -58,3 +58,42 @@ permissions.buyer = allow
     impact: "breaking", reason: "permission_revoked",
   });
 });
+
+test("removing or editing the old protection cannot hide a newly reachable unpaid shipment", () => {
+  const allow = order.replace(" { requires.axes.payment = [captured] }", "")
+    .replace("requires.axes.order = [confirmed]", "requires.axes.order = [confirmed, shipped]");
+  const remove = (s: string) => s.replace(/\[invariant #[^\n]*\nforbid[^\n]*\nforbid[^\n]*\n/, "");
+  for (const proposed of [remove(allow), allow.replace("forbid.axes.order = [shipped]", "forbid.axes.order = [draft]").replace("forbid.axes.payment = [unpaid]", "forbid.axes.payment = [captured]")]) {
+    const r = compare(order, proposed).review;
+    expect(r.impact).toBe("breaking");
+    expect(r.findings.some(f => f.reason === "baseline_invariant_violated" && f.example.includes("confirm → ship"))).toBe(true);
+  }
+  const deleted = compare(order, remove(order)).review;
+  expect(deleted.impact).toBe("impact");
+  expect(deleted.approvals).toContain("invariant_removed");
+  expect(compare(order, order.replace("Never ship", "Do not ship")).review.approvals).toEqual([]);
+});
+
+test("granting access requests explicit approval", () => {
+  const old = read("spec-catalog/RULE-001.jiku");
+  const r = compare(old, old.replace("applicant = deny", "applicant = allow"), "roles.jiku").review;
+  expect(r.approvals).toContain("permission_escalated");
+  expect(r.findings.some(f => f.example.includes("deny → allow"))).toBe(true);
+});
+
+test("request inputs can widen and response guarantees can strengthen, not vice versa", () => {
+  const old = read("spec-catalog/API-001.jiku");
+  for (const changed of [
+    old.replace("minimum = 1", "minimum = 2"),
+    old.replace('"id", "status", "version"', '"id", "version"'),
+    old.replace('enum = ["approved"]', 'enum = ["approved", "pending"]'),
+    old.replace('type = "integer"', 'type = "string"'),
+    old.replace('required = ["expected_version"]', 'required = ["expected_version", "token"]'),
+  ]) {
+    const r = compare(old, changed, "api.jiku").review;
+    expect(r.findings.some(f => f.reason === "api_schema_incompatible")).toBe(true);
+    expect(r.impact).toBe("breaking");
+  }
+  expect(compare(old, old.replace("minimum = 1", "minimum = 0"), "api.jiku").review.impact).toBe("impact");
+  expect(compare(old, old.replace("minimum = 1", "minimum = 1, multipleOf = 2"), "api.jiku").review.complete).toBe(false);
+});
