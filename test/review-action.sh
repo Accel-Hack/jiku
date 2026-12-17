@@ -25,6 +25,14 @@ bash "$GITHUB_ACTION_PATH/review.sh"
 grep -qx 'has_diff=true' output
 grep -qx 'blocked=true' output
 grep -q 'STATE_INVARIANT_VIOLATION' summary
+for enforce in true false; do
+  : > output
+  : > summary
+  FAIL_BREAKING="$enforce" FAIL_WARNINGS=false REQUIRE_COMPARABLE=false bash "$GITHUB_ACTION_PATH/review.sh"
+  grep -qx "blocked=$enforce" output
+  grep -q 'Impact · breaking' summary
+  grep -q 'order.md:26' summary
+done
 if BASE_REF=missing bash "$GITHUB_ACTION_PATH/review.sh" 2>/dev/null; then
   echo 'Missing baseline should fail' >&2
   exit 1

@@ -1134,7 +1134,11 @@ export function renderVisualDiffHtml(
   }
 
   const sections: string[] = [];
-  if (!diff.hasChanges) {
+  sections.push(`<section class="card"><h2>Review · ${diff.review.impact}</h2>
+    <p>${diff.review.complete ? "Compared modeled rules" : "Incomplete comparison"} · Prose and implementation unchecked</p>
+    <ul>${diff.review.findings.slice(0, 8).map(f =>
+      `<li>${escapeXml(f.file)}:${f.line ?? "—"} · ${escapeXml(f.reason)} · ${escapeXml(f.example)} · ${escapeXml(f.test)}</li>`).join("")}</ul></section>`);
+  if (!diff.hasChanges && diff.review.complete) {
     sections.push(
       `<section class="card"><p class="muted">No semantic or behavioral changes detected.</p></section>`,
     );

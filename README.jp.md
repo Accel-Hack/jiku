@@ -55,6 +55,17 @@ bun src/cli.ts diff examples/review/approved/shipping.md examples/review/propose
 
 検査対象は形式化したルールです。Markdown の説明文や未接続のコードは対象外です。探索上限や比較不能の表示を確認し、業務上の意図は人が承認します。
 
+### 変更レビューの読み方
+
+| `review.impact` | 確認すること |
+| --- | --- |
+| `breaking` | 未カバー化、権限剥奪、新たな違反、API の経路・応答削除、引数の必須化など |
+| `impact` | 結果や定義の変更。意図どおりか確認 |
+| `incomplete` | 入力不正、条件列変更、未決値、探索打ち切り |
+| `unchanged` | 検査対象に変更を検出せず |
+
+`jiku diff --format json` の `review.complete` は破壊的変更と未検証範囲が併存する場合も確認します。Action で `fail-on-breaking` と `require-comparable` を個別に有効化できます。API の全スキーマ互換性は保証しません。
+
 ## 標準 6 ブロック + プラグインパック構成
 
 | パック | ブロック種別 | Jiku の機械検証・差分機能 |

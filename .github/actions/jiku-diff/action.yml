@@ -26,6 +26,10 @@ inputs:
     description: Reject warnings, including invariant violations and truncated checks.
     required: false
     default: "false"
+  fail-on-breaking:
+    description: Reject detected contract losses and new violations.
+    required: false
+    default: "false"
   require-comparable:
     description: Reject changed tables that cannot be compared and truncated state diffs.
     required: false
@@ -76,6 +80,7 @@ runs:
         BASE_REF: ${{ inputs.base-ref || github.event.pull_request.base.sha || 'HEAD~1' }}
         HEAD_REF: ${{ inputs.head-ref }}
         STRICT_TBD: ${{ inputs.strict-tbd }}
+        FAIL_BREAKING: ${{ inputs.fail-on-breaking }}
         FAIL_WARNINGS: ${{ inputs.fail-on-warnings }}
         REQUIRE_COMPARABLE: ${{ inputs.require-comparable }}
       run: bash "$GITHUB_ACTION_PATH/review.sh"
@@ -104,5 +109,5 @@ runs:
       if: steps.diff.outputs.blocked == 'true'
       shell: bash
       run: |
-        echo "::error::Review the Jiku warnings and incomplete comparisons in the job summary."
+        echo "::error::Review the Jiku breaking changes, warnings and incomplete comparisons in the job summary."
         exit 1
