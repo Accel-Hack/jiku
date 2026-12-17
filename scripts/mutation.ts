@@ -289,6 +289,20 @@ export const mutants: readonly Mutant[] = [
     to: "        return 0;",
   },
   {
+    id: "revision-pair-filename",
+    rule: "The same Markdown content under different filename hints is one revision pair.",
+    file: "src/tools/diff.ts",
+    from: "if (before.file !== after.file && hasImplicitKey(before) && hasImplicitKey(after)) {",
+    to: "if (before.file === after.file && hasImplicitKey(before) && hasImplicitKey(after)) {",
+  },
+  {
+    id: "revision-pair-directory",
+    rule: "Directory keys are independent even with one Markdown file per side.",
+    file: "src/tools/diff.ts",
+    from: "if (!old.directory && !next.directory) return pairSpecRevisions",
+    to: "if (old.entries.length === 1 && next.entries.length === 1) return pairSpecRevisions",
+  },
+  {
     id: "cli-diff-has-changes",
     rule: "diffSpecSources omits pages with formatting/comment-only differences.",
     file: "src/tools/source-diff.ts",
@@ -334,6 +348,13 @@ export const mutants: readonly Mutant[] = [
 
 /** Rust single-source-of-truth engine mutants executed via `--rust` against `cargo test`. */
 export const rustMutants: readonly Mutant[] = [
+  {
+    id: "rust-revision-fences",
+    rule: "Markdown revisions validate their fenced rules before comparing behavior.",
+    file: "native/jiku-engine/src/lib.rs",
+    from: "let validation = validate_extracted_markdown(&extracted, filename, true, Locale::En);",
+    to: "let validation = validate_jiku(source, true);",
+  },
   {
     id: "rust-interval-lower",
     rule: "Numeric partitions distinguish open and closed bounds (lowering.md 4.4).",

@@ -35,6 +35,7 @@ VERSION=latest bash "$action"
 cli=$(sed -n 's/^path=//p' "$GITHUB_OUTPUT")
 test "$(node "$cli" --version)" = "jiku $version"
 node test/mcp-stdio.mjs "$cli"
+node test/revision-artifacts.mjs "$work/bin/jiku" "$cli"
 cmp "$assets/jiku-lang-jiku-$version.tgz" "$assets/jiku-lang-jiku.tgz"
 cmp "$assets/jiku_wasm.wasm" wasm/jiku_wasm.wasm
 cmp "$assets/jiku-vscode-$version.vsix" "$assets/jiku-vscode.vsix"
