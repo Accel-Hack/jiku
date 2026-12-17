@@ -159,7 +159,7 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "jiku_diff",
-            "description": "Compute a semantic and behavioral diff between two versions of a .jiku or Markdown-embedded ```jiku specification (state transitions, decision table rules, permission escalations/revocations).",
+            "description": "Return structuredContent with before/after validation, diff, complete and unchecked. Compute a semantic and behavioral diff between two versions of a .jiku or Markdown-embedded ```jiku specification (state transitions, decision table rules, permission escalations/revocations).",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -236,6 +236,48 @@ fn tool_err(message: impl Into<String>) -> Value {
     })
 }
 
+fn verification(v: &ValidationResult) -> Value {
+    json!({
+        "valid": v.valid, "diagnostics": v.diagnostics,
+        "warnings": v.warnings, "tbdItems": v.tbd_items,
+    })
+}
+
+fn comparison_scope(
+    before: &ValidationResult,
+    after: &ValidationResult,
+    diff: &jiku_engine::BehaviorDiffResult,
+) -> (bool, Vec<String>) {
+    let mut reasons = std::collections::BTreeSet::new();
+    for result in [before, after] {
+        if !result.valid || result.document.is_none() {
+            reasons.insert("invalid_source".to_string());
+        }
+        if !result.tbd_items.is_empty() {
+            reasons.insert("unresolved_tbd".to_string());
+        }
+        if let Some(doc) = &result.document {
+            for block in &doc.blocks {
+                if let jiku_engine::SpecBlock::StateTransitions(state) = block {
+                    if jiku_engine::analyze_state_machine(state).truncated {
+                        reasons.insert("state_space_truncated".to_string());
+                    }
+                }
+            }
+        }
+    }
+    for table in &diff.decision_tables {
+        if !table.comparable {
+            reasons.insert(table.reason.clone().unwrap_or_else(|| "uncomparable".into()));
+        }
+    }
+    let complete = reasons.is_empty();
+    let mut unchecked = vec!["markdown_prose".into(), "implementation".into(),
+                             "full_schema_compatibility".into()];
+    unchecked.extend(reasons);
+    (complete, unchecked)
+}
+
 fn call_tool(name: &str, args: &Value) -> Value {
     match name {
         "jiku_lint" => {
@@ -293,7 +335,14 @@ fn call_tool(name: &str, args: &Value) -> Value {
                 b_val.document.as_ref(),
                 a_val.document.as_ref(),
             );
-            tool_ok(serde_json::to_string_pretty(&diff).unwrap_or_default())
+            let (complete, unchecked) = comparison_scope(&b_val, &a_val, &diff);
+            let mut reply = tool_ok(serde_json::to_string_pretty(&diff).unwrap_or_default());
+            reply["structuredContent"] = json!({
+                "before": verification(&b_val),
+                "after": verification(&a_val),
+                "complete": complete, "unchecked": unchecked, "diff": diff,
+            });
+            reply
         }
         "jiku_format" => {
             let (source, filename) = match resolve_input(args, "source", "path", "filename") {

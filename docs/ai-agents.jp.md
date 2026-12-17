@@ -23,7 +23,7 @@ flowchart LR
 | ツール名 | 主な引数 | 出力内容 |
 | --- | --- | --- |
 | `jiku_lint` | `source` または `path`, `filename?`, `allow_tbd?` | 構文・スキーマ・全 0 トークン論理検証の構造化 JSON（`valid`, `diagnostics`, `warnings`, `tbdItems`） |
-| `jiku_diff` | `before` & `after`（または `before_path` & `after_path`） | 状態遷移・判定表・権限昇格／剥奪の意味・行動差分 JSON |
+| `jiku_diff` | `before` & `after`（または `before_path` & `after_path`） | 状態遷移・判定表・権限昇格／剥奪の意味・行動差分 JSON 。`structuredContent` から `before`・`after` の検証結果、`diff`、検査対象内の完了フラグ `complete`、未検証範囲 `unchecked` を取得 |
 | `jiku_format` | `source` または `path`, `filename?` | 正規形に整形した `.jiku`、または本文を保持した Markdown |
 | `jiku_export` | `source` または `path`, `target`: `openapi \| sql \| oracle`, `format?` | OpenAPI 3.1（YAML/JSON）・PostgreSQL SQL DDL・テストオラクル JSON |
 | `jiku_render_svg` | `source` または `path`, `filename?` | `state_transitions` / `decision_table` の Zero-React スタンドアロン SVG 配列 |
