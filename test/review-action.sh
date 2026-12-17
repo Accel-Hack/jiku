@@ -45,8 +45,8 @@ done
 # Git quotes UTF-8 by default. The directory path must yield the same report
 # as naming a file explicitly, without recursing into a nested directory.
 mkdir -p specs/nested
-cp order.md 'specs/送料.md'
-cp order.md 'specs/nested/skip.md'
+cp "$GITHUB_ACTION_PATH/../../../examples/review/approved/shipping.md" "specs/送料.md"
+cp "specs/送料.md" "specs/nested/skip.md"
 git config core.quotePath true
 git add specs
 git commit -qm 'Japanese file'
