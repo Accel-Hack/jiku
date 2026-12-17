@@ -1,6 +1,6 @@
 {
   "name": "@jiku-lang/jiku",
-  "version": "2.4.0",
+  "version": "2.4.1",
   "description": "The specification language for the AI era. Verify rules in Markdown and review behavioral changes before merging.",
   "license": "MIT",
   "homepage": "https://jiku-lang.com",
