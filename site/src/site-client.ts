@@ -154,7 +154,29 @@ function setupShipping(): void {
   update();
 }
 
+function setupChangeExamples(): void {
+  const buttons = document.querySelectorAll<HTMLButtonElement>("[data-demo]");
+  const panels = document.querySelectorAll<HTMLElement>("[data-example]");
+  for (const button of buttons) {
+    button.addEventListener("click", () => {
+      for (const item of buttons) item.setAttribute("aria-pressed", String(item === button));
+      for (const panel of panels) panel.hidden = panel.id !== button.getAttribute("aria-controls");
+    });
+  }
+  for (const panel of panels) {
+    const toggle = panel.querySelector<HTMLInputElement>('input[type="checkbox"]');
+    if (!toggle) continue;
+    const update = () => {
+      panel.querySelector<HTMLElement>("[data-applied]")!.hidden = !toggle.checked;
+      panel.querySelector<HTMLElement>("[data-original]")!.hidden = toggle.checked;
+    };
+    toggle.addEventListener("change", update);
+    update();
+  }
+}
+
 function initSite(): void {
+  setupChangeExamples();
   setupShipping();
   setupMobileMenu();
   setupHeroShowcase();

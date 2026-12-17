@@ -13,7 +13,7 @@ import {
   renderDecisionTableSvg,
   renderStateMachineSvg,
 } from "@jiku-lang/jiku/visual";
-import { renderShippingReview } from "./shipping-review";
+import { renderChangeExamples } from "./shipping-review";
 import { EXAMPLE_ENTRIES } from "./examples-catalog";
 import {
   renderBehavioralDiffShowcase,
@@ -343,7 +343,7 @@ async function renderHomePage(locale: Locale, assets: SiteAssets): Promise<strin
         </a>
       </div>
     </div>
-    ${renderShippingReview(locale)}
+    ${renderChangeExamples(locale)}
     </div>
   </div>
 </section>

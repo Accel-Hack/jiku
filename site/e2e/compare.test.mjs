@@ -43,3 +43,33 @@ permissions.buyer = allow
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   });
 }
+
+for (const home of ["/", "/en/"]) {
+  scenario(home === "/" ? "demos-ja" : "demos-en", 390, async (page, origin) => {
+    for (const [id, witness, reason] of [
+      ["permissions", "allow → deny", "permission_revoked"],
+      ["payment", "confirm → ship", "invariant_violated"],
+      ["api", "GET /orders → GET /v2/orders", "api_contract_removed"],
+    ]) {
+      await page.goto(origin + home);
+      const button = page.locator('[data-demo="' + id + '"]');
+      await button.press("Enter");
+      assert.equal(await button.getAttribute("aria-pressed"), "true");
+      assert.equal(await page.locator("[data-example]:visible").count(), 1);
+      const panel = page.locator("#demo-" + id);
+      assert.ok((await panel.innerText()).includes(witness));
+      const toggle = panel.getByRole("checkbox");
+      await toggle.uncheck();
+      assert.ok(await panel.locator("[data-original]").isVisible());
+      assert.ok(!await panel.locator("[data-applied]").isVisible());
+      await toggle.check();
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await panel.getByRole("link").click();
+      await page.waitForURL(origin + home + "playground/?compare=" + id);
+      assert.equal(await page.locator("#pg-verdict").getAttribute("data-impact"), "breaking");
+      assert.ok((await page.locator(".comparison ol").innerText()).includes(reason));
+      await page.locator("#pg-after").fill(await page.locator("#pg-before").inputValue());
+      assert.equal(await page.locator("#pg-verdict").getAttribute("data-impact"), "unchanged");
+    }
+  });
+}
