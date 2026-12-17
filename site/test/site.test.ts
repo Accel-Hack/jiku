@@ -59,6 +59,9 @@ describe("jiku-site zero-React static build", () => {
           expect(html).toContain(pillar);
         }
         expect(html).toContain("/playground/?preset=shipping-review");
+        expect(html).toContain("npm install -D @jiku-lang/jiku");
+        expect(html).toContain("npx jiku --version");
+        expect(html).not.toContain("/tmp/jiku.tgz");
         const prices = JSON.parse(/data-shipping="([^"]+)"/.exec(html)![1]!.replaceAll("&quot;", '"'));
         const free = html === enHome ? "Free" : "無料";
         expect(prices[0][9]).toEqual(["$5", "$5"]);

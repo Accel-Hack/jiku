@@ -436,15 +436,12 @@ jiku --version`,
     },
     {
       id: "wasm",
-      label: "Node / Bun / Workers",
-      fileLabel: "terminal · @jiku-lang/jiku (Rust+WASM)",
-      code: `curl -fsSL \\
-  https://github.com/Accel-Hack/jiku/releases/latest/download/jiku-lang-jiku.tgz \\
-  -o /tmp/jiku.tgz
-npm install -D /tmp/jiku.tgz && npx jiku --version`,
+      label: "npm / Node.js",
+      fileLabel: "terminal · @jiku-lang/jiku",
+      code: `npm install -D @jiku-lang/jiku && npx jiku --version`,
       note: isJa
-        ? "同一の Rust/WASM バイナリを TypeScript API・CI・ブラウザ・Cloudflare Workers から直接呼び出し。"
-        : "Invoke the exact same Rust/WASM engine from Node.js 22+, Bun, browsers, or Cloudflare Workers.",
+        ? "Node.js 22 以上のプロジェクトに追加します。Bun やブラウザ、Cloudflare Workers でも同じ WASM エンジンを利用できます。"
+        : "Install in a Node.js 22+ project. The same WASM engine also runs in Bun, browsers and Cloudflare Workers.",
     },
     {
       id: "vscode",
