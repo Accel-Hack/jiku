@@ -298,7 +298,8 @@ export class JikuMcpServer {
             before: verify(pair.before[0]!),
             after: verify(pair.after[0]!),
             complete: report.review.complete,
-            unchecked: [...report.review.unchecked, "full_schema_compatibility"],
+            unchecked: report.review.unchecked,
+            approvals: report.review.approvals,
             diff: report,
           },
         };

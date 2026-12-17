@@ -91,3 +91,14 @@ Only connected functions are tested. Inspect `runSpecOracleSuite`'s `unchecked` 
 
 
 The Action's `fail-on-warnings` covers all current warnings. `require-comparable` rejects incomparable tables and truncated state diffs. Both default to `false`. Runs without changes and fork PRs skip new comments. Check the job summary for each run.
+
+### Preserve approved constraints
+
+| Action input (default `false`) | Changes that block the check |
+| --- | --- |
+| `fail-on-breaking` | A new path violating an approved invariant, stricter API inputs or weaker response guarantees |
+| `fail-on-protection-change` | A removed or changed invariant, even without a new path |
+| `fail-on-escalation` | A new grant or a change from denied to conditional access |
+| `require-comparable` | Search limits, unmapped axes or unsupported schema changes |
+
+`review.approvals` lists changes requiring approval. `review.unchecked` lists exclusions and incomplete comparisons. `complete` applies to the modeled checks. API checks cover types, required fields, enums, bounds and array items. Full JSON Schema compatibility, Markdown prose and implementation behavior remain outside the checks.

@@ -14,13 +14,20 @@ const incomplete = review ? review.findings.filter(f => f.impact === "incomplete
   ...behavior.decisionTables.filter((d) => !d.comparable),
   ...behavior.stateMachines.filter((s) => s.truncated),
 ] : []);
-const blocked = (process.env.FAIL_BREAKING === "true" && review?.impact === "breaking") ||
+const approvals = review?.approvals;
+if ((process.env.FAIL_ESCALATION === "true" || process.env.FAIL_PROTECTION === "true") && !Array.isArray(approvals)) {
+  throw new Error("Upgrade the selected Jiku release to enable approval checks");
+}
+const blocked = (process.env.FAIL_ESCALATION === "true" && approvals.includes("permission_escalated")) ||
+  (process.env.FAIL_PROTECTION === "true" && approvals.some(reason => reason.startsWith("invariant_"))) ||
+  (process.env.FAIL_BREAKING === "true" && review?.impact === "breaking") ||
   (process.env.FAIL_WARNINGS === "true" && warnings.length > 0) ||
   (process.env.REQUIRE_COMPARABLE === "true" && incomplete.length > 0);
 const summary = [
   "### Jiku",
   `Impact · ${review?.impact ?? "legacy report"}`,
   `Warnings: ${warnings.length} · Incomplete comparisons: ${incomplete.length}`,
+  ...(review ? [`Unchecked · ${review.unchecked.join(", ")}`, `Approval · ${approvals?.join(", ") || "—"}`] : []),
   ...warnings.map((w) => `- ${w.code} · ${w.message}`),
   ...incomplete.map((item) => `- #${item.blockId ?? item.file} · ${item.reason ?? "state_space_truncated"}`),
   "",

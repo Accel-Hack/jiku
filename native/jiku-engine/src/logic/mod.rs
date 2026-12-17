@@ -3,6 +3,7 @@
 //! and WASM/TypeScript bindings.
 
 pub mod acceptance_oracle;
+pub mod contracts;
 pub mod decision;
 pub mod state_machine;
 

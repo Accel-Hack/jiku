@@ -67,3 +67,40 @@ for path in specs 'specs/送料.md'; do
   grep -qx 'has_diff=true' output
   grep -q '55' summary
 done
+
+# An AI can change both the workflow and the protection in one patch.
+cp "$GITHUB_ACTION_PATH/../../../examples/order-spec.md" order.md
+git commit -qam approved
+sed -i -e 's/ { requires.axes.payment = \[captured\] }//' \
+  -e 's/requires.axes.order = \[confirmed\]/requires.axes.order = [confirmed, shipped]/' \
+  -e '/^\[invariant #/,+2d' order.md
+git commit -qam proposal
+: > output
+: > summary
+FAIL_BREAKING=true bash "$GITHUB_ACTION_PATH/review.sh"
+grep -qx 'blocked=true' output
+grep -q 'baseline_invariant_violated.*confirm → ship' summary
+for gate in true false; do
+  : > output
+  FAIL_BREAKING=false FAIL_PROTECTION="$gate" bash "$GITHUB_ACTION_PATH/review.sh"
+  grep -qx "blocked=$gate" output
+done
+
+cat > access.jiku <<'SPEC'
+[spec STORE] "Store"
+version = 1
+
+[[permission_matrix #orders]] "Orders"
+[role #buyer] "Buyer"
+[action] "Delete"
+permissions.buyer = deny
+SPEC
+git add access.jiku
+git commit -qm denied
+sed -i 's/= deny/= allow/' access.jiku
+git commit -qam elevated
+for gate in true false; do
+  : > output
+  PATHS=access.jiku FAIL_ESCALATION="$gate" bash "$GITHUB_ACTION_PATH/review.sh"
+  grep -qx "blocked=$gate" output
+done

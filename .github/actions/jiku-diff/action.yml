@@ -30,6 +30,14 @@ inputs:
     description: Reject detected contract losses and new violations.
     required: false
     default: "false"
+  fail-on-escalation:
+    description: Block newly granted privileges.
+    required: false
+    default: "false"
+  fail-on-protection-change:
+    description: Require review of removed or edited invariants.
+    required: false
+    default: "false"
   require-comparable:
     description: Reject changed tables that cannot be compared and truncated state diffs.
     required: false
@@ -81,6 +89,8 @@ runs:
         HEAD_REF: ${{ inputs.head-ref }}
         STRICT_TBD: ${{ inputs.strict-tbd }}
         FAIL_BREAKING: ${{ inputs.fail-on-breaking }}
+        FAIL_ESCALATION: ${{ inputs.fail-on-escalation }}
+        FAIL_PROTECTION: ${{ inputs.fail-on-protection-change }}
         FAIL_WARNINGS: ${{ inputs.fail-on-warnings }}
         REQUIRE_COMPARABLE: ${{ inputs.require-comparable }}
       run: bash "$GITHUB_ACTION_PATH/review.sh"

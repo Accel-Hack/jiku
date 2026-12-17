@@ -91,3 +91,14 @@ Node.js / Bun 版の `jiku lint --fail-on-warnings specs/` は禁止状態や探
 
 
 Action の `fail-on-warnings` は現在の警告すべて、`require-comparable` は比較不能な判定表と打ち切られた状態差分を対象にします。いずれも既定は `false`。差分なしとフォークの PR は新規コメントを投稿しません。実行サマリーには毎回記録します。
+
+### 承認済みの制約を守る
+
+| Action の入力（既定は `false`） | マージ前に確認する変更 |
+| --- | --- |
+| `fail-on-breaking` | 承認済みの禁止条件に新たに到達できる経路、API の入力制限強化・応答保証の縮小 |
+| `fail-on-protection-change` | 禁止条件自体の削除・変更。到達経路の有無にかかわらず承認を求める |
+| `fail-on-escalation` | 許可への変更、拒否から条件付き許可への変更 |
+| `require-comparable` | 探索上限、対応付け不能な軸、未対応のスキーマ変更など |
+
+`review.approvals` に承認項目、`review.unchecked` に対象外と比較不能の理由が入ります。`complete` は検査範囲内の完了を表します。API は型・必須フィールド・列挙値・上下限・配列要素を比較します。JSON Schema 全体の互換性、Markdown 本文、実装は保証しません。
