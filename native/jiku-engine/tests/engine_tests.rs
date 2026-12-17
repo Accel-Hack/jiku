@@ -338,3 +338,24 @@ fn markdown_comparison_merges_fences_but_ignores_other_languages() {
     assert_eq!(result.permission_matrices.len(), 1);
     assert!(result.decision_tables.is_empty());
 }
+
+#[test]
+fn review_protects_the_old_predicate_and_respects_schema_direction() {
+    let approved = include_str!("../../../examples/review/approved/payment.md");
+    let proposed = include_str!("../../../examples/review/proposed/payment.md");
+    let report = diff_jiku(approved, proposed).review;
+    assert_eq!(report.impact, "breaking");
+    assert!(report.approvals.iter().any(|s| s == "invariant_removed"));
+    assert!(report.findings.iter().any(|f| f.reason == "baseline_invariant_violated"
+        && f.example.contains("confirm → ship")));
+    let api = include_str!("../../../examples/spec-catalog/API-001.jiku");
+    for changed in [
+        api.replacen("minimum = 1", "minimum = 2", 1),
+        api.replace("\"id\", \"status\", \"version\"", "\"id\", \"version\""),
+    ] {
+        let r = diff_jiku(api, &changed).review;
+        assert!(r.findings.iter().any(|f| f.reason == "api_schema_incompatible"), "{r:?}");
+        assert_eq!(r.impact, "breaking");
+    }
+    assert_eq!(diff_jiku(api, &api.replacen("minimum = 1", "minimum = 0", 1)).review.impact, "impact");
+}

@@ -57,7 +57,7 @@ Checks cover the rules you model. Prose and unconnected code stay outside their 
 
 ### Read a change review
 
-The Node.js and Bun CLI (`jiku diff --format json`) and GitHub Action provide these classifications. The native CLI reports decision, state and permission differences separately.
+Run `jiku demo` to see the shipping change and a path to an unpaid shipment. Rust, Node.js and Bun expose the review in `jiku diff --format json`. The GitHub Action reports the same impact levels.
 
 | `review.impact` | What to check |
 | --- | --- |

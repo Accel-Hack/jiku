@@ -475,6 +475,20 @@ export const rustMutants: readonly Mutant[] = [
     to: "            if false && (actual.is_none() || !expected_states.iter().any(|s| Some(s.as_str()) == actual)) {\n                return false;\n            }",
   },
   {
+    id: "rust-approved-invariant",
+    rule: "Replay the approved predicates on the new graph.",
+    file: "native/jiku-engine/src/logic/contracts.rs",
+    from: "after.invariants = before.invariants.clone();",
+    to: "after.invariants = None;",
+  },
+  {
+    id: "rust-api-bound",
+    rule: "Narrowing an input bound must be detected.",
+    file: "native/jiku-engine/src/logic/contracts.rs",
+    from: "if let Some(bound) = b[key].as_f64() {",
+    to: "if let Some(bound) = a[key].as_f64() {",
+  },
+  {
     id: "rust-logic-json-schema-type",
     rule: "api_operation / event_contract example payloads are validated against their paired JSON Schema (lowering.md 6).",
     file: "native/jiku-engine/src/json_schema.rs",
