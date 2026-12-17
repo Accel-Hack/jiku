@@ -305,6 +305,7 @@ pub struct PermissionRole {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct PermissionAction {
     pub action: String,
+    pub resource: Option<String>,
     pub permissions: BTreeMap<String, String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub condition: Option<String>,
@@ -360,6 +361,10 @@ pub struct ApiOperationBlock {
     pub path: String,
     #[serde(default)]
     pub request_body: BTreeMap<String, MediaPayload>,
+    #[serde(default)]
+    pub body_required: bool,
+    #[serde(default)]
+    pub parameters: Vec<JsonValue>,
     #[serde(default)]
     pub responses: BTreeMap<String, BTreeMap<String, MediaPayload>>,
 }
@@ -1243,7 +1248,8 @@ fn lower_permission_matrix(
                         }
                     }
                 }
-                actions.push(PermissionAction { action, permissions, condition });
+                let resource = props.get("resource").and_then(JsonValue::as_str).map(str::to_owned);
+                actions.push(PermissionAction { action, permissions, condition, resource });
             }
             _ => {
                 diags.push(EngineDiagnostic::error(
@@ -1384,6 +1390,8 @@ fn lower_api_operation(
 
     let method = props.get("method").and_then(JsonValue::as_str).unwrap_or("").to_string();
     let path = props.get("path").and_then(JsonValue::as_str).unwrap_or("").to_string();
+    let mut body_required = false;
+    let mut parameters = Vec::new();
     let mut request_body = BTreeMap::new();
     let mut responses = BTreeMap::new();
     let mut has_response = false;
@@ -1395,8 +1403,13 @@ fn lower_api_operation(
         collect_strings_from_json(&block.id, "api_operation", kind, &JsonValue::Object(sprops.clone()), strings);
 
         match kind {
-            "param" => {}
+            "param" => {
+                let mut param = JsonValue::Object(sprops);
+                param["name"] = JsonValue::String(sec.key.clone().or_else(||sec.id.clone()).unwrap_or_default());
+                parameters.push(param);
+            }
             "request_body" => {
+                body_required = sprops.get("required").and_then(JsonValue::as_bool).unwrap_or(false);
                 request_body = extract_content_media(&sprops);
             }
             "response" => {
@@ -1439,6 +1452,8 @@ fn lower_api_operation(
         method,
         path,
         request_body,
+        body_required,
+        parameters,
         responses,
     }
 }

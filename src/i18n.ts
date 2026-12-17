@@ -41,6 +41,7 @@ AIが書き、機械が検証し、人が決める。
   convert <file.jiku|file.json> [-o <out>]                              .jiku ⇔ SpecDocument JSON 変換
   export-cases [--format json] [paths...]                               実装テスト用テストオラクル JSON 抽出
   block <list|get|set|remove> ...                                       ブロック単位の参照・更新・削除
+  demo                                                                  送料変更と未払い出荷の反例を試す
   init [dir]                                                            jiku.json と雛形仕様ページを生成
   lsp                                                                   Language Server Protocol サーバー起動
   mcp                                                                   AI エージェント向け Model Context Protocol サーバー起動
@@ -69,6 +70,7 @@ Commands:
   convert <file.jiku|file.json> [-o <out>]                              Convert between .jiku and SpecDocument JSON
   export-cases [--format json] [paths...]                               Extract deterministic JSON test oracles
   block <list|get|set|remove> ...                                       Inspect or update individual blocks by #id
+  demo                                                                  Try shipping changes and an unpaid shipment counterexample
   init [dir]                                                            Scaffold jiku.json and starter spec
   lsp                                                                   Start the Language Server Protocol server
   mcp                                                                   Start the Model Context Protocol server over stdio

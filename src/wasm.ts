@@ -48,6 +48,11 @@ export type WasmFormatResult = {
 };
 
 export type WasmBehaviorDiffResult = {
+  review: {
+    impact: "impact" | "breaking" | "incomplete" | "unchanged";
+    complete: boolean; unchecked: string[]; approvals: string[];
+    findings: { impact: string; reason: string; blockId: string; example: string }[];
+  };
   ast_summary: string;
   has_changes: boolean;
   decision_tables: unknown[];

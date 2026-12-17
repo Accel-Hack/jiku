@@ -9,6 +9,7 @@ pub mod json_schema;
 pub mod lint;
 pub mod logic;
 pub mod model;
+pub mod review;
 pub mod state_machine;
 pub mod svg;
 
@@ -284,7 +285,8 @@ pub fn diff_jiku_inputs(
 ) -> (BehaviorDiffResult, ValidationResult, ValidationResult) {
     let (old, b_val) = comparison_input(before, before_file);
     let (new, a_val) = comparison_input(after, after_file);
-    let diff = compute_behavior_diff(&old, &new, b_val.document.as_ref(), a_val.document.as_ref());
+    let mut diff = compute_behavior_diff(&old, &new, b_val.document.as_ref(), a_val.document.as_ref());
+    diff.review.check_inputs(&b_val, &a_val);
     (diff, b_val, a_val)
 }
 

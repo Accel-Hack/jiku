@@ -51,6 +51,7 @@ pub struct PermissionDiffSummary {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct BehaviorDiffResult {
+    pub review: crate::review::Review,
     pub ast_summary: String,
     pub has_changes: bool,
     pub decision_tables: Vec<DecisionDiffSummary>,
@@ -232,6 +233,7 @@ pub fn compute_behavior_diff(
         || !permission_matrices.is_empty();
 
     BehaviorDiffResult {
+        review: crate::review::Review::compare(before_doc, after_doc, has_changes),
         ast_summary,
         has_changes,
         decision_tables,

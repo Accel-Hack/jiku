@@ -193,6 +193,21 @@ export async function runCli(
 
   try {
     switch (command) {
+      case "demo": {
+        if (rest.length) {
+          io.stderr(ja ? "使い方: jiku demo [--locale ja]\n" : "Usage: jiku demo [--locale en]\n");
+          return 2;
+        }
+        for (const file of ["shipping.md", "payment.md"]) {
+          const sample = async (side: string) => [{
+            file, source: await readFile(new URL(`../examples/review/${side}/${file}`, import.meta.url), "utf8"),
+          }];
+          const diff = diffSpecSources(await sample("approved"), await sample("proposed"));
+          io.stdout(`--- ${file} ---\n${formatSpecDiffText(diff, locale)}`);
+        }
+        return 0;
+      }
+
       case "lint": {
         let partial = false;
         let failOnWarnings = false;

@@ -243,41 +243,6 @@ fn verification(v: &ValidationResult) -> Value {
     })
 }
 
-fn comparison_scope(
-    before: &ValidationResult,
-    after: &ValidationResult,
-    diff: &jiku_engine::BehaviorDiffResult,
-) -> (bool, Vec<String>) {
-    let mut reasons = std::collections::BTreeSet::new();
-    for result in [before, after] {
-        if !result.valid || result.document.is_none() {
-            reasons.insert("invalid_source".to_string());
-        }
-        if !result.tbd_items.is_empty() {
-            reasons.insert("unresolved_tbd".to_string());
-        }
-        if let Some(doc) = &result.document {
-            for block in &doc.blocks {
-                if let jiku_engine::SpecBlock::StateTransitions(state) = block {
-                    if jiku_engine::analyze_state_machine(state).truncated {
-                        reasons.insert("state_space_truncated".to_string());
-                    }
-                }
-            }
-        }
-    }
-    for table in &diff.decision_tables {
-        if !table.comparable {
-            reasons.insert(table.reason.clone().unwrap_or_else(|| "uncomparable".into()));
-        }
-    }
-    let complete = reasons.is_empty();
-    let mut unchecked = vec!["markdown_prose".into(), "implementation".into(),
-                             "full_schema_compatibility".into()];
-    unchecked.extend(reasons);
-    (complete, unchecked)
-}
-
 fn call_tool(name: &str, args: &Value) -> Value {
     match name {
         "jiku_lint" => {
@@ -323,12 +288,12 @@ fn call_tool(name: &str, args: &Value) -> Value {
                 &after,
                 after_file.as_deref(),
             );
-            let (complete, unchecked) = comparison_scope(&b_val, &a_val, &diff);
             let mut reply = tool_ok(serde_json::to_string_pretty(&diff).unwrap_or_default());
             reply["structuredContent"] = json!({
                 "before": verification(&b_val),
                 "after": verification(&a_val),
-                "complete": complete, "unchecked": unchecked, "diff": diff,
+                "complete": diff.review.complete, "unchecked": diff.review.unchecked,
+                "approvals": diff.review.approvals, "diff": diff,
             });
             reply
         }

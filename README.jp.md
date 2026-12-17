@@ -57,7 +57,7 @@ bun src/cli.ts diff examples/review/approved/shipping.md examples/review/propose
 
 ### 変更レビューの読み方
 
-Node.js・Bun 版の `jiku diff --format json` と GitHub Action で、次の分類を利用できます。ネイティブ CLI の JSON では、判定表・状態遷移・権限の差分を個別に確認できます。
+`jiku demo --locale ja` で送料変更と未決済出荷の反例を試せます。Rust・Node.js・Bun の `jiku diff --format json` と GitHub Action で判定を確認できます。
 
 | `review.impact` | 確認すること |
 | --- | --- |

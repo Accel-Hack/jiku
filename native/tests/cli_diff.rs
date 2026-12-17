@@ -20,3 +20,16 @@ fn diff_reports_shipping_inputs_from_markdown() {
     assert_eq!(table["comparable"], true);
     assert!(table["changed_domain_inputs"].as_array().unwrap().contains(&json!(["free", "55"])));
 }
+
+#[test]
+fn demo_is_self_contained_and_localized() {
+    for (locale,label) in [("en","Review"), ("ja","判定")] {
+        let out=Command::new(env!("CARGO_BIN_EXE_jiku"))
+            .args(["demo","--locale",locale]).output().unwrap();
+        assert!(out.status.success());
+        let report = String::from_utf8(out.stdout).unwrap();
+        assert!(report.contains(label));
+        assert!(report.contains("total=55 · free → $5"));
+        assert!(report.contains("baseline_invariant_violated · no_unpaid_ship · confirm → ship"));
+    }
+}

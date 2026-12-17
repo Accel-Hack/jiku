@@ -7,6 +7,7 @@ import { dirname, join, resolve } from "node:path";
 
 const [native, entry] = process.argv.slice(2).map(file => resolve(file));
 const sample = side => readFileSync(join(dirname(entry), "..", "examples", "review", side, "shipping.md"), "utf8");
+const samplePayment = side => readFileSync(join(dirname(entry), "..", "examples", "review", side, "payment.md"), "utf8");
 const old = sample("approved");
 const next = sample("proposed");
 const dir = mkdtempSync(join(tmpdir(), "jiku-installed-diff-"));
@@ -21,6 +22,10 @@ function invoke(command, args, input = "") {
 }
 
 function check(report, changed, runtime) {
+  assert.equal(report.review.impact, changed ? "impact" : "unchanged");
+  assert.equal(report.review.complete, true);
+  assert.ok(report.review.unchecked.includes("implementation"));
+  if (changed) assert.ok(report.review.findings.some(f => f.example.includes("total=55 · free → $5")));
   if (runtime === "native") {
     assert.equal(report.has_changes, changed);
     assert.equal(report.decision_tables.length, changed ? 1 : 0);
@@ -62,6 +67,22 @@ try {
       check(data.diff, changed, runtime);
       assert.deepEqual(data.diff, cli);
     }
+  }
+  for (const command of [[native], [process.execPath, entry]]) {
+    const [bin, ...prefix] = command;
+    for (const locale of ["ja", "en"]) {
+      const demo = spawnSync(bin, [...prefix, "demo", "--locale", locale], { cwd: dir, encoding: "utf8" });
+      assert.equal(demo.status, 0, demo.stderr);
+      assert.ok(demo.stdout.includes(locale === "ja" ? "判定" : "Review"));
+      assert.ok(demo.stdout.includes("total=55 · free → $5"));
+      assert.ok(demo.stdout.includes("no_unpaid_ship · confirm → ship"));
+    }
+    const args = { before: samplePayment("approved"), after: samplePayment("proposed") };
+    const response = invoke(command, ["mcp"], JSON.stringify({
+      jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "jiku_diff", arguments: args },
+    }) + "\n").result.structuredContent;
+    assert.equal(response.diff.review.impact, "breaking");
+    assert.ok(response.approvals.includes("invariant_removed"));
   }
   console.log("Verified unchanged, prose-only and shipping changes via installed native and npm CLI/MCP.");
 } finally {

@@ -24,7 +24,8 @@ jiku (Pure Rust native CLI, zero QuickJS)
 Usage:
   jiku lint    [--format text|json] [--allow-tbd] [--locale en|ja] <files/dirs...>
   jiku fmt     [--check] <files...>
-  jiku diff    [--format text|json] <before> <after>
+  jiku demo    [--locale en|ja]
+  jiku diff    [--locale en|ja] [--format text|json] <before> <after>
   jiku tbd     [--strict] [--format text|json] <files/dirs...>
   jiku svg     <file> [-o <dir>]
   jiku preview <file> [output.html]
@@ -40,7 +41,8 @@ jiku（純 Rust ネイティブ CLI・QuickJS 不使用）
 使い方:
   jiku lint    [--format text|json] [--allow-tbd] [--locale en|ja] <ファイル/ディレクトリ...>
   jiku fmt     [--check] <ファイル...>
-  jiku diff    [--format text|json] <変更前> <変更後>
+  jiku demo    [--locale en|ja]
+  jiku diff    [--locale en|ja] [--format text|json] <変更前> <変更後>
   jiku tbd     [--strict] [--format text|json] <ファイル/ディレクトリ...>
   jiku svg     <ファイル> [-o <出力ディレクトリ>]
   jiku preview <ファイル> [出力.html]
@@ -328,40 +330,67 @@ fn cmd_fmt(args: &[String]) -> ExitCode {
     if failed { ExitCode::from(1) } else { ExitCode::SUCCESS }
 }
 
-fn cmd_diff(args: &[String]) -> ExitCode {
+fn print_review(diff: &jiku_engine::BehaviorDiffResult, ja: bool) {
+    let review = &diff.review;
+    let label = if ja { "判定" } else { "Review" };
+    let approval = if ja { "要承認" } else { "Approval" };
+    let unchecked = if ja { "未検査" } else { "Unchecked" };
+    println!("{label} · {} · complete={}", review.impact, review.complete);
+    println!("{approval} · {}", if review.approvals.is_empty() { "—".to_owned() } else { review.approvals.join(", ") });
+    println!("{unchecked} · {}", review.unchecked.join(", "));
+    for f in &review.findings {
+        println!("  #{} {} · {}", f.block_id, f.reason, f.example);
+    }
+}
+
+fn cmd_diff(args: &[String], demo: bool) -> ExitCode {
     let mut format = "text";
     let mut pos = Vec::new();
-    let mut i = 0;
-    while i < args.len() {
-        if args[i] == "--format" {
-            i += 1;
-            if let Some(f) = args.get(i) {
-                format = f.as_str();
+    let mut ja = env::var("JIKU_LOCALE").as_deref() == Ok("ja");
+    let mut args = args.iter().map(String::as_str);
+    while let Some(arg) = args.next() {
+        match arg {
+            "--locale" | "--locale=en" | "--locale=ja" => {
+                let locale = arg.strip_prefix("--locale=").or_else(|| args.next());
+                match locale {
+                    Some("en") => ja = false,
+                    Some("ja") => ja = true,
+                    _ => return ExitCode::from(2),
+                }
             }
-        } else {
-            pos.push(&args[i]);
+            "--format" if !demo => {
+                format = args.next().unwrap_or("");
+                if !matches!(format, "text" | "json") { return ExitCode::from(2); }
+            }
+            "--" => { pos.extend(args); break; }
+            _ if arg.starts_with('-') => return ExitCode::from(2),
+            _ => pos.push(arg),
         }
-        i += 1;
     }
-    if pos.len() != 2 {
-        eprintln!("Usage: jiku diff [--format text|json] <before> <after>");
+    if demo && pos.is_empty() {
+        for (name, before, after) in [
+            ("shipping.md", include_str!("../../examples/review/approved/shipping.md"), include_str!("../../examples/review/proposed/shipping.md")),
+            ("payment.md", include_str!("../../examples/review/approved/payment.md"), include_str!("../../examples/review/proposed/payment.md")),
+        ] {
+            println!("--- {name} ---");
+            print_review(&diff_jiku_inputs(before, Some(name), after, Some(name)).0, ja);
+        }
+        return ExitCode::SUCCESS;
+    }
+    if demo || pos.len() != 2 {
+        eprintln!("{}", if ja { "使い方: jiku demo / jiku diff <変更前> <変更後>" } else { "Usage: jiku demo / jiku diff <before> <after>" });
         return ExitCode::from(2);
     }
-    let Ok(before) = fs::read_to_string(pos[0]) else {
-        eprintln!("Failed to read {}", pos[0]);
-        return ExitCode::from(1);
-    };
-    let Ok(after) = fs::read_to_string(pos[1]) else {
-        eprintln!("Failed to read {}", pos[1]);
+    let (Ok(before), Ok(after)) = (fs::read_to_string(pos[0]), fs::read_to_string(pos[1])) else {
+        eprintln!("{}", if ja { "比較ファイルの読み込みに失敗しました" } else { "Failed to read comparison files" });
         return ExitCode::from(1);
     };
     let (diff, _, _) = diff_jiku_inputs(&before, Some(pos[0]), &after, Some(pos[1]));
     if format == "json" {
         println!("{}", serde_json::to_string_pretty(&diff).unwrap_or_default());
-    } else if !diff.has_changes {
-        println!("No behavioral or structural changes.");
     } else {
-        println!("{}", diff.ast_summary);
+        print_review(&diff, ja);
+        if diff.has_changes { println!("{}", diff.ast_summary); }
     }
     ExitCode::SUCCESS
 }
@@ -590,7 +619,7 @@ fn main() -> ExitCode {
         }
         "lint" => cmd_lint(&args[1..]),
         "fmt" => cmd_fmt(&args[1..]),
-        "diff" => cmd_diff(&args[1..]),
+        "diff" | "demo" => cmd_diff(&args[1..], args[0] == "demo"),
         "tbd" => cmd_tbd(&args[1..]),
         "svg" => cmd_svg(&args[1..]),
         "preview" => cmd_preview(&args[1..]),
