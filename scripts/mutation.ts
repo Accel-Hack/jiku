@@ -291,7 +291,7 @@ export const mutants: readonly Mutant[] = [
   {
     id: "cli-diff-has-changes",
     rule: "diffSpecSources omits pages with formatting/comment-only differences.",
-    file: "src/tools/diff.ts",
+    file: "src/tools/source-diff.ts",
     from: "    if (hasSemanticChanges(semantic) || behavior) {",
     to: "    if (true) {",
   },
