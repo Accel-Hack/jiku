@@ -1,7 +1,7 @@
 import { evaluateDecisionTable } from "@jiku-lang/jiku/logic";
 import { validateJikuInput } from "@jiku-lang/jiku/spec-blocks";
 import { diffSpecSources } from "../../src/tools/source-diff";
-import { examples } from "./change-examples";
+import { examples, repairs } from "./change-examples";
 import { localePath, type Locale } from "./i18n";
 import { escapeHtml } from "./markdown-html";
 
@@ -56,6 +56,32 @@ export function renderChangeExamples(locale: Locale): string {
     const finding = review.findings.find(f => f.reason === item.reason);
     if (!finding || !review.complete || finding.impact !== "breaking" || diff(before).impact !== "unchanged") {
       throw new Error("Unexpected demo result for " + id);
+    }
+    if (id === "guard") {
+      const stages = repairs.map(diff);
+      if (!stages[1]?.findings.some(f => f.reason === "invariant_violated") ||
+          !stages[2]?.complete || stages[2].impact !== "impact" || stages[2].approvals.length) {
+        throw new Error("The repair example must keep the payment change and eliminate unpaid shipments");
+      }
+      const descriptions = ja
+        ? [item.result.ja, "禁止条件を戻しても、出荷処理に決済確認がないため違反が残ります。", "決済確認を復元しました。決済処理の変更は残り、検査範囲で未払い出荷の経路はありません。"]
+        : [item.result.en, "Restoring the rule exposes the violation. Shipping still skips the payment check.", "The payment change remains. The restored check prevents the unpaid shipment in this model."];
+      const buttons = ja ? ["禁止条件を戻す", "決済確認を戻す", "もう一度試す"] : ["Restore the rule", "Restore the payment check", "Start again"];
+      return `<section class="shipping" id="demo-guard" data-example hidden>
+        <div class="shipping-file"><span>payment.md</span><span>#no_unpaid_ship</span></div>
+        <div class="change-example repair-example">
+          <h2>${item.title[locale]}</h2>
+          <div aria-live="polite" aria-atomic="true">${stages.map((stage, i) => {
+            const witness = stage.findings.find(f => f.trace)?.example;
+            return `<div data-stage="${i}" data-impact="${stage.impact}"${i ? " hidden" : ""}>
+              <b>${i + 1} / 3 · ${stage.impact === "breaking" ? (ja ? "破壊的変更" : "Breaking change") : (ja ? "再検査完了・影響あり" : "Rechecked · impact")}</b>
+              <code>${escapeHtml(witness ?? "requires.axes.payment = [captured]")}</code>
+              <p>${descriptions[i]}</p></div>`;
+          }).join("")}</div>
+          <button class="repair-next" type="button" data-steps="${escapeHtml(JSON.stringify(buttons))}">${buttons[0]}</button>
+          <a href="${localePath(locale, "/playground/")}?compare=guard">${ja ? "変更箇所を編集して再検査する" : "Edit and recheck the proposal"} →</a>
+        </div>
+      </section>`;
     }
     return `<section class="shipping" id="demo-${id}" data-example hidden>
       <div class="shipping-file"><span>${file}:${finding.line}</span><span>#${escapeHtml(finding.blockId!)}</span></div>

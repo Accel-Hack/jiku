@@ -73,3 +73,39 @@ for (const home of ["/", "/en/"]) {
     }
   });
 }
+
+for (const [locale, width] of [["ja", 390], ["en", 1280]]) {
+  scenario("repair-" + locale, width, async (page, origin) => {
+    const home = origin + (locale === "ja" ? "/" : "/en/");
+    await page.goto(home);
+    await page.locator('[data-demo="guard"]').click();
+    const demo = page.locator("#demo-guard");
+    const stage = demo.locator("[data-stage]:visible");
+    const step = demo.locator(".repair-next");
+    assert.match(await stage.innerText(), /confirm → ship/);
+    await step.press("Enter");
+    assert.equal(await stage.getAttribute("data-stage"), "1");
+    assert.equal(await stage.getAttribute("data-impact"), "breaking");
+    await step.press("Enter");
+    assert.equal(await stage.getAttribute("data-impact"), "impact");
+    await step.press("Enter");
+    assert.equal(await stage.getAttribute("data-stage"), "0");
+    await demo.getByRole("link").click();
+    await page.waitForURL(home + "playground/?compare=guard");
+    const output = page.locator(".comparison ol");
+    const verdict = page.locator("#pg-verdict");
+    const repair = page.locator("#pg-repair");
+    assert.match(await output.innerText(), /baseline_invariant_violated/);
+    await repair.click();
+    assert.doesNotMatch(await output.innerText(), /baseline_invariant_violated/);
+    assert.match(await output.innerText(), /invariant_violated/);
+    await repair.click();
+    assert.equal(await verdict.getAttribute("data-impact"), "impact");
+    assert.doesNotMatch(await output.innerText(), /invariant_violated/);
+    const after = page.locator("#pg-after");
+    assert.match(await after.inputValue(), /confirmed, shipped/);
+    await after.fill((await after.inputValue()) + "\nMy notes");
+    assert.equal(await repair.isDisabled(), true);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  });
+}

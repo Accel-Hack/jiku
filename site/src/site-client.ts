@@ -155,6 +155,17 @@ function setupShipping(): void {
 }
 
 function setupChangeExamples(): void {
+  const repair = document.querySelector<HTMLButtonElement>("#demo-guard .repair-next");
+  if (repair) {
+    const labels: string[] = JSON.parse(repair.dataset.steps!);
+    const stages = document.querySelectorAll<HTMLElement>("#demo-guard [data-stage]");
+    let current = 0;
+    repair.addEventListener("click", () => {
+      current = (current + 1) % stages.length;
+      stages.forEach((stage, index) => { stage.hidden = index !== current; });
+      repair.textContent = labels[current]!;
+    });
+  }
   const buttons = document.querySelectorAll<HTMLButtonElement>("[data-demo]");
   const panels = document.querySelectorAll<HTMLElement>("[data-example]");
   for (const button of buttons) {

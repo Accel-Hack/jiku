@@ -1,5 +1,6 @@
+import { suggestedTestJa } from "../../src/tools/review-labels";
 import { diffSpecSources } from "../../src/tools/source-diff";
-import { examples } from "./change-examples";
+import { examples, repairs } from "./change-examples";
 
 export function mountComparison(root: HTMLElement, ja: boolean, requested: string | null,
   markdown: (source: string) => boolean): void {
@@ -29,6 +30,19 @@ export function mountComparison(root: HTMLElement, ja: boolean, requested: strin
   const { before: approved, after: proposed } = selected ?? examples[0];
   before.value = approved;
   after.value = proposed;
+  const repair = document.createElement("button");
+  if (selected?.id === "guard") {
+    repair.type = "button";
+    repair.className = "repair-next";
+    repair.id = "pg-repair";
+    comparison.querySelector(".comparison-editors")!.after(repair);
+    repair.addEventListener("click", () => {
+      const index = repairs.findIndex(s => s === after.value);
+      if (before.value !== approved || index < 0) return;
+      after.value = repairs[(index + 1) % repairs.length]!;
+      render();
+    });
+  }
   const verdict = comparison.querySelector<HTMLElement>("#pg-verdict")!;
   const list = comparison.querySelector("ol")!;
   const entry = (source: string) => ({ file: markdown(source) ? "review.md" : "review.jiku", source });
@@ -37,6 +51,14 @@ export function mountComparison(root: HTMLElement, ja: boolean, requested: strin
     : { breaking: "Breaking change", impact: "Impact", incomplete: "Incomplete", unchanged: "Unchanged" };
   function render() {
     list.replaceChildren();
+    if (selected?.id === "guard") {
+      const index = repairs.findIndex(s => s === after.value);
+      // Only replace the exact demo text. Never overwrite the visitor's edits.
+      repair.disabled = before.value !== approved || index < 0;
+      repair.textContent = repair.disabled ? (ja ? "手動編集中" : "Custom edits")
+        : (ja ? ["禁止条件を戻して再検査", "決済確認を戻して再検査", "元の提案で再試行"]
+          : ["Restore the rule and recheck", "Restore the payment check and recheck", "Replay original proposal"])[index]!;
+    }
     verdict.dataset.impact = "incomplete";
     try {
       if (!before.value.trim() || !after.value.trim()) {
@@ -59,7 +81,7 @@ export function mountComparison(root: HTMLElement, ja: boolean, requested: strin
         const example = document.createElement("code");
         example.textContent = finding.example;
         const test = document.createElement("span");
-        test.textContent = (ja ? "確認項目　" : "Check · ") + finding.test;
+        test.textContent = ja ? "確認項目　" + suggestedTestJa(finding.reason) : "Check · " + finding.test;
         item.append(location, example, test);
         list.append(item);
       }

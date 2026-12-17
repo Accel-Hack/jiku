@@ -2,6 +2,13 @@ import approved from "../../examples/review/approved/shipping.md" with { type: "
 import proposed from "../../examples/review/proposed/shipping.md" with { type: "text" };
 import order from "../../examples/order-spec.md" with { type: "text" };
 
+import protectedOrder from "../../examples/review/approved/payment.md" with { type: "text" };
+import proposal from "../../examples/review/proposed/payment.md" with { type: "text" };
+
+// Keep the proposed payment transition while restoring both safeguards.
+const repaired = protectedOrder.replace("order = [confirmed]", "order = [confirmed, shipped]");
+export const repairs = [proposal, repaired.replace(" { requires.axes.payment = [captured] }", ""), repaired] as const;
+
 const permissions = `[spec STORE] "Store"
 version = 1
 
@@ -24,6 +31,10 @@ path = "/orders"
 export const examples = [
   { id: "shipping", file: "shipping.md", before: approved, after: proposed,
     ja: "送料", en: "Shipping" },
+  { id: "guard", file: "payment.md", before: protectedOrder, after: proposal,
+    ja: "AI 提案", en: "AI proposal", reason: "baseline_invariant_violated",
+    title: { ja: "AI が禁止条件も消したら？", en: "What if AI deletes the safeguard too?" },
+    result: { ja: "決済の確認と未払い出荷の禁止条件が削除されました。", en: "The proposal removes the payment check and the rule against unpaid shipments." } },
   { id: "permissions", file: "permissions.jiku", before: permissions, after: permissions.replace("allow", "deny"),
     ja: "権限", en: "Permissions", reason: "permission_revoked",
     title: { ja: "購入者の注文閲覧を禁止すると？", en: "Deny buyers access to their orders" },
