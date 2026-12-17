@@ -115,6 +115,7 @@
     "jiku": "bun src/cli.ts",
     "test": "bun test ./test",
     "test:e2e": "node --test site/e2e/*.test.mjs",
+    "test:properties": "bun scripts/check-properties.ts",
     "test:parity": "cargo build --locked --manifest-path native/Cargo.toml --bin jiku && bun scripts/parity.ts",
     "typecheck": "tsc --noEmit",
     "test:mutation": "bun scripts/mutation.ts",
