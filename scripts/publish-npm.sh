@@ -15,26 +15,40 @@ if [[ ${3:-} != --publish ]]; then
   exit 0
 fi
 
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
 integrity="sha512-$(openssl dgst -sha512 -binary "$tarball" | openssl base64 -A)"
 verify() {
   local published
-  published=$(npm view "$package" dist.integrity --prefer-online) || return 1
-  [[ "$published" == "$integrity" ]]
+  if ! published=$(npm view "$package" dist.integrity --prefer-online 2>"$work/view.err"); then
+    # Only a missing version permits a publish or another visibility check.
+    if grep -q 'code E404' "$work/view.err"; then return 1; fi
+    cat "$work/view.err" >&2
+    exit 1
+  fi
+  if [[ "$published" != "$integrity" ]]; then
+    echo "npm integrity mismatch for $package" >&2
+    exit 1
+  fi
 }
 # A retry may find the original upload already visible. Never replace it.
-if verify 2>/dev/null; then
+if verify; then
   result="Verified an existing release of $package"
 else
   npm publish "$tarball" --access public --ignore-scripts --provenance
   result="Published $package with provenance"
-  for delay in 0 5 15 30; do
-    sleep "$delay"
-    if verify; then break; fi
+  # npm can accept the upload several minutes before the version is readable.
+  remaining=30
+  until verify; do
+    if (( remaining == 0 )); then
+      echo "npm accepted $package but it is still unavailable. Retry verification once it is visible." >&2
+      exit 1
+    fi
+    echo "Waiting for $package to become available on npm ($remaining checks left)."
+    sleep 30
+    remaining=$((remaining - 1))
   done
-  verify || { echo "npm integrity mismatch for $package" >&2; exit 1; }
 fi
-work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
 npm install --prefix "$work" --no-audit --no-fund --ignore-scripts "$package"
 test "$("$work/node_modules/.bin/jiku" --version)" = "jiku $version"
 echo "$result. Verified integrity and CLI installation from npmjs.org."
