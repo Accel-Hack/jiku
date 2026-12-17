@@ -1,14 +1,14 @@
 import { evaluateDecisionTable } from "@jiku-lang/jiku/logic";
 import { validateJikuInput } from "@jiku-lang/jiku/spec-blocks";
-import approved from "../../examples/review/approved/shipping.md" with { type: "text" };
-import proposed from "../../examples/review/proposed/shipping.md" with { type: "text" };
+import { diffSpecSources } from "../../src/tools/source-diff";
+import { examples } from "./change-examples";
 import { localePath, type Locale } from "./i18n";
 import { escapeHtml } from "./markdown-html";
 
 /** Compute the examples from both checked-in specifications at build time. */
-export function renderShippingReview(locale: Locale): string {
+function renderShippingReview(locale: Locale): string {
   const ja = locale === "ja";
-  const tables = [approved, proposed].map((source) => {
+  const tables = [examples[0].before, examples[0].after].map((source) => {
     const parsed = validateJikuInput(source, { filePath: "shipping.md" });
     const table = parsed.document?.blocks.find((b) => b.type === "decision_table");
     if (!parsed.valid || !table) throw new Error("Invalid shipping example");
@@ -42,4 +42,37 @@ export function renderShippingReview(locale: Locale): string {
       <a href="${localePath(locale, "/playground/")}?preset=shipping-review">${ja ? "判定表を編集して比較する" : "Edit and compare the rules"} →</a>
     </div>
   </section>`;
+}
+
+export function renderChangeExamples(locale: Locale): string {
+  const ja = locale === "ja";
+  const buttons = examples.map(({ id, ja: jp, en }) =>
+    `<button type="button" data-demo="${id}" aria-controls="demo-${id}" aria-pressed="${id === "shipping"}">${ja ? jp : en}</button>`);
+  const panels = examples.map((item) => {
+    if (item.id === "shipping") return `<div id="demo-shipping" data-example>${renderShippingReview(locale)}</div>`;
+    const { file, before, after, id } = item;
+    const diff = (source: string) => diffSpecSources([{ file, source: before }], [{ file, source }]).review;
+    const review = diff(after);
+    const finding = review.findings.find(f => f.reason === item.reason);
+    if (!finding || !review.complete || finding.impact !== "breaking" || diff(before).impact !== "unchanged") {
+      throw new Error("Unexpected demo result for " + id);
+    }
+    return `<section class="shipping" id="demo-${id}" data-example hidden>
+      <div class="shipping-file"><span>${file}:${finding.line}</span><span>#${escapeHtml(finding.blockId!)}</span></div>
+      <div class="change-example">
+        <h2>${item.title[locale]}</h2>
+        <label><input type="checkbox" checked/> ${ja ? "提案を適用" : "Apply proposal"}</label>
+        <div aria-live="polite" aria-atomic="true">
+          <div data-applied><b>${ja ? "破壊的変更" : "Breaking change"}</b>
+            <code>${escapeHtml(finding.example)}</code><p>${item.result[locale]}</p></div>
+          <div data-original hidden>${ja ? "変更なし。承認済みの仕様と同じです。" : "Unchanged. Matches the approved version."}</div>
+        </div>
+        <a href="${localePath(locale, "/playground/")}?compare=${id}">${ja ? "変更前後を編集して比較する" : "Edit and compare both versions"} →</a>
+      </div>
+    </section>`;
+  });
+  return `<div class="change-examples">
+    <div class="review-modes" role="group" aria-label="${ja ? "変更例" : "Change examples"}">${buttons.join("")}</div>
+    ${panels.join("")}
+  </div>`;
 }

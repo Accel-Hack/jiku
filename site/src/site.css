@@ -2457,3 +2457,17 @@ a.card:hover {
 #pg-verdict[data-impact="breaking"] { background: var(--err-bg); color: var(--err-ink); }
 #pg-verdict[data-impact="incomplete"] { background: var(--warn-bg); color: var(--warn-ink); }
 #pg-verdict[data-impact="unchanged"] { background: var(--ok-bg); color: var(--ok-ink); }
+.change-examples { min-width: 0; }
+.change-examples .review-modes button { flex: auto; padding-inline: 8px; }
+.change-example { padding: clamp(16px, 2vw, 26px); }
+.change-example h2 { line-height: 1.4; font-size: 1.24rem; }
+.change-example label { display: inline-flex; gap: 8px; margin: 16px 0; align-items: center; cursor: pointer; }
+.change-example input { width: 18px; height: 18px; margin: 0; accent-color: var(--brand); }
+.change-example [aria-live] { min-height: 160px; margin-bottom: 16px; }
+.change-example [data-applied], .change-example [data-original] { padding: 16px; border-radius: var(--radius-md); }
+.change-example [data-applied] { background: var(--err-bg); }
+.change-example [data-original] { color: var(--ok-ink); background: var(--ok-bg); }
+.change-example b { color: var(--err-ink); }
+.change-example code { display: block; overflow-wrap: anywhere; margin: 8px 0; font: 14px/1.6 var(--font-mono); }
+.change-example p { font-size: 14px; }
+.change-example a { font-size: 14px; color: var(--brand); font-weight: 650; }

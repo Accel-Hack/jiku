@@ -1,6 +1,5 @@
 import { diffSpecSources } from "../../src/tools/source-diff";
-import approved from "../../examples/review/approved/shipping.md" with { type: "text" };
-import proposed from "../../examples/review/proposed/shipping.md" with { type: "text" };
+import { examples } from "./change-examples";
 
 export function mountComparison(root: HTMLElement, ja: boolean, requested: string | null,
   markdown: (source: string) => boolean): void {
@@ -26,6 +25,8 @@ export function mountComparison(root: HTMLElement, ja: boolean, requested: strin
   root.append(toolbar, single, comparison);
   const before = comparison.querySelector<HTMLTextAreaElement>("#pg-before")!;
   const after = comparison.querySelector<HTMLTextAreaElement>("#pg-after")!;
+  const selected = examples.find(item => item.id === requested);
+  const { before: approved, after: proposed } = selected ?? examples[0];
   before.value = approved;
   after.value = proposed;
   const verdict = comparison.querySelector<HTMLElement>("#pg-verdict")!;
@@ -79,5 +80,5 @@ export function mountComparison(root: HTMLElement, ja: boolean, requested: strin
   edit.addEventListener("click", () => show(false));
   compare.addEventListener("click", () => show(true));
   comparison.addEventListener("input", render);
-  show(requested === "shipping");
+  show(!!selected);
 }
