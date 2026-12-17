@@ -1,4 +1,4 @@
-import { suggestedTestJa } from "./review-labels";
+import { reviewReason, suggestedTestJa } from "./review-labels";
 import { execFileSync } from "node:child_process";
 import { stat } from "node:fs/promises";
 import { relative, resolve } from "node:path";
@@ -7,7 +7,7 @@ import { parseJikuCore } from "@jiku-lang/jiku/core";
 import { deriveSpecKeyFromPath, extractEmbeddedJiku, hasEmbeddedJiku, isMarkdownFilePath } from "@jiku-lang/jiku/spec-blocks";
 import type { Review } from "./review";
 import { diffSpecSources, type DiffSourceEntry, type SpecProjectDiffResult } from "./source-diff";
-export { regressionCases, formatRegressionTests, type RegressionCase } from "./regression";
+export { regressionCases, formatRegressionTests, untestedFindings, type RegressionCase } from "./regression";
 export { diffSpecSources, type DiffSourceEntry, type PageDiffEntry, type ImpactedReferenceEntry, type SpecProjectDiffResult } from "./source-diff";
 import { listJikuInputs, readUtf8File } from "./inputs";
 
@@ -214,7 +214,7 @@ export function formatSpecDiffText(diff: SpecProjectDiffResult, locale: "ja" | "
     `${ja ? "未検査" : "Unchecked"} · ${diff.review.unchecked.join(", ")}`,
   ];
   for (const finding of diff.review.findings.slice(0, 8)) {
-    lines.push(`  ${finding.file}:${finding.line ?? "—"} ${finding.reason} · ${finding.example}`);
+    lines.push(`  ${finding.file}:${finding.line ?? "—"} ${reviewReason(finding.reason, ja)} · ${finding.example}`);
   }
   for (const page of diff.pages) {
     if (page.action === "added") {
@@ -373,7 +373,7 @@ function reviewTable(review: Review, ja: boolean): string[] {
   ];
   for (const f of ranked.slice(0, 8)) {
     const path = `${f.side} · ${f.file}${f.line ? ":" + f.line : ""}${f.blockId ? " #" + f.blockId : ""}`;
-    lines.push(`| ${labels[f.impact]} | ${safe(path)} | ${safe(f.reason)} · ${safe(f.example)} | ${safe(ja ? suggestedTestJa(f.reason) : f.test)} |`);
+    lines.push(`| ${labels[f.impact]} | ${safe(path)} | ${safe(reviewReason(f.reason, ja))} · ${safe(f.example)} | ${safe(ja ? suggestedTestJa(f.reason) : f.test)} |`);
   }
   if (ranked.length > 8) lines.push("", ja ? `ほか ${ranked.length - 8} 件。全件は JSON の review.findings を参照してください。` : `Additional findings · ${ranked.length - 8}. See review.findings in JSON.`);
   return lines;

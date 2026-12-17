@@ -10,6 +10,12 @@ pub struct Finding {
     pub impact: String,
     pub reason: String,
     pub block_id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub line: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub file: Option<String>,
+    #[serde(default)]
+    pub side: String,
     pub example: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub trace: Option<Value>,
@@ -127,6 +133,9 @@ impl Review {
             impact: impact.into(),
             reason: reason.into(),
             block_id: id.into(),
+            side: "after".into(),
+            line: None,
+            file: None,
             example,
             trace: None,
         });
@@ -162,11 +171,15 @@ impl Review {
         for a in &old.blocks {
             let id = a["id"].as_str().unwrap_or_default();
             let Some(b) = new.blocks.iter().find(|b| same(a, b)) else {
+                let start = r.findings.len();
                 r.add("breaking", "block_removed", id, a["type"].to_string());
                 if a["type"] == "state_transitions" || a["type"] == "permission_matrix" {
                     for c in contracts::compare(a, &Value::Null) {
                         r.add(c.impact, c.reason, id, c.example);
                     }
+                }
+                for f in &mut r.findings[start..] {
+                    f.side = "before".into();
                 }
                 continue;
             };

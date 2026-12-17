@@ -1,4 +1,4 @@
-import { suggestedTestJa } from "../../src/tools/review-labels";
+import { reviewReason, suggestedTestJa } from "../../src/tools/review-labels";
 import { diffSpecSources } from "../../src/tools/source-diff";
 import { examples, repairs } from "./change-examples";
 
@@ -77,7 +77,7 @@ export function mountComparison(root: HTMLElement, ja: boolean, requested: strin
         const item = document.createElement("li");
         const location = document.createElement("strong");
         location.textContent = [labels[finding.side] + (finding.line ? ":" + finding.line : ""),
-          finding.blockId && "#" + finding.blockId, finding.reason].filter(Boolean).join(" · ");
+          finding.blockId && "#" + finding.blockId, reviewReason(finding.reason, ja)].filter(Boolean).join(" · ");
         const example = document.createElement("code");
         example.textContent = finding.example;
         const test = document.createElement("span");

@@ -101,6 +101,8 @@ npm install -D @jiku-lang/jiku
 
 `jiku diff` は変更前の期待値を固定します。比較未完了または生成対象がゼロなら失敗します。API 互換性など、表にない項目は別途確認してください。次は送料だけを扱うアダプター例です。実運用ではプロジェクトの関数に接続してください。
 
+生成できない指摘は標準エラーとテストのスキップ一覧に出ます。`--format test --require-all` では未生成が1件でもあれば出力前に失敗します。対象は差分の指摘です。実装全体のテスト網羅率は計測しません。
+
 ```sh
 npx jiku diff node_modules/@jiku-lang/jiku/examples/review/approved/shipping.md node_modules/@jiku-lang/jiku/examples/review/proposed/shipping.md --format test -o review.test.mjs
 JIKU_ADAPTER=./shipping.mjs node --test review.test.mjs

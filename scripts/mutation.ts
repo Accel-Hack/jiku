@@ -30,6 +30,20 @@ export type Mutant = {
 /** TypeScript host/protocol/adapter/tooling mutants executed against `bun test`. */
 export const mutants: readonly Mutant[] = [
   {
+    id: "regression-partial",
+    rule: "Strict generation refuses partial coverage.",
+    file: "src/tools/regression.ts",
+    from: "if (requireAll && skipped.length)",
+    to: "if (false && skipped.length)",
+  },
+  {
+    id: "unmatched-protection",
+    rule: "Unmatched state machines still contribute approved guards.",
+    file: "src/tools/review.ts",
+    from: "contractChanges(block, null)",
+    to: "[] as ReturnType<typeof contractChanges>",
+  },
+  {
     id: "regression-baseline",
     rule: "Generated tests preserve approved outcomes.",
     file: "src/tools/regression.ts",

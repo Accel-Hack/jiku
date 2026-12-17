@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-import { existsSync, realpathSync } from "node:fs";
+import starter from "./tools/starter.json";
+import { realpathSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -28,7 +29,6 @@ import { getBlock, listBlocks, removeBlock, setBlock } from "./tools/block";
 import { checkCodeReferences } from "./tools/code-refs";
 import {
   findJikuConfig,
-  JIKU_CONFIG_FILENAME,
   loadJikuConfig,
 } from "./tools/config";
 import { convertSpec, convertSpecFile } from "./tools/convert";
@@ -39,6 +39,7 @@ import {
 import {
   diffSpecSources,
   formatRegressionTests,
+  untestedFindings,
   formatSpecDiffJson,
   formatSpecDiffMarkdown,
   formatSpecDiffText,
@@ -372,13 +373,16 @@ export async function runCli(
 
       case "diff": {
         let gitRange: string | undefined;
+        let requireAll = false;
         let format: "text" | "markdown" | "json" | "html" | "test" = "text";
         let outFile: string | undefined;
         let title: string | undefined;
         const positional: string[] = [];
         for (let i = 0; i < rest.length; i += 1) {
           const arg = rest[i]!;
-          if (arg === "--git") {
+          if (arg === "--require-all") {
+            requireAll = true;
+          } else if (arg === "--git") {
             gitRange = rest[++i];
             if (!gitRange) {
               io.stderr(ja ? "--git にはリビジョン範囲（例: main..HEAD）を指定してください。\n" : "--git requires a revision range (e.g. main..HEAD).\n");
@@ -438,6 +442,10 @@ export async function runCli(
             positional.push(arg);
           }
         }
+        if (requireAll && format !== "test") {
+          io.stderr(ja ? "--require-all には --format test が必要です。\n" : "--require-all requires --format test.\n");
+          return 2;
+        }
         const loaded = gitRange
           ? (() => {
               const resolved = resolveDefaultInputs(positional, cwd);
@@ -468,7 +476,10 @@ export async function runCli(
         if (format === "json") {
           output = `${formatSpecDiffJson(diff)}\n`;
         } else if (format === "test") {
-          output = formatRegressionTests(diff, locale);
+          for (const f of requireAll ? [] : untestedFindings(diff)) {
+            io.stderr(`${ja ? "テスト未生成" : "No generated test"} · ${f.file} · ${f.blockId ?? "—"} · ${f.reason}\n`);
+          }
+          output = formatRegressionTests(diff, locale, requireAll);
         } else if (format === "markdown") {
           output = formatSpecDiffMarkdown(diff, locale);
         } else if (format === "html") {
@@ -654,66 +665,21 @@ export async function runCli(
           return 2;
         }
         const targetDir = resolve(cwd, rest[0] ?? ".");
-        const specsDir = join(targetDir, "specs");
-        const configPath = join(targetDir, JIKU_CONFIG_FILENAME);
-        const samplePath = join(specsDir, "SPEC-001.jiku");
-        await mkdir(specsDir, { recursive: true });
+        if (rest.length > 1) return 2;
+        const files: [string, string][] = [
+          ["jiku.json", starter["jiku.json"]],
+          ["specs/SPEC-001.jiku", starter.sample[locale]],
+        ];
         const created: string[] = [];
-        if (!existsSync(configPath)) {
-          await writeFile(
-            configPath,
-            `${JSON.stringify({ inputs: ["./specs"] }, null, 2)}\n`,
-            "utf8",
-          );
-          created.push(configPath);
-        }
-        if (!existsSync(samplePath)) {
-          await writeFile(
-            samplePath,
-            ja ? `[spec SPEC-001] "サンプル仕様"
-version = 1
-doc_status = draft
-
-[[state_transitions #lifecycle]] "注文ステータス"
-mode = single
-initial = draft
-terminal = [completed, cancelled]
-
-[transitions]
-draft -> completed : "確定"
-draft -> cancelled : "キャンセル"
-
-[[decision_table #rules]] "判定ルール例"
-hit_policy = unique
-condition_domains."会員区分" = ["有料", "無料"]
-| "会員区分" => "送料" |
-| --- => --- |
-| "有料" => "無料" |
-| "無料" => "550円" |
-` : `[spec SPEC-001] "Example specification"
-version = 1
-doc_status = draft
-
-[[state_transitions #lifecycle]] "Order status"
-mode = single
-initial = draft
-terminal = [completed, cancelled]
-
-[transitions]
-draft -> completed : "Complete"
-draft -> cancelled : "Cancel"
-
-[[decision_table #rules]] "Decision rules"
-hit_policy = unique
-condition_domains."Tier" = ["Pro", "Free"]
-| "Tier" => "Fee" |
-| --- => --- |
-| "Pro" => "Free" |
-| "Free" => "$5" |
-`,
-            "utf8",
-          );
-          created.push(samplePath);
+        for (const [path, content] of files) {
+          const file = join(targetDir, path);
+          await mkdir(dirname(file), { recursive: true });
+          try {
+            await writeFile(file, content, { flag: "wx" });
+            created.push(file);
+          } catch (error) {
+            if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+          }
         }
         io.stdout(
           created.length > 0

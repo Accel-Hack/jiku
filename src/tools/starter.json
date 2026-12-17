@@ -1,0 +1,7 @@
+{
+  "jiku.json": "{\n  \"inputs\": [\n    \"./specs\"\n  ]\n}\n",
+  "sample": {
+    "en": "[spec SPEC-001] \"Example specification\"\nversion = 1\ndoc_status = draft\n\n[[state_transitions #lifecycle]] \"Order status\"\nmode = single\ninitial = draft\nterminal = [completed, cancelled]\n\n[transitions]\ndraft -> completed : \"Complete\"\ndraft -> cancelled : \"Cancel\"\n\n[[decision_table #rules]] \"Decision rules\"\nhit_policy = unique\ncondition_domains.\"Tier\" = [\"Pro\", \"Free\"]\n| \"Tier\" => \"Fee\" |\n| --- => --- |\n| \"Pro\" => \"Free\" |\n| \"Free\" => \"$5\" |\n",
+    "ja": "[spec SPEC-001] \"サンプル仕様\"\nversion = 1\ndoc_status = draft\n\n[[state_transitions #lifecycle]] \"注文ステータス\"\nmode = single\ninitial = draft\nterminal = [completed, cancelled]\n\n[transitions]\ndraft -> completed : \"確定\"\ndraft -> cancelled : \"キャンセル\"\n\n[[decision_table #rules]] \"判定ルール例\"\nhit_policy = unique\ncondition_domains.\"会員区分\" = [\"有料\", \"無料\"]\n| \"会員区分\" => \"送料\" |\n| --- => --- |\n| \"有料\" => \"無料\" |\n| \"無料\" => \"550円\" |\n"
+  }
+}

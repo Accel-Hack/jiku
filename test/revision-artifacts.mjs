@@ -30,6 +30,10 @@ function check(report, changed, runtime) {
     assert.equal(report.has_changes, changed);
     assert.equal(report.decision_tables.length, changed ? 1 : 0);
     if (changed) {
+      const finding = report.review.findings.find(f => f.example.includes("total=55"));
+      assert.equal(finding.line, 6);
+      assert.equal(finding.file, after);
+      assert.equal(finding.side, "after");
       const [table] = report.decision_tables;
       assert.equal(table.block_id, "shipping");
       assert.equal(table.comparable, true);
@@ -70,10 +74,19 @@ try {
   }
   for (const command of [[native], [process.execPath, entry]]) {
     const [bin, ...prefix] = command;
+    const project = join(dir, bin === native ? "native-init" : "npm-init");
+    const init = () => spawnSync(bin, [...prefix, "init", project, "--locale", "ja"], { cwd: dir, encoding: "utf8" });
+    assert.equal(init().status, 0);
+    const spec = join(project, "specs/SPEC-001.jiku");
+    assert.match(readFileSync(spec, "utf8"), /サンプル仕様/);
+    writeFileSync(spec, "preserved");
+    assert.equal(init().status, 0);
+    assert.equal(readFileSync(spec, "utf8"), "preserved");
     for (const locale of ["ja", "en"]) {
       const demo = spawnSync(bin, [...prefix, "demo", "--locale", locale], { cwd: dir, encoding: "utf8" });
       assert.equal(demo.status, 0, demo.stderr);
       assert.ok(demo.stdout.includes(locale === "ja" ? "判定" : "Review"));
+      if (locale === "ja") assert.ok(demo.stdout.includes("承認済みの禁止条件が削除"));
       assert.ok(demo.stdout.includes("total=55 · free → $5"));
       assert.ok(demo.stdout.includes("no_unpaid_ship · confirm → ship"));
     }

@@ -232,8 +232,19 @@ pub fn compute_behavior_diff(
         || !state_machines.is_empty()
         || !permission_matrices.is_empty();
 
+    let mut review = crate::review::Review::compare(before_doc, after_doc, has_changes);
+    let lines = |ast: &jiku_core::DocumentAst| ast.blocks.iter()
+        .filter_map(|block| Some((block.id.clone(), block.span?.start.line)))
+        .collect::<HashMap<_, _>>();
+    let old_lines = lines(&b_ast.ast);
+    let new_lines = lines(&a_ast.ast);
+    for finding in &mut review.findings {
+        let map = if finding.side == "before" { &old_lines } else { &new_lines };
+        finding.line = map.get(&finding.block_id).copied();
+    }
+
     BehaviorDiffResult {
-        review: crate::review::Review::compare(before_doc, after_doc, has_changes),
+        review,
         ast_summary,
         has_changes,
         decision_tables,
