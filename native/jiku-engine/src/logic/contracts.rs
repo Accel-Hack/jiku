@@ -84,15 +84,14 @@ fn permissions(old: &Value, new: &Value, changes: &mut Changes) {
                 }
             }
         }
-        return;
     }
+    // A renamed action, resource or matrix no longer carries the approved
+    // condition under its original key. Do not guess a replacement by title.
     for action in list(&old["actions"]) {
-        let Some(next) = list(&new["actions"])
+        let next = list(&new["actions"])
             .iter()
             .find(|n| n["action"] == action["action"] && n["resource"] == action["resource"])
-        else {
-            continue;
-        };
+            .unwrap_or(&Value::Null);
         if action["condition"] != next["condition"] {
             let name = action["action"].as_str().unwrap_or_default();
             let resource = action["resource"].as_str().unwrap_or("—");

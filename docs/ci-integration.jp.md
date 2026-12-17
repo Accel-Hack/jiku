@@ -122,7 +122,7 @@ Action の `fail-on-warnings` は現在の警告すべて、`require-comparable`
 | `fail-on-breaking` | 承認済みの禁止条件に新たに到達できる経路、API の入力制限強化・応答保証の縮小 |
 | `fail-on-protection-change` | 禁止条件自体の削除・変更。到達経路の有無にかかわらず承認を求める |
 | `fail-on-escalation` | 許可への変更、拒否から条件付き許可への変更 |
-| `fail-on-condition-change` | 権限の条件文の編集・削除。文意を推定せず確認を求める |
+| `fail-on-condition-change` | 条件文の編集・削除。権限表の ID や操作名が変わり、以前の条件を対応付けできない場合を含む |
 | `require-comparable` | 探索上限、対応付け不能な軸、未対応のスキーマ変更など |
 
 ブロックIDを変更した場合も、元の禁止条件の削除と新しい権限表の許可を個別に検査します。対応付けできない禁止条件は `baseline_unmapped` として残ります。

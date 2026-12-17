@@ -141,3 +141,14 @@ test("condition text is reviewed without guessing whether it widens access", () 
   expect(report.findings[0]?.example).toContain("→ 「申請中」");
   expect(compare(old, old, "role.jiku").review.approvals).toEqual([]);
 });
+
+test("a renamed action or matrix cannot drop the approved condition from review", () => {
+  const old = read("spec-catalog/RULE-001.jiku");
+  for (const source of [old.replace("#rbac", "#other"), old.replace("申請を承認・差し戻しする", "承認する")]) {
+    const r = compare(old, source.replace("申請者本人以外かつ", ""), "rule.jiku").review;
+    expect(r.approvals).toContain("permission_condition_changed");
+    const condition = r.findings.find(f => f.reason === "permission_condition_changed");
+    expect(condition?.example).toContain("申請者本人以外かつ");
+    expect(condition?.example.endsWith("→ —")).toBe(true);
+  }
+});

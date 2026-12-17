@@ -146,6 +146,13 @@ git commit -qam unguarded
 PATHS=guard.md FAIL_PROTECTION=true REQUIRE_COMPARABLE=false FAIL_BREAKING=false bash "$GITHUB_ACTION_PATH/review.sh"
 grep -qx 'blocked=true' output
 
+# Conditions also remain protected if the matrix ID changes in the same edit.
+sed -i 's/#replacement/#another/' access.jiku
+git commit -qam rename
+: > output
+BASE_REF=HEAD~2 PATHS=access.jiku FAIL_CONDITION=true FAIL_ESCALATION=false FAIL_BREAKING=false bash "$GITHUB_ACTION_PATH/review.sh"
+grep -qx 'blocked=true' output
+
 # The proposal cannot turn off a gate that was enabled at the base.
 echo '{"inputs":["guard.md"],"reviewPolicy":{"failOnProtectionChange":true}}' >jiku.json
 cp "$GITHUB_ACTION_PATH/../../../examples/review/approved/payment.md" guard.md

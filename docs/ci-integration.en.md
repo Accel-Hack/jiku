@@ -122,7 +122,7 @@ The Action's `fail-on-warnings` covers all current warnings. `require-comparable
 | `fail-on-breaking` | A new path violating an approved invariant, stricter API inputs or weaker response guarantees |
 | `fail-on-protection-change` | A removed or changed invariant, even without a new path |
 | `fail-on-escalation` | A new grant or a change from denied to conditional access |
-| `fail-on-condition-change` | Edits or removal of permission conditions. A reviewer decides what the text means. |
+| `fail-on-condition-change` | Edits or removal of permission conditions, including a condition left unmatched by a renamed action or matrix. A reviewer assesses the wording. |
 | `require-comparable` | Search limits, unmapped axes or unsupported schema changes |
 
 Across block ID changes, removed invariants and grants in new matrices are reviewed separately. A protection with no matching block is marked `baseline_unmapped`.
