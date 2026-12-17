@@ -44,6 +44,8 @@ jobs:
           strict-tbd: ${{ github.ref == 'refs/heads/main' }}
 ```
 
+PR checks annotate up to ten findings on the proposed revision with examples and follow-up checks. See the summary for deleted blocks. Set `annotate: "false"` to disable annotations.
+
 ## 2. Project manifest (`jiku.json`)
 
 Place an explicit, non-recursive `jiku.json` at the repository root so commands can omit input paths ([rationale section 2.7](../spec/rationale.en.md#27-recursive-directory-collection)). Run `jiku init` to scaffold a starter project.

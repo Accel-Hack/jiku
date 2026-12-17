@@ -103,6 +103,8 @@ Keep approved expectations independent of generated code. Exporting a test oracl
 
 Findings without a generated test appear on stderr and as skipped tests. Use `--format test --require-all` to fail before writing a suite if any finding lacks a test. This covers reported findings, not the entire implementation.
 
+In the Playground comparison view, choose **Download regression tests** to save `review.test.mjs` locally. The button is disabled for incomplete comparisons or changes with no executable examples.
+
 ```sh
 npx jiku diff node_modules/@jiku-lang/jiku/examples/review/approved/shipping.md node_modules/@jiku-lang/jiku/examples/review/proposed/shipping.md --format test -o review.test.mjs
 JIKU_ADAPTER=./shipping.mjs node --test review.test.mjs

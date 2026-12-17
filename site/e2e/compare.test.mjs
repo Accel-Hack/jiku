@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { scenario } from "./browser.mjs";
 
@@ -13,10 +14,19 @@ for (const locale of ["ja", "en"]) {
     const impact = async value => assert.equal(await verdict.getAttribute("data-impact"), value);
     await impact("impact");
     assert.match(await page.locator(".comparison ol").innerText(), /total=55/);
+    const download = page.locator("#pg-download");
+    const pending = page.waitForEvent("download");
+    await download.click();
+    const file = await pending;
+    assert.equal(file.suggestedFilename(), "review.test.mjs");
+    const code = await readFile(await file.path(), "utf8");
+    assert.ok(code.includes("JIKU_ADAPTER") && code.includes("55") && code.includes("free"));
     await right.fill(await left.inputValue());
+    assert.ok(await download.isDisabled());
     await impact("unchanged");
     await left.fill("");
     await impact("incomplete");
+    assert.ok(await download.isDisabled());
     await left.fill("[spec");
     await impact("incomplete");
     assert.match(await page.locator(".comparison ol").innerText(), /invalid_source/);

@@ -1,4 +1,5 @@
 import { reviewReason, suggestedTestJa } from "../../src/tools/review-labels";
+import { formatRegressionTests, regressionCases, untestedFindings } from "../../src/tools/regression";
 import { diffSpecSources } from "../../src/tools/source-diff";
 import { examples, repairs } from "./change-examples";
 
@@ -22,6 +23,12 @@ export function mountComparison(root: HTMLElement, ja: boolean, requested: strin
     </div>
     <div id="pg-verdict" role="status"></div>
     <p class="pg-muted">${ja ? "Markdown の説明文と実装コードは検証対象外です。" : "Markdown prose and implementation code are outside this check."}</p>
+    <div class="test-export">
+      <button type="button" id="pg-download" class="repair-next" aria-describedby="pg-coverage" disabled>
+        ${ja ? "回帰テストを保存" : "Download regression tests"}
+      </button>
+      <small id="pg-coverage"></small>
+    </div>
     <ol></ol>`;
   root.append(toolbar, single, comparison);
   const before = comparison.querySelector<HTMLTextAreaElement>("#pg-before")!;
@@ -49,7 +56,26 @@ export function mountComparison(root: HTMLElement, ja: boolean, requested: strin
   const titles = ja
     ? { breaking: "破壊的変更", impact: "影響あり", incomplete: "検証未完了", unchanged: "変更なし" }
     : { breaking: "Breaking change", impact: "Impact", incomplete: "Incomplete", unchanged: "Unchanged" };
+  const download = comparison.querySelector<HTMLButtonElement>("#pg-download")!;
+  const coverage = comparison.querySelector<HTMLElement>("#pg-coverage")!;
+  let exportable: ReturnType<typeof diffSpecSources> | undefined;
+  download.addEventListener("click", () => {
+    if (!exportable) return;
+    const suite = formatRegressionTests(exportable, ja ? "ja" : "en");
+    const url = URL.createObjectURL(new Blob([suite], { type: "text/javascript;charset=utf-8" }));
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "review.test.mjs";
+    comparison.append(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+
   function render() {
+    exportable = undefined;
+    download.disabled = true;
+    coverage.textContent = ja ? "比較を完了すると保存できます。" : "Complete the comparison to enable export.";
     list.replaceChildren();
     if (selected?.id === "guard") {
       const index = repairs.findIndex(s => s === after.value);
@@ -65,10 +91,24 @@ export function mountComparison(root: HTMLElement, ja: boolean, requested: strin
         verdict.textContent = ja ? "変更前と変更後の両方を入力してください。" : "Enter both versions.";
         return;
       }
-      const { review, pages } = diffSpecSources([entry(before.value)], [entry(after.value)]);
+      const diff = diffSpecSources([entry(before.value)], [entry(after.value)]);
+      const { review, pages } = diff;
       if (pages.length === 2 && !review.findings.some(f => f.reason === "invalid_source")) {
         verdict.textContent = ja ? "spec_key が異なるため比較できません。" : "Cannot compare different spec_key values.";
         return;
+      }
+      if (review.complete) {
+        const count = regressionCases(diff).length;
+        const skipped = untestedFindings(diff).length;
+        if (count) {
+          exportable = diff;
+          download.disabled = false;
+          coverage.textContent = ja
+            ? `生成 ${count} 件・未生成 ${skipped} 件。実行には Node.js 22 以上と JIKU_ADAPTER が必要です。`
+            : `${count} tests · ${skipped} skipped. Requires Node.js 22+ and JIKU_ADAPTER.`;
+        } else {
+          coverage.textContent = ja ? "生成できるテストがありません。" : "No executable cases for this change.";
+        }
       }
       verdict.dataset.impact = review.impact;
       verdict.textContent = titles[review.impact] + (review.impact === "breaking" && !review.complete
