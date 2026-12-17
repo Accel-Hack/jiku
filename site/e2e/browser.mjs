@@ -2,14 +2,17 @@ import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { join, resolve, sep } from "node:path";
 import { after, before, test } from "node:test";
-import { chromium } from "playwright-core";
+import { chromium, firefox, webkit } from "playwright-core";
 
 const origin = "http://localhost";
 const dist = resolve("site/dist");
-const artifacts = resolve(".work/browser");
+const engine = process.env.JIKU_BROWSER ?? "chromium";
+const driver = { chromium, firefox, webkit }[engine];
+assert.ok(driver, `Unknown browser ${engine}`);
+const artifacts = resolve(".work/browser", engine);
 let browser;
 before(async () => {
-  browser = await chromium.launch(process.env.CHROME_PATH
+  browser = await driver.launch(engine !== "chromium" ? {} : process.env.CHROME_PATH
     ? { executablePath: process.env.CHROME_PATH }
     : { channel: "chrome" });
 });
