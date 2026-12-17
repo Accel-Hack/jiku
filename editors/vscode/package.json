@@ -2,7 +2,7 @@
   "name": "jiku-vscode",
   "displayName": "Jiku",
   "description": "Review AI edits to specifications in Markdown and .jiku with live SVG previews, rule diagnostics, syntax highlighting and formatting.",
-  "version": "2.4.0",
+  "version": "2.4.1",
   "publisher": "jiku-lang",
   "license": "MIT",
   "repository": {

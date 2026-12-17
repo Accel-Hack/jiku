@@ -15,7 +15,6 @@ if [[ ${3:-} != --publish ]]; then
   exit 0
 fi
 
-if [[ -z ${NODE_AUTH_TOKEN:-} ]]; then unset NODE_AUTH_TOKEN; fi
 integrity="sha512-$(openssl dgst -sha512 -binary "$tarball" | openssl base64 -A)"
 verify() {
   local published
@@ -23,8 +22,11 @@ verify() {
   [[ "$published" == "$integrity" ]]
 }
 # A retry may find the original upload already visible. Never replace it.
-if ! verify 2>/dev/null; then
+if verify 2>/dev/null; then
+  result="Verified an existing release of $package"
+else
   npm publish "$tarball" --access public --ignore-scripts --provenance
+  result="Published $package with provenance"
   for delay in 0 5 15 30; do
     sleep "$delay"
     if verify; then break; fi
@@ -35,4 +37,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 npm install --prefix "$work" --no-audit --no-fund --ignore-scripts "$package"
 test "$("$work/node_modules/.bin/jiku" --version)" = "jiku $version"
-echo "Verified $package from npmjs.org"
+echo "$result. Verified integrity and CLI installation from npmjs.org."
+if [[ -n ${GITHUB_STEP_SUMMARY:-} ]]; then
+  echo "$result. Verified integrity and CLI installation from npmjs.org." >> "$GITHUB_STEP_SUMMARY"
+fi

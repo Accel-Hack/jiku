@@ -200,8 +200,7 @@ jobs:
 
           #### 4. Node.js 22+ · compare both packaged examples
           \`\`\`sh
-          curl -fsSL https://github.com/Accel-Hack/jiku/releases/download/${TAG}/jiku-lang-jiku.tgz -o /tmp/jiku.tgz
-          npm install -D /tmp/jiku.tgz
+          npm install -D @jiku-lang/jiku@${VERSION}
           npx jiku diff node_modules/@jiku-lang/jiku/examples/review/approved/shipping.md node_modules/@jiku-lang/jiku/examples/review/proposed/shipping.md
           \`\`\`
 
@@ -223,6 +222,7 @@ jobs:
             gh release create "$TAG" downloaded-assets/* \
               --title "Jiku ${TAG}" \
               --notes-file /tmp/release-notes.md \
+              --generate-notes \
               --latest
           fi
 
@@ -254,14 +254,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-          registry-url: "https://registry.npmjs.org"
       - name: Install from GitHub Releases and verify all checksums
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/verify-release.sh "$TAG" downloaded-assets
       # Trusted publishing requires npm >= 11.5.1.
       - run: npm install --global npm@11
-      - name: Publish and install @jiku-lang/jiku from npmjs.org
+      - name: Publish via npm Trusted Publishing and install from npmjs.org
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: bash scripts/publish-npm.sh downloaded-assets "$TAG" --publish
+          NPM_CONFIG_REGISTRY: https://registry.npmjs.org
+        run: |
+          unset NODE_AUTH_TOKEN NPM_TOKEN
+          bash scripts/publish-npm.sh downloaded-assets "$TAG" --publish
