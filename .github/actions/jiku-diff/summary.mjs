@@ -4,22 +4,25 @@ import { join } from "node:path";
 const dir = process.argv[2];
 const read = (name) => readFileSync(join(dir, name), "utf8");
 const { diagnostics } = JSON.parse(read("lint.json"));
-const { hasChanges, pages } = JSON.parse(read("json"));
+const { hasChanges, pages, review } = JSON.parse(read("json"));
 if (typeof hasChanges !== "boolean" || !Array.isArray(pages) || !Array.isArray(diagnostics)) {
   throw new Error("Invalid Jiku review output");
 }
 const warnings = diagnostics.filter((d) => d.severity === "warning");
-const incomplete = pages.flatMap(({ behavior }) => behavior ? [
+if (process.env.FAIL_BREAKING === "true" && !review) throw new Error("Upgrade Jiku to enable fail-on-breaking");
+const incomplete = review ? review.findings.filter(f => f.impact === "incomplete") : pages.flatMap(({ behavior }) => behavior ? [
   ...behavior.decisionTables.filter((d) => !d.comparable),
   ...behavior.stateMachines.filter((s) => s.truncated),
 ] : []);
-const blocked = (process.env.FAIL_WARNINGS === "true" && warnings.length > 0) ||
+const blocked = (process.env.FAIL_BREAKING === "true" && review?.impact === "breaking") ||
+  (process.env.FAIL_WARNINGS === "true" && warnings.length > 0) ||
   (process.env.REQUIRE_COMPARABLE === "true" && incomplete.length > 0);
 const summary = [
   "### Jiku",
+  `Impact · ${review?.impact ?? "legacy report"}`,
   `Warnings: ${warnings.length} · Incomplete comparisons: ${incomplete.length}`,
   ...warnings.map((w) => `- ${w.code} · ${w.message}`),
-  ...incomplete.map((item) => `- #${item.blockId} · ${item.reason ?? "state_space_truncated"}`),
+  ...incomplete.map((item) => `- #${item.blockId ?? item.file} · ${item.reason ?? "state_space_truncated"}`),
   "",
 ].join("\n");
 const report = join(dir, "markdown");

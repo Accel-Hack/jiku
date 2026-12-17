@@ -55,6 +55,17 @@ bun src/cli.ts diff examples/review/approved/shipping.md examples/review/propose
 
 Checks cover the rules you model. Prose and unconnected code stay outside their scope. Review incomplete searches and incomparable inputs before approving the business decision.
 
+### Read a change review
+
+| `review.impact` | What to check |
+| --- | --- |
+| `breaking` | Lost coverage, revoked rights, new violations, lost API routes or responses, or newly required parameters |
+| `impact` | A changed result or definition requiring human review |
+| `incomplete` | Invalid inputs, changed columns, unresolved values or bounded searches |
+| `unchanged` | No modeled change detected |
+
+Use `jiku diff --format json`. Check `review.complete` independently because a break and an incomplete check can coexist. The Action options `fail-on-breaking` and `require-comparable` are opt-in. These checks do not prove full API compatibility.
+
 ## Standard 6 Blocks + Pluggable Packs
 
 | Pack | Blocks | What Jiku Verifies |

@@ -5,6 +5,7 @@ import type { SpecDocument } from "@jiku-lang/jiku/document";
 import { diffSpecBehavior, type SpecBehaviorDiff } from "@jiku-lang/jiku/logic";
 import { collectSpecReferences } from "@jiku-lang/jiku/references";
 import {
+  deriveSpecKeyFromPath,
   diffSpecJiku,
   extractEmbeddedJiku,
   hasEmbeddedJiku,
@@ -12,6 +13,7 @@ import {
   validateJikuInput,
 } from "@jiku-lang/jiku/spec-blocks";
 import type { JikuSemanticDiff } from "../core/diff";
+import { reviewFindings, summarizeReview, type Finding, type Review } from "./review";
 import { listJikuInputs, readUtf8File } from "./inputs";
 
 export type DiffSourceEntry = {
@@ -43,6 +45,7 @@ export type SpecProjectDiffResult = {
   hasChanges: boolean;
   pages: PageDiffEntry[];
   impactedReferences: ImpactedReferenceEntry[];
+  review: Review;
 };
 
 const loneSurrogate =
@@ -72,19 +75,20 @@ function parseEntry(entry: DiffSourceEntry): {
   specKey: string;
   title?: string;
   document?: SpecDocument;
+  validation: ReturnType<typeof validateJikuInput>;
 } {
   const isMd = isMarkdownFilePath(entry.file);
   const res = validateJikuInput(entry.source, {
     allowTbd: true,
     filePath: entry.file,
   });
-  const compareSource = isMd
-    ? extractEmbeddedJiku(entry.source).combinedSource
-    : entry.source;
+  const embedded = isMd ? extractEmbeddedJiku(entry.source) : undefined;
+  const compareSource = embedded?.combinedSource ?? entry.source;
   const specKey =
     res.ast.header?.specKey ??
     res.document?.spec_key ??
-    basename(entry.file, ".jiku");
+    embedded?.frontmatterSpecKey ??
+    (isMd ? deriveSpecKeyFromPath(entry.file) : basename(entry.file, ".jiku"));
   return {
     file: entry.file,
     source: entry.source,
@@ -92,6 +96,7 @@ function parseEntry(entry: DiffSourceEntry): {
     specKey,
     title: res.ast.header?.title ?? res.document?.title,
     document: res.document,
+    validation: res,
   };
 }
 
@@ -122,6 +127,7 @@ export function diffSpecSources(
 
   const keys = [...new Set([...beforeMap.keys(), ...afterMap.keys()])].sort();
   const pages: PageDiffEntry[] = [];
+  const findings: Finding[] = [];
   const changedSpecKeys = new Set<string>();
   const changedAnchors = new Set<string>();
 
@@ -129,6 +135,7 @@ export function diffSpecSources(
     const before = beforeMap.get(specKey);
     const after = afterMap.get(specKey);
     if (!before && after) {
+      findings.push(...reviewFindings(undefined, after));
       pages.push({
         specKey,
         action: "added",
@@ -139,6 +146,7 @@ export function diffSpecSources(
       continue;
     }
     if (before && !after) {
+      findings.push(...reviewFindings(before));
       pages.push({
         specKey,
         action: "removed",
@@ -157,7 +165,13 @@ export function diffSpecSources(
       if (hasBehaviorChanges(b)) behavior = b;
     }
 
+    const pageFindings = reviewFindings(before, after, behavior);
+    findings.push(...pageFindings);
     if (hasSemanticChanges(semantic) || behavior) {
+      if (!pageFindings.length) findings.push({
+        impact: "impact", file: after.file, side: "after", reason: "metadata_changed",
+        example: specKey, test: "Verify page metadata and references",
+      });
       pages.push({
         specKey,
         action: "modified",
@@ -209,6 +223,7 @@ export function diffSpecSources(
     hasChanges: pages.length > 0,
     pages,
     impactedReferences,
+    review: summarizeReview(findings),
   };
 }
 
@@ -389,8 +404,11 @@ function formatTransitionEdge(t: {
 
 /** Formats a semantic + behavioral diff as readable plain text with concrete examples. */
 export function formatSpecDiffText(diff: SpecProjectDiffResult): string {
-  if (!diff.hasChanges) return "仕様に意味的な変更はありません。\n";
-  const lines: string[] = [];
+  if (!diff.hasChanges && diff.review.complete) return "仕様に意味的な変更はありません。\n";
+  const lines = [`Review · ${diff.review.impact} · complete=${diff.review.complete}`];
+  for (const finding of diff.review.findings.slice(0, 8)) {
+    lines.push(`  ${finding.file}:${finding.line ?? "—"} ${finding.reason} · ${finding.example}`);
+  }
   for (const page of diff.pages) {
     if (page.action === "added") {
       lines.push(`+ [${page.specKey}] ${page.afterTitle ?? ""} (追加: ${page.afterFile})`);
@@ -530,13 +548,35 @@ export function formatSpecDiffText(diff: SpecProjectDiffResult): string {
   return `${lines.join("\n")}\n`;
 }
 
+function reviewTable(review: Review): string[] {
+  const labels = { breaking: "互換性破壊", impact: "影響あり", incomplete: "比較不能", unchanged: "影響なし" };
+  const ranked = [...review.findings].sort((a, b) =>
+    ["breaking", "incomplete", "impact"].indexOf(a.impact) - ["breaking", "incomplete", "impact"].indexOf(b.impact));
+  const safe = (s: string) => escapeMarkdownCell(s).replaceAll("<", "&lt;").replaceAll(">", "&gt;")
+    .replaceAll("`", "&#96;").replaceAll("@", "＠");
+  const lines = [
+    `**${labels[review.impact]}** · ${review.complete ? "検査対象の比較完了" : "未検証の範囲あり"}`,
+    "Markdown 本文と実装は検査対象外です。行番号はブロックの先頭を示します。",
+    "",
+    "| 判定 | ファイル・行 | 影響例・反例 | 推奨テスト |",
+    "| --- | --- | --- | --- |",
+  ];
+  for (const f of ranked.slice(0, 8)) {
+    const path = `${f.side} · ${f.file}${f.line ? ":" + f.line : ""}${f.blockId ? " #" + f.blockId : ""}`;
+    lines.push(`| ${labels[f.impact]} | ${safe(path)} | ${safe(f.reason)} · ${safe(f.example)} | ${safe(f.test)} |`);
+  }
+  if (ranked.length > 8) lines.push("", `ほか ${ranked.length - 8} 件。全件は JSON の review.findings を参照してください。`);
+  return lines;
+}
+
 /** Formats a semantic + behavioral diff as PR-ready GitHub Flavored Markdown with concrete examples. */
 export function formatSpecDiffMarkdown(diff: SpecProjectDiffResult): string {
-  if (!diff.hasChanges) {
+  if (!diff.hasChanges && diff.review.complete) {
     return "## Jiku 仕様差分\n\n検査対象の Jiku ブロックに意味的な変更はありません。Markdown 本文は比較対象外です。\n";
   }
   const lines: string[] = [
     "## Jiku 仕様差分サマリー",
+    ...reviewTable(diff.review),
     "",
     "| ページ | 変更種別 | ブロック変更 | 行動差分 | TBD 増減 |",
     "| --- | --- | --- | --- | --- |",
