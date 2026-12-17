@@ -45,13 +45,12 @@ Install once (`curl -fsSL https://raw.githubusercontent.com/Accel-Hack/jiku/v2/i
 }
 ```
 
-### Option B · Node.js 22+ and the release package
+### Option B · Node.js 22+ and npm
 
-Install the release in the project root. Use an absolute path if your MCP client starts in a different directory.
+Install Jiku in the project root with npm. Use an absolute path if your MCP client starts in a different directory.
 
 ```sh
-curl -fsSL https://github.com/Accel-Hack/jiku/releases/latest/download/jiku-lang-jiku.tgz -o /tmp/jiku.tgz
-npm install -D /tmp/jiku.tgz
+npm install -D @jiku-lang/jiku
 ```
 
 ```json

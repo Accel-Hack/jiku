@@ -45,13 +45,12 @@ flowchart LR
 }
 ```
 
-### 方法 B：Node.js 22+ と配布パッケージ
+### 方法 B：Node.js 22+ と npm
 
-GitHub Release から取得したパッケージをプロジェクト直下にインストールします。MCP クライアントの作業ディレクトリが異なる場合は絶対パスを指定します。
+プロジェクト直下で npm を使って Jiku をインストールします。MCP クライアントの作業ディレクトリが異なる場合は絶対パスを指定します。
 
 ```sh
-curl -fsSL https://github.com/Accel-Hack/jiku/releases/latest/download/jiku-lang-jiku.tgz -o /tmp/jiku.tgz
-npm install -D /tmp/jiku.tgz
+npm install -D @jiku-lang/jiku
 ```
 
 ```json
