@@ -31,6 +31,10 @@ fn list(value: &Value) -> &[Value] {
 
 pub fn compare(old: &Value, new: &Value) -> Changes {
     let mut changes = Vec::new();
+    if old["type"] == "permission_matrix" || new["type"] == "permission_matrix" {
+        permissions(old, new, &mut changes);
+        return changes;
+    }
     match old["type"].as_str() {
         Some("state_transitions") => protect(old, new, &mut changes),
         Some("api_operation") => {
@@ -56,6 +60,51 @@ pub fn compare(old: &Value, new: &Value) -> Changes {
         _ => {}
     }
     changes
+}
+
+// Missing blocks have no trusted identity. Report both sides independently.
+fn permissions(old: &Value, new: &Value, changes: &mut Changes) {
+    if old.is_null() || new.is_null() {
+        let (block, reason) = if old.is_null() {
+            (new, "permission_grant_added")
+        } else {
+            (old, "permission_grant_removed")
+        };
+        for action in list(&block["actions"]) {
+            let name = action["action"].as_str().unwrap_or_default();
+            let resource = action["resource"].as_str().unwrap_or("—");
+            for role in keys(&action["permissions"]) {
+                let level = action["permissions"][role].as_str().unwrap_or_default();
+                if matches!(level, "allow" | "conditional") {
+                    changes.push(change(
+                        "impact",
+                        reason,
+                        format!("{role} · {name} · {resource} · {level}"),
+                    ));
+                }
+            }
+        }
+        return;
+    }
+    for action in list(&old["actions"]) {
+        let Some(next) = list(&new["actions"])
+            .iter()
+            .find(|n| n["action"] == action["action"] && n["resource"] == action["resource"])
+        else {
+            continue;
+        };
+        if action["condition"] != next["condition"] {
+            let name = action["action"].as_str().unwrap_or_default();
+            let resource = action["resource"].as_str().unwrap_or("—");
+            let before = action["condition"].as_str().unwrap_or("—");
+            let after = next["condition"].as_str().unwrap_or("—");
+            changes.push(change(
+                "impact",
+                "permission_condition_changed",
+                format!("{name} · {resource} · {before} → {after}"),
+            ));
+        }
+    }
 }
 
 fn protect(old: &Value, new: &Value, changes: &mut Changes) {

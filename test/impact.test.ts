@@ -107,3 +107,37 @@ test("English review labels leave user-provided Japanese strings intact", () => 
   const user = compare(shipping, read("review/proposed/shipping.md").replace("Shipping policy","送料の変更"));
   expect(formatSpecDiffMarkdown(user, "en")).toContain("送料の変更");
 });
+
+test("an unmatched protected block still needs approval and reports the missing mapping", () => {
+  const old = read("review/approved/payment.md");
+  const changed = read("review/proposed/payment.md").replace("#lifecycle", "#next");
+  for (const result of [compare(old, changed), diffSpecSources([{ file: "order.md", source: old }], [])]) {
+    expect(result.review.approvals).toContain("invariant_removed");
+    expect(result.review.unchecked).toContain("baseline_unmapped");
+    expect(result.review.findings.find(f => f.reason === "invariant_removed")).toMatchObject({
+      example: "no_unpaid_ship", side: "before",
+    });
+  }
+});
+
+test("a replacement matrix lists removed and added grants without inferring identity", () => {
+  const old = read("spec-catalog/RULE-001.jiku");
+  const next = old.replace("#rbac", "#fresh").replace("applicant = deny", "applicant = allow");
+  const report = compare(old, next, "role.jiku").review;
+  expect(report.approvals).toContain("permission_grant_added");
+  expect(report.findings.some(f => f.reason === "permission_grant_removed" && f.side === "before")).toBe(true);
+  expect(report.findings.some(f => f.reason === "permission_grant_added" && f.example.includes("applicant") && f.example.includes("承認"))).toBe(true);
+  const addition = diffSpecSources([], [{ file: "role.jiku", source: old }]).review;
+  expect(addition.findings.some(f => f.reason === "permission_grant_added" && f.example.includes("conditional"))).toBe(true);
+  expect(addition.findings.some(f => f.reason === "permission_grant_added" && f.example.includes("deny"))).toBe(false);
+});
+
+test("condition text is reviewed without guessing whether it widens access", () => {
+  const old = read("spec-catalog/RULE-001.jiku");
+  const next = old.replace("申請者本人以外かつ", "");
+  const report = compare(old, next, "role.jiku").review;
+  expect(report.approvals).toEqual(["permission_condition_changed"]);
+  expect(report.findings[0]?.example).toContain("申請者本人以外かつ");
+  expect(report.findings[0]?.example).toContain("→ 「申請中」");
+  expect(compare(old, old, "role.jiku").review.approvals).toEqual([]);
+});

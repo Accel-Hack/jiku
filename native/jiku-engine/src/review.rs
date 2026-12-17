@@ -17,6 +17,8 @@ pub struct Finding {
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Review {
+    #[serde(default)]
+    pub policy_version: u8,
     pub impact: String,
     pub complete: bool,
     pub unchecked: Vec<String>,
@@ -82,6 +84,7 @@ impl Review {
         Self {
             impact: "unchanged".into(),
             complete: true,
+            policy_version: 1,
             unchecked: [
                 "markdown_prose",
                 "implementation",
@@ -102,7 +105,11 @@ impl Review {
         }
         if matches!(
             reason,
-            "permission_escalated" | "invariant_removed" | "invariant_changed"
+            "permission_escalated"
+                | "permission_grant_added"
+                | "permission_condition_changed"
+                | "invariant_removed"
+                | "invariant_changed"
         ) && !self.approvals.iter().any(|r| r == reason)
         {
             self.approvals.push(reason.into());
@@ -156,6 +163,11 @@ impl Review {
             let id = a["id"].as_str().unwrap_or_default();
             let Some(b) = new.blocks.iter().find(|b| same(a, b)) else {
                 r.add("breaking", "block_removed", id, a["type"].to_string());
+                if a["type"] == "state_transitions" || a["type"] == "permission_matrix" {
+                    for c in contracts::compare(a, &Value::Null) {
+                        r.add(c.impact, c.reason, id, c.example);
+                    }
+                }
                 continue;
             };
             if a == b {
@@ -293,7 +305,9 @@ impl Review {
                 let next = c.after_level.as_deref().unwrap_or("—");
                 let (impact, reason) = match (prev, next) {
                     ("allow", _) => ("breaking", "permission_revoked"),
-                    (_, "allow") | ("deny", "conditional") => ("impact", "permission_escalated"),
+                    (_, "allow") | ("deny" | "—", "conditional") => {
+                        ("impact", "permission_escalated")
+                    }
                     _ => ("impact", "permission_changed"),
                 };
                 r.add(
@@ -307,6 +321,12 @@ impl Review {
         for b in &new.blocks {
             let id = b["id"].as_str().unwrap_or_default();
             let prev = old.blocks.iter().find(|a| same(a, b));
+            if prev.is_none() && b["type"] == "permission_matrix" {
+                r.add("impact", "block_added", id, b["type"].to_string());
+                for c in contracts::compare(&Value::Null, b) {
+                    r.add(c.impact, c.reason, id, c.example);
+                }
+            }
             if prev != Some(b) && !r.findings.iter().any(|f| f.block_id == id) {
                 r.add(
                     "impact",
