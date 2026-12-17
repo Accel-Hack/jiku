@@ -305,7 +305,7 @@ fn call_tool(name: &str, args: &Value) -> Value {
                 } else if reason == "outcome_changed" {
                     "Check the changed boundary against the approved result"
                 } else { "Verify the previous behavior with affected callers" };
-                json!({"blockId":f.block_id,"reason":reason,"evidence":f.example,"trace":f.trace,
+                json!({"blockId":f.block_id,"file":f.file,"line":f.line,"side":f.side,"reason":reason,"evidence":f.example,"trace":f.trace,
                     "requiresApproval":f.impact=="breaking" || diff.review.approvals.contains(reason),
                     "suggestion":suggestion})
             }).collect::<Vec<_>>();

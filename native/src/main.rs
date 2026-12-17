@@ -2,6 +2,7 @@
 
 mod lsp;
 mod mcp;
+mod init;
 
 use jiku_engine::{
     diff_jiku_inputs, export_openapi_json, export_openapi_yaml, export_sql_ddl, export_test_oracle_json,
@@ -24,6 +25,7 @@ jiku (Pure Rust native CLI, zero QuickJS)
 Usage:
   jiku lint    [--format text|json] [--allow-tbd] [--locale en|ja] <files/dirs...>
   jiku fmt     [--check] <files...>
+  jiku init    [dir] [--locale en|ja]
   jiku demo    [--locale en|ja]
   jiku diff    [--locale en|ja] [--format text|json] <before> <after>
   jiku tbd     [--strict] [--format text|json] <files/dirs...>
@@ -41,6 +43,7 @@ jiku（純 Rust ネイティブ CLI・QuickJS 不使用）
 使い方:
   jiku lint    [--format text|json] [--allow-tbd] [--locale en|ja] <ファイル/ディレクトリ...>
   jiku fmt     [--check] <ファイル...>
+  jiku init    [dir] [--locale en|ja]
   jiku demo    [--locale en|ja]
   jiku diff    [--locale en|ja] [--format text|json] <変更前> <変更後>
   jiku tbd     [--strict] [--format text|json] <ファイル/ディレクトリ...>
@@ -338,8 +341,15 @@ fn print_review(diff: &jiku_engine::BehaviorDiffResult, ja: bool) {
     println!("{label} · {} · complete={}", review.impact, review.complete);
     println!("{approval} · {}", if review.approvals.is_empty() { "—".to_owned() } else { review.approvals.join(", ") });
     println!("{unchecked} · {}", review.unchecked.join(", "));
+    let reasons: serde_json::Value = serde_json::from_str(include_str!("../../src/tools/reasons.ja.json")).unwrap();
     for f in &review.findings {
-        println!("  #{} {} · {}", f.block_id, f.reason, f.example);
+        let location = match (&f.file, f.line) {
+            (Some(file), Some(line)) => format!("{file}:{line} "),
+            _ => String::new(),
+        };
+        let label = if ja { reasons.get(&f.reason).and_then(|v| v.as_str()) } else { None };
+        let description = label.map(|s| format!("{s} · ")).unwrap_or_default();
+        println!("  {location}#{} {description}{} · {}", f.block_id, f.reason, f.example);
     }
 }
 
@@ -617,6 +627,7 @@ fn main() -> ExitCode {
             print!("{}", if ja { HELP_JA } else { HELP_EN });
             ExitCode::SUCCESS
         }
+        "init" => init::run(&args[1..]),
         "lint" => cmd_lint(&args[1..]),
         "fmt" => cmd_fmt(&args[1..]),
         "diff" | "demo" => cmd_diff(&args[1..], args[0] == "demo"),

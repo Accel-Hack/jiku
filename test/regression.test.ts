@@ -51,3 +51,15 @@ test("counterexamples replay the structured events, empty and incomplete reports
   r.review.complete = false;
   expect(() => formatRegressionTests(r)).toThrow();
 });
+
+test("a passing shipping test cannot conceal missing API coverage", () => {
+  const api = readFileSync(new URL("../examples/spec-catalog/API-001.jiku", import.meta.url), "utf8");
+  const mixed = diffSpecSources(
+    [...input(sample("approved", "shipping")), { file: "api.jiku", source: api }],
+    [...input(sample("proposed", "shipping")), { file: "api.jiku", source: api.replace("minimum = 1", "minimum = 2") }],
+  );
+  expect(formatRegressionTests(mixed, "ja")).toContain("api.jiku · request · api_schema_incompatible");
+  expect(formatRegressionTests(mixed, "en")).toContain("test.skip");
+  expect(() => formatRegressionTests(mixed, "ja", true)).toThrow("テスト未生成");
+  expect(() => formatRegressionTests(report("shipping"), "en", true)).not.toThrow();
+});

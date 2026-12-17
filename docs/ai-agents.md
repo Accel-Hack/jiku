@@ -101,6 +101,8 @@ Keep approved expectations independent of generated code. Exporting a test oracl
 
 `jiku diff` preserves approved expectations. Incomplete comparisons and empty suites fail generation. Check API compatibility and other findings separately. The example adapter covers shipping. Connect your own function to check the implementation.
 
+Findings without a generated test appear on stderr and as skipped tests. Use `--format test --require-all` to fail before writing a suite if any finding lacks a test. This covers reported findings, not the entire implementation.
+
 ```sh
 npx jiku diff node_modules/@jiku-lang/jiku/examples/review/approved/shipping.md node_modules/@jiku-lang/jiku/examples/review/proposed/shipping.md --format test -o review.test.mjs
 JIKU_ADAPTER=./shipping.mjs node --test review.test.mjs

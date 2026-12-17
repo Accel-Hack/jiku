@@ -262,7 +262,7 @@ pub fn format_markdown_jiku(markdown: &str) -> Result<String, Vec<EngineDiagnost
 fn comparison_input<'a>(
     source: &'a str,
     filename: Option<&str>,
-) -> (std::borrow::Cow<'a, str>, ValidationResult) {
+) -> (std::borrow::Cow<'a, str>, ValidationResult, Option<jiku_core::MarkdownSourceMap>) {
     let extracted = extract_embedded_jiku(source);
     let markdown_file = filename.is_some_and(|name| {
         let lower = name.to_ascii_lowercase();
@@ -270,9 +270,9 @@ fn comparison_input<'a>(
     });
     if markdown_file || extracted.has_jiku {
         let validation = validate_extracted_markdown(&extracted, filename, true, Locale::En);
-        (std::borrow::Cow::Owned(extracted.combined_source), validation)
+        (std::borrow::Cow::Owned(extracted.combined_source), validation, Some(extracted.source_map))
     } else {
-        (std::borrow::Cow::Borrowed(source), validate_jiku(source, true))
+        (std::borrow::Cow::Borrowed(source), validate_jiku(source, true), None)
     }
 }
 
@@ -283,10 +283,20 @@ pub fn diff_jiku_inputs(
     after: &str,
     after_file: Option<&str>,
 ) -> (BehaviorDiffResult, ValidationResult, ValidationResult) {
-    let (old, b_val) = comparison_input(before, before_file);
-    let (new, a_val) = comparison_input(after, after_file);
+    let (old, b_val, old_map) = comparison_input(before, before_file);
+    let (new, a_val, new_map) = comparison_input(after, after_file);
     let mut diff = compute_behavior_diff(&old, &new, b_val.document.as_ref(), a_val.document.as_ref());
     diff.review.check_inputs(&b_val, &a_val);
+    for f in &mut diff.review.findings {
+        if matches!(f.reason.as_str(), "invalid_source" | "unresolved_tbd") && f.example == "before" {
+            f.side = "before".into();
+        }
+        let (file, map) = if f.side == "before" { (before_file, &old_map) } else { (after_file, &new_map) };
+        f.file = file.map(str::to_owned);
+        if let (Some(line), Some(map)) = (f.line, map) {
+            f.line = map.lines.get(line - 1).map(|m| m.original_line);
+        }
+    }
     (diff, b_val, a_val)
 }
 
