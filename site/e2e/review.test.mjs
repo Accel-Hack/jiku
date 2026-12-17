@@ -76,3 +76,34 @@ for (const locale of ["ja", "en"]) {
     });
   }
 }
+
+for (const [locale, width] of [["ja", 390], ["en", 1280]]) {
+  scenario("expense-pr-" + locale, width, async (page, origin) => {
+    const home = origin + (locale === "ja" ? "/" : "/en/");
+    await page.goto(home + "#pr-review");
+    const root = page.locator("#pr-review");
+    const current = root.locator("[data-pr-result]:visible");
+    const run = root.locator("[data-pr-run]");
+    const grant = root.locator('input[value="1"]');
+    const condition = root.locator('input[value="2"]');
+    assert.equal(await current.locator("li").count(), 2);
+    assert.ok(await run.isDisabled());
+    await grant.check();
+    await run.press("Enter");
+    assert.equal(await current.locator("li").count(), 1);
+    assert.doesNotMatch(await current.innerText(), /applicant = allow/);
+    await condition.check();
+    await run.click();
+    assert.ok(await current.locator('[data-ready="true"]').isVisible());
+    assert.equal(await current.locator("ins").count(), 1);
+    await grant.uncheck();
+    await run.click();
+    assert.equal(await current.getAttribute("data-pr-result"), "2");
+    await root.locator("[data-pr-reset]").click();
+    assert.equal(await current.locator("li").count(), 2);
+    assert.ok(!(await condition.isChecked()));
+    await fitsViewport(page);
+    await root.locator("a").click();
+    await page.waitForURL(home + "docs/ci-integration/");
+  });
+}

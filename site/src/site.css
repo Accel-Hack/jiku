@@ -2502,3 +2502,30 @@ a.card:hover {
 }
 .test-export button { margin: 0; }
 .test-export small { color: var(--ink-muted); flex: 1 1 230px; overflow-wrap: anywhere; }
+
+.pr-lab { background: var(--bg-tinted); border-block: 1px solid var(--border); }
+.pr-layout { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 6fr); gap: clamp(24px, 5vw, 72px); align-items: center; }
+.pr-layout .section-head { margin: 0; text-align: left; }
+.pr-layout h2 { text-wrap: balance; }
+.pr-guide { display: inline-block; margin-top: 18px; font-size: 15px; font-weight: 650; color: var(--brand); }
+.pr-window { background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-md); border-radius: var(--radius-lg); overflow: hidden; }
+.pr-patch { display: block; font: 13px/1.65 var(--font-mono); padding: 10px 0; }
+.pr-patch del, .pr-patch ins { display: grid; grid-template-columns: 22px minmax(0, 1fr); padding: 3px 16px; overflow-wrap: anywhere; text-decoration: none; }
+.pr-patch del { color: var(--err-ink); background: var(--err-bg); }
+.pr-patch ins { color: var(--ok-ink); background: var(--ok-bg); }
+.pr-patch span { font-weight: 700; }
+.pr-check { margin: 6px 18px 18px; border-left: 3px solid var(--warn-border); padding: 10px 14px; background: var(--warn-bg); color: var(--warn-ink); font-size: 14px; }
+.pr-check[data-ready="true"] { background: var(--ok-bg); border-color: var(--ok-border); color: var(--ok-ink); }
+.pr-check ul, .pr-check p { margin: 4px 0 0; }
+.pr-check ul { padding-left: 20px; }
+.pr-window fieldset { border: 0; margin: 0 18px; padding: 0; min-inline-size: 0; }
+.pr-window legend { font-weight: 650; font-size: 14px; }
+.pr-window label { display: flex; gap: 9px; align-items: center; cursor: pointer; font-size: 14px; min-height: 36px; }
+.pr-window input { width: 17px; height: 17px; accent-color: var(--brand); }
+.pr-controls { display: flex; gap: 10px; flex-wrap: wrap; padding: 14px 18px 18px; }
+.pr-controls .btn:disabled { opacity: .55; cursor: default; transform: none; }
+@media (max-width: 860px) {
+  .pr-layout { grid-template-columns: minmax(0, 1fr); }
+  .pr-patch { font-size: 12px; }
+  .pr-patch del, .pr-patch ins { padding-inline: 10px; grid-template-columns: 16px minmax(0, 1fr); }
+}

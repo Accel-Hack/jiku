@@ -36,6 +36,7 @@ cli=$(sed -n 's/^path=//p' "$GITHUB_OUTPUT")
 test "$(node "$cli" --version)" = "jiku $version"
 node test/mcp-stdio.mjs "$cli"
 node test/revision-artifacts.mjs "$work/bin/jiku" "$cli"
+node test/installed-adapters.mjs "$cli"
 cmp "$assets/jiku-lang-jiku-$version.tgz" "$assets/jiku-lang-jiku.tgz"
 bash test/publish-npm.sh "$assets" "$version"
 cmp "$assets/jiku_wasm.wasm" wasm/jiku_wasm.wasm

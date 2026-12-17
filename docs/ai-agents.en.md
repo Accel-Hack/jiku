@@ -116,3 +116,22 @@ export function evaluate({ inputs }) {
   return [[inputs.tier === "pro" || Number(inputs.total) >= 50 ? "free" : "$5"]];
 }
 ```
+
+### Connect the suite to your implementation
+
+Use the shipping suite generated above. Copy the templates out of `@jiku-lang/jiku` and replace `quote` with your own function.
+
+| Adapter | Requires | Expected interface |
+| --- | --- | --- |
+| TypeScript | Node.js 22.18 or later | `shipping.mts` returns decision rows as nested arrays |
+| Python | `python3` | `shipping.py` reads one case from stdin and returns the actual result as JSON |
+| HTTP | An explicit test endpoint | Accept `POST` with ${"tier":"free","total":55}` and return ${"fee":"free"}` |
+
+The HTTP adapter sends inputs to the chosen URL. Use a test service and data that you can share with it. Redirects, error responses and requests exceeding five seconds fail the test.
+
+```sh
+cp -R node_modules/@jiku-lang/jiku/examples/review/adapters ./jiku-adapters
+JIKU_ADAPTER=./jiku-adapters/shipping.mts node --test review.test.mjs
+JIKU_ADAPTER=./jiku-adapters/python.mjs node --test review.test.mjs
+JIKU_QUOTE_URL=http://127.0.0.1:8080/quote JIKU_ADAPTER=./jiku-adapters/http.mjs node --test review.test.mjs
+```

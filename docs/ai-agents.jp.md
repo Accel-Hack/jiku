@@ -116,3 +116,22 @@ export function evaluate({ inputs }) {
   return [[inputs.tier === "pro" || Number(inputs.total) >= 50 ? "free" : "$5"]];
 }
 ```
+
+### サンプルから実装に接続する
+
+上記で生成した送料テストを使います。`@jiku-lang/jiku` からテンプレートを作業ディレクトリにコピーして、`quote` を自分の関数に置き換えてください。
+
+| 方式 | 必要なもの | 実装から返す値 |
+| --- | --- | --- |
+| TypeScript | Node.js 22.18 以上 | `shipping.mts` が結果を二重配列で返す |
+| Python | `python3` | `shipping.py` が標準入力から1ケースを読み、実際の結果を JSON で返す |
+| HTTP | 明示したテスト用 URL | `POST` で ${"tier":"free","total":55}` を受け、${"fee":"free"}` を返す |
+
+HTTP 方式では入力を指定先へ送ります。テスト専用の環境で、送信してよいデータを使ってください。5秒でタイムアウトし、転送とエラー応答は失敗として扱います。
+
+```sh
+cp -R node_modules/@jiku-lang/jiku/examples/review/adapters ./jiku-adapters
+JIKU_ADAPTER=./jiku-adapters/shipping.mts node --test review.test.mjs
+JIKU_ADAPTER=./jiku-adapters/python.mjs node --test review.test.mjs
+JIKU_QUOTE_URL=http://127.0.0.1:8080/quote JIKU_ADAPTER=./jiku-adapters/http.mjs node --test review.test.mjs
+```
