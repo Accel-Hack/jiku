@@ -97,3 +97,13 @@ test("request inputs can widen and response guarantees can strengthen, not vice 
   expect(compare(old, old.replace("minimum = 1", "minimum = 0"), "api.jiku").review.impact).toBe("impact");
   expect(compare(old, old.replace("minimum = 1", "minimum = 1, multipleOf = 2"), "api.jiku").review.complete).toBe(false);
 });
+
+test("English review labels leave user-provided Japanese strings intact", () => {
+  const diff = compare(shipping, read("review/proposed/shipping.md"));
+  const en = formatSpecDiffMarkdown(diff, "en");
+  expect(en).toContain("Affected input");
+  expect(en).not.toMatch(/[一-龯ぁ-ん]/);
+  expect(formatSpecDiffMarkdown(diff, "ja")).toContain("境界の両側");
+  const user = compare(shipping, read("review/proposed/shipping.md").replace("Shipping policy","送料の変更"));
+  expect(formatSpecDiffMarkdown(user, "en")).toContain("送料の変更");
+});

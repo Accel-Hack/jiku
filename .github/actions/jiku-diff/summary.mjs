@@ -23,11 +23,12 @@ const blocked = (process.env.FAIL_ESCALATION === "true" && approvals.includes("p
   (process.env.FAIL_BREAKING === "true" && review?.impact === "breaking") ||
   (process.env.FAIL_WARNINGS === "true" && warnings.length > 0) ||
   (process.env.REQUIRE_COMPARABLE === "true" && incomplete.length > 0);
+const ja = process.env.LOCALE === "ja";
 const summary = [
   "### Jiku",
-  `Impact · ${review?.impact ?? "legacy report"}`,
-  `Warnings: ${warnings.length} · Incomplete comparisons: ${incomplete.length}`,
-  ...(review ? [`Unchecked · ${review.unchecked.join(", ")}`, `Approval · ${approvals?.join(", ") || "—"}`] : []),
+  `${ja ? "判定" : "Impact"} · ${review?.impact ?? "legacy report"}`,
+  `${ja ? "警告" : "Warnings"}: ${warnings.length} · ${ja ? "未完了の比較" : "Incomplete comparisons"}: ${incomplete.length}`,
+  ...(review ? [`${ja ? "未検査" : "Unchecked"} · ${review.unchecked.join(", ")}`, `${ja ? "要承認" : "Approval"} · ${approvals?.join(", ") || "—"}`] : []),
   ...warnings.map((w) => `- ${w.code} · ${w.message}`),
   ...incomplete.map((item) => `- #${item.blockId ?? item.file} · ${item.reason ?? "state_space_truncated"}`),
   "",

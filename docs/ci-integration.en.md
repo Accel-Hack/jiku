@@ -102,3 +102,5 @@ The Action's `fail-on-warnings` covers all current warnings. `require-comparable
 | `require-comparable` | Search limits, unmapped axes or unsupported schema changes |
 
 `review.approvals` lists changes requiring approval. `review.unchecked` lists exclusions and incomplete comparisons. `complete` applies to the modeled checks. API checks cover types, required fields, enums, bounds and array items. Full JSON Schema compatibility, Markdown prose and implementation behavior remain outside the checks.
+
+Set `locale: "en"` for English reports and summaries. A clean run updates an existing bot comment without posting a new one. Superseded runs skip the update.

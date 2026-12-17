@@ -102,3 +102,5 @@ Action の `fail-on-warnings` は現在の警告すべて、`require-comparable`
 | `require-comparable` | 探索上限、対応付け不能な軸、未対応のスキーマ変更など |
 
 `review.approvals` に承認項目、`review.unchecked` に対象外と比較不能の理由が入ります。`complete` は検査範囲内の完了を表します。API は型・必須フィールド・列挙値・上下限・配列要素を比較します。JSON Schema 全体の互換性、Markdown 本文、実装は保証しません。
+
+`locale: "ja"` で差分とサマリーを日本語にします。差分が解消したときは既存のボットコメントだけを更新します。古いコミットの実行結果は投稿しません。
