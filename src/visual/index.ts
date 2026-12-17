@@ -1065,6 +1065,7 @@ function parseDocMap(
     const res = validateJikuInput(entry.source, {
       allowTbd: true,
       filePath: entry.file,
+      specKey: entry.implicitSpecKey,
       ...(registry ? { registry } : {}),
     });
     if (res.document && !out.has(res.document.spec_key)) {

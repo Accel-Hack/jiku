@@ -2,7 +2,8 @@ import { execFileSync } from "node:child_process";
 import { stat } from "node:fs/promises";
 import { relative, resolve } from "node:path";
 import type { SpecBehaviorDiff } from "@jiku-lang/jiku/logic";
-import { hasEmbeddedJiku, isMarkdownFilePath } from "@jiku-lang/jiku/spec-blocks";
+import { parseJikuCore } from "@jiku-lang/jiku/core";
+import { deriveSpecKeyFromPath, extractEmbeddedJiku, hasEmbeddedJiku, isMarkdownFilePath } from "@jiku-lang/jiku/spec-blocks";
 import type { Review } from "./review";
 import { diffSpecSources, type DiffSourceEntry, type SpecProjectDiffResult } from "./source-diff";
 export { diffSpecSources, type DiffSourceEntry, type PageDiffEntry, type ImpactedReferenceEntry, type SpecProjectDiffResult } from "./source-diff";
@@ -11,27 +12,39 @@ import { listJikuInputs, readUtf8File } from "./inputs";
 const loneSurrogate =
   /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
 
-async function readPathSources(targetPath: string): Promise<DiffSourceEntry[]> {
-  const st = await stat(targetPath);
-  const files = st.isDirectory() ? await listJikuInputs(targetPath) : [targetPath];
-  return Promise.all(
-    files.map(async (file) => ({
-      file,
-      source: await readUtf8File(file),
-    })),
-  );
+type SourcePair = { before: DiffSourceEntry[]; after: DiffSourceEntry[] };
+
+function hasImplicitKey(entry: DiffSourceEntry): boolean {
+  if (!isMarkdownFilePath(entry.file)) return false;
+  const md = extractEmbeddedJiku(entry.source);
+  return !md.frontmatterSpecKey && !parseJikuCore(md.combinedSource).ast.header;
 }
 
-/** Loads `.jiku` source sets from two files or non-recursive directories. */
+/** Only a direct file pair or an MCP request selects two revisions of
+ * one document. Project and Git comparisons always index by document key. */
+export function pairSpecRevisions(before: DiffSourceEntry, after: DiffSourceEntry): SourcePair {
+  if (before.file !== after.file && hasImplicitKey(before) && hasImplicitKey(after)) {
+    const implicitSpecKey = deriveSpecKeyFromPath(before.file);
+    return { before: [before], after: [{ ...after, implicitSpecKey }] };
+  }
+  return { before: [before], after: [after] };
+}
+
+async function readPathSources(targetPath: string) {
+  const directory = (await stat(targetPath)).isDirectory();
+  const files = directory ? await listJikuInputs(targetPath) : [targetPath];
+  const entries = await Promise.all(files.map(async file => ({ file, source: await readUtf8File(file) })));
+  return { directory, entries };
+}
+
+/** Loads standalone revisions or non-recursive project directories. */
 export async function loadSpecDiffSources(
   beforePath: string,
   afterPath: string,
-): Promise<{ before: DiffSourceEntry[]; after: DiffSourceEntry[] }> {
-  const [before, after] = await Promise.all([
-    readPathSources(beforePath),
-    readPathSources(afterPath),
-  ]);
-  return { before, after };
+): Promise<SourcePair> {
+  const [old, next] = await Promise.all([readPathSources(beforePath), readPathSources(afterPath)]);
+  if (!old.directory && !next.directory) return pairSpecRevisions(old.entries[0]!, next.entries[0]!);
+  return { before: old.entries, after: next.entries };
 }
 
 /** Compares two `.jiku` files or two non-recursive directories of `.jiku` files. */
