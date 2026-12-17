@@ -21,6 +21,6 @@ fi
 base=$(git rev-parse --verify --end-of-options "$BASE_REF^{commit}")
 head=$(git rev-parse --verify --end-of-options "$HEAD_REF^{commit}")
 for format in json markdown; do
-  "${cli[@]}" diff --git "$base..$head" --format "$format" -o "$out/$format" "${paths[@]}"
+  "${cli[@]}" diff --git "$base..$head" --locale "$LOCALE" --format "$format" -o "$out/$format" "${paths[@]}"
 done
 node "$GITHUB_ACTION_PATH/summary.mjs" "$out"

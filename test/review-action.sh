@@ -104,3 +104,27 @@ for gate in true false; do
   PATHS=access.jiku FAIL_ESCALATION="$gate" bash "$GITHUB_ACTION_PATH/review.sh"
   grep -qx "blocked=$gate" output
 done
+
+# A fixed PR updates the existing bot comment. Never post a clean comment from scratch.
+export REPORT="$work/report" GITHUB_REPOSITORY=org/project PR=42 EXPECTED_HEAD=abcd LOCALE=ja
+echo '変更はありません' > "$REPORT"
+cat > "$work/gh" <<'SH'
+#!/bin/bash
+case "$*" in
+  'api --paginate '*) echo "$EXISTING" ;;
+  'api repos/org/project/pulls/42 --jq .head.sha') echo "$CURRENT" ;;
+  'api -X PATCH '*|'pr comment '*) echo "$*" >> "$RUNNER_TEMP/writes" ;;
+  *) exit 2 ;;
+esac
+SH
+chmod +x "$work/gh"
+export PATH="$work:$PATH" EXISTING="" CURRENT=abcd HAS_DIFF=false
+bash "$GITHUB_ACTION_PATH/comment.sh"
+EXISTING=8 CURRENT=stale bash "$GITHUB_ACTION_PATH/comment.sh"
+test ! -f writes
+EXISTING=8 bash "$GITHUB_ACTION_PATH/comment.sh"
+grep -q 'PATCH repos/org/project/issues/comments/8' writes
+grep -q '変更はありません' "$REPORT.comment"
+HAS_DIFF=true bash "$GITHUB_ACTION_PATH/comment.sh"
+grep -q 'pr comment 42' writes
+test "$(wc -l < writes)" = 2

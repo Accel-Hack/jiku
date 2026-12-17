@@ -174,6 +174,7 @@ export async function runCli(
     return 2;
   }
   const locale = parsedLocale.locale;
+  const ja = locale === "ja";
   const helpText = cliHelpText(packageJson.version, locale);
   const [command, ...rest] = parsedLocale.args;
 
@@ -210,7 +211,7 @@ export async function runCli(
           } else if (arg === "--code-root") {
             codeRootFlag = rest[++i];
             if (!codeRootFlag) {
-              io.stderr("--code-root にはディレクトリを指定してください。\n");
+              io.stderr(ja ? "--code-root にはディレクトリを指定してください。\n" : "--code-root requires a directory.\n");
               return 2;
             }
           } else if (arg.startsWith("--code-root=")) {
@@ -218,14 +219,14 @@ export async function runCli(
           } else if (arg === "--format") {
             const next = rest[++i];
             if (next !== "text" && next !== "json") {
-              io.stderr(`不正な --format 値です: ${next ?? "(未指定)"}\n`);
+              io.stderr(ja ? `不正な --format 値です: ${next ?? "(未指定)"}\n` : `Invalid --format value: ${next ?? "(missing)"}\n`);
               return 2;
             }
             format = next;
           } else if (arg.startsWith("--format=")) {
             const val = arg.slice("--format=".length);
             if (val !== "text" && val !== "json") {
-              io.stderr(`不正な --format 値です: ${val}\n`);
+              io.stderr(ja ? `不正な --format 値です: ${val}\n` : `Invalid --format value: ${val}\n`);
               return 2;
             }
             format = val;
@@ -233,7 +234,7 @@ export async function runCli(
             positional.push(...rest.slice(i + 1));
             break;
           } else if (arg.startsWith("-")) {
-            io.stderr(`未知のオプションです: ${arg}\n`);
+            io.stderr(ja ? `未知のオプションです: ${arg}\n` : `Unknown option: ${arg}\n`);
             return 2;
           } else {
             positional.push(arg);
@@ -241,7 +242,7 @@ export async function runCli(
         }
         const resolved = resolveDefaultInputs(positional, cwd);
         if (!resolved) {
-          io.stderr("入力ファイルまたはディレクトリを指定するか、jiku.json を配置してください。\n");
+          io.stderr(ja ? "入力ファイルまたはディレクトリを指定するか、jiku.json を配置してください。\n" : "Specify input files or directories, or create jiku.json.\n");
           return 2;
         }
         const res = await lintSpecs(resolved.inputs, { partial, locale });
@@ -303,14 +304,14 @@ export async function runCli(
           } else if (arg === "--format") {
             const next = rest[++i];
             if (next !== "text" && next !== "json") {
-              io.stderr(`不正な --format 値です: ${next ?? "(未指定)"}\n`);
+              io.stderr(ja ? `不正な --format 値です: ${next ?? "(未指定)"}\n` : `Invalid --format value: ${next ?? "(missing)"}\n`);
               return 2;
             }
             format = next;
           } else if (arg.startsWith("--format=")) {
             const val = arg.slice("--format=".length);
             if (val !== "text" && val !== "json") {
-              io.stderr(`不正な --format 値です: ${val}\n`);
+              io.stderr(ja ? `不正な --format 値です: ${val}\n` : `Invalid --format value: ${val}\n`);
               return 2;
             }
             format = val;
@@ -318,7 +319,7 @@ export async function runCli(
             positional.push(...rest.slice(i + 1));
             break;
           } else if (arg.startsWith("-")) {
-            io.stderr(`未知のオプションです: ${arg}\n`);
+            io.stderr(ja ? `未知のオプションです: ${arg}\n` : `Unknown option: ${arg}\n`);
             return 2;
           } else {
             positional.push(arg);
@@ -326,7 +327,7 @@ export async function runCli(
         }
         const resolved = resolveDefaultInputs(positional, cwd);
         if (!resolved) {
-          io.stderr("入力ファイルまたはディレクトリを指定するか、jiku.json を配置してください。\n");
+          io.stderr(ja ? "入力ファイルまたはディレクトリを指定するか、jiku.json を配置してください。\n" : "Specify input files or directories, or create jiku.json.\n");
           return 2;
         }
         const res = await formatSpecs(resolved.inputs, { check });
@@ -340,11 +341,11 @@ export async function runCli(
           }
           if (check) {
             io.stdout(
-              `${res.files} ファイル確認（未整形 ${res.unformatted.length} 件、エラー ${res.errors.length} 件）\n`,
+              ja ? `${res.files} ファイル確認（未整形 ${res.unformatted.length} 件、エラー ${res.errors.length} 件）\n` : `${res.files} files checked (unformatted ${res.unformatted.length}, errors ${res.errors.length})\n`,
             );
           } else {
             io.stdout(
-              `${res.files} ファイル処理（更新 ${res.changed.length} 件、変更なし ${res.unchanged} 件、エラー ${res.errors.length} 件）\n`,
+              ja ? `${res.files} ファイル処理（更新 ${res.changed.length} 件、変更なし ${res.unchanged} 件、エラー ${res.errors.length} 件）\n` : `${res.files} files processed (updated ${res.changed.length} unchanged ${res.unchanged}, errors ${res.errors.length})\n`,
             );
           }
         }
@@ -364,7 +365,7 @@ export async function runCli(
           if (arg === "--git") {
             gitRange = rest[++i];
             if (!gitRange) {
-              io.stderr("--git にはリビジョン範囲（例: main..HEAD）を指定してください。\n");
+              io.stderr(ja ? "--git にはリビジョン範囲（例: main..HEAD）を指定してください。\n" : "--git requires a revision range (e.g. main..HEAD).\n");
               return 2;
             }
           } else if (arg.startsWith("--git=")) {
@@ -377,7 +378,7 @@ export async function runCli(
               next !== "json" &&
               next !== "html"
             ) {
-              io.stderr(`不正な --format 値です: ${next ?? "(未指定)"}\n`);
+              io.stderr(ja ? `不正な --format 値です: ${next ?? "(未指定)"}\n` : `Invalid --format value: ${next ?? "(missing)"}\n`);
               return 2;
             }
             format = next;
@@ -389,14 +390,14 @@ export async function runCli(
               val !== "json" &&
               val !== "html"
             ) {
-              io.stderr(`不正な --format 値です: ${val}\n`);
+              io.stderr(ja ? `不正な --format 値です: ${val}\n` : `Invalid --format value: ${val}\n`);
               return 2;
             }
             format = val;
           } else if (arg === "-o" || arg === "--out") {
             outFile = rest[++i];
             if (!outFile) {
-              io.stderr("-o には出力ファイルパスを指定してください。\n");
+              io.stderr(ja ? "-o には出力ファイルパスを指定してください。\n" : "-o requires an output file.\n");
               return 2;
             }
           } else if (arg.startsWith("--out=")) {
@@ -404,7 +405,7 @@ export async function runCli(
           } else if (arg === "--title") {
             title = rest[++i];
             if (!title) {
-              io.stderr("--title にはタイトルを指定してください。\n");
+              io.stderr(ja ? "--title にはタイトルを指定してください。\n" : "--title requires a title.\n");
               return 2;
             }
           } else if (arg.startsWith("--title=")) {
@@ -413,7 +414,7 @@ export async function runCli(
             positional.push(...rest.slice(i + 1));
             break;
           } else if (arg.startsWith("-")) {
-            io.stderr(`未知のオプションです: ${arg}\n`);
+            io.stderr(ja ? `未知のオプションです: ${arg}\n` : `Unknown option: ${arg}\n`);
             return 2;
           } else {
             positional.push(arg);
@@ -424,7 +425,7 @@ export async function runCli(
               const resolved = resolveDefaultInputs(positional, cwd);
               if (!resolved) {
                 throw new Error(
-                  "diff --git の対象ディレクトリまたはファイルを指定するか、jiku.json を配置してください。",
+                  ja ? "diff --git の対象ディレクトリまたはファイルを指定するか、jiku.json を配置してください。" : "Specify inputs for diff --git or create jiku.json.",
                 );
               }
               return loadGitDiffSources(gitRange, resolved.inputs, cwd);
@@ -440,7 +441,7 @@ export async function runCli(
             })();
         if (!loaded) {
           io.stderr(
-            "使い方: jiku diff <before> <after> [--format text|markdown|json|html] [-o <file>]\n",
+            ja ? "使い方: jiku diff <before> <after> [--format text|markdown|json|html] [-o <file>]\n" : "Usage: jiku diff <before> <after> [--format text|markdown|json|html] [-o <file>]\n",
           );
           return 2;
         }
@@ -449,7 +450,7 @@ export async function runCli(
         if (format === "json") {
           output = `${formatSpecDiffJson(diff)}\n`;
         } else if (format === "markdown") {
-          output = formatSpecDiffMarkdown(diff);
+          output = formatSpecDiffMarkdown(diff, locale);
         } else if (format === "html") {
           const subtitle = gitRange
             ? `git ${gitRange}`
@@ -462,7 +463,7 @@ export async function runCli(
           );
           output = built.html;
         } else {
-          output = formatSpecDiffText(diff);
+          output = formatSpecDiffText(diff, locale);
         }
         if (outFile) {
           const outPath = resolve(cwd, outFile);
@@ -492,19 +493,19 @@ export async function runCli(
           } else if (arg === "--format") {
             const next = rest[++i];
             if (next !== "text" && next !== "json") {
-              io.stderr(`不正な --format 値です: ${next ?? "(未指定)"}\n`);
+              io.stderr(ja ? `不正な --format 値です: ${next ?? "(未指定)"}\n` : `Invalid --format value: ${next ?? "(missing)"}\n`);
               return 2;
             }
             format = next;
           } else if (arg.startsWith("--format=")) {
             const val = arg.slice("--format=".length);
             if (val !== "text" && val !== "json") {
-              io.stderr(`不正な --format 値です: ${val}\n`);
+              io.stderr(ja ? `不正な --format 値です: ${val}\n` : `Invalid --format value: ${val}\n`);
               return 2;
             }
             format = val;
           } else if (arg.startsWith("-")) {
-            io.stderr(`未知のオプションです: ${arg}\n`);
+            io.stderr(ja ? `未知のオプションです: ${arg}\n` : `Unknown option: ${arg}\n`);
             return 2;
           } else {
             positional.push(arg);
@@ -512,15 +513,15 @@ export async function runCli(
         }
         const resolved = resolveDefaultInputs(positional, cwd);
         if (!resolved) {
-          io.stderr("入力ファイルまたはディレクトリを指定するか、jiku.json を配置してください。\n");
+          io.stderr(ja ? "入力ファイルまたはディレクトリを指定するか、jiku.json を配置してください。\n" : "Specify input files or directories, or create jiku.json.\n");
           return 2;
         }
         const report = await collectProjectTbds(resolved.inputs);
-        for (const err of report.errors) io.stderr(`エラー: ${err}\n`);
+        for (const err of report.errors) io.stderr(ja ? `エラー: ${err}\n` : `Error: ${err}\n`);
         if (format === "json") {
           io.stdout(`${formatTbdReportJson(report)}\n`);
         } else {
-          io.stdout(formatTbdReportText(report));
+          io.stdout(formatTbdReportText(report, locale));
         }
         if (report.errors.length > 0) return 1;
         return strict && report.totalCount > 0 ? 1 : 0;
@@ -534,18 +535,18 @@ export async function runCli(
           if (arg === "-o" || arg === "--out") {
             outFile = rest[++i];
             if (!outFile) {
-              io.stderr("-o には出力ファイルパスを指定してください。\n");
+              io.stderr(ja ? "-o には出力ファイルパスを指定してください。\n" : "-o requires an output file.\n");
               return 2;
             }
           } else if (arg.startsWith("-")) {
-            io.stderr(`未知のオプションです: ${arg}\n`);
+            io.stderr(ja ? `未知のオプションです: ${arg}\n` : `Unknown option: ${arg}\n`);
             return 2;
           } else {
             positional.push(arg);
           }
         }
         if (positional.length !== 1) {
-          io.stderr("使い方: jiku convert <file.jiku|file.json> [-o <output>]\n");
+          io.stderr(ja ? "使い方: jiku convert <file.jiku|file.json> [-o <output>]\n" : "Usage: jiku convert <file.jiku|file.json> [-o <output>]\n");
           return 2;
         }
         const input = resolve(cwd, positional[0]!);
@@ -564,13 +565,13 @@ export async function runCli(
           if (arg === "--format") {
             const next = rest[++i];
             if (next !== "json") {
-              io.stderr(`不正な --format 値です: ${next ?? "(未指定)"}\n`);
+              io.stderr(ja ? `不正な --format 値です: ${next ?? "(未指定)"}\n` : `Invalid --format value: ${next ?? "(missing)"}\n`);
               return 2;
             }
           } else if (arg === "--format=json") {
             // Default and only format.
           } else if (arg.startsWith("-")) {
-            io.stderr(`未知のオプションです: ${arg}\n`);
+            io.stderr(ja ? `未知のオプションです: ${arg}\n` : `Unknown option: ${arg}\n`);
             return 2;
           } else {
             positional.push(arg);
@@ -578,7 +579,7 @@ export async function runCli(
         }
         const resolved = resolveDefaultInputs(positional, cwd);
         if (!resolved) {
-          io.stderr("入力ファイルまたはディレクトリを指定するか、jiku.json を配置してください。\n");
+          io.stderr(ja ? "入力ファイルまたはディレクトリを指定するか、jiku.json を配置してください。\n" : "Specify input files or directories, or create jiku.json.\n");
           return 2;
         }
         const bundle = await exportCases(resolved.inputs);
@@ -589,7 +590,7 @@ export async function runCli(
       case "block": {
         const [sub, fileArg, idArg, sourceArg] = rest;
         if (!sub || !fileArg) {
-          io.stderr("使い方: jiku block <list|get|set|remove> <file.jiku> [blockId] [blockJson]\n");
+          io.stderr(ja ? "使い方: jiku block <list|get|set|remove> <file.jiku> [blockId] [blockJson]\n" : "Usage: jiku block <list|get|set|remove> <file.jiku> [blockId] [blockJson]\n");
           return 2;
         }
         const file = resolve(cwd, fileArg);
@@ -600,7 +601,7 @@ export async function runCli(
         }
         if (sub === "get") {
           if (!idArg) {
-            io.stderr("使い方: jiku block get <file.jiku> <blockId>\n");
+            io.stderr(ja ? "使い方: jiku block get <file.jiku> <blockId>\n" : "Usage: jiku block get <file.jiku> <blockId>\n");
             return 2;
           }
           const out = await getBlock(file, idArg);
@@ -609,7 +610,7 @@ export async function runCli(
         }
         if (sub === "set") {
           if (!idArg || !sourceArg) {
-            io.stderr("使い方: jiku block set <file.jiku> <blockId> <blockJson>\n");
+            io.stderr(ja ? "使い方: jiku block set <file.jiku> <blockId> <blockJson>\n" : "Usage: jiku block set <file.jiku> <blockId> <blockJson>\n");
             return 2;
           }
           await setBlock(file, idArg, { block: JSON.parse(sourceArg) });
@@ -617,19 +618,19 @@ export async function runCli(
         }
         if (sub === "remove") {
           if (!idArg) {
-            io.stderr("使い方: jiku block remove <file.jiku> <blockId>\n");
+            io.stderr(ja ? "使い方: jiku block remove <file.jiku> <blockId>\n" : "Usage: jiku block remove <file.jiku> <blockId>\n");
             return 2;
           }
           await removeBlock(file, idArg);
           return 0;
         }
-        io.stderr(`未知の block サブコマンドです: ${sub}\n`);
+        io.stderr(ja ? `未知の block サブコマンドです: ${sub}\n` : `Unknown block command: ${sub}\n`);
         return 2;
       }
 
       case "init": {
         if (rest.some((a) => a.startsWith("-"))) {
-          io.stderr(`未知のオプションです: ${rest.find((a) => a.startsWith("-"))}\n`);
+          io.stderr(ja ? `未知のオプションです: ${rest.find((a) => a.startsWith("-"))}\n` : `Unknown option: ${rest.find((a) => a.startsWith("-"))}\n`);
           return 2;
         }
         const targetDir = resolve(cwd, rest[0] ?? ".");
@@ -649,7 +650,7 @@ export async function runCli(
         if (!existsSync(samplePath)) {
           await writeFile(
             samplePath,
-            `[spec SPEC-001] "サンプル仕様"
+            ja ? `[spec SPEC-001] "サンプル仕様"
 version = 1
 doc_status = draft
 
@@ -669,6 +670,26 @@ condition_domains."会員区分" = ["有料", "無料"]
 | --- => --- |
 | "有料" => "無料" |
 | "無料" => "550円" |
+` : `[spec SPEC-001] "Example specification"
+version = 1
+doc_status = draft
+
+[[state_transitions #lifecycle]] "Order status"
+mode = single
+initial = draft
+terminal = [completed, cancelled]
+
+[transitions]
+draft -> completed : "Complete"
+draft -> cancelled : "Cancel"
+
+[[decision_table #rules]] "Decision rules"
+hit_policy = unique
+condition_domains."Tier" = ["Pro", "Free"]
+| "Tier" => "Fee" |
+| --- => --- |
+| "Pro" => "Free" |
+| "Free" => "$5" |
 `,
             "utf8",
           );
@@ -676,8 +697,8 @@ condition_domains."会員区分" = ["有料", "無料"]
         }
         io.stdout(
           created.length > 0
-            ? `初期化しました:\n${created.map((p) => `  - ${p}`).join("\n")}\n`
-            : "すでに初期化済みです（既存ファイルは上書きしませんでした）。\n",
+            ? `${ja ? "初期化しました" : "Initialized"}:\n${created.map((p) => `  - ${p}`).join("\n")}\n`
+            : ja ? "すでに初期化済みです（既存ファイルは上書きしませんでした）。\n" : "Already initialized. Existing files were preserved.\n",
         );
         return 0;
       }
@@ -704,7 +725,7 @@ condition_domains."会員区分" = ["有料", "無料"]
           if (arg === "-o" || arg === "--out") {
             outFile = rest[++i];
             if (!outFile) {
-              io.stderr("-o には出力ファイルパスを指定してください。\n");
+              io.stderr(ja ? "-o には出力ファイルパスを指定してください。\n" : "-o requires an output file.\n");
               return 2;
             }
           } else if (arg.startsWith("--out=")) {
@@ -712,7 +733,7 @@ condition_domains."会員区分" = ["有料", "無料"]
           } else if (arg === "--spec-key") {
             specKey = rest[++i];
             if (!specKey) {
-              io.stderr("--spec-key には仕様キーを指定してください。\n");
+              io.stderr(ja ? "--spec-key には仕様キーを指定してください。\n" : "--spec-key requires a spec key.\n");
               return 2;
             }
           } else if (arg.startsWith("--spec-key=")) {
@@ -720,7 +741,7 @@ condition_domains."会員区分" = ["有料", "無料"]
           } else if (arg === "--title") {
             title = rest[++i];
             if (!title) {
-              io.stderr("--title にはタイトルを指定してください。\n");
+              io.stderr(ja ? "--title にはタイトルを指定してください。\n" : "--title requires a title.\n");
               return 2;
             }
           } else if (arg.startsWith("--title=")) {
@@ -729,7 +750,7 @@ condition_domains."会員区分" = ["有料", "無料"]
             positional.push(...rest.slice(i + 1));
             break;
           } else if (arg.startsWith("-")) {
-            io.stderr(`未知のオプションです: ${arg}\n`);
+            io.stderr(ja ? `未知のオプションです: ${arg}\n` : `Unknown option: ${arg}\n`);
             return 2;
           } else {
             positional.push(arg);
@@ -738,13 +759,13 @@ condition_domains."会員区分" = ["有料", "無料"]
 
         if (positional.length !== 1) {
           io.stderr(
-            "使い方: jiku import [openapi|sql] <file> [--spec-key <KEY>] [--title <title>] [-o <out.jiku>]\n",
+            ja ? "使い方: jiku import [openapi|sql] <file> [--spec-key <KEY>] [--title <title>] [-o <out.jiku>]\n" : "Usage: jiku import [openapi|sql] <file> [--spec-key <KEY>] [--title <title>] [-o <out.jiku>]\n",
           );
           return 2;
         }
         if (specKey !== undefined && !specKeyPattern.test(specKey)) {
           io.stderr(
-            `不正な --spec-key 値です（英字始まりの英数字・ハイフン・下線）: ${specKey}\n`,
+            ja ? `不正な --spec-key 値です（英字始まりの英数字・ハイフン・下線）: ${specKey}\n` : `Invalid --spec-key (start with a letter and use letters, digits, hyphens or underscores): ${specKey}\n`,
           );
           return 2;
         }
@@ -755,7 +776,7 @@ condition_domains."会員区分" = ["有料", "無料"]
           else if (ext === ".yaml" || ext === ".yml" || ext === ".json") kind = "openapi";
           else {
             io.stderr(
-              `拡張子「${ext || "(なし)"}」から形式を判別できません。openapi / sql を明示してください。\n`,
+              ja ? `拡張子「${ext || "(なし)"}」から形式を判別できません。openapi / sql を明示してください。\n` : `Cannot infer format from ${ext || "(none)"}. Specify openapi or sql.\n`,
             );
             return 2;
           }
@@ -780,14 +801,14 @@ condition_domains."会員区分" = ["有料", "無料"]
               });
 
         for (const w of imported.warnings) {
-          io.stderr(`警告: ${w}\n`);
+          io.stderr(ja ? `警告: ${w}\n` : `Warning: ${w}\n`);
         }
         if (outFile) {
           const outPath = resolve(cwd, outFile);
           await mkdir(dirname(outPath), { recursive: true });
           await writeFile(outPath, imported.jiku, "utf8");
           io.stdout(
-            `${imported.document.blocks.length} ブロックを ${outPath} に取り込みました（spec_key: ${imported.document.spec_key}）。\n`,
+            ja ? `${imported.document.blocks.length} ブロックを ${outPath} に取り込みました（spec_key: ${imported.document.spec_key}）。\n` : `${imported.document.blocks.length} blocks imported into ${outPath} (spec_key: ${imported.document.spec_key}).\n`,
           );
         } else {
           io.stdout(imported.jiku);
@@ -798,7 +819,7 @@ condition_domains."会員区分" = ["有料", "無料"]
       case "export": {
         const [target, ...exportRest] = rest;
         if (target !== "openapi" && target !== "sql") {
-          io.stderr("使い方: jiku export <openapi|sql> [paths...] [-o <file>] [--format json|yaml] [--dialect postgres|mysql|sqlite]\n");
+          io.stderr(ja ? "使い方: jiku export <openapi|sql> [paths...] [-o <file>] [--format json|yaml] [--dialect postgres|mysql|sqlite]\n" : "Usage: jiku export <openapi|sql> [paths...] [-o <file>] [--format json|yaml] [--dialect postgres|mysql|sqlite]\n");
           return 2;
         }
         let outFile: string | undefined;
@@ -811,27 +832,27 @@ condition_domains."会員区分" = ["有料", "無料"]
           if (arg === "-o" || arg === "--out") {
             outFile = exportRest[++i];
             if (!outFile) {
-              io.stderr("-o には出力ファイルパスを指定してください。\n");
+              io.stderr(ja ? "-o には出力ファイルパスを指定してください。\n" : "-o requires an output file.\n");
               return 2;
             }
           } else if (arg === "--format") {
             const next = exportRest[++i];
             if (next !== "json" && next !== "yaml") {
-              io.stderr(`不正な --format 値です: ${next ?? "(未指定)"}\n`);
+              io.stderr(ja ? `不正な --format 値です: ${next ?? "(未指定)"}\n` : `Invalid --format value: ${next ?? "(missing)"}\n`);
               return 2;
             }
             format = next;
           } else if (arg === "--dialect") {
             const next = exportRest[++i];
             if (next !== "postgres" && next !== "mysql" && next !== "sqlite") {
-              io.stderr(`不正な --dialect 値です: ${next ?? "(未指定)"}\n`);
+              io.stderr(ja ? `不正な --dialect 値です: ${next ?? "(未指定)"}\n` : `Invalid --dialect value: ${next ?? "(missing)"}\n`);
               return 2;
             }
             dialect = next;
           } else if (arg === "--title") {
             title = exportRest[++i];
           } else if (arg.startsWith("-")) {
-            io.stderr(`未知のオプションです: ${arg}\n`);
+            io.stderr(ja ? `未知のオプションです: ${arg}\n` : `Unknown option: ${arg}\n`);
             return 2;
           } else {
             positional.push(arg);
@@ -839,7 +860,7 @@ condition_domains."会員区分" = ["有料", "無料"]
         }
         const resolved = resolveDefaultInputs(positional, cwd);
         if (!resolved) {
-          io.stderr("入力ファイルまたはディレクトリを指定するか、jiku.json を配置してください。\n");
+          io.stderr(ja ? "入力ファイルまたはディレクトリを指定するか、jiku.json を配置してください。\n" : "Specify input files or directories, or create jiku.json.\n");
           return 2;
         }
         const files = await listJikuInputs(resolved.inputs);
@@ -870,36 +891,36 @@ condition_domains."会員区分" = ["有料", "無料"]
           if (arg === "--openapi") {
             openApiFile = rest[++i];
             if (!openApiFile) {
-              io.stderr("--openapi には OpenAPI ファイルパスを指定してください。\n");
+              io.stderr(ja ? "--openapi には OpenAPI ファイルパスを指定してください。\n" : "--openapi requires an OpenAPI path.\n");
               return 2;
             }
           } else if (arg === "--sql") {
             sqlFile = rest[++i];
             if (!sqlFile) {
-              io.stderr("--sql には SQL DDL ファイルパスを指定してください。\n");
+              io.stderr(ja ? "--sql には SQL DDL ファイルパスを指定してください。\n" : "--sql requires a SQL DDL path.\n");
               return 2;
             }
           } else if (arg === "--format") {
             const next = rest[++i];
             if (next !== "text" && next !== "json") {
-              io.stderr(`不正な --format 値です: ${next ?? "(未指定)"}\n`);
+              io.stderr(ja ? `不正な --format 値です: ${next ?? "(未指定)"}\n` : `Invalid --format value: ${next ?? "(missing)"}\n`);
               return 2;
             }
             format = next;
           } else if (arg.startsWith("-")) {
-            io.stderr(`未知のオプションです: ${arg}\n`);
+            io.stderr(ja ? `未知のオプションです: ${arg}\n` : `Unknown option: ${arg}\n`);
             return 2;
           } else {
             positional.push(arg);
           }
         }
         if (Boolean(openApiFile) === Boolean(sqlFile)) {
-          io.stderr("使い方: jiku drift <--openapi <file>|--sql <file>> [paths...] [--format text|json]\n");
+          io.stderr(ja ? "使い方: jiku drift <--openapi <file>|--sql <file>> [paths...] [--format text|json]\n" : "Usage: jiku drift <--openapi <file>|--sql <file>> [paths...] [--format text|json]\n");
           return 2;
         }
         const resolved = resolveDefaultInputs(positional, cwd);
         if (!resolved) {
-          io.stderr("入力ファイルまたはディレクトリを指定するか、jiku.json を配置してください。\n");
+          io.stderr(ja ? "入力ファイルまたはディレクトリを指定するか、jiku.json を配置してください。\n" : "Specify input files or directories, or create jiku.json.\n");
           return 2;
         }
         const files = await listJikuInputs(resolved.inputs);

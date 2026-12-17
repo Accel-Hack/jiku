@@ -96,28 +96,26 @@ runs:
       run: bash "$GITHUB_ACTION_PATH/review.sh"
 
     - name: Post PR behavioral diff comment
-      if: inputs.comment-pr == 'true' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && steps.diff.outputs.has_diff == 'true'
+      if: inputs.comment-pr == 'true' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
       shell: bash
       env:
         GH_TOKEN: ${{ inputs.token }}
         REPORT: ${{ steps.diff.outputs.report_path }}
         PR: ${{ github.event.pull_request.number }}
-      run: |
-        set -euo pipefail
-        marker="<!-- jiku-behavioral-diff -->"
-        body="$REPORT.comment"
-        { echo "$marker"; echo '## Jiku Behavioral Spec Diff'; echo; cat "$REPORT"; } > "$body"
-        endpoint="repos/$GITHUB_REPOSITORY/issues"
-        existing=$(gh api --paginate "$endpoint/$PR/comments" --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- jiku-behavioral-diff -->"))) | .id' | sed -n '1p')
-        if [[ -n "$existing" ]]; then
-          gh api -X PATCH "$endpoint/comments/$existing" -F "body=@$body" --silent
-        else
-          gh pr comment "$PR" --body-file "$body"
-        fi
+        EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        HAS_DIFF: ${{ steps.diff.outputs.has_diff }}
+        LOCALE: ${{ inputs.locale }}
+      run: bash "$GITHUB_ACTION_PATH/comment.sh"
 
     - name: Enforce review policy
       if: steps.diff.outputs.blocked == 'true'
       shell: bash
+      env:
+        LOCALE: ${{ inputs.locale }}
       run: |
-        echo "::error::Review the Jiku breaking changes, warnings and incomplete comparisons in the job summary."
+        if [[ "$LOCALE" == ja ]]; then
+          echo "::error::ジョブのサマリーで破壊的変更、要承認項目、警告、未完了の比較を確認してください。"
+        else
+          echo "::error::Review breaking changes, approvals, warnings and incomplete checks in the job summary."
+        fi
         exit 1

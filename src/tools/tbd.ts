@@ -155,12 +155,13 @@ export async function collectProjectTbds(
 }
 
 /** Formats a TBD / open-questions report as readable text. */
-export function formatTbdReportText(report: ProjectTbdReport): string {
+export function formatTbdReportText(report: ProjectTbdReport, locale: "en" | "ja" = "ja"): string {
+  const ja = locale === "ja";
   if (report.totalCount === 0) {
-    return `${report.files} ファイルを検査: 未確定事項（? / 未決質問）は 0 件です。\n`;
+    return ja ? `${report.files} ファイルを検査: 未確定事項（? / 未決質問）は 0 件です。\n` : `${report.files} file(s) checked. No unresolved items.\n`;
   }
   const lines: string[] = [
-    `${report.files} ファイルを検査: 未確定事項 ${report.totalCount} 件（TBD リテラル ${report.tbdLiterals.length} 件 / 未決質問 ${report.openQuestions.length} 件）`,
+    ja ? `${report.files} ファイルを検査: 未確定事項 ${report.totalCount} 件（TBD リテラル ${report.tbdLiterals.length} 件 / 未決質問 ${report.openQuestions.length} 件）` : `${report.files} file(s) checked. ${report.totalCount} unresolved (${report.tbdLiterals.length} TBD, ${report.openQuestions.length} open questions)`,
   ];
   for (const item of report.tbdLiterals) {
     const loc = item.line ? `:${item.line}:${item.col ?? 1}` : "";
@@ -168,8 +169,8 @@ export function formatTbdReportText(report: ProjectTbdReport): string {
     lines.push(`  [?] ${item.file}${loc} (${item.specKey}) ${item.path}${note}`);
   }
   for (const q of report.openQuestions) {
-    const owner = q.owner ? ` [担当: ${q.owner}]` : "";
-    const interim = q.interim ? ` [暫定: ${q.interim}]` : "";
+    const owner = q.owner ? ` [${ja ? "担当" : "Owner"}: ${q.owner}]` : "";
+    const interim = q.interim ? ` [${ja ? "暫定" : "Interim"}: ${q.interim}]` : "";
     lines.push(
       `  [${q.status}] ${q.file} (${q.specKey}#${q.blockId}) ${q.question}${owner}${interim}`,
     );
