@@ -162,7 +162,7 @@ expected = "0"
   test("derives spec_key from path when frontmatter and [spec] header are omitted", () => {
     expect(deriveSpecKeyFromPath("docs/shipping-rules.md")).toBe("shipping-rules");
     expect(deriveSpecKeyFromPath("docs/01_checkout.markdown")).toBe("S-01_checkout");
-    expect(deriveSpecKeyFromPath("仕様.md")).toBe("SPEC-DOC");
+    expect(deriveSpecKeyFromPath("仕様.md")).toBe("DOC-a808f5dc");
 
     const md = `# Checkout Policy
 

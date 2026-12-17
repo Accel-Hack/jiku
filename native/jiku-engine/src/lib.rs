@@ -58,6 +58,12 @@ fn derive_spec_key(filename: Option<&str>) -> String {
         .and_then(|f| std::path::Path::new(f).file_stem())
         .and_then(|s| s.to_str())
         .unwrap_or("SPEC");
+    if !stem.is_ascii() {
+        let hash = stem.bytes().fold(0x811c9dc5_u32, |hash, byte| {
+            (hash ^ u32::from(byte)).wrapping_mul(0x01000193)
+        });
+        return format!("DOC-{hash:08x}");
+    }
     let mut out = String::new();
     for ch in stem.chars() {
         if ch.is_ascii_alphanumeric() || ch == '_' || ch == '-' {

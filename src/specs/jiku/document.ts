@@ -102,6 +102,15 @@ export function deriveSpecKeyFromPath(filePath?: string): string {
   const cleaned = stem
     .replace(/[^A-Za-z0-9_-]+/g, "-")
     .replace(/^-+|-+$/g, "");
+  // Keep the established ASCII keys. Non-ASCII stems used to collapse to
+  // the same key. Hash only the stem so moving a file preserves its identity.
+  if (/[^\x00-\x7F]/.test(stem)) {
+    let hash = 0x811c9dc5;
+    for (const byte of new TextEncoder().encode(stem)) {
+      hash = Math.imul(hash ^ byte, 0x01000193);
+    }
+    return `DOC-${(hash >>> 0).toString(16).padStart(8, "0")}`;
+  }
   if (!cleaned) return "SPEC-DOC";
   const candidate = /^[A-Za-z]/.test(cleaned) ? cleaned : `S-${cleaned}`;
   return specKeyPattern.test(candidate) ? candidate : "SPEC-DOC";
