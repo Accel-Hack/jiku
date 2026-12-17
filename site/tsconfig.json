@@ -22,6 +22,7 @@
       "@jiku-lang/jiku/block-labels": ["../src/specs/block-labels.ts"],
       "@jiku-lang/jiku/block-manifest": ["../src/specs/block-manifest.ts"],
       "@jiku-lang/jiku/lint": ["../src/specs/lint.ts"],
+      "@jiku-lang/jiku/references": ["../src/specs/references.ts"],
       "@jiku-lang/jiku/logic": ["../src/specs/logic.ts"],
       "@jiku-lang/jiku/exporters": ["../src/specs/exporters.ts"],
       "@jiku-lang/jiku/visual": ["../src/visual/index.ts"],

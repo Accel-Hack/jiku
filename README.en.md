@@ -37,7 +37,7 @@ The [proposal](examples/review/proposed/shipping.md) raises the [approved](examp
 | Free member | $55 | Free | **$5** |
 | Pro member | $55 | Free | Free |
 
-[Try it in the browser](https://jiku-lang.com/en/) · [Use an AI agent](docs/ai-agents.en.md) · [Review a PR](docs/ci-integration.en.md)
+[Paste and compare two versions](https://jiku-lang.com/en/playground/?compare=shipping) · [Use an AI agent](docs/ai-agents.en.md) · [Review a PR](docs/ci-integration.en.md)
 
 From a checkout with Bun installed, run the following to see representative inputs whose outcomes changed.
 
