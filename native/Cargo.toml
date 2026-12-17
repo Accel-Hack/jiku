@@ -1,6 +1,6 @@
 [package]
 name = "jiku"
-version = "2.5.0"
+version = "2.6.0"
 edition = "2024"
 publish = false
 description = "Pure Rust native CLI for Jiku v2 (zero QuickJS): lint, fmt, diff, tbd, and SVG rendering."
