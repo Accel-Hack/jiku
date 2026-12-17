@@ -169,9 +169,15 @@ jobs:
         run: |
           MAJOR="$(echo "$TAG" | sed -E 's/^(v[0-9]+)\..*/\1/')"
           VERSION="${TAG#v}"
+          HIGHLIGHTS=""
+          if [[ -f ".github/release-notes/$TAG.md" ]]; then
+            HIGHLIGHTS="$(cat ".github/release-notes/$TAG.md")"
+          fi
 
           cat > /tmp/release-notes.md <<EOF
           ## Jiku ${TAG}
+
+          ${HIGHLIGHTS}
 
           **The Specification Language for the AI Era**
 
@@ -201,6 +207,7 @@ jobs:
           #### 4. Node.js 22+ · compare both packaged examples
           \`\`\`sh
           npm install -D @jiku-lang/jiku@${VERSION}
+          npx jiku demo
           npx jiku diff node_modules/@jiku-lang/jiku/examples/review/approved/shipping.md node_modules/@jiku-lang/jiku/examples/review/proposed/shipping.md
           \`\`\`
 
