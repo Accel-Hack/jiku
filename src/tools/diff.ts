@@ -249,51 +249,29 @@ function listGitJikuAtRev(
     const rel = relative(cwd, resolve(cwd, root)).replaceAll("\\", "/");
     return rel || ".";
   });
-  // List blobs non-recursively inside each specified root (rationale.md §2.7).
+  // NUL framing preserves spaces, tabs, newlines and non-ASCII names even
+  // with Git's default core.quotePath. A missing path is an empty listing.
+  const git = (args: string[]) => execFileSync("git", ["--literal-pathspecs", ...args], {
+    cwd, encoding: "utf8", maxBuffer: 32 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"],
+  });
   const files = new Set<string>();
-  for (const relRoot of relRoots) {
-    const target = relRoot === "." ? rev : `${rev}:${relRoot}`;
-    try {
-      const out = execFileSync("git", ["ls-tree", "--name-only", target], {
-        cwd,
-        encoding: "utf8",
-        stdio: ["ignore", "pipe", "pipe"],
-      });
-      for (const name of out.split("\n").map((s) => s.trim()).filter(Boolean)) {
-        if (!name.endsWith(".jiku") && !isMarkdownFilePath(name)) continue;
-        const fullRel = relRoot === "." ? name : `${relRoot.replace(/\/$/, "")}/${name}`;
-        files.add(fullRel);
-      }
-    } catch {
-      // Root may be a single .jiku or Markdown file, or may not exist at this revision.
-      if (relRoot.endsWith(".jiku") || isMarkdownFilePath(relRoot)) {
-        try {
-          execFileSync("git", ["cat-file", "-e", `${rev}:${relRoot}`], {
-            cwd,
-            stdio: "ignore",
-          });
-          files.add(relRoot);
-        } catch {
-          // File did not exist at this revision.
-        }
-      }
+  function list(path: string, expand: boolean) {
+    const listing = git(["ls-tree", "-z", rev, "--", path]);
+    for (const item of listing.split("\0")) {
+      if (!item) continue;
+      const tab = item.indexOf("\t");
+      const kind = item.slice(0, tab).split(" ")[1];
+      const file = item.slice(tab + 1);
+      if (expand && kind === "tree") list(file + "/", false);
+      if (kind === "blob" && (file.endsWith(".jiku") || isMarkdownFilePath(file))) files.add(file);
     }
   }
-  const sorted = [...files].sort();
+  for (const root of relRoots) list(root, root !== ".");
   const entries: DiffSourceEntry[] = [];
-  for (const file of sorted) {
-    try {
-      const source = execFileSync("git", ["show", `${rev}:${file}`], {
-        cwd,
-        encoding: "utf8",
-        maxBuffer: 32 * 1024 * 1024,
-        stdio: ["ignore", "pipe", "pipe"],
-      });
-      if (isMarkdownFilePath(file) && !hasEmbeddedJiku(source)) continue;
-      entries.push({ file, source });
-    } catch {
-      // Skip unreadable blob.
-    }
+  for (const file of [...files].sort()) {
+    const source = git(["show", `${rev}:${file}`]);
+    if (isMarkdownFilePath(file) && !hasEmbeddedJiku(source)) continue;
+    entries.push({ file, source });
   }
   return entries;
 }

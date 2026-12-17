@@ -41,3 +41,21 @@ for required in true false; do
   grep -qx "blocked=$required" output
   grep -q 'Incomplete comparisons: 1' summary
 done
+
+# Git quotes UTF-8 by default. The directory path must yield the same report
+# as naming a file explicitly, without recursing into a nested directory.
+mkdir -p specs/nested
+cp "$GITHUB_ACTION_PATH/../../../examples/review/approved/shipping.md" "specs/送料.md"
+cp "specs/送料.md" "specs/nested/skip.md"
+git config core.quotePath true
+git add specs
+git commit -qm 'Japanese file'
+sed -i 's/50/60/g' 'specs/送料.md'
+git commit -qam 'Change shipping threshold'
+for path in specs 'specs/送料.md'; do
+  : > output
+  : > summary
+  PATHS="$path" bash "$GITHUB_ACTION_PATH/review.sh"
+  grep -qx 'has_diff=true' output
+  grep -q '55' summary
+done
