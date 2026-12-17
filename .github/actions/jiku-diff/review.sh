@@ -24,3 +24,6 @@ for format in json markdown; do
   "${cli[@]}" diff --git "$base..$head" --locale "$LOCALE" --format "$format" -o "$out/$format" "${paths[@]}"
 done
 node "$GITHUB_ACTION_PATH/summary.mjs" "$out"
+if [[ ${ANNOTATE:-false} == true ]]; then
+  node "$GITHUB_ACTION_PATH/annotations.mjs" "$out/json" "$base" "$head"
+fi

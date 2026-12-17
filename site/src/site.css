@@ -2492,3 +2492,13 @@ a.card:hover {
   margin-bottom: 14px;
 }
 .repair-next:disabled { background: var(--border); color: var(--ink-muted); cursor: default; }
+
+.test-export {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin: 14px 0;
+}
+.test-export button { margin: 0; }
+.test-export small { color: var(--ink-muted); flex: 1 1 230px; overflow-wrap: anywhere; }

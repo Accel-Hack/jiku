@@ -71,6 +71,17 @@ for path in specs 'specs/送料.md'; do
   grep -q '55' summary
 done
 
+# Annotations point to the changed rule, not Markdown prose or a stale line.
+: > output
+PATHS=specs ANNOTATE=true LOCALE=ja bash "$GITHUB_ACTION_PATH/review.sh" >annotations
+grep -q '^::warning file=specs/送料.md,line=9,title=Jiku.*結果が変わりました.*total=50' annotations
+test "$(grep -c '^::warning' annotations)" = 1
+# Workflow commands must never be emitted from embedded content.
+echo '{"review":{"findings":[{"side":"after","file":"specs/送料.md","line":6,"reason":"outcome_changed","impact":"impact","example":"%0A\n::error::injected","test":"test"}]}}' >untrusted.json
+node "$GITHUB_ACTION_PATH/annotations.mjs" untrusted.json HEAD~1 HEAD >escaped
+grep -q '%250A%0A::error::injected' escaped
+test "$(wc -l <escaped)" = 1
+
 # An AI can change both the workflow and the protection in one patch.
 cp "$GITHUB_ACTION_PATH/../../../examples/order-spec.md" order.md
 git commit -qam approved

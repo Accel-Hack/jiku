@@ -103,6 +103,8 @@ npm install -D @jiku-lang/jiku
 
 生成できない指摘は標準エラーとテストのスキップ一覧に出ます。`--format test --require-all` では未生成が1件でもあれば出力前に失敗します。対象は差分の指摘です。実装全体のテスト網羅率は計測しません。
 
+Playground の比較画面では「回帰テストを保存」で `review.test.mjs` を端末内で生成できます。比較が未完了の場合や実行できるケースがない場合は保存できません。
+
 ```sh
 npx jiku diff node_modules/@jiku-lang/jiku/examples/review/approved/shipping.md node_modules/@jiku-lang/jiku/examples/review/proposed/shipping.md --format test -o review.test.mjs
 JIKU_ADAPTER=./shipping.mjs node --test review.test.mjs

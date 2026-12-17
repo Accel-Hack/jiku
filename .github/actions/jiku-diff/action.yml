@@ -46,6 +46,10 @@ inputs:
     description: Reject changed tables that cannot be compared and truncated state diffs.
     required: false
     default: "false"
+  annotate:
+    description: Show up to ten findings on PR files using GitHub Actions annotations.
+    required: false
+    default: "true"
   comment-pr:
     description: Post or update a PR comment with the behavioral diff Markdown report.
     required: false
@@ -87,6 +91,7 @@ runs:
       shell: bash
       env:
         JIKU_CLI: ${{ steps.cli.outputs.path }}
+        ANNOTATE: ${{ inputs.annotate == 'true' && github.event_name == 'pull_request' }}
         PATHS: ${{ inputs.paths }}
         LOCALE: ${{ inputs.locale }}
         BASE_REF: ${{ inputs.base-ref || github.event.pull_request.base.sha || 'HEAD~1' }}
