@@ -15,6 +15,18 @@ function compare(name: string, args: Record<string, string>) {
   const host = ts.handleMessage(request);
   const content = [native, host].map(reply => {
     assert.equal(reply.result.isError, false);
+    if (name === "jiku_diff") {
+      const data = reply.result.structuredContent;
+      assert.deepEqual(JSON.parse(JSON.stringify(data.diff)), JSON.parse(reply.result.content[0].text));
+      assert.ok(data.unchecked.includes("markdown_prose"));
+      assert.ok(data.unchecked.includes("implementation"));
+      assert.equal(data.before.valid, true);
+      assert.equal(data.after.valid, args.after !== "[spec");
+      const gap = args.after === "[spec" ? "invalid_source"
+        : args.after?.includes('"region"') ? "condition_count_changed" : undefined;
+      assert.equal(data.complete, !gap);
+      if (gap) assert.ok(data.unchecked.includes(gap));
+    }
     return reply.result.content[0].text;
   });
   return { native: content[0], host: content[1] };
@@ -72,3 +84,5 @@ for (const result of [JSON.parse(native).decision_tables[0], JSON.parse(host).pa
   assert.equal(result.reason, "condition_count_changed");
 }
 console.log("Rust, WASM and TypeScript agree on validation, formatting and shipping changes.");
+
+compare("jiku_diff", { before: source, after: "[spec" });

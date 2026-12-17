@@ -23,7 +23,7 @@ flowchart LR
 | Tool | Inputs | Output |
 | --- | --- | --- |
 | `jiku_lint` | `source` or `path`, `filename?`, `allow_tbd?` | Structured JSON (`valid`, `diagnostics`, `warnings`, `tbdItems`) covering all 0-Token checks |
-| `jiku_diff` | `before` & `after` (or `before_path` & `after_path`) | Semantic & behavioral diff (state transitions, decision rules, permission escalations/revocations) |
+| `jiku_diff` | `before` & `after` (or `before_path` & `after_path`) | Semantic & behavioral diff (state transitions, decision rules, permission escalations/revocations) . Read `structuredContent` for `before` and `after` validation, `diff`, in-scope completion (`complete`) and exclusions (`unchecked`) |
 | `jiku_format` | `source` or `path`, `filename?` | Canonically formatted `.jiku` or Markdown with formatted ```` ```jiku ```` fences |
 | `jiku_export` | `source` or `path`, `target`: `openapi \| sql \| oracle`, `format?` | OpenAPI 3.1 (YAML/JSON), PostgreSQL SQL DDL, or executable test oracle JSON |
 | `jiku_render_svg` | `source` or `path`, `filename?` | Standalone zero-React inline SVG diagrams for `state_transitions` and `decision_table` |

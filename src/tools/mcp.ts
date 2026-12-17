@@ -83,7 +83,7 @@ export const MCP_TOOL_DEFINITIONS: readonly McpToolDefinition[] = [
   {
     name: "jiku_diff",
     description:
-      "Compute a semantic and behavioral diff between two versions of a .jiku or Markdown-embedded ```jiku specification (state transitions, decision table rules, permission escalations/revocations).",
+      "Return structuredContent with before/after validation, diff, complete and unchecked. Compute a semantic and behavioral diff between two versions of a .jiku or Markdown-embedded ```jiku specification (state transitions, decision table rules, permission escalations/revocations).",
     inputSchema: {
       type: "object",
       properties: {
@@ -284,7 +284,23 @@ export class JikuMcpServer {
           [{ file: beforeFile, source: beforeRes.source }],
           [{ file: afterFile, source: afterRes.source }],
         );
-        return toolOk(JSON.stringify(report, null, 2));
+        const verify = (source: string, filePath: string) => {
+          const v = validateJikuInput(source, { filePath, allowTbd: true });
+          return {
+            valid: v.valid, diagnostics: v.diagnostics, tbdItems: v.tbdItems,
+            warnings: v.document ? collectSpecLintWarnings(v.document, { locale: "en" }) : [],
+          };
+        };
+        return {
+          ...toolOk(JSON.stringify(report, null, 2)),
+          structuredContent: {
+            before: verify(beforeRes.source, beforeFile),
+            after: verify(afterRes.source, afterFile),
+            complete: report.review.complete,
+            unchecked: [...report.review.unchecked, "full_schema_compatibility"],
+            diff: report,
+          },
+        };
       }
       case "jiku_format": {
         const resolved = resolveInput(args, "source", "path", "filename");
