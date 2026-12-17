@@ -220,7 +220,7 @@ export type DecisionTableBehaviorDiff = {
   conditionLabels: string[];
   outcomeLabels: string[];
   comparable: boolean;
-  reason?: "condition_count_changed" | "no_concrete_choices" | "combination_limit_exceeded";
+  reason?: "condition_count_changed" | "condition_columns_changed" | "no_concrete_choices" | "combination_limit_exceeded";
   totalCombinations: number;
   changedOutcomes: {
     inputs: string[];

@@ -105,16 +105,20 @@ export function diffSpecSources(
   beforeSources: readonly DiffSourceEntry[],
   afterSources: readonly DiffSourceEntry[],
 ): SpecProjectDiffResult {
-  const beforeMap = new Map<string, ReturnType<typeof parseEntry>>();
-  const afterMap = new Map<string, ReturnType<typeof parseEntry>>();
-  for (const s of beforeSources) {
-    const parsed = parseEntry(s);
-    if (!beforeMap.has(parsed.specKey)) beforeMap.set(parsed.specKey, parsed);
+  function index(sources: readonly DiffSourceEntry[]) {
+    const entries = new Map<string, ReturnType<typeof parseEntry>>();
+    for (const source of sources) {
+      const parsed = parseEntry(source);
+      const previous = entries.get(parsed.specKey);
+      if (previous) {
+        throw new Error(`Duplicate spec_key "${parsed.specKey}" in ${previous.file} and ${source.file}. Set a unique spec_key.`);
+      }
+      entries.set(parsed.specKey, parsed);
+    }
+    return entries;
   }
-  for (const s of afterSources) {
-    const parsed = parseEntry(s);
-    if (!afterMap.has(parsed.specKey)) afterMap.set(parsed.specKey, parsed);
-  }
+  const beforeMap = index(beforeSources);
+  const afterMap = index(afterSources);
 
   const keys = [...new Set([...beforeMap.keys(), ...afterMap.keys()])].sort();
   const pages: PageDiffEntry[] = [];
@@ -336,6 +340,8 @@ export function comparisonLimit(
   switch (reason) {
     case "condition_count_changed":
       return ja ? "条件列の数が変わりました" : "The number of condition columns changed";
+    case "condition_columns_changed":
+      return ja ? "条件列の名前または順序が変わりました" : "Condition names or order changed";
     case "combination_limit_exceeded":
       return ja ? "入力の組み合わせが上限を超えました" : "Input combinations exceeded the limit";
     case "no_concrete_choices":

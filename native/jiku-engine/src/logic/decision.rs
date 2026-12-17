@@ -1026,14 +1026,19 @@ pub fn diff_decision_table_behavior(
         .cloned()
         .collect();
 
-    if before.conditions.len() != after.conditions.len() {
+    if before.conditions != after.conditions {
+        let reason = if before.conditions.len() != after.conditions.len() {
+            "condition_count_changed"
+        } else {
+            "condition_columns_changed"
+        };
         return DecisionTableBehaviorDiff {
             block_id: after.id.clone(),
             block_title: after.title.clone(),
             condition_labels,
             outcome_labels,
             comparable: false,
-            reason: Some("condition_count_changed".to_owned()),
+            reason: Some(reason.to_owned()),
             total_combinations: 0,
             changed_outcomes: Vec::new(),
             newly_covered: Vec::new(),

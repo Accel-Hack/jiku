@@ -548,7 +548,8 @@ pub fn diff_spec_behavior(
                     serde_json::from_value::<InputStateTransitionsBlock>(after_raw.clone()),
                 ) {
                     let diff = diff_state_machine_behavior(&bb, &ab, &sm_opts);
-                    if !diff.added_reachable_states.is_empty()
+                    if (diff.truncated && before_raw != after_raw)
+                        || !diff.added_reachable_states.is_empty()
                         || !diff.removed_reachable_states.is_empty()
                         || !diff.added_transitions.is_empty()
                         || !diff.removed_transitions.is_empty()
