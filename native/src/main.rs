@@ -25,7 +25,7 @@ jiku (Pure Rust native CLI, zero QuickJS)
 Usage:
   jiku lint    [--format text|json] [--allow-tbd] [--locale en|ja] <files/dirs...>
   jiku fmt     [--check] <files...>
-  jiku init    [dir] [--locale en|ja]
+  jiku init    [dir] [--review] [--locale en|ja]
   jiku demo    [--locale en|ja]
   jiku diff    [--locale en|ja] [--format text|json] <before> <after>
   jiku tbd     [--strict] [--format text|json] <files/dirs...>
@@ -43,7 +43,7 @@ jiku（純 Rust ネイティブ CLI・QuickJS 不使用）
 使い方:
   jiku lint    [--format text|json] [--allow-tbd] [--locale en|ja] <ファイル/ディレクトリ...>
   jiku fmt     [--check] <ファイル...>
-  jiku init    [dir] [--locale en|ja]
+  jiku init    [dir] [--review] [--locale en|ja]
   jiku demo    [--locale en|ja]
   jiku diff    [--locale en|ja] [--format text|json] <変更前> <変更後>
   jiku tbd     [--strict] [--format text|json] <ファイル/ディレクトリ...>

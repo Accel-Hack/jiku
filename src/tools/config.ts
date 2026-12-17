@@ -1,3 +1,4 @@
+import { validatePolicy } from "./review-policy.mjs";
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 
@@ -9,7 +10,13 @@ export const JIKU_CONFIG_FILENAME = "jiku.json";
  * `inputs` lists `.jiku` files or directories explicitly; directory entries are
  * expanded non-recursively following tooling.md §4.1.
  */
+export type ReviewPolicy = Partial<Record<
+  "failOnBreaking" | "failOnEscalation" | "failOnProtectionChange" |
+  "failOnConditionChange" | "requireComparable", boolean
+>>;
+
 export type JikuProjectConfig = {
+  reviewPolicy?: ReviewPolicy;
   inputs: string[];
   outDir?: string;
   codeRoot?: string;
@@ -32,6 +39,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 
 const allowedKeys = new Set([
   "$schema",
+  "reviewPolicy",
   "inputs",
   "outDir",
   "codeRoot",
@@ -67,6 +75,7 @@ function validateConfigObject(
     inputs.push(item);
   }
   const out: JikuProjectConfig = { inputs };
+  if (raw.reviewPolicy !== undefined) out.reviewPolicy = validatePolicy(raw.reviewPolicy);
   if (raw.outDir !== undefined) {
     if (typeof raw.outDir !== "string" || raw.outDir.trim().length === 0) {
       throw new Error(`${configPath}: "outDir" は空でない文字列で指定してください。`);

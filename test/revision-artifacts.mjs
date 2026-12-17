@@ -75,8 +75,11 @@ try {
   for (const command of [[native], [process.execPath, entry]]) {
     const [bin, ...prefix] = command;
     const project = join(dir, bin === native ? "native-init" : "npm-init");
-    const init = () => spawnSync(bin, [...prefix, "init", project, "--locale", "ja"], { cwd: dir, encoding: "utf8" });
+    const init = () => spawnSync(bin, [...prefix, "init", project, "--review", "--locale", "ja"], { cwd: dir, encoding: "utf8" });
     assert.equal(init().status, 0);
+    assert.equal(JSON.parse(readFileSync(join(project, "jiku.json"), "utf8")).reviewPolicy.failOnConditionChange, true);
+    assert.match(readFileSync(join(project, ".github/workflows/jiku-review.yml"), "utf8"), /jiku-diff@v2/);
+    assert.deepEqual(JSON.parse(readFileSync(join(project, ".mcp.json"), "utf8")).mcpServers.jiku.args, ["mcp"]);
     const spec = join(project, "specs/SPEC-001.jiku");
     assert.match(readFileSync(spec, "utf8"), /サンプル仕様/);
     writeFileSync(spec, "preserved");
