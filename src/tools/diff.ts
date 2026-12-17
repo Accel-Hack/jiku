@@ -5,7 +5,7 @@ import type { SpecBehaviorDiff } from "@jiku-lang/jiku/logic";
 import { hasEmbeddedJiku, isMarkdownFilePath } from "@jiku-lang/jiku/spec-blocks";
 import type { Review } from "./review";
 import { diffSpecSources, type DiffSourceEntry, type SpecProjectDiffResult } from "./source-diff";
-export * from "./source-diff";
+export { diffSpecSources, type DiffSourceEntry, type PageDiffEntry, type ImpactedReferenceEntry, type SpecProjectDiffResult } from "./source-diff";
 import { listJikuInputs, readUtf8File } from "./inputs";
 
 const loneSurrogate =
