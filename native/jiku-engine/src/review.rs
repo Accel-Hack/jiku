@@ -11,6 +11,8 @@ pub struct Finding {
     pub reason: String,
     pub block_id: String,
     pub example: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub trace: Option<Value>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -119,6 +121,7 @@ impl Review {
             reason: reason.into(),
             block_id: id.into(),
             example,
+            trace: None,
         });
     }
     pub(crate) fn check_inputs(&mut self, before: &ValidationResult, after: &ValidationResult) {
@@ -160,6 +163,7 @@ impl Review {
             }
             for c in contracts::compare(a, b) {
                 r.add(c.impact, c.reason, id, c.example);
+                r.findings.last_mut().unwrap().trace = c.trace;
             }
             if a["type"] == "api_operation" {
                 if a["method"] != b["method"] || a["path"] != b["path"] {
@@ -270,6 +274,7 @@ impl Review {
                     id,
                     format!("{} · {steps}", v.invariant_id),
                 );
+                r.findings.last_mut().unwrap().trace = Some(json!(v.trace));
             }
             for state in s.newly_deadlocked {
                 r.add("breaking", "deadlock", id, json!(state).to_string());

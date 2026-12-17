@@ -38,6 +38,7 @@ import {
 } from "./tools/diagnostics";
 import {
   diffSpecSources,
+  formatRegressionTests,
   formatSpecDiffJson,
   formatSpecDiffMarkdown,
   formatSpecDiffText,
@@ -371,7 +372,7 @@ export async function runCli(
 
       case "diff": {
         let gitRange: string | undefined;
-        let format: "text" | "markdown" | "json" | "html" = "text";
+        let format: "text" | "markdown" | "json" | "html" | "test" = "text";
         let outFile: string | undefined;
         let title: string | undefined;
         const positional: string[] = [];
@@ -391,6 +392,7 @@ export async function runCli(
               next !== "text" &&
               next !== "markdown" &&
               next !== "json" &&
+              next !== "test" &&
               next !== "html"
             ) {
               io.stderr(ja ? `不正な --format 値です: ${next ?? "(未指定)"}\n` : `Invalid --format value: ${next ?? "(missing)"}\n`);
@@ -403,6 +405,7 @@ export async function runCli(
               val !== "text" &&
               val !== "markdown" &&
               val !== "json" &&
+              val !== "test" &&
               val !== "html"
             ) {
               io.stderr(ja ? `不正な --format 値です: ${val}\n` : `Invalid --format value: ${val}\n`);
@@ -456,7 +459,7 @@ export async function runCli(
             })();
         if (!loaded) {
           io.stderr(
-            ja ? "使い方: jiku diff <before> <after> [--format text|markdown|json|html] [-o <file>]\n" : "Usage: jiku diff <before> <after> [--format text|markdown|json|html] [-o <file>]\n",
+            ja ? "使い方: jiku diff <before> <after> [--format text|markdown|json|html|test] [-o <file>]\n" : "Usage: jiku diff <before> <after> [--format text|markdown|json|html|test] [-o <file>]\n",
           );
           return 2;
         }
@@ -464,6 +467,8 @@ export async function runCli(
         let output: string;
         if (format === "json") {
           output = `${formatSpecDiffJson(diff)}\n`;
+        } else if (format === "test") {
+          output = formatRegressionTests(diff, locale);
         } else if (format === "markdown") {
           output = formatSpecDiffMarkdown(diff, locale);
         } else if (format === "html") {

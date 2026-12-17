@@ -6,6 +6,7 @@ import { parseJikuCore } from "@jiku-lang/jiku/core";
 import { deriveSpecKeyFromPath, extractEmbeddedJiku, hasEmbeddedJiku, isMarkdownFilePath } from "@jiku-lang/jiku/spec-blocks";
 import type { Review } from "./review";
 import { diffSpecSources, type DiffSourceEntry, type SpecProjectDiffResult } from "./source-diff";
+export { regressionCases, formatRegressionTests, type RegressionCase } from "./regression";
 export { diffSpecSources, type DiffSourceEntry, type PageDiffEntry, type ImpactedReferenceEntry, type SpecProjectDiffResult } from "./source-diff";
 import { listJikuInputs, readUtf8File } from "./inputs";
 

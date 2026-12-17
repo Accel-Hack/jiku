@@ -32,7 +32,7 @@ AIが書き、機械が検証し、人が決める。
 コマンド:
   lint [--partial] [--fail-on-warnings] [--check-code-refs] [--format text|json] [paths...]  仕様（.jiku / .md）の検証・参照検査・論理検証 lint
   fmt [--check] [--format text|json] [paths...]                         正規形への整形（--check で差分検証）
-  diff <before> <after> [--format text|markdown|json|html] [-o <file>]  ファイル／ディレクトリ間の意味・行動・ビジュアル差分
+  diff <before> <after> [--format text|markdown|json|html|test] [-o <file>]  ファイル／ディレクトリ間の意味・行動・ビジュアル差分
   diff --git <base>..<head> [paths...] [--format ...] [-o <file>]       Git リビジョン間の意味・行動・ビジュアル差分
   tbd [--strict] [--format text|json] [paths...]                        未確定の ? リテラル一覧（--strict で CI ゲート）
   import [openapi|sql] <file> [--spec-key <KEY>] [-o <file>]            OpenAPI / SQL DDL から取り込み
@@ -61,7 +61,7 @@ Usage:
 Commands:
   lint [--partial] [--fail-on-warnings] [--check-code-refs] [--format text|json] [paths...]  Validate .jiku / Markdown specs, refs, and logic lint
   fmt [--check] [--format text|json] [paths...]                         Format to canonical syntax (--check verifies formatting)
-  diff <before> <after> [--format text|markdown|json|html] [-o <file>]  Semantic, behavioral, and visual diff between paths
+  diff <before> <after> [--format text|markdown|json|html|test] [-o <file>]  Semantic, behavioral, and visual diff between paths
   diff --git <base>..<head> [paths...] [--format ...] [-o <file>]       Semantic, behavioral, and visual diff across git refs
   tbd [--strict] [--format text|json] [paths...]                        List unresolved ? TBD markers (--strict fails in CI)
   import [openapi|sql] <file> [--spec-key <KEY>] [-o <file>]            Import from OpenAPI 3.1 or SQL DDL

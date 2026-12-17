@@ -30,6 +30,20 @@ export type Mutant = {
 /** TypeScript host/protocol/adapter/tooling mutants executed against `bun test`. */
 export const mutants: readonly Mutant[] = [
   {
+    id: "regression-baseline",
+    rule: "Generated tests preserve approved outcomes.",
+    file: "src/tools/regression.ts",
+    from: '"beforeOutcomes" in row ? row.beforeOutcomes : []',
+    to: '"afterOutcomes" in row ? row.afterOutcomes : []',
+  },
+  {
+    id: "regression-incomplete",
+    rule: "Incomplete comparisons cannot yield a passing suite.",
+    file: "src/tools/regression.ts",
+    from: "!diff.review.complete || cases.length === 0",
+    to: "cases.length === 0",
+  },
+  {
     id: "approved-guard",
     rule: "Deleting a protection cannot hide an old invariant violation.",
     file: "src/tools/review.ts",

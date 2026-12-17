@@ -1,5 +1,5 @@
 import type { SpecDocument } from "@jiku-lang/jiku/document";
-import { contractChanges, type SpecBehaviorDiff } from "@jiku-lang/jiku/logic";
+import { contractChanges, type SpecBehaviorDiff, type StateMachineTraceStep } from "@jiku-lang/jiku/logic";
 import type { JikuValidationResult } from "@jiku-lang/jiku/spec-blocks";
 
 type Impact = "breaking" | "impact" | "incomplete" | "unchanged";
@@ -12,6 +12,7 @@ export type Finding = {
   line?: number;
   example: string;
   test: string;
+  trace?: StateMachineTraceStep[];
 };
 export type Review = {
   impact: Impact;
@@ -45,11 +46,11 @@ export function reviewFindings(before?: ReviewInput, after?: ReviewInput, behavi
   const prev = indices(before?.validation.document);
   const next = indices(after?.validation.document);
   function add(impact: Finding["impact"], reason: string, blockId: string | undefined,
-    example: string, test: string, side: Finding["side"] = after ? "after" : "before", line?: number) {
+    example: string, test: string, side: Finding["side"] = after ? "after" : "before", line?: number, trace?: StateMachineTraceStep[]) {
     const input = side === "after" ? after : before;
     const location = blockId && (side === "after" ? next : prev).get(blockId);
     const span = location && input?.validation.spanMap?.get(`blocks.${location.index}`);
-    findings.push({ impact, reason, blockId, example, test, side, file: input?.file ?? "",
+    findings.push({ ...(trace ? { trace } : {}), impact, reason, blockId, example, test, side, file: input?.file ?? "",
       line: line ?? (span ? span.start.line : undefined) });
   }
   for (const [side, input] of [["before", before], ["after", after]] as const) {
@@ -80,7 +81,7 @@ export function reviewFindings(before?: ReviewInput, after?: ReviewInput, behavi
       for (const c of contractChanges(old, block)) {
         const test = old.type === "api_operation" ? "Replay the old request and validate the new response against the previous schema"
           : "Restore the approved protection or obtain approval for changing it";
-        add(c.impact, c.reason, id, c.example, test);
+        add(c.impact, c.reason, id, c.example, test, "after", undefined, c.trace);
       }
     }
     if (old.type === "api_operation" && block.type === "api_operation") {
@@ -108,7 +109,7 @@ export function reviewFindings(before?: ReviewInput, after?: ReviewInput, behavi
     const id = s.blockId;
     if (s.truncated) add("incomplete", "state_space_truncated", id, s.blockTitle, "Increase the state limit and repeat");
     for (const v of s.newlyViolatedInvariants) add("breaking", "invariant_violated", id,
-      `${v.invariantId} · ${v.trace.map(step => step.event).join(" → ")}`, "Replay the trace and reject the forbidden state");
+      `${v.invariantId} · ${v.trace.map(step => step.event).join(" → ")}`, "Replay the trace and reject the forbidden state", "after", undefined, v.trace);
     for (const snapshot of s.newlyDeadlocked) add("breaking", "deadlock", id, JSON.stringify(snapshot),
       "Verify that an exit is reachable");
     for (const step of [...s.removedTransitions, ...s.newlyUnreachableTransitions]) {
