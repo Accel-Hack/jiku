@@ -34,6 +34,10 @@ inputs:
     description: Block newly granted privileges.
     required: false
     default: "false"
+  fail-on-condition-change:
+    description: Require review when permission conditions are edited or removed.
+    required: false
+    default: "false"
   fail-on-protection-change:
     description: Require review of removed or edited invariants.
     required: false
@@ -90,6 +94,7 @@ runs:
         STRICT_TBD: ${{ inputs.strict-tbd }}
         FAIL_BREAKING: ${{ inputs.fail-on-breaking }}
         FAIL_ESCALATION: ${{ inputs.fail-on-escalation }}
+        FAIL_CONDITION: ${{ inputs.fail-on-condition-change }}
         FAIL_PROTECTION: ${{ inputs.fail-on-protection-change }}
         FAIL_WARNINGS: ${{ inputs.fail-on-warnings }}
         REQUIRE_COMPARABLE: ${{ inputs.require-comparable }}

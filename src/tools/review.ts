@@ -15,6 +15,7 @@ export type Finding = {
   trace?: StateMachineTraceStep[];
 };
 export type Review = {
+  policyVersion?: 1;
   impact: Impact;
   complete: boolean;
   findings: Finding[];
@@ -30,8 +31,9 @@ export function summarizeReview(findings: Finding[]): Review {
     impact: findings.some(f => f.impact === "breaking") ? "breaking"
       : incomplete ? "incomplete" : findings.length ? "impact" : "unchanged",
     complete: !incomplete,
+    policyVersion: 1,
     findings,
-    approvals: [...new Set(findings.filter(f => ["invariant_removed", "invariant_changed", "permission_escalated"].includes(f.reason)).map(f => f.reason))],
+    approvals: [...new Set(findings.filter(f => ["invariant_removed", "invariant_changed", "permission_escalated", "permission_grant_added", "permission_condition_changed"].includes(f.reason)).map(f => f.reason))],
     unchecked: ["markdown_prose", "implementation", "full_schema_compatibility", ...new Set(
       findings.filter(f => f.impact === "incomplete").map(f => f.reason),
     )],
@@ -69,17 +71,28 @@ export function reviewFindings(before?: ReviewInput, after?: ReviewInput, behavi
     const replacement = next.get(id)?.block;
     if (!replacement || replacement.type !== block.type) {
       add("breaking", "block_removed", id, block.type, "Verify existing references and callers", "before");
+      if (block.type === "state_transitions" || block.type === "permission_matrix") {
+        for (const c of contractChanges(block, null)) {
+          add(c.impact, c.reason, id, c.example, "Verify the replacement for the approved rule", "before");
+        }
+      }
     }
   }
   for (const [id, { block }] of next) {
     const old = prev.get(id)?.block;
     if (!old || old.type !== block.type) {
       add("impact", "block_added", id, block.type, "Exercise the new contract");
+      if (block.type === "permission_matrix") {
+        for (const c of contractChanges(null, block)) {
+          add(c.impact, c.reason, id, c.example, "Confirm the new grant with the owner of the resource");
+        }
+      }
       continue;
     }
-    if (old.type === "state_transitions" || old.type === "api_operation") {
+    if (old.type === "state_transitions" || old.type === "api_operation" || old.type === "permission_matrix") {
       for (const c of contractChanges(old, block)) {
-        const test = old.type === "api_operation" ? "Replay the old request and validate the new response against the previous schema"
+        const test = old.type === "permission_matrix" ? "Review both conditions and test permitted and rejected users"
+          : old.type === "api_operation" ? "Replay the old request and validate the new response against the previous schema"
           : "Restore the approved protection or obtain approval for changing it";
         add(c.impact, c.reason, id, c.example, test, "after", undefined, c.trace);
       }
@@ -120,7 +133,7 @@ export function reviewFindings(before?: ReviewInput, after?: ReviewInput, behavi
     for (const c of matrix.changes) {
       const revoked = c.beforeLevel === "allow" && c.afterLevel !== "allow";
       const grant = c.afterLevel === "allow" && c.beforeLevel !== "allow"
-        || c.afterLevel === "conditional" && c.beforeLevel === "deny";
+        || c.afterLevel === "conditional" && (c.beforeLevel === "deny" || c.beforeLevel == null);
       add(revoked ? "breaking" : "impact", revoked ? "permission_revoked" : grant ? "permission_escalated" : "permission_changed",
         matrix.blockId, `${c.roleId} · ${c.action} · ${c.beforeLevel ?? "—"} → ${c.afterLevel ?? "—"}`,
         "Test authorized and denied roles");

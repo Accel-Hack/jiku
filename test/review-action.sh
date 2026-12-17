@@ -39,6 +39,9 @@ if BASE_REF=missing bash "$GITHUB_ACTION_PATH/review.sh" 2>/dev/null; then
 fi
 
 # A change of input shape alone must be able to block review.
+# Remove the unrelated protected machine from both revisions.
+sed -i '/## Order Lifecycle/,$d' order.md
+git commit -qam 'Isolate the shipping table'
 sed -i -e 's/| "tier" | "total" =>/| "tier" | "total" | "location" =>/' -e 's/| --- | --- =>/| --- | --- | --- =>/' -e '/| "pro" |/s/ =>/ | "*" =>/' -e '/| "free" |/s/ =>/ | "*" =>/' -e '/## Order Lifecycle/,$d' order.md
 git commit -qam modified
 export BASE_REF=HEAD~1 FAIL_WARNINGS=false
@@ -104,6 +107,33 @@ for gate in true false; do
   PATHS=access.jiku FAIL_ESCALATION="$gate" bash "$GITHUB_ACTION_PATH/review.sh"
   grep -qx "blocked=$gate" output
 done
+
+# Replacing a block ID cannot suppress an approval. Avoid warnings and
+# breaking-change gates so each policy is tested independently.
+sed -i 's/#orders/#replacement/' access.jiku
+git commit -qam replacement
+: > output
+PATHS=access.jiku FAIL_ESCALATION=true FAIL_BREAKING=false bash "$GITHUB_ACTION_PATH/review.sh"
+grep -qx 'blocked=true' output
+sed -i 's/= allow/= conditional/' access.jiku
+echo 'condition = "Different owner and pending"' >>access.jiku
+git commit -qam restricted
+sed -i 's/Different owner and pending/Pending/' access.jiku
+git commit -qam edited
+for gate in true false; do
+  : > output
+  PATHS=access.jiku FAIL_CONDITION="$gate" bash "$GITHUB_ACTION_PATH/review.sh"
+  grep -qx "blocked=$gate" output
+done
+grep -q 'permission_condition_changed' summary
+cp "$GITHUB_ACTION_PATH/../../../examples/review/approved/payment.md" guard.md
+git add guard.md
+git commit -qm guarded
+sed 's/#lifecycle/#changed/' "$GITHUB_ACTION_PATH/../../../examples/review/proposed/payment.md" >guard.md
+git commit -qam unguarded
+: > output
+PATHS=guard.md FAIL_PROTECTION=true REQUIRE_COMPARABLE=false FAIL_BREAKING=false bash "$GITHUB_ACTION_PATH/review.sh"
+grep -qx 'blocked=true' output
 
 # A fixed PR updates the existing bot comment. Never post a clean comment from scratch.
 export REPORT="$work/report" GITHUB_REPOSITORY=org/project PR=42 EXPECTED_HEAD=abcd LOCALE=ja

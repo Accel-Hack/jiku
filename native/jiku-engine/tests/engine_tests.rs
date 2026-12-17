@@ -359,3 +359,19 @@ fn review_protects_the_old_predicate_and_respects_schema_direction() {
     }
     assert_eq!(diff_jiku(api, &api.replacen("minimum = 1", "minimum = 0", 1)).review.impact, "impact");
 }
+
+#[test]
+fn approval_survives_replacement_and_condition_edits() {
+    let approved = include_str!("../../../examples/review/approved/payment.md");
+    let proposed = include_str!("../../../examples/review/proposed/payment.md").replace("#lifecycle", "#next");
+    let report = diff_jiku(approved, &proposed).review;
+    assert!(report.approvals.iter().any(|s| s == "invariant_removed"));
+    assert!(!report.complete);
+    let roles = include_str!("../../../examples/spec-catalog/RULE-001.jiku");
+    let replacement = roles.replace("#rbac", "#fresh").replace("applicant = deny", "applicant = allow");
+    let r = diff_jiku(roles, &replacement).review;
+    assert!(r.approvals.iter().any(|s| s == "permission_grant_added"));
+    assert!(r.findings.iter().any(|f| f.reason == "permission_grant_removed"));
+    let r = diff_jiku(roles, &roles.replace("申請者本人以外かつ", "")).review;
+    assert_eq!(r.approvals, ["permission_condition_changed"]);
+}

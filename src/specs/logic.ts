@@ -559,7 +559,7 @@ export function extractSpecTestOracle(
 }
 
 /** Compare the approved predicates and API schemas with the proposed contract. */
-export function contractChanges(before: SpecDocument["blocks"][number], after: SpecDocument["blocks"][number]) {
+export function contractChanges(before: SpecDocument["blocks"][number] | null, after: SpecDocument["blocks"][number] | null) {
   return invokeWasmJson<Array<{ impact: "impact" | "breaking" | "incomplete"; reason: string; example: string; trace?: StateMachineTraceStep[] }>>(
     "logic.contract_changes", [before, after],
   );

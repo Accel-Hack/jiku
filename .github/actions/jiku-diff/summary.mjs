@@ -15,10 +15,14 @@ const incomplete = review ? review.findings.filter(f => f.impact === "incomplete
   ...behavior.stateMachines.filter((s) => s.truncated),
 ] : []);
 const approvals = review?.approvals;
+if (process.env.FAIL_CONDITION === "true" && review?.policyVersion !== 1) {
+  throw new Error("Upgrade the selected Jiku release to review permission conditions");
+}
 if ((process.env.FAIL_ESCALATION === "true" || process.env.FAIL_PROTECTION === "true") && !Array.isArray(approvals)) {
   throw new Error("Upgrade the selected Jiku release to enable approval checks");
 }
-const blocked = (process.env.FAIL_ESCALATION === "true" && approvals.includes("permission_escalated")) ||
+const blocked = (process.env.FAIL_ESCALATION === "true" && approvals.some(r => ["permission_escalated", "permission_grant_added"].includes(r))) ||
+  (process.env.FAIL_CONDITION === "true" && approvals.includes("permission_condition_changed")) ||
   (process.env.FAIL_PROTECTION === "true" && approvals.some(reason => reason.startsWith("invariant_"))) ||
   (process.env.FAIL_BREAKING === "true" && review?.impact === "breaking") ||
   (process.env.FAIL_WARNINGS === "true" && warnings.length > 0) ||
