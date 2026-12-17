@@ -29,3 +29,7 @@ test "$("$work/bin/jiku" --version)" = "jiku $version"
 npm install --prefix "$work" --ignore-scripts --no-audit --no-fund "$assets/jiku-lang-jiku.tgz"
 test "$("$work/node_modules/.bin/jiku" --version)" = "jiku $version"
 "$work/node_modules/.bin/jiku" lint examples/order-spec.md
+# Retrying npm for an older release must not apply newer behavioral requirements.
+if [[ "$version" == "$(node -p 'require("./package.json").version')" ]]; then
+  node test/revision-artifacts.mjs "$work/bin/jiku" "$work/node_modules/@jiku-lang/jiku/dist/cli.js"
+fi
