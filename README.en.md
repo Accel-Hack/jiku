@@ -57,6 +57,8 @@ Checks cover the rules you model. Prose and unconnected code stay outside their 
 
 ### Read a change review
 
+The Node.js and Bun CLI (`jiku diff --format json`) and GitHub Action provide these classifications. The native CLI reports decision, state and permission differences separately.
+
 | `review.impact` | What to check |
 | --- | --- |
 | `breaking` | Lost coverage, revoked rights, new violations, lost API routes or responses, or newly required parameters |
@@ -64,7 +66,7 @@ Checks cover the rules you model. Prose and unconnected code stay outside their 
 | `incomplete` | Invalid inputs, changed columns, unresolved values or bounded searches |
 | `unchanged` | No modeled change detected |
 
-Use `jiku diff --format json`. Check `review.complete` independently because a break and an incomplete check can coexist. The Action options `fail-on-breaking` and `require-comparable` are opt-in. These checks do not prove full API compatibility.
+Check `review.complete` independently because a break and an incomplete check can coexist. The Action options `fail-on-breaking` and `require-comparable` are opt-in. These checks do not prove full API compatibility.
 
 ## Standard 6 Blocks + Pluggable Packs
 
@@ -82,6 +84,7 @@ Pick the runtime you already have—no `git clone` required.
 | --- | --- | --- |
 | **Native Pure Rust CLI** | Linux / macOS (zero Node/Bun/Rust) | `curl -fsSL https://raw.githubusercontent.com/Accel-Hack/jiku/v2/install.sh \| sh` |
 | **Node.js 22+ (Release tarball)** | Node.js 22+ (`curl` + `npm`, npm 12 safe) | `curl -fsSL https://github.com/Accel-Hack/jiku/releases/latest/download/jiku-lang-jiku.tgz -o /tmp/jiku.tgz && npm install -D /tmp/jiku.tgz && npx jiku --version` |
+| **VS Code** | VS Code 1.75+ (`code`) | `curl -fsSL https://github.com/Accel-Hack/jiku/releases/latest/download/jiku-vscode.vsix -o /tmp/jiku-vscode.vsix && code --install-extension /tmp/jiku-vscode.vsix` |
 | **GitHub Action (PR Diff)** | GitHub Actions | `uses: Accel-Hack/jiku/.github/actions/jiku-diff@v2` |
 | **Browser Playground** | Browser only (WASM) | [jiku-lang.com/en/](https://jiku-lang.com/en/) |
 

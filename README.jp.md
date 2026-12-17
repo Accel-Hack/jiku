@@ -57,6 +57,8 @@ bun src/cli.ts diff examples/review/approved/shipping.md examples/review/propose
 
 ### 変更レビューの読み方
 
+Node.js・Bun 版の `jiku diff --format json` と GitHub Action で、次の分類を利用できます。ネイティブ CLI の JSON では、判定表・状態遷移・権限の差分を個別に確認できます。
+
 | `review.impact` | 確認すること |
 | --- | --- |
 | `breaking` | 未カバー化、権限剥奪、新たな違反、API の経路・応答削除、引数の必須化など |
@@ -64,7 +66,7 @@ bun src/cli.ts diff examples/review/approved/shipping.md examples/review/propose
 | `incomplete` | 入力不正、条件列変更、未決値、探索打ち切り |
 | `unchanged` | 検査対象に変更を検出せず |
 
-`jiku diff --format json` の `review.complete` は破壊的変更と未検証範囲が併存する場合も確認します。Action で `fail-on-breaking` と `require-comparable` を個別に有効化できます。API の全スキーマ互換性は保証しません。
+`review.complete` は破壊的変更と未検証範囲が併存する場合も確認します。Action で `fail-on-breaking` と `require-comparable` を個別に有効化できます。API の全スキーマ互換性は保証しません。
 
 ## 標準 6 ブロック + プラグインパック構成
 
@@ -82,6 +84,7 @@ bun src/cli.ts diff examples/review/approved/shipping.md examples/review/propose
 | --- | --- | --- |
 | **純 Rust ネイティブ CLI** | Linux / macOS（Node・Bun・Rust 不要） | `curl -fsSL https://raw.githubusercontent.com/Accel-Hack/jiku/v2/install.sh \| sh` |
 | **Node.js 22+（Release tarball）** | Node.js 22+（`curl` + `npm`・npm 12 対応） | `curl -fsSL https://github.com/Accel-Hack/jiku/releases/latest/download/jiku-lang-jiku.tgz -o /tmp/jiku.tgz && npm install -D /tmp/jiku.tgz && npx jiku --version` |
+| **VS Code** | VS Code 1.75+ (`code`) | `curl -fsSL https://github.com/Accel-Hack/jiku/releases/latest/download/jiku-vscode.vsix -o /tmp/jiku-vscode.vsix && code --install-extension /tmp/jiku-vscode.vsix` |
 | **GitHub Action（PR 差分）** | GitHub Actions | `uses: Accel-Hack/jiku/.github/actions/jiku-diff@v2` |
 | **ブラウザ Playground** | ブラウザのみ（WASM 駆動） | [jiku-lang.com](https://jiku-lang.com) |
 
