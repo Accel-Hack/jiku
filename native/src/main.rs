@@ -4,9 +4,9 @@ mod lsp;
 mod mcp;
 
 use jiku_engine::{
-    diff_jiku, export_openapi_json, export_openapi_yaml, export_sql_ddl, export_test_oracle_json,
-    format_jiku, format_markdown_jiku, list_tbd, render_preview_html, render_svg, validate_jiku,
-    validate_jiku_with_locale, validate_markdown_jiku, validate_markdown_jiku_with_locale, Locale,
+    diff_jiku_inputs, export_openapi_json, export_openapi_yaml, export_sql_ddl, export_test_oracle_json,
+    format_jiku, format_markdown_jiku, list_tbd, render_preview_html, render_svg,
+    validate_jiku_with_locale, validate_markdown_jiku_with_locale, Locale,
     ValidationResult,
 };
 use serde::Serialize;
@@ -355,7 +355,7 @@ fn cmd_diff(args: &[String]) -> ExitCode {
         eprintln!("Failed to read {}", pos[1]);
         return ExitCode::from(1);
     };
-    let diff = diff_jiku(&before, &after);
+    let (diff, _, _) = diff_jiku_inputs(&before, Some(pos[0]), &after, Some(pos[1]));
     if format == "json" {
         println!("{}", serde_json::to_string_pretty(&diff).unwrap_or_default());
     } else if !diff.has_changes {

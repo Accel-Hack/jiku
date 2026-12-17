@@ -11,7 +11,7 @@
 
 use jiku_core::extract_embedded_jiku;
 use jiku_engine::{
-    compute_behavior_diff, export_openapi_json, export_openapi_yaml, export_sql_ddl,
+    diff_jiku_inputs, export_openapi_json, export_openapi_yaml, export_sql_ddl,
     export_test_oracle_json, format_jiku, format_markdown_jiku, render_document_svgs,
     validate_jiku_with_locale, validate_markdown_jiku_with_locale, Locale, ValidationResult,
 };
@@ -317,23 +317,11 @@ fn call_tool(name: &str, args: &Value) -> Value {
                     Ok(v) => v,
                     Err(e) => return tool_err(e),
                 };
-            let b_val = validate_any(&before, before_file.as_deref(), true, Locale::En);
-            let a_val = validate_any(&after, after_file.as_deref(), true, Locale::En);
-            let b_ast_src = if is_markdown_hint(before_file.as_deref(), &before) {
-                extract_embedded_jiku(&before).combined_source
-            } else {
-                before
-            };
-            let a_ast_src = if is_markdown_hint(after_file.as_deref(), &after) {
-                extract_embedded_jiku(&after).combined_source
-            } else {
-                after
-            };
-            let diff = compute_behavior_diff(
-                &b_ast_src,
-                &a_ast_src,
-                b_val.document.as_ref(),
-                a_val.document.as_ref(),
+            let (diff, b_val, a_val) = diff_jiku_inputs(
+                &before,
+                before_file.as_deref(),
+                &after,
+                after_file.as_deref(),
             );
             let (complete, unchecked) = comparison_scope(&b_val, &a_val, &diff);
             let mut reply = tool_ok(serde_json::to_string_pretty(&diff).unwrap_or_default());

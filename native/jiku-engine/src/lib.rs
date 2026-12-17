@@ -150,7 +150,15 @@ pub fn validate_markdown_jiku_with_locale(
     allow_tbd: bool,
     locale: Locale,
 ) -> ValidationResult {
-    let extracted = extract_embedded_jiku(markdown);
+    validate_extracted_markdown(&extract_embedded_jiku(markdown), filename, allow_tbd, locale)
+}
+
+fn validate_extracted_markdown(
+    extracted: &jiku_core::ExtractedMarkdownJiku,
+    filename: Option<&str>,
+    allow_tbd: bool,
+    locale: Locale,
+) -> ValidationResult {
     if !extracted.has_jiku {
         let msg = if locale.is_ja() {
             "Markdown ファイル内に ```jiku フェンスブロックが見つかりません。"
@@ -248,10 +256,40 @@ pub fn format_markdown_jiku(markdown: &str) -> Result<String, Vec<EngineDiagnost
     ))
 }
 
+/// Keep synthetic Markdown headers for validation only. Prose, headings and
+/// file-derived identifiers must never be compared as standalone Jiku source.
+fn comparison_input<'a>(
+    source: &'a str,
+    filename: Option<&str>,
+) -> (std::borrow::Cow<'a, str>, ValidationResult) {
+    let extracted = extract_embedded_jiku(source);
+    let markdown_file = filename.is_some_and(|name| {
+        let lower = name.to_ascii_lowercase();
+        lower.ends_with(".md") || lower.ends_with(".markdown")
+    });
+    if markdown_file || extracted.has_jiku {
+        let validation = validate_extracted_markdown(&extracted, filename, true, Locale::En);
+        (std::borrow::Cow::Owned(extracted.combined_source), validation)
+    } else {
+        (std::borrow::Cow::Borrowed(source), validate_jiku(source, true))
+    }
+}
+
+/// Compare two revisions and retain both validation reports for MCP.
+pub fn diff_jiku_inputs(
+    before: &str,
+    before_file: Option<&str>,
+    after: &str,
+    after_file: Option<&str>,
+) -> (BehaviorDiffResult, ValidationResult, ValidationResult) {
+    let (old, b_val) = comparison_input(before, before_file);
+    let (new, a_val) = comparison_input(after, after_file);
+    let diff = compute_behavior_diff(&old, &new, b_val.document.as_ref(), a_val.document.as_ref());
+    (diff, b_val, a_val)
+}
+
 pub fn diff_jiku(before: &str, after: &str) -> BehaviorDiffResult {
-    let b_val = validate_jiku(before, true);
-    let a_val = validate_jiku(after, true);
-    compute_behavior_diff(before, after, b_val.document.as_ref(), a_val.document.as_ref())
+    diff_jiku_inputs(before, None, after, None).0
 }
 
 pub fn render_svg(source: &str) -> Vec<SvgOutput> {

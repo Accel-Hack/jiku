@@ -315,3 +315,26 @@ fn logic_decision_state_and_json_schema_ssot_invariants() {
     assert!(!errs.is_empty());
 }
 
+
+#[test]
+fn markdown_behavior_uses_fenced_rules_and_ignores_prose() {
+    let before = include_str!("../../../examples/review/approved/shipping.md");
+    let after = include_str!("../../../examples/review/proposed/shipping.md");
+    let diff = diff_jiku(before, after);
+    assert_eq!(diff.decision_tables.len(), 1);
+    let table = &diff.decision_tables[0];
+    assert!(table.comparable);
+    assert!(table.changed_domain_inputs.contains(&vec!["free".to_string(), "55".to_string()]));
+    assert!(!diff_jiku(before, &format!("# New heading\n\n{before}\nExtra prose.")).has_changes);
+}
+
+#[test]
+fn markdown_comparison_merges_fences_but_ignores_other_languages() {
+    let rules = "```jiku\n[[permission_matrix #orders]] \"Orders\"\n[role #buyer] \"Buyer\"\n[action] \"View\"\npermissions.buyer = allow\n```";
+    let first = include_str!("../../../examples/review/approved/shipping.md");
+    let before = format!("{first}\n\n```text\nnot Jiku\n```\n\n{rules}\n");
+    let after = before.replace("= allow", "= deny");
+    let result = diff_jiku(&before, &after);
+    assert_eq!(result.permission_matrices.len(), 1);
+    assert!(result.decision_tables.is_empty());
+}
