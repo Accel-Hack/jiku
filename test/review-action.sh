@@ -146,6 +146,19 @@ git commit -qam unguarded
 PATHS=guard.md FAIL_PROTECTION=true REQUIRE_COMPARABLE=false FAIL_BREAKING=false bash "$GITHUB_ACTION_PATH/review.sh"
 grep -qx 'blocked=true' output
 
+# The proposal cannot turn off a gate that was enabled at the base.
+echo '{"inputs":["guard.md"],"reviewPolicy":{"failOnProtectionChange":true}}' >jiku.json
+cp "$GITHUB_ACTION_PATH/../../../examples/review/approved/payment.md" guard.md
+git add jiku.json guard.md
+git commit -qm 'Approved policy'
+echo '{"inputs":["guard.md"],"reviewPolicy":{"failOnProtectionChange":false}}' >jiku.json
+cp "$GITHUB_ACTION_PATH/../../../examples/review/proposed/payment.md" guard.md
+git commit -qam 'Proposed policy and removal'
+: > output
+PATHS=guard.md FAIL_PROTECTION=false REQUIRE_COMPARABLE=false bash "$GITHUB_ACTION_PATH/review.sh"
+grep -qx 'blocked=true' output
+grep -q 'Blocked by.*failOnProtectionChange' summary
+
 # A fixed PR updates the existing bot comment. Never post a clean comment from scratch.
 export REPORT="$work/report" GITHUB_REPOSITORY=org/project PR=42 EXPECTED_HEAD=abcd LOCALE=ja
 echo '変更はありません' > "$REPORT"

@@ -57,6 +57,27 @@ PRでは変更行に影響例と確認項目を最大10件表示します。削�
 }
 ```
 
+### レビューを一括設定する
+
+`jiku init --review` は雛形、`jiku.json`、`.github/workflows/jiku-review.yml`、`.mcp.json`、`AGENTS.md` を作成します。既存ファイルは保持します。MCP を起動する環境では `jiku` コマンドを PATH に追加してください。
+
+npm 版で `jiku diff before.md after.md --policy` を実行すると、現在の設定で停止した理由を差分の出力後に表示し、終了コード1を返します。設定例は次のとおりです。
+
+```json
+{
+  "inputs": ["./specs"],
+  "reviewPolicy": {
+    "failOnBreaking": true,
+    "failOnProtectionChange": true,
+    "failOnEscalation": true,
+    "failOnConditionChange": true,
+    "requireComparable": true
+  }
+}
+```
+
+GitHub Action は比較元のコミットにあるルートの `jiku.json` を読みます。PR 内で設定を弱めても、その PR には反映しません。Action で有効にした検査も常に適用します。
+
 ## 3. 個別コマンドでの実行（純 Rust バイナリ / Node.js 22+）
 
 ```yaml

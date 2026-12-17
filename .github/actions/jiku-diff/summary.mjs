@@ -1,4 +1,5 @@
-import { appendFileSync, readFileSync } from "node:fs";
+import { blockedRules, validatePolicy } from "../../../src/tools/review-policy.mjs";
+import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const dir = process.argv[2];
@@ -9,27 +10,30 @@ if (typeof hasChanges !== "boolean" || !Array.isArray(pages) || !Array.isArray(d
   throw new Error("Invalid Jiku review output");
 }
 const warnings = diagnostics.filter((d) => d.severity === "warning");
-if (process.env.FAIL_BREAKING === "true" && !review) throw new Error("Upgrade Jiku to enable fail-on-breaking");
 const incomplete = review ? review.findings.filter(f => f.impact === "incomplete") : pages.flatMap(({ behavior }) => behavior ? [
   ...behavior.decisionTables.filter((d) => !d.comparable),
   ...behavior.stateMachines.filter((s) => s.truncated),
 ] : []);
 const approvals = review?.approvals;
-if (process.env.FAIL_CONDITION === "true" && review?.policyVersion !== 1) {
-  throw new Error("Upgrade the selected Jiku release to review permission conditions");
-}
-if ((process.env.FAIL_ESCALATION === "true" || process.env.FAIL_PROTECTION === "true") && !Array.isArray(approvals)) {
-  throw new Error("Upgrade the selected Jiku release to enable approval checks");
-}
-const blocked = (process.env.FAIL_ESCALATION === "true" && approvals.some(r => ["permission_escalated", "permission_grant_added"].includes(r))) ||
-  (process.env.FAIL_CONDITION === "true" && approvals.includes("permission_condition_changed")) ||
-  (process.env.FAIL_PROTECTION === "true" && approvals.some(reason => reason.startsWith("invariant_"))) ||
-  (process.env.FAIL_BREAKING === "true" && review?.impact === "breaking") ||
-  (process.env.FAIL_WARNINGS === "true" && warnings.length > 0) ||
-  (process.env.REQUIRE_COMPARABLE === "true" && incomplete.length > 0);
+const base = existsSync(join(dir, "base.json")) ? JSON.parse(read("base.json")) : {};
+const policy = base.reviewPolicy === undefined ? {} : validatePolicy(base.reviewPolicy);
+// Explicit workflow gates can strengthen a checked-in policy, never weaken it.
+const active = {
+  ...policy,
+  failOnBreaking: policy.failOnBreaking || process.env.FAIL_BREAKING === "true",
+  failOnEscalation: policy.failOnEscalation || process.env.FAIL_ESCALATION === "true",
+  failOnProtectionChange: policy.failOnProtectionChange || process.env.FAIL_PROTECTION === "true",
+  failOnConditionChange: policy.failOnConditionChange || process.env.FAIL_CONDITION === "true",
+};
+const reasons = blockedRules(review, active);
+if ((policy.requireComparable || process.env.REQUIRE_COMPARABLE === "true") && incomplete.length > 0
+    && !reasons.includes("requireComparable")) reasons.push("requireComparable");
+if (process.env.FAIL_WARNINGS === "true" && warnings.length) reasons.push("failOnWarnings");
+const blocked = reasons.length > 0;
 const ja = process.env.LOCALE === "ja";
 const summary = [
   "### Jiku",
+  ...(blocked ? [`${ja ? "停止理由" : "Blocked by"} · ${reasons.join(", ")}`] : []),
   `${ja ? "判定" : "Impact"} · ${review?.impact ?? "legacy report"}`,
   `${ja ? "警告" : "Warnings"}: ${warnings.length} · ${ja ? "未完了の比較" : "Incomplete comparisons"}: ${incomplete.length}`,
   ...(review ? [`${ja ? "未検査" : "Unchecked"} · ${review.unchecked.join(", ")}`, `${ja ? "要承認" : "Approval"} · ${approvals?.join(", ") || "—"}`] : []),

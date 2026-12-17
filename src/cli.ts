@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { blockedRules } from "./tools/review-policy.mjs";
 import starter from "./tools/starter.json";
 import { realpathSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -374,13 +375,16 @@ export async function runCli(
       case "diff": {
         let gitRange: string | undefined;
         let requireAll = false;
+        let enforce = false;
         let format: "text" | "markdown" | "json" | "html" | "test" = "text";
         let outFile: string | undefined;
         let title: string | undefined;
         const positional: string[] = [];
         for (let i = 0; i < rest.length; i += 1) {
           const arg = rest[i]!;
-          if (arg === "--require-all") {
+          if (arg === "--policy") {
+            enforce = true;
+          } else if (arg === "--require-all") {
             requireAll = true;
           } else if (arg === "--git") {
             gitRange = rest[++i];
@@ -472,6 +476,13 @@ export async function runCli(
           return 2;
         }
         const diff = diffSpecSources(loaded.before, loaded.after);
+        const config = enforce && findJikuConfig(cwd);
+        const policy = config ? loadJikuConfig(config).config.reviewPolicy : undefined;
+        if (enforce && !policy) {
+          io.stderr(ja ? "jiku.json に reviewPolicy を指定してください。\n" : "Set reviewPolicy in jiku.json first.\n");
+          return 2;
+        }
+        const blocked = blockedRules(diff.review, policy ?? {});
         let output: string;
         if (format === "json") {
           output = `${formatSpecDiffJson(diff)}\n`;
@@ -509,6 +520,10 @@ export async function runCli(
           );
         } else {
           io.stdout(output);
+        }
+        if (blocked.length) {
+          io.stderr(`${ja ? "ポリシー違反" : "Blocked by policy"} · ${blocked.join(", ")}\n`);
+          return 1;
         }
         return 0;
       }
@@ -660,16 +675,19 @@ export async function runCli(
       }
 
       case "init": {
-        if (rest.some((a) => a.startsWith("-"))) {
-          io.stderr(ja ? `未知のオプションです: ${rest.find((a) => a.startsWith("-"))}\n` : `Unknown option: ${rest.find((a) => a.startsWith("-"))}\n`);
+        const review = rest.includes("--review");
+        const args = rest.filter(a => a !== "--review");
+        if (args.some((a) => a.startsWith("-"))) {
+          io.stderr(ja ? `未知のオプションです: ${args.find((a) => a.startsWith("-"))}\n` : `Unknown option: ${args.find((a) => a.startsWith("-"))}\n`);
           return 2;
         }
-        const targetDir = resolve(cwd, rest[0] ?? ".");
-        if (rest.length > 1) return 2;
+        const targetDir = resolve(cwd, args[0] ?? ".");
+        if (args.length > 1) return 2;
         const files: [string, string][] = [
-          ["jiku.json", starter["jiku.json"]],
+          ["jiku.json", review ? starter.reviewConfig : starter["jiku.json"]],
           ["specs/SPEC-001.jiku", starter.sample[locale]],
         ];
+        if (review) files.push(...Object.entries(starter.reviewFiles));
         const created: string[] = [];
         for (const [path, content] of files) {
           const file = join(targetDir, path);

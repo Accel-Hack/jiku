@@ -57,6 +57,27 @@ Place an explicit, non-recursive `jiku.json` at the repository root so commands 
 }
 ```
 
+### Set up a review
+
+Run `jiku init --review` to create the sample, `jiku.json`, `.github/workflows/jiku-review.yml`, `.mcp.json` and `AGENTS.md`. Existing files are preserved. Put `jiku` on the MCP client's PATH.
+
+With the npm CLI, `jiku diff before.md after.md --policy` uses the local policy, prints the evidence and returns exit code 1 if a rule blocks the change.
+
+```json
+{
+  "inputs": ["./specs"],
+  "reviewPolicy": {
+    "failOnBreaking": true,
+    "failOnProtectionChange": true,
+    "failOnEscalation": true,
+    "failOnConditionChange": true,
+    "requireComparable": true
+  }
+}
+```
+
+The GitHub Action reads `jiku.json` at the root of the base commit. A proposal cannot relax its own checks by editing that file. Gates explicitly enabled in the workflow still apply.
+
 ## 3. Manual workflow (Pure Rust binary or Node.js 22+)
 
 ```yaml

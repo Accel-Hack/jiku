@@ -23,6 +23,11 @@ head=$(git rev-parse --verify --end-of-options "$HEAD_REF^{commit}")
 for format in json markdown; do
   "${cli[@]}" diff --git "$base..$head" --locale "$LOCALE" --format "$format" -o "$out/$format" "${paths[@]}"
 done
+# Only the policy already accepted on the base branch can govern this PR.
+config=$(git ls-tree "$base" -- jiku.json)
+if [[ -n "$config" ]]; then
+  git show "$base:jiku.json" >"$out/base.json"
+fi
 node "$GITHUB_ACTION_PATH/summary.mjs" "$out"
 if [[ ${ANNOTATE:-false} == true ]]; then
   node "$GITHUB_ACTION_PATH/annotations.mjs" "$out/json" "$base" "$head"
