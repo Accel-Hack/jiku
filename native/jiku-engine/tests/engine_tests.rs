@@ -372,6 +372,8 @@ fn approval_survives_replacement_and_condition_edits() {
     let r = diff_jiku(roles, &replacement).review;
     assert!(r.approvals.iter().any(|s| s == "permission_grant_added"));
     assert!(r.findings.iter().any(|f| f.reason == "permission_grant_removed"));
+    assert!(r.findings.iter().any(|f| f.reason == "permission_condition_changed"
+        && f.side == "before" && f.example.ends_with("→ —")));
     let r = diff_jiku(roles, &roles.replace("申請者本人以外かつ", "")).review;
     assert_eq!(r.approvals, ["permission_condition_changed"]);
 }
