@@ -20,6 +20,7 @@ import {
   renderStateMachineSvg,
 } from "@jiku-lang/jiku/visual";
 import { initJikuWasm } from "@jiku-lang/jiku/wasm";
+import { mountComparison } from "./comparison";
 import { PLAYGROUND_PRESETS } from "./playground-presets";
 
 function esc(s: string): string {
@@ -268,6 +269,7 @@ async function mountPlayground(): Promise<void> {
     PLAYGROUND_PRESETS[0]!.id;
   select.value = initialPreset;
   loadPreset(initialPreset);
+  mountComparison(root, isJa, params.get("compare"), isMarkdownSource);
 }
 
 if (typeof document !== "undefined") {

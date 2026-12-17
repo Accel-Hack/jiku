@@ -37,7 +37,7 @@ AI が変更した仕様をレビューするとき、どの顧客の扱いが�
 | 無料会員 | $55 | 無料 | **$5** |
 | 有料会員 | $55 | 無料 | 無料 |
 
-[ブラウザで試す](https://jiku-lang.com/) · [AI と編集する](docs/ai-agents.jp.md) · [PR に導入する](docs/ci-integration.jp.md)
+[変更前後を貼り付けて比較](https://jiku-lang.com/playground/?compare=shipping) · [AI と編集する](docs/ai-agents.jp.md) · [PR に導入する](docs/ci-integration.jp.md)
 
 リポジトリを取得したら、Bun で次を実行できます。差分には結果が変わった代表例が出ます。
 
