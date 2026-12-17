@@ -23,7 +23,7 @@ import {
   validateJikuInput,
 } from "@jiku-lang/jiku/spec-blocks";
 import { renderSvgWasm, type WasmSvgOutput } from "../wasm";
-import { diffSpecSources } from "./diff";
+import { diffSpecSources, pairSpecRevisions, type DiffSourceEntry } from "./diff";
 
 const DEFAULT_PROTOCOL_VERSION = "2024-11-05";
 const SUPPORTED_PROTOCOL_VERSIONS = new Set(["2024-11-05", "2025-03-26", "2025-06-18"]);
@@ -280,12 +280,13 @@ export class JikuMcpServer {
         if ("error" in afterRes) return toolErr(afterRes.error);
         const beforeFile = effectiveFilePath(beforeRes.filename, beforeRes.source);
         const afterFile = effectiveFilePath(afterRes.filename, afterRes.source);
-        const report = diffSpecSources(
-          [{ file: beforeFile, source: beforeRes.source }],
-          [{ file: afterFile, source: afterRes.source }],
+        const pair = pairSpecRevisions(
+          { file: beforeFile, source: beforeRes.source },
+          { file: afterFile, source: afterRes.source },
         );
-        const verify = (source: string, filePath: string) => {
-          const v = validateJikuInput(source, { filePath, allowTbd: true });
+        const report = diffSpecSources(pair.before, pair.after);
+        const verify = ({ file, source, implicitSpecKey }: DiffSourceEntry) => {
+          const v = validateJikuInput(source, { filePath: file, specKey: implicitSpecKey, allowTbd: true });
           return {
             valid: v.valid, diagnostics: v.diagnostics, tbdItems: v.tbdItems,
             warnings: v.document ? collectSpecLintWarnings(v.document, { locale: "en" }) : [],
@@ -294,8 +295,8 @@ export class JikuMcpServer {
         return {
           ...toolOk(JSON.stringify(report, null, 2)),
           structuredContent: {
-            before: verify(beforeRes.source, beforeFile),
-            after: verify(afterRes.source, afterFile),
+            before: verify(pair.before[0]!),
+            after: verify(pair.after[0]!),
             complete: report.review.complete,
             unchecked: [...report.review.unchecked, "full_schema_compatibility"],
             diff: report,

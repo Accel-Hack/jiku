@@ -13,6 +13,8 @@ import { reviewFindings, summarizeReview, type Finding, type Review } from "./re
 export type DiffSourceEntry = {
   file: string;
   source: string;
+  /** Shared fallback for a directly selected Markdown revision pair. */
+  implicitSpecKey?: string;
 };
 
 export type PageDiffEntry = {
@@ -72,6 +74,7 @@ function parseEntry(entry: DiffSourceEntry): {
   const res = validateJikuInput(entry.source, {
     allowTbd: true,
     filePath: entry.file,
+    specKey: entry.implicitSpecKey,
   });
   const embedded = isMd ? extractEmbeddedJiku(entry.source) : undefined;
   const compareSource = embedded?.combinedSource ?? entry.source;
@@ -79,6 +82,7 @@ function parseEntry(entry: DiffSourceEntry): {
     res.ast.header?.specKey ??
     res.document?.spec_key ??
     embedded?.frontmatterSpecKey ??
+    entry.implicitSpecKey ??
     (isMd ? deriveSpecKeyFromPath(entry.file) : entry.file.split(/[\\/]/).pop()!.replace(/\.jiku$/, ""));
   return {
     file: entry.file,
