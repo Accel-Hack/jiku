@@ -88,3 +88,27 @@ npm install -D @jiku-lang/jiku
 実装に合わせて承認済みの期待値を自動で書き換えないでください。テストケースを出力しただけでは実装は未検査です。
 
 **依頼例**　「無料配送の下限を 50 ドルから 60 ドルに変更してください。会員区分ごとに 55 ドルの注文の送料を比較し、変わらない例も示してください。承認は私が行います。」
+
+### 差分を回帰テストにする
+
+`jiku_diff` の `change_reason` は任意の変更理由です。`authorReason` は入力者の申告として保持し、判定には使いません。`actions` は各指摘の根拠、再現手順（該当時）、修正案、承認の要否を返します。
+
+| Node.js 版の生成ケース | `evaluate(input)` が実装から返す値 |
+| --- | --- |
+| `decision` | `inputs` に対する結果の行列。該当なしは `[]` |
+| `permission` | `role`・`action`・`resource` に対する権限。未定義は `null` |
+| `trace` | `steps` を実行し禁止状態に到達できたか。期待値は `false` |
+
+`jiku diff` は変更前の期待値を固定します。比較未完了または生成対象がゼロなら失敗します。API 互換性など、表にない項目は別途確認してください。次は送料だけを扱うアダプター例です。実運用ではプロジェクトの関数に接続してください。
+
+```sh
+npx jiku diff node_modules/@jiku-lang/jiku/examples/review/approved/shipping.md node_modules/@jiku-lang/jiku/examples/review/proposed/shipping.md --format test -o review.test.mjs
+JIKU_ADAPTER=./shipping.mjs node --test review.test.mjs
+```
+
+```js
+// shipping.mjs
+export function evaluate({ inputs }) {
+  return [[inputs.tier === "pro" || Number(inputs.total) >= 50 ? "free" : "$5"]];
+}
+```

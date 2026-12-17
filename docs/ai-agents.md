@@ -88,3 +88,27 @@ Pair `jiku mcp` with [skills/jiku-spec-verification/SKILL.md](../skills/jiku-spe
 Keep approved expectations independent of generated code. Exporting a test oracle leaves implementation verification pending until its cases run.
 
 **Try this prompt** “Raise the free shipping threshold from $50 to $60. Compare a $55 order for each tier, including unchanged outcomes. Leave approval to me.”
+
+### Generate regression tests from changes
+
+`jiku_diff` accepts an optional `change_reason`. The response preserves this author-supplied context as `authorReason` without using it to decide impact. Each entry in `actions` provides evidence, a trace when available, a suggested fix and an approval flag.
+
+| Generated Node.js case | Value returned by your `evaluate(input)` adapter |
+| --- | --- |
+| `decision` | Result rows for `inputs`, or `[]` when uncovered |
+| `permission` | Access level for `role`, `action` and `resource`, or `null` if absent |
+| `trace` | Whether replaying `steps` reaches the forbidden state. The expected value is `false` |
+
+`jiku diff` preserves approved expectations. Incomplete comparisons and empty suites fail generation. Check API compatibility and other findings separately. The example adapter covers shipping. Connect your own function to check the implementation.
+
+```sh
+npx jiku diff node_modules/@jiku-lang/jiku/examples/review/approved/shipping.md node_modules/@jiku-lang/jiku/examples/review/proposed/shipping.md --format test -o review.test.mjs
+JIKU_ADAPTER=./shipping.mjs node --test review.test.mjs
+```
+
+```js
+// shipping.mjs
+export function evaluate({ inputs }) {
+  return [[inputs.tier === "pro" || Number(inputs.total) >= 50 ? "free" : "$5"]];
+}
+```

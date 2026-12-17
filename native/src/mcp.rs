@@ -159,10 +159,11 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "jiku_diff",
-            "description": "Return structuredContent with before/after validation, diff, complete and unchecked. Compute a semantic and behavioral diff between two versions of a .jiku or Markdown-embedded ```jiku specification (state transitions, decision table rules, permission escalations/revocations).",
+            "description": "Return structuredContent with before/after validation, diff, complete, unchecked, authorReason, actions and approvals. Compute a semantic and behavioral diff between two versions of a .jiku or Markdown-embedded ```jiku specification (state transitions, decision table rules, permission escalations/revocations).",
             "inputSchema": {
                 "type": "object",
                 "properties": {
+                    "change_reason": { "type": "string", "description": "Author-provided intent. Treated as unverified context." },
                     "before": { "type": "string", "description": "Before specification source (.jiku or Markdown)." },
                     "after": { "type": "string", "description": "After specification source (.jiku or Markdown)." },
                     "before_path": { "type": "string", "description": "Path to the before file (used when before is omitted)." },
@@ -272,6 +273,9 @@ fn call_tool(name: &str, args: &Value) -> Value {
             tool_ok(serde_json::to_string_pretty(&payload).unwrap_or_default())
         }
         "jiku_diff" => {
+            if args.get("change_reason").is_some_and(|r| !r.is_string()) {
+                return tool_err("change_reason must be a string");
+            }
             let (before, before_file) =
                 match resolve_input(args, "before", "before_path", "before_filename") {
                     Ok(v) => v,
@@ -288,12 +292,30 @@ fn call_tool(name: &str, args: &Value) -> Value {
                 &after,
                 after_file.as_deref(),
             );
+            let actions = diff.review.findings.iter().map(|f| {
+                let reason = &f.reason;
+                let suggestion = if reason.contains("invariant") {
+                    "Restore the approved invariant and guard the failing transition"
+                } else if reason.starts_with("permission_") {
+                    "Restore the previous grant and confirm the role with its owner"
+                } else if reason.starts_with("api_") {
+                    "Keep the old contract or introduce a versioned endpoint"
+                } else if f.impact == "incomplete" {
+                    "Resolve the comparison limit before approving"
+                } else if reason == "outcome_changed" {
+                    "Check the changed boundary against the approved result"
+                } else { "Verify the previous behavior with affected callers" };
+                json!({"blockId":f.block_id,"reason":reason,"evidence":f.example,"trace":f.trace,
+                    "requiresApproval":f.impact=="breaking" || diff.review.approvals.contains(reason),
+                    "suggestion":suggestion})
+            }).collect::<Vec<_>>();
             let mut reply = tool_ok(serde_json::to_string_pretty(&diff).unwrap_or_default());
             reply["structuredContent"] = json!({
                 "before": verification(&b_val),
                 "after": verification(&a_val),
                 "complete": diff.review.complete, "unchecked": diff.review.unchecked,
                 "approvals": diff.review.approvals, "diff": diff,
+                "authorReason": args.get("change_reason"), "actions": actions,
             });
             reply
         }

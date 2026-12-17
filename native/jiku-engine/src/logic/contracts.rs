@@ -9,6 +9,8 @@ pub struct Change {
     pub impact: &'static str,
     pub reason: &'static str,
     pub example: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub trace: Option<Value>,
 }
 type Changes = Vec<Change>;
 
@@ -17,6 +19,7 @@ fn change(impact: &'static str, reason: &'static str, example: String) -> Change
         impact,
         reason,
         example,
+        trace: None,
     }
 }
 fn keys(value: &Value) -> impl Iterator<Item = &String> {
@@ -118,11 +121,13 @@ fn protect(old: &Value, new: &Value, changes: &mut Changes) {
                 .iter()
                 .map(|step| step.event.as_str())
                 .collect::<Vec<_>>();
-            changes.push(change(
+            let mut finding = change(
                 "breaking",
                 "baseline_invariant_violated",
                 format!("{} · {}", v.invariant_id, events.join(" → ")),
-            ));
+            );
+            finding.trace = Some(serde_json::json!(v.trace));
+            changes.push(finding);
         }
     }
 }

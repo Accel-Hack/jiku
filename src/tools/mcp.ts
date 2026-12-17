@@ -83,10 +83,11 @@ export const MCP_TOOL_DEFINITIONS: readonly McpToolDefinition[] = [
   {
     name: "jiku_diff",
     description:
-      "Return structuredContent with before/after validation, diff, complete and unchecked. Compute a semantic and behavioral diff between two versions of a .jiku or Markdown-embedded ```jiku specification (state transitions, decision table rules, permission escalations/revocations).",
+      "Return structuredContent with before/after validation, diff, complete, unchecked, authorReason, actions and approvals. Compute a semantic and behavioral diff between two versions of a .jiku or Markdown-embedded ```jiku specification (state transitions, decision table rules, permission escalations/revocations).",
     inputSchema: {
       type: "object",
       properties: {
+        change_reason: { type: "string", description: "Author-provided intent. Treated as unverified context." },
         before: { type: "string", description: "Before specification source (.jiku or Markdown)." },
         after: { type: "string", description: "After specification source (.jiku or Markdown)." },
         before_path: { type: "string", description: "Path to the before file (used when before is omitted)." },
@@ -274,6 +275,7 @@ export class JikuMcpServer {
         );
       }
       case "jiku_diff": {
+        if (args.change_reason !== undefined && typeof args.change_reason !== "string") return toolErr("change_reason must be a string");
         const beforeRes = resolveInput(args, "before", "before_path", "before_filename");
         if ("error" in beforeRes) return toolErr(beforeRes.error);
         const afterRes = resolveInput(args, "after", "after_path", "after_filename");
@@ -300,6 +302,12 @@ export class JikuMcpServer {
             complete: report.review.complete,
             unchecked: report.review.unchecked,
             approvals: report.review.approvals,
+            authorReason: args.change_reason ?? null,
+            actions: report.review.findings.map(f => ({
+              blockId: f.blockId, reason: f.reason, evidence: f.example, trace: f.trace,
+              requiresApproval: f.impact === "breaking" || report.review.approvals.includes(f.reason),
+              suggestion: suggestion(f.reason, f.impact),
+            })),
             diff: report,
           },
         };
@@ -450,4 +458,13 @@ export function runMcpServer(options: JikuMcpServerOptions = {}): Promise<void> 
     });
     process.stdin.resume();
   });
+}
+
+function suggestion(reason: string, impact: string): string {
+  if (reason.includes("invariant")) return "Restore the approved invariant and guard the failing transition";
+  if (reason.startsWith("permission_")) return "Restore the previous grant and confirm the role with its owner";
+  if (reason.startsWith("api_")) return "Keep the old contract or introduce a versioned endpoint";
+  if (impact === "incomplete") return "Resolve the comparison limit before approving";
+  if (reason === "outcome_changed") return "Check the changed boundary against the approved result";
+  return "Verify the previous behavior with affected callers";
 }

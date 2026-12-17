@@ -77,12 +77,17 @@ try {
       assert.ok(demo.stdout.includes("total=55 · free → $5"));
       assert.ok(demo.stdout.includes("no_unpaid_ship · confirm → ship"));
     }
-    const args = { before: samplePayment("approved"), after: samplePayment("proposed") };
+    const args = { change_reason: "Enable deferred payment", before: samplePayment("approved"), after: samplePayment("proposed") };
     const response = invoke(command, ["mcp"], JSON.stringify({
       jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "jiku_diff", arguments: args },
     }) + "\n").result.structuredContent;
     assert.equal(response.diff.review.impact, "breaking");
     assert.ok(response.approvals.includes("invariant_removed"));
+    assert.equal(response.authorReason, args.change_reason);
+    const action = response.actions.find(a => a.reason === "baseline_invariant_violated");
+    assert.equal(action.requiresApproval, true);
+    assert.ok(action.suggestion.includes("guard"));
+    assert.deepEqual(action.trace.map(step => step.event), ["confirm", "ship"]);
   }
   console.log("Verified unchanged, prose-only and shipping changes via installed native and npm CLI/MCP.");
 } finally {
