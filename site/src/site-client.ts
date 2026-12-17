@@ -186,7 +186,29 @@ function setupChangeExamples(): void {
   }
 }
 
+function setupPrReview(): void {
+  const root = document.querySelector<HTMLElement>("#pr-review");
+  if (!root) return;
+  const fixes = [...root.querySelectorAll<HTMLInputElement>("input")];
+  const run = root.querySelector<HTMLButtonElement>("[data-pr-run]")!;
+  const results = root.querySelectorAll<HTMLElement>("[data-pr-result]");
+  const selected = () => fixes.reduce((mask, item) => item.checked ? mask | Number(item.value) : mask, 0);
+  let applied = 0;
+  const update = () => {
+    applied = selected();
+    results.forEach(result => { result.hidden = Number(result.dataset.prResult) !== applied; });
+    run.disabled = true;
+  };
+  fixes.forEach(input => input.addEventListener("change", () => { run.disabled = applied === selected(); }));
+  run.addEventListener("click", update);
+  root.querySelector("[data-pr-reset]")!.addEventListener("click", () => {
+    fixes.forEach(input => { input.checked = false; });
+    update();
+  });
+}
+
 function initSite(): void {
+  setupPrReview();
   setupChangeExamples();
   setupShipping();
   setupMobileMenu();

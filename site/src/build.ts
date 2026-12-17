@@ -13,6 +13,7 @@ import {
   renderDecisionTableSvg,
   renderStateMachineSvg,
 } from "@jiku-lang/jiku/visual";
+import { renderPrReview } from "./pr-review";
 import { renderChangeExamples } from "./shipping-review";
 import { EXAMPLE_ENTRIES } from "./examples-catalog";
 import {
@@ -347,6 +348,7 @@ async function renderHomePage(locale: Locale, assets: SiteAssets): Promise<strin
     </div>
   </div>
 </section>
+${renderPrReview(locale)}
 <section class="review-principles">
   <div class="container">
     <h2>${copy.motto}</h2>
