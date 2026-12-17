@@ -38,7 +38,12 @@ jobs:
       - run: bun run pack:vsix
       - run: node test/release-version.mjs
       - run: bash test/distribution.sh
-      - run: npm publish --dry-run --ignore-scripts --access public ./.work/release/jiku-lang-jiku.tgz
+      - run: bash scripts/publish-npm.sh .work/release "$(node -p 'require("./package.json").version')"
+      - name: Install the packaged VS Code extension
+        run: |
+          code --user-data-dir "$RUNNER_TEMP/user" --extensions-dir "$RUNNER_TEMP/extensions" --install-extension .work/release/jiku-vscode.vsix
+          code --user-data-dir "$RUNNER_TEMP/user" --extensions-dir "$RUNNER_TEMP/extensions" --list-extensions --show-versions |
+            grep -Fxi "jiku-lang.jiku-vscode@$(node -p 'require("./package.json").version')"
       - run: bun run test
       - run: bun test ./site/test
       - run: bun run site:build

@@ -82,6 +82,7 @@ bun src/cli.ts diff examples/review/approved/shipping.md examples/review/propose
 | --- | --- | --- |
 | **純 Rust ネイティブ CLI** | Linux / macOS（Node・Bun・Rust 不要） | `curl -fsSL https://raw.githubusercontent.com/Accel-Hack/jiku/v2/install.sh \| sh` |
 | **Node.js 22+（Release tarball）** | Node.js 22+（`curl` + `npm`・npm 12 対応） | `curl -fsSL https://github.com/Accel-Hack/jiku/releases/latest/download/jiku-lang-jiku.tgz -o /tmp/jiku.tgz && npm install -D /tmp/jiku.tgz && npx jiku --version` |
+| **VS Code** | VS Code 1.75+ (`code`) | `curl -fsSL https://github.com/Accel-Hack/jiku/releases/latest/download/jiku-vscode.vsix -o /tmp/jiku-vscode.vsix && code --install-extension /tmp/jiku-vscode.vsix` |
 | **GitHub Action（PR 差分）** | GitHub Actions | `uses: Accel-Hack/jiku/.github/actions/jiku-diff@v2` |
 | **ブラウザ Playground** | ブラウザのみ（WASM 駆動） | [jiku-lang.com](https://jiku-lang.com) |
 

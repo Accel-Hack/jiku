@@ -10,16 +10,20 @@ on:
         description: "Release tag to build and publish (e.g. v2.0.0)"
         required: true
         type: string
+      npm_only:
+        description: "Retry npm using an existing GitHub release, without changing tags or assets"
+        type: boolean
+        default: false
 
 permissions:
-  contents: write
-  id-token: write
+  contents: read
 
 env:
   TAG: ${{ inputs.tag || github.ref_name }}
 
 jobs:
   build-native:
+    if: ${{ !inputs.npm_only }}
     name: Native (${{ matrix.target }})
     runs-on: ${{ matrix.os }}
     strategy:
@@ -102,6 +106,7 @@ jobs:
           path: release-assets/jiku-${{ matrix.target }}.*
 
   build-npm-wasm:
+    if: ${{ !inputs.npm_only }}
     name: npm tarball & WASM
     runs-on: ubuntu-latest
     steps:
@@ -122,19 +127,18 @@ jobs:
       - run: bun run build
       - run: bun run pack:npm -- --out release-assets --verify
       - run: bun run pack:vsix -- --out release-assets
-      - run: npm publish --dry-run --ignore-scripts --access public ./release-assets/jiku-lang-jiku.tgz
+      - run: bash scripts/publish-npm.sh release-assets "$TAG"
       - uses: actions/upload-artifact@v4
         with:
           name: npm-and-wasm
           path: release-assets/*
 
   publish-release:
-    name: Publish GitHub Release & npm
+    name: Publish GitHub Release
     needs: [build-native, build-npm-wasm]
     runs-on: ubuntu-latest
     permissions:
       contents: write
-      id-token: write
     steps:
       - uses: actions/checkout@v7
         with:
@@ -173,7 +177,7 @@ jobs:
 
           AI writes. Machines verify. Humans decide.
 
-          Review changes to rules in Markdown. Jiku checks modeled behavior locally and shows concrete examples for human review. Try the [shipping comparison](https://jiku-lang.com/en/playground/?preset=shipping-review).
+          Review changes to rules in Markdown. Jiku checks modeled behavior locally and shows concrete examples for human review. [Compare your own revisions](https://jiku-lang.com/en/playground/?compare=shipping) or try changes to permissions, payments and API routes.
 
           ### Get started
 
@@ -209,7 +213,7 @@ jobs:
           \`\`\`
 
           #### 6. Online Playground (zero install)
-          https://jiku-lang.com
+          https://jiku-lang.com/en/playground/?compare=shipping
           EOF
 
           if gh release view "$TAG" >/dev/null 2>&1; then
@@ -235,19 +239,29 @@ jobs:
             git push origin "refs/tags/${MAJOR}" --force
           fi
 
-      # Trusted publishing requires npm >= 11.5.1, newer than the Node 22 default.
+  publish-npm:
+    name: Verify public downloads and publish npm
+    needs: publish-release
+    if: ${{ !cancelled() && (needs.publish-release.result == 'success' || inputs.npm_only) }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          registry-url: "https://registry.npmjs.org"
+      - name: Install from GitHub Releases and verify all checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/verify-release.sh "$TAG" downloaded-assets
+      # Trusted publishing requires npm >= 11.5.1.
       - run: npm install --global npm@11
-      - name: Publish @jiku-lang/jiku to npmjs.org
+      - name: Publish and install @jiku-lang/jiku from npmjs.org
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: |
-          VERSION="${TAG#v}"
-          TARBALL="downloaded-assets/jiku-lang-jiku-${VERSION}.tgz"
-          if [ -z "${NODE_AUTH_TOKEN:-}" ]; then unset NODE_AUTH_TOKEN; fi
-          if npm publish "$TARBALL" --access public --provenance; then
-            echo "Published @jiku-lang/jiku@${VERSION} to npm." >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "::error::npm publication failed. Check the registry, Trusted Publishing or NPM_TOKEN."
-            echo "GitHub release available at https://github.com/Accel-Hack/jiku/releases/tag/${TAG}. npm publication failed." >> "$GITHUB_STEP_SUMMARY"
-            exit 1
-          fi
+        run: bash scripts/publish-npm.sh downloaded-assets "$TAG" --publish
