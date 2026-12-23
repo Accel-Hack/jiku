@@ -2,6 +2,7 @@
 //!
 //! Built directly on top of `jiku-core` with zero QuickJS or JavaScript runtime dependencies.
 
+pub mod certificate;
 pub mod diff;
 pub mod exporters;
 pub mod intervals;
@@ -13,6 +14,11 @@ pub mod review;
 pub mod state_machine;
 pub mod svg;
 
+pub use certificate::{
+    CertificateDecisionTableProof, CertificateSolverInfo, CertificateStateMachineProof,
+    VerificationCertificate, sha256_hex, verify_certificate_auto, verify_certificate_integrity,
+    verify_certificate_jiku, verify_certificate_markdown,
+};
 pub use diff::{
     BehaviorDiffResult, DecisionDiffSummary, PermissionChange, PermissionDiffSummary,
     StateDiffSummary, compute_behavior_diff,

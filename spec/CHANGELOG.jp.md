@@ -34,6 +34,7 @@ v1.0 の正式公開前に、仕様書の欠落を埋め、別記法を削除し
 
 ### 追加
 
+- **形式意味論と 0-Token 検証の全面強化（[semantics.md](./semantics.jp.md)）**: 判定表の記号領域分割ソルバー（`decision_table_subsumed_rule`・同値証明・差分領域）、`state_transitions` の時相不変条件（`precedence`・`eventually`・`irreversible`）および 2,048 状態超を厳密証明する純 Rust ROBDD 記号モデル検査、クロスブロック形式検証（`decision_ref` / `decision_outcome` / `allowed_roles` / 物理列 `ref`・lint ルール 4 種追加）、JSON Schema 保守的部分型判定拡張、ステートフル MBT・CEGIS 修復ヒント・`jiku_verify` MCP、および FIPS 180-4 SHA-256 決定論的検証証明書（`jiku verify --certificate`）を追加しました。
 - `state_transitions` の宣言的不変条件（`[invariant #id]` / `forbid`）、`decision_table` の条件ドメイン宣言（`condition_domains`）と複数値セル（2 件以上の文字列リスト）、および 4 種の設計品質 lint ルール（`state_invariant_violation`・`decision_table_gap`・`api_example_invalid`・`glossary_avoid_term`、全 19 種）とプロジェクト横断 lint（他ページの判定表との受け入れケース照合・他ページの用語集禁止表記チェック）を追加しました（[lowering.md 第 4.4 節](./lowering.jp.md#44-図表マトリクス判定表ブロック10-種)・[第 6 節](./lowering.jp.md#6-設計品質-lint-ルール全-19-種)）。
 - 宣言的データに対する実行ロジック検証（式言語を入れずに `decision_table`・`state_transitions`・`permission_matrix`・`acceptance_criteria` を決定論的に評価する軽量モデル検査・仕様内クロス実行・行動差分・テストオラクル出力）および 3 種の設計品質 lint ルール（`decision_table_conflict`・`state_unreachable_transition`・`acceptance_case_mismatch`）、適合テスト `spec/conformance/catalog/logic.json` を追加しました（[rationale.md](./rationale.jp.md#23-式条件分岐繰り返し)・[lowering.md](./lowering.jp.md#6-設計品質-lint-ルール全-19-種)）。
 - `screen_layout` の `[region]` に局所 HTML スロット `kind = custom`（`source = """html ... """` と任意の `display.height`、40〜2000px）を追加しました（[blocks.md](./blocks.jp.md)・[lowering.md](./lowering.jp.md)）。

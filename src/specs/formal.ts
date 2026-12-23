@@ -376,3 +376,79 @@ export function verifySpecFormal(
     includeRepairs: options.includeRepairs ?? true,
   });
 }
+
+export type CertificateSolverInfo = {
+  decision_engine: string;
+  state_engine: string;
+  cross_block_engine: string;
+};
+
+export type CertificateDecisionTableProof = {
+  block_id: string;
+  method: string;
+  complete: boolean;
+  truncated: boolean;
+  domain_size: number;
+  conflict_count: number;
+  uncovered_count: number;
+  subsumed_rule_count: number;
+};
+
+export type CertificateStateMachineProof = {
+  block_id: string;
+  method: string;
+  complete: boolean;
+  truncated: boolean;
+  reachable_state_count: number;
+  invariants_proved: string[];
+  violation_count: number;
+  deadlock_count: number;
+  unreachable_transition_count: number;
+};
+
+export type VerificationCertificate = {
+  certificate_version: number;
+  jiku_version: string;
+  spec_key?: string;
+  source_sha256: string;
+  verdict: "verified" | "failed" | "incomplete";
+  complete: boolean;
+  valid: boolean;
+  solver: CertificateSolverInfo;
+  diagnostics_count: number;
+  warning_count: number;
+  decision_tables: CertificateDecisionTableProof[];
+  state_machines: CertificateStateMachineProof[];
+  cross_block_findings: number;
+  checked_guards: number;
+  checked_permissions: number;
+  checked_enums: number;
+  unchecked: string[];
+  certificate_sha256: string;
+};
+
+/**
+ * Verifies a standalone `.jiku` or Markdown-embedded Jiku source and emits a
+ * deterministic SHA-256 verification certificate (identical across Native Rust & WASM).
+ */
+export function verifySpecCertificate(
+  source: string,
+  options: { filename?: string; allowTbd?: boolean } = {},
+): VerificationCertificate {
+  return invokeWasmJson<VerificationCertificate>("engine.verify_certificate", {
+    source,
+    ...(options.filename ? { filename: options.filename } : {}),
+    allowTbd: options.allowTbd ?? false,
+  });
+}
+
+/**
+ * Recomputes the canonical SHA-256 digest of a verification certificate and returns
+ * `true` if and only if its contents have not been tampered with.
+ */
+export function verifyCertificateIntegrity(
+  certificate: VerificationCertificate,
+): boolean {
+  return invokeWasmJson<boolean>("engine.verify_certificate_integrity", certificate);
+}
+

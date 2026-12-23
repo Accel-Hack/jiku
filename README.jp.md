@@ -21,6 +21,7 @@ AI が変更した仕様をレビューするとき、どの顧客の扱いが�
   <a href="spec/layers.jp.md">レイヤー設計</a> ·
   <a href="spec/blocks.jp.md">標準 6 ブロック</a> ·
   <a href="spec/lowering.jp.md">変換・lint 仕様</a> ·
+  <a href="spec/semantics.jp.md">形式意味論・証明書</a> ·
   <a href="spec/references.jp.md">参照と名前解決</a> ·
   <a href="spec/tooling.jp.md">ツール連携仕様</a> ·
   <a href="spec/governance.jp.md">適合性・運用仕様</a> ·
@@ -95,6 +96,7 @@ bun src/cli.ts diff examples/review/approved/shipping.md examples/review/propose
 | 目的 | コマンド |
 | --- | --- |
 | `.jiku` および Markdown 埋め込み仕様を検証 | `jiku lint docs/order-spec.md specs/` |
+| 形式検証と SHA-256 検証証明書を発行 | `jiku verify --certificate cert.json specs/` |
 | CLI 出力言語を切り替え（既定 `en` / `ja`） | `jiku lint --locale ja specs/` |
 | Zero-React ビジュアル差分 HTML を出力 | `jiku diff --git main..HEAD --format html -o diff.html specs/` |
 | GitHub Action で PR 行動差分を自動コメント | `uses: Accel-Hack/jiku/.github/actions/jiku-diff@v2` |
@@ -192,11 +194,11 @@ assertSpecOraclePassed(
 | --- | --- | --- |
 | 構文解析・整形・AST 差分・Markdown 抽出 | `@jiku-lang/jiku/core`, `native/jiku-core` | `parseJikuCore`, `formatJikuCore`, `diffJikuAst`, `extractEmbeddedJiku`（[構文仕様](spec/grammar.jp.md)・[適合データ](spec/conformance/)） |
 | 検証・書き戻し・3-Way マージ・パック | `@jiku-lang/jiku`, `@jiku-lang/jiku/merge`, `@jiku-lang/jiku/plugin` | `validateSpecJiku`, `formatSpecJiku`, `createPackRegistry`（[JSON Schema](spec/document.schema.json)） |
-| ロジック検証・行動差分・テストオラクル | `@jiku-lang/jiku/logic`, `@jiku-lang/jiku/oracle` | `analyzeStateMachine`, `detectDecisionTableConflicts`, `diffSpecBehavior`, `extractSpecTestOracle` |
-| 純 Rust エンジン & WASM | `native/jiku-engine`, `native/jiku-wasm` | QuickJS 不使用の検証・BFS モデル検査・区間判定・SVG・C-ABI WASM（[ネイティブ版 README](native/README.jp.md)） |
+| 形式検証・行動差分・テストオラクル・証明書 | `@jiku-lang/jiku/logic`, `@jiku-lang/jiku/oracle` | `analyzeStateMachineSymbolic`, `verifyCrossBlock`, `suggestSpecRepairs`, `verifySpecCertificate`, `extractSpecTestOracle`（[形式意味論](spec/semantics.jp.md)） |
+| 純 Rust エンジン & WASM | `native/jiku-engine`, `native/jiku-wasm` | QuickJS 不使用の検証・BFS/ROBDD モデル検査・記号判定表ソルバー・SHA-256 証明書・SVG・C-ABI WASM（[ネイティブ版 README](native/README.jp.md)） |
 | Zero-React ビジュアル差分・SVG | `@jiku-lang/jiku/visual`, `@jiku-lang/jiku/diff-report` | `renderStateMachineSvg`, `renderDecisionTableSvg`, `renderVisualDiffHtml` |
 | CLI・i18n・LSP・GitHub Action | `jiku` CLI（`--locale en\|ja`）, `.github/actions/jiku-diff` | [ツール連携仕様](spec/tooling.jp.md)・[CI 連携ガイド](docs/ci-integration.jp.md)・[VS Code / Neovim](editors/README.jp.md) |
-| AI エージェント & MCP | `jiku mcp`, `skills/jiku-spec-verification/SKILL.md` | ゼロ依存 stdio MCP（5 ツール）＆ 公式ポータブルスキル（[AI エージェントガイド](docs/ai-agents.jp.md)） |
+| AI エージェント & MCP | `jiku mcp`, `skills/jiku-spec-verification/SKILL.md` | ゼロ依存 stdio MCP（6 ツール: `jiku_verify` 含む）＆ 公式ポータブルスキル（[AI エージェントガイド](docs/ai-agents.jp.md)） |
 
 ## 開発
 

@@ -7,8 +7,8 @@ mod init;
 use jiku_engine::{
     diff_jiku_inputs, export_openapi_json, export_openapi_yaml, export_sql_ddl, export_test_oracle_json,
     format_jiku, format_markdown_jiku, list_tbd, render_preview_html, render_svg,
-    validate_jiku_with_locale, validate_markdown_jiku_with_locale, Locale,
-    ValidationResult,
+    validate_jiku_with_locale, validate_markdown_jiku_with_locale, verify_certificate_auto,
+    Locale, ValidationResult, VerificationCertificate,
 };
 use serde::Serialize;
 use std::collections::HashSet;
@@ -24,6 +24,7 @@ jiku (Pure Rust native CLI, zero QuickJS)
 
 Usage:
   jiku lint    [--format text|json] [--allow-tbd] [--locale en|ja] <files/dirs...>
+  jiku verify  [--format text|json] [--certificate <out.json>] [--allow-tbd] [--locale en|ja] <files/dirs...>
   jiku fmt     [--check] <files...>
   jiku init    [dir] [--review] [--locale en|ja]
   jiku demo    [--locale en|ja]
@@ -42,6 +43,7 @@ jiku（純 Rust ネイティブ CLI・QuickJS 不使用）
 
 使い方:
   jiku lint    [--format text|json] [--allow-tbd] [--locale en|ja] <ファイル/ディレクトリ...>
+  jiku verify  [--format text|json] [--certificate <出力.json>] [--allow-tbd] [--locale en|ja] <ファイル/ディレクトリ...>
   jiku fmt     [--check] <ファイル...>
   jiku init    [dir] [--review] [--locale en|ja]
   jiku demo    [--locale en|ja]
@@ -611,6 +613,231 @@ fn cmd_preview(args: &[String]) -> ExitCode {
     ExitCode::SUCCESS
 }
 
+#[derive(Serialize)]
+struct CertificateBundleEntry {
+    file: String,
+    certificate: VerificationCertificate,
+}
+
+#[derive(Serialize)]
+struct CertificateBundle {
+    certificate_version: u32,
+    verdict: String,
+    complete: bool,
+    files: Vec<CertificateBundleEntry>,
+}
+
+fn cmd_verify(args: &[String]) -> ExitCode {
+    let mut format = "text";
+    let mut allow_tbd = false;
+    let mut cert_out: Option<String> = None;
+    let env_locale = env::var("JIKU_LOCALE").unwrap_or_else(|_| "en".to_string());
+    let mut locale = env_locale.as_str();
+    let mut targets = Vec::new();
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--format" => {
+                i += 1;
+                if let Some(f) = args.get(i) {
+                    format = f.as_str();
+                } else {
+                    eprintln!("--format requires text or json");
+                    return ExitCode::from(2);
+                }
+            }
+            s if s.starts_with("--format=") => {
+                format = &s["--format=".len()..];
+            }
+            "--certificate" => {
+                i += 1;
+                if let Some(p) = args.get(i) {
+                    cert_out = Some(p.clone());
+                } else {
+                    eprintln!("--certificate requires an output file path");
+                    return ExitCode::from(2);
+                }
+            }
+            s if s.starts_with("--certificate=") => {
+                let p = &s["--certificate=".len()..];
+                if p.is_empty() {
+                    eprintln!("--certificate requires an output file path");
+                    return ExitCode::from(2);
+                }
+                cert_out = Some(p.to_owned());
+            }
+            "--locale" => {
+                i += 1;
+                if let Some(l) = args.get(i) {
+                    locale = l.as_str();
+                } else {
+                    eprintln!("--locale requires en or ja");
+                    return ExitCode::from(2);
+                }
+            }
+            s if s.starts_with("--locale=") => {
+                locale = &s["--locale=".len()..];
+            }
+            "--allow-tbd" => allow_tbd = true,
+            "--" => {
+                targets.extend(args[i + 1..].iter().map(PathBuf::from));
+                break;
+            }
+            s if s.starts_with('-') => {
+                eprintln!("Unknown option: {s}");
+                return ExitCode::from(2);
+            }
+            s => targets.push(PathBuf::from(s)),
+        }
+        i += 1;
+    }
+
+    if !matches!(format, "text" | "json") {
+        eprintln!("Invalid --format value: {format} (expected text or json)");
+        return ExitCode::from(2);
+    }
+
+    let parsed_locale = Locale::parse(locale);
+    if targets.is_empty() {
+        eprint!("{}", if parsed_locale.is_ja() { HELP_JA } else { HELP_EN });
+        return ExitCode::from(2);
+    }
+
+    let files = match collect_inputs(&targets) {
+        Ok(f) => f,
+        Err(e) => {
+            eprintln!("{e}");
+            return ExitCode::from(1);
+        }
+    };
+
+    let mut entries: Vec<CertificateBundleEntry> = Vec::with_capacity(files.len());
+    for file in &files {
+        let content = match fs::read_to_string(file) {
+            Ok(c) => c,
+            Err(e) => {
+                eprintln!("{}: {e}", file.display());
+                return ExitCode::from(1);
+            }
+        };
+        let cert = verify_certificate_auto(&content, file.to_str(), allow_tbd);
+        entries.push(CertificateBundleEntry {
+            file: file.display().to_string(),
+            certificate: cert,
+        });
+    }
+
+    let any_failed = entries.iter().any(|e| e.certificate.verdict == "failed");
+    let all_complete = entries.iter().all(|e| e.certificate.complete);
+    let overall_verdict = if any_failed {
+        "failed"
+    } else if !all_complete {
+        "incomplete"
+    } else {
+        "verified"
+    };
+
+    let json_payload = if entries.len() == 1 {
+        serde_json::to_string_pretty(&entries[0].certificate).unwrap_or_default()
+    } else {
+        let bundle = CertificateBundle {
+            certificate_version: jiku_engine::certificate::CERTIFICATE_VERSION,
+            verdict: overall_verdict.to_owned(),
+            complete: all_complete,
+            files: entries
+                .iter()
+                .map(|e| CertificateBundleEntry {
+                    file: e.file.clone(),
+                    certificate: e.certificate.clone(),
+                })
+                .collect(),
+        };
+        serde_json::to_string_pretty(&bundle).unwrap_or_default()
+    };
+
+    if let Some(out_path) = &cert_out {
+        let out_pb = PathBuf::from(out_path);
+        if let Some(parent) = out_pb.parent().filter(|p| !p.as_os_str().is_empty()) {
+            let _ = fs::create_dir_all(parent);
+        }
+        if let Err(e) = fs::write(&out_pb, format!("{json_payload}\n")) {
+            eprintln!("Failed to write certificate to {out_path}: {e}");
+            return ExitCode::from(1);
+        }
+    }
+
+    if format == "json" {
+        println!("{json_payload}");
+    } else {
+        for entry in &entries {
+            let c = &entry.certificate;
+            let key = c.spec_key.as_deref().unwrap_or("-");
+            let status = c.verdict.to_ascii_uppercase();
+            let cert_short = c.certificate_sha256.get(..12).unwrap_or(&c.certificate_sha256);
+            if parsed_locale.is_ja() {
+                println!(
+                    "{} [{}] spec={} complete={} 判定表={} 状態機械={} クロスブロック違反={} cert={}",
+                    entry.file,
+                    status,
+                    key,
+                    c.complete,
+                    c.decision_tables.len(),
+                    c.state_machines.len(),
+                    c.cross_block_findings,
+                    cert_short,
+                );
+            } else {
+                println!(
+                    "{} [{}] spec={} complete={} decision_tables={} state_machines={} cross_block_findings={} cert={}",
+                    entry.file,
+                    status,
+                    key,
+                    c.complete,
+                    c.decision_tables.len(),
+                    c.state_machines.len(),
+                    c.cross_block_findings,
+                    cert_short,
+                );
+            }
+            if !c.unchecked.is_empty() {
+                if parsed_locale.is_ja() {
+                    println!("  未検証: {}", c.unchecked.join(", "));
+                } else {
+                    println!("  unchecked: {}", c.unchecked.join(", "));
+                }
+            }
+        }
+        if let Some(out_path) = &cert_out {
+            if parsed_locale.is_ja() {
+                println!("検証証明書を {out_path} に出力しました。");
+            } else {
+                println!("Wrote verification certificate to {out_path}");
+            }
+        }
+        if parsed_locale.is_ja() {
+            println!(
+                "形式検証完了: {} ファイル、総合判定={}、完全性={}",
+                entries.len(),
+                overall_verdict,
+                all_complete,
+            );
+        } else {
+            println!(
+                "Verified {} file(s): verdict={}, complete={}",
+                entries.len(),
+                overall_verdict,
+                all_complete,
+            );
+        }
+    }
+
+    if overall_verdict == "verified" {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(1)
+    }
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
     if args.is_empty() {
@@ -629,6 +856,7 @@ fn main() -> ExitCode {
         }
         "init" => init::run(&args[1..]),
         "lint" => cmd_lint(&args[1..]),
+        "verify" => cmd_verify(&args[1..]),
         "fmt" => cmd_fmt(&args[1..]),
         "diff" | "demo" => cmd_diff(&args[1..], args[0] == "demo"),
         "tbd" => cmd_tbd(&args[1..]),
