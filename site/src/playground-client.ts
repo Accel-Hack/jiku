@@ -202,7 +202,7 @@ async function mountPlayground(): Promise<void> {
       filename: isMd ? "playground.md" : "playground.jiku",
       allowTbd: true,
     });
-    const certTone = cert.verdict === "verified" ? "pg-ok" : "pg-warnings";
+    const certTone = cert.verdict === "verified" ? "pg-cert-ok" : "pg-cert-warn";
     const verdictLabel = cert.verdict.toUpperCase();
     const certSummary = isJa
       ? `判定表 ${cert.decision_tables.length} / 状態機械 ${cert.state_machines.length} / クロスブロック指摘 ${cert.cross_block_findings}`
