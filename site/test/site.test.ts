@@ -86,16 +86,28 @@ describe("jiku-site zero-React static build", () => {
       expect(homeHtml).toContain('data-showcase-root');
       expect(homeHtml).toContain('data-showcase-tab="decision-conflict"');
       expect(homeHtml).toContain('data-showcase-tab="state-invariants"');
+      expect(homeHtml).toContain('data-showcase-tab="formal-verification"');
       expect(homeHtml).toContain('data-showcase-tab="markdown-embed"');
       expect(homeHtml).toContain('data-variant-btn="before"');
       expect(homeHtml).toContain('data-variant-btn="after"');
       expect(homeHtml).toContain('data-qs-tab="native"');
       expect(homeHtml).toContain('data-qs-tab="action"');
+      expect(homeHtml).toContain('data-qs-tab="mcp"');
       expect(homeHtml).toContain('class="jk-code"');
       expect(homeHtml).toContain('Behavioral Diff');
       expect(homeHtml).toContain('data-home-diagram="workflow"');
       expect(homeHtml).toContain('data-home-diagram="layers"');
       expect(homeHtml).toContain("<svg ");
+      for (const html of [homeHtml, enHome]) {
+        expect(html).toContain('data-showcase-tab="formal-verification"');
+        expect(html).toContain('data-qs-tab="mcp"');
+        expect(html).toContain('verify-certificate: &quot;true&quot;');
+        expect(html).toContain('/docs/semantics/');
+        expect(html).toContain('/playground/?preset=formal-verification');
+        expect(html).toContain('sha256:');
+        expect(html).toContain('data-subsumed="true"');
+        expect(html).toContain('data-violation="true"');
+      }
 
       // Every diagram/visual SVG emitted on home, docs, and examples must be responsive (max-width:100%;height:auto)
       for (const pageFile of [

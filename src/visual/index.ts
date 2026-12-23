@@ -1,4 +1,5 @@
 import type { BlockOf, SpecDocument } from "@jiku-lang/jiku/document";
+import { analyzeDecisionTableSymbolic } from "@jiku-lang/jiku/formal";
 import {
   analyzeStateMachine,
   buildStateMachineModel,
@@ -134,7 +135,7 @@ function truncateText(text: string, maxChars: number): string {
   return `${text.slice(0, Math.max(1, maxChars - 1))}…`;
 }
 
-type RenderEdgeKind = "normal" | "added" | "removed";
+type RenderEdgeKind = "normal" | "added" | "removed" | "violation";
 
 type RenderEdge = {
   from: string | null;
@@ -162,11 +163,32 @@ type AxisRenderSpec = {
 function formatEdgeLabel(edge: {
   event: string;
   guard?: string;
+  requires?: {
+    axes?: Record<string, string[]>;
+    flags?: Record<string, boolean>;
+  };
   setFlags?: Record<string, boolean>;
   sync?: string;
+  decisionOutcome?: string;
+  allowedRoles?: string[];
 }): string {
   const parts = [edge.event];
-  if (edge.guard) parts.push(`[${edge.guard}]`);
+  if (edge.guard) {
+    parts.push(`[${edge.guard}]`);
+  } else if (edge.requires) {
+    const reqs: string[] = [];
+    for (const [axis, states] of Object.entries(edge.requires.axes ?? {})) {
+      if (states.length > 0) reqs.push(`${axis}=${states.join("|")}`);
+    }
+    for (const [flag, val] of Object.entries(edge.requires.flags ?? {})) {
+      reqs.push(val ? flag : `!${flag}`);
+    }
+    if (reqs.length > 0) parts.push(`[${reqs.join("&")}]`);
+  }
+  if (edge.decisionOutcome) parts.push(`?${edge.decisionOutcome}`);
+  if (edge.allowedRoles && edge.allowedRoles.length > 0) {
+    parts.push(`@${edge.allowedRoles.join(",")}`);
+  }
   if (edge.setFlags && Object.keys(edge.setFlags).length > 0) {
     const flags = Object.entries(edge.setFlags)
       .map(([k, v]) => `${k}=${v}`)
@@ -353,18 +375,28 @@ function renderAxisGroup(
         ? palette.added
         : edge.kind === "removed"
           ? palette.removed
-          : palette.borderStrong;
+          : edge.kind === "violation"
+            ? palette.invariant
+            : palette.borderStrong;
     const markerId =
       edge.kind === "added"
         ? `${markerPrefix}-arrow-added`
         : edge.kind === "removed"
           ? `${markerPrefix}-arrow-removed`
-          : `${markerPrefix}-arrow`;
-    const dash = edge.kind === "removed" ? ' stroke-dasharray="6 4"' : "";
+          : edge.kind === "violation"
+            ? `${markerPrefix}-arrow-violation`
+            : `${markerPrefix}-arrow`;
+    const dash =
+      edge.kind === "removed"
+        ? ' stroke-dasharray="6 4"'
+        : edge.kind === "violation"
+          ? ' stroke-dasharray="6 3"'
+          : "";
     const strokeW = edge.kind === "normal" ? "1.6" : "2.4";
     const prefix =
       edge.kind === "added" ? "+ " : edge.kind === "removed" ? "- " : "";
-    const labelText = truncateText(`${prefix}${edge.label}`, 34);
+    const labelText = truncateText(`${prefix}${edge.label}`, 44);
+    const dataAttr = edge.kind === "violation" ? ' data-violation="true"' : "";
 
     let pathD = "";
     let labelX = 0;
@@ -432,7 +464,7 @@ function renderAxisGroup(
     }
 
     parts.push(
-      `<path d="${pathD}" fill="none" stroke="${stroke}" stroke-width="${strokeW}"${dash} marker-end="url(#${markerId})"/>`,
+      `<path d="${pathD}" fill="none" stroke="${stroke}" stroke-width="${strokeW}"${dash}${dataAttr} marker-end="url(#${markerId})"/>`,
     );
 
     const pillW = Math.max(46, estimateTextWidth(labelText, 6.2) + 14);
@@ -441,13 +473,17 @@ function renderAxisGroup(
         ? palette.addedBg
         : edge.kind === "removed"
           ? palette.removedBg
-          : palette.bg;
+          : edge.kind === "violation"
+            ? palette.invariantBg
+            : palette.bg;
     const pillStroke =
       edge.kind === "added"
         ? palette.added
         : edge.kind === "removed"
           ? palette.removed
-          : palette.border;
+          : edge.kind === "violation"
+            ? palette.invariant
+            : palette.border;
     const pillX = Math.max(
       14,
       Math.min(bandW - pillW - 14, Math.round(labelX - pillW / 2)),
@@ -548,6 +584,7 @@ function renderSvgShell(
     `<marker id="${markerPrefix}-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="${palette.borderStrong}"/></marker>`,
     `<marker id="${markerPrefix}-arrow-added" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="${palette.added}"/></marker>`,
     `<marker id="${markerPrefix}-arrow-removed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="${palette.removed}"/></marker>`,
+    `<marker id="${markerPrefix}-arrow-violation" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="${palette.invariant}"/></marker>`,
     `</defs>`,
     `<rect x="0" y="0" width="${width}" height="${height}" rx="10" fill="${palette.bg}" stroke="${palette.border}" stroke-width="1"/>`,
     body,
@@ -570,6 +607,7 @@ export function renderStateMachineSvg(
 
   const deadlockByAxis = new Map<string, Set<string>>();
   const invariantByAxis = new Map<string, Set<string>>();
+  const violationEdges = new Set<string>();
   if (analysis) {
     for (const snap of analysis.deadlockSnapshots) {
       for (const [axisId, state] of Object.entries(snap)) {
@@ -585,6 +623,14 @@ export function renderStateMachineSvg(
         const set = invariantByAxis.get(axisId) ?? new Set<string>();
         set.add(state);
         invariantByAxis.set(axisId, set);
+      }
+      for (const step of inv.trace) {
+        violationEdges.add(
+          transitionSignature(step.axisId, step.from, step.to, step.event),
+        );
+        const set = invariantByAxis.get(step.axisId) ?? new Set<string>();
+        set.add(step.to);
+        invariantByAxis.set(step.axisId, set);
       }
     }
   }
@@ -611,18 +657,28 @@ export function renderStateMachineSvg(
         isInvariantViolation: invSet.has(s.name),
       })),
       edges: [
-        ...axis.creations.map((c) => ({
-          from: null,
-          to: c.to,
-          label: formatEdgeLabel(c),
-          kind: "normal" as const,
-        })),
-        ...axis.transitions.map((t) => ({
-          from: t.from,
-          to: t.to,
-          label: formatEdgeLabel(t),
-          kind: "normal" as const,
-        })),
+        ...axis.creations.map((c) => {
+          const sig = transitionSignature(axis.id, null, c.to, c.event);
+          return {
+            from: null,
+            to: c.to,
+            label: formatEdgeLabel(c),
+            kind: violationEdges.has(sig)
+              ? ("violation" as const)
+              : ("normal" as const),
+          };
+        }),
+        ...axis.transitions.map((t) => {
+          const sig = transitionSignature(axis.id, t.from, t.to, t.event);
+          return {
+            from: t.from,
+            to: t.to,
+            label: formatEdgeLabel(t),
+            kind: violationEdges.has(sig)
+              ? ("violation" as const)
+              : ("normal" as const),
+          };
+        }),
       ],
     };
     const rendered = renderAxisGroup(
@@ -637,7 +693,10 @@ export function renderStateMachineSvg(
     y += rendered.height + 8;
   }
 
-  const metaText = `#${block.id} · ${model.multiAxis ? `${model.axes.length} axes` : "single-axis"}`;
+  const violCount = analysis?.invariantViolations.length ?? 0;
+  const metaSuffix =
+    violCount > 0 ? ` · ${violCount} violation${violCount === 1 ? "" : "s"}` : "";
+  const metaText = `#${block.id} · ${model.multiAxis ? `${model.axes.length} axes` : "single-axis"}${metaSuffix}`;
   maxWidth = Math.max(
     maxWidth,
     Math.ceil(estimateTextWidth(block.title, 8.8) + estimateTextWidth(metaText, 6.8) + 64),
@@ -645,7 +704,7 @@ export function renderStateMachineSvg(
 
   const headerSvg = [
     `<text x="18" y="27" font-size="14" font-weight="700" fill="${palette.text}">${escapeXml(block.title)}</text>`,
-    `<text x="${maxWidth - 18}" y="27" text-anchor="end" font-size="11" fill="${palette.textMuted}">${escapeXml(metaText)}</text>`,
+    `<text x="${maxWidth - 18}" y="27" text-anchor="end" font-size="11" font-weight="${violCount > 0 ? "700" : "400"}" fill="${violCount > 0 ? palette.invariant : palette.textMuted}">${escapeXml(metaText)}</text>`,
     `<line x1="12" y1="38" x2="${maxWidth - 12}" y2="38" stroke="${palette.border}" stroke-width="1"/>`,
   ].join("");
 
@@ -715,12 +774,21 @@ export function renderStateMachineDiffSvg(
     }
   }
   const newInvariantByAxis = new Map<string, Set<string>>();
+  const newViolationEdges = new Set<string>();
   for (const inv of behaviorDiff.newlyViolatedInvariants) {
     for (const [axisId, state] of Object.entries(inv.snapshot)) {
       if (!state) continue;
       const set = newInvariantByAxis.get(axisId) ?? new Set<string>();
       set.add(state);
       newInvariantByAxis.set(axisId, set);
+    }
+    for (const step of inv.trace) {
+      newViolationEdges.add(
+        transitionSignature(step.axisId, step.from, step.to, step.event),
+      );
+      const set = newInvariantByAxis.get(step.axisId) ?? new Set<string>();
+      set.add(step.to);
+      newInvariantByAxis.set(step.axisId, set);
     }
   }
 
@@ -777,7 +845,11 @@ export function renderStateMachineDiffSvg(
         c.to,
         formatEdgeLabel(c),
         sig,
-        addedEdgeSet.has(sig) ? "added" : "normal",
+        addedEdgeSet.has(sig)
+          ? "added"
+          : newViolationEdges.has(sig)
+            ? "violation"
+            : "normal",
       );
     }
     for (const t of aAxis?.transitions ?? []) {
@@ -787,7 +859,11 @@ export function renderStateMachineDiffSvg(
         t.to,
         formatEdgeLabel(t),
         sig,
-        addedEdgeSet.has(sig) ? "added" : "normal",
+        addedEdgeSet.has(sig)
+          ? "added"
+          : newViolationEdges.has(sig)
+            ? "violation"
+            : "normal",
       );
     }
     for (const c of bAxis?.creations ?? []) {
@@ -864,7 +940,7 @@ function isPredicateOrRangeText(text: string): boolean {
 
 /**
  * Renders a `decision_table` block as a standalone React-free vector SVG matrix
- * with hit-policy pill, predicate/range chips, and conflict/gap highlights.
+ * with hit-policy pill, predicate/range chips, and conflict/gap/subsumed highlights.
  */
 export function renderDecisionTableSvg(
   block: BlockOf<"decision_table">,
@@ -873,11 +949,15 @@ export function renderDecisionTableSvg(
   const palette = paletteFor(options.theme);
   const conflicts = detectDecisionTableConflicts(block);
   const gaps = detectDecisionTableGaps(block);
+  const symbolic = analyzeDecisionTableSymbolic(block);
   const conflictingRows = new Set<number>();
   for (const c of conflicts) {
     conflictingRows.add(c.rowA);
     conflictingRows.add(c.rowB);
   }
+  const subsumedRows = new Set<number>(
+    symbolic.subsumedRules.map((s) => s.ruleIndex),
+  );
 
   const condCount = block.conditions.length;
   const maxOutcomeLen = block.rules.reduce(
@@ -893,18 +973,22 @@ export function renderDecisionTableSvg(
         );
   const allHeaders = [...block.conditions, ...outcomeHeaders];
 
-  const rowNumW = 44;
+  const rowNumW = 48;
   const colWidths = allHeaders.map((header, idx) => {
     let maxW = estimateTextWidth(header, 7.6) + 26;
-    for (const rule of block.rules) {
+    for (let r = 0; r < block.rules.length; r += 1) {
+      const rule = block.rules[r]!;
       const cell =
         idx < condCount
           ? rule.values[idx]
           : rule.outcomes[idx - condCount];
-      const text = cell !== undefined ? formatDecisionCell(cell) : "";
-      maxW = Math.max(maxW, estimateTextWidth(truncateText(text, 28), 7.2) + 26);
+      let text = cell !== undefined ? formatDecisionCell(cell) : "";
+      if (subsumedRows.has(r) && idx === allHeaders.length - 1) {
+        text = `${text} [subsumed]`;
+      }
+      maxW = Math.max(maxW, estimateTextWidth(truncateText(text, 34), 7.2) + 26);
     }
-    return Math.min(220, Math.max(96, maxW));
+    return Math.min(260, Math.max(96, maxW));
   });
 
   const pad = 16;
@@ -913,19 +997,23 @@ export function renderDecisionTableSvg(
   const statusLabel =
     conflicts.length > 0
       ? `⚠ ${conflicts.length} conflict${conflicts.length === 1 ? "" : "s"}`
-      : gaps.uncoveredCount > 0
-        ? `○ ${gaps.uncoveredCount} gap${gaps.uncoveredCount === 1 ? "" : "s"}`
-        : "✓ verified";
+      : gaps.uncoveredCount > 0 && subsumedRows.size > 0
+        ? `⚠ ${gaps.uncoveredCount} gap${gaps.uncoveredCount === 1 ? "" : "s"} · ${subsumedRows.size} subsumed`
+        : gaps.uncoveredCount > 0
+          ? `○ ${gaps.uncoveredCount} gap${gaps.uncoveredCount === 1 ? "" : "s"}`
+          : subsumedRows.size > 0
+            ? `⚠ ${subsumedRows.size} subsumed`
+            : "✓ verified";
   const statusColor =
     conflicts.length > 0
       ? palette.removed
-      : gaps.uncoveredCount > 0
+      : gaps.uncoveredCount > 0 || subsumedRows.size > 0
         ? palette.deadlock
         : palette.added;
   const statusBg =
     conflicts.length > 0
       ? palette.removedBg
-      : gaps.uncoveredCount > 0
+      : gaps.uncoveredCount > 0 || subsumedRows.size > 0
         ? palette.deadlockBg
         : palette.addedBg;
 
@@ -1001,17 +1089,27 @@ export function renderDecisionTableSvg(
     const rule = block.rules[r]!;
     const ry = headerY + headerH + r * rowH;
     const isConflict = conflictingRows.has(r);
+    const isSubsumed = !isConflict && subsumedRows.has(r);
     const rowFill = isConflict
       ? palette.removedBg
-      : r % 2 === 1
-        ? palette.surface
-        : palette.bg;
+      : isSubsumed
+        ? palette.surfaceMuted
+        : r % 2 === 1
+          ? palette.surface
+          : palette.bg;
+    const rowDataAttr = isConflict
+      ? ' data-conflict="true"'
+      : isSubsumed
+        ? ' data-subsumed="true"'
+        : "";
+    const textFill = isSubsumed ? palette.textMuted : palette.text;
+    const textDeco = isSubsumed ? ' text-decoration="line-through"' : "";
 
     parts.push(
-      `<rect x="${tableX}" y="${ry}" width="${tableW}" height="${rowH}" fill="${rowFill}" stroke="${isConflict ? palette.removed : palette.border}" stroke-width="${isConflict ? "1.2" : "0.7"}"/>`,
+      `<rect x="${tableX}" y="${ry}" width="${tableW}" height="${rowH}" fill="${rowFill}" stroke="${isConflict ? palette.removed : isSubsumed ? palette.deadlock : palette.border}" stroke-width="${isConflict ? "1.2" : isSubsumed ? "1" : "0.7"}"${rowDataAttr}/>`,
     );
     parts.push(
-      `<text x="${tableX + rowNumW / 2}" y="${ry + 20}" text-anchor="middle" font-size="11" font-weight="${isConflict ? "700" : "500"}" fill="${isConflict ? palette.removed : palette.textMuted}">${isConflict ? `⚠${r + 1}` : `${r + 1}`}</text>`,
+      `<text x="${tableX + rowNumW / 2}" y="${ry + 20}" text-anchor="middle" font-size="11" font-weight="${isConflict || isSubsumed ? "700" : "500"}" fill="${isConflict ? palette.removed : isSubsumed ? palette.deadlock : palette.textMuted}">${isConflict ? `⚠${r + 1}` : isSubsumed ? `⊘${r + 1}` : `${r + 1}`}</text>`,
     );
 
     let x = tableX + rowNumW;
@@ -1025,21 +1123,25 @@ export function renderDecisionTableSvg(
       const w = colWidths[i]!;
       const rawCell =
         i < condCount ? rule.values[i] : rule.outcomes[i - condCount];
-      const text = rawCell !== undefined ? formatDecisionCell(rawCell) : "";
-      const shown = truncateText(text, 28);
+      const baseText = rawCell !== undefined ? formatDecisionCell(rawCell) : "";
+      const text =
+        isSubsumed && i === allHeaders.length - 1
+          ? `${baseText} [subsumed]`
+          : baseText;
+      const shown = truncateText(text, 34);
       if (shown === "*") {
         parts.push(
-          `<text x="${x + 12}" y="${ry + 20}" font-size="12" fill="${palette.textMuted}">*</text>`,
+          `<text x="${x + 12}" y="${ry + 20}" font-size="12" fill="${palette.textMuted}"${textDeco}>*</text>`,
         );
       } else if (i < condCount && isPredicateOrRangeText(shown)) {
         const chipW = Math.min(w - 14, estimateTextWidth(shown, 6.8) + 12);
         parts.push(
           `<rect x="${x + 8}" y="${ry + 7}" width="${chipW}" height="18" rx="4" fill="${palette.chipBg}"/>`,
-          `<text x="${x + 14}" y="${ry + 20}" font-size="11" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" fill="${palette.text}">${escapeXml(shown)}</text>`,
+          `<text x="${x + 14}" y="${ry + 20}" font-size="11" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" fill="${textFill}"${textDeco}>${escapeXml(shown)}</text>`,
         );
       } else {
         parts.push(
-          `<text x="${x + 10}" y="${ry + 20}" font-size="11.5" font-weight="${i >= condCount ? "600" : "400"}" fill="${palette.text}">${escapeXml(shown)}</text>`,
+          `<text x="${x + 10}" y="${ry + 20}" font-size="11.5" font-weight="${i >= condCount ? "600" : "400"}" fill="${textFill}"${textDeco}>${escapeXml(shown)}</text>`,
         );
       }
       x += w;

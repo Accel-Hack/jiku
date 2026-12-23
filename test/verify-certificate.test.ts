@@ -347,21 +347,75 @@ draft -> approved : "approve_order" { decision_ref = &POLICY#gate, decision_outc
     expect(decisionTotals).toContain("59");
   });
 
-  test("renderSvgWasm highlights invariant-violating edges and subsumed decision rules", () => {
-    const svgs = renderSvgWasm(`${BROKEN_SPEC}
+  test("renderSvgWasm and TS visual renderers highlight invariant-violating edges, cross-block guards, and subsumed decision rules", async () => {
+    const { parseSpecJiku, formatSpecJikuSource } = await import("@jiku-lang/jiku/spec-blocks");
+    const { formatJikuWasm } = await import("@jiku-lang/jiku/wasm");
+    const { renderDecisionTableSvg, renderStateMachineSvg } = await import("@jiku-lang/jiku/visual");
+
+    const source = `[spec SVG-V27] "Visual v2.7 Audit"
+version = 1
+
 [[decision_table #dead]] "Subsumed Table"
 hit_policy = first
-| "Tier" | "Amount" => "Discount" |
+| "Tier" | "Amount" => "Decision" |
 | --- | --- => --- |
-| "pro" | "*" => "20%" |
-| "pro" | ">= 100" => "50%" |
-`);
-    const smSvg = svgs.find((s) => s.block_type === "state_transitions")?.svg ?? "";
-    const dtSvg = svgs.find((s) => s.block_id === "dead")?.svg ?? "";
-    expect(smSvg).toContain('data-violation="true"');
-    expect(smSvg).toContain("violation(s)");
-    expect(dtSvg).toContain('data-subsumed="true"');
-    expect(dtSvg).toContain("[subsumed]");
+| "pro" | "*" => "auto_approve" |
+| "pro" | >= 100 => "manual_review" |
+
+[[state_transitions #flow]] "Order Flow"
+mode = multi
+
+[axis #order] "Order"
+initial = draft
+terminal = [shipped]
+draft -> reviewed : "approve" { decision_ref = &SVG-V27#dead, decision_outcome = "manual_review", allowed_roles = [reviewer] }
+draft -> shipped : "fast_ship" { allowed_roles = [requester] }
+reviewed -> shipped : "ship"
+
+[axis #payment] "Payment"
+initial = unpaid
+terminal = [captured]
+unpaid -> captured : "capture"
+
+[invariant #p1] "Must review before ship"
+precedence.target.axes.order = [shipped]
+precedence.requires.axes.order = [reviewed]
+`;
+
+    // Format parity: Rust WASM preserves TS canonical output byte-for-byte
+    const canonical = formatSpecJikuSource(source);
+    expect(formatJikuWasm(canonical)).toMatchObject({ ok: true, formatted: canonical });
+
+    // Rust WASM SVG checks
+    const svgs = renderSvgWasm(source);
+    const wasmSmSvg = svgs.find((s) => s.block_type === "state_transitions")?.svg ?? "";
+    const wasmDtSvg = svgs.find((s) => s.block_id === "dead")?.svg ?? "";
+    expect(wasmSmSvg).toContain('data-violation="true"');
+    expect(wasmSmSvg).toContain("violation(s)");
+    expect(wasmSmSvg).toContain("?manual_review");
+    expect(wasmSmSvg).toContain("@reviewer");
+    expect(wasmDtSvg).toContain('data-subsumed="true"');
+    expect(wasmDtSvg).toContain("[subsumed]");
+    // Dynamic column width in Rust SVG must expand beyond old fixed 150px for "manual_review [subsumed]"
+    const outcomeRects = [...wasmDtSvg.matchAll(/<rect x="\d+" y="\d+" width="(\d+)" height="34"/g)].map((m) => Number(m[1]));
+    expect(Math.max(...outcomeRects)).toBeGreaterThan(150);
+
+    // TS visual renderer checks (used by Playground, Homepage, and HTML diffs)
+    const doc = parseSpecJiku(source);
+    const dtBlock = doc.blocks.find((b) => b.type === "decision_table")!;
+    const smBlock = doc.blocks.find((b) => b.type === "state_transitions")!;
+    const tsDtSvg = renderDecisionTableSvg(dtBlock);
+    expect(tsDtSvg).toContain('data-subsumed="true"');
+    expect(tsDtSvg).toContain("1 subsumed");
+    expect(tsDtSvg).toContain("[subsumed]");
+    expect(tsDtSvg).not.toContain("✓ verified");
+
+    const tsSmSvg = renderStateMachineSvg(smBlock, { highlightIssues: true });
+    expect(tsSmSvg).toContain('data-violation="true"');
+    expect(tsSmSvg).toContain("1 violation");
+    expect(tsSmSvg).toContain("INVARIANT");
+    expect(tsSmSvg).toContain("?manual_review");
+    expect(tsSmSvg).toContain("@reviewer");
   });
 });
 

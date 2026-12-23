@@ -23,6 +23,12 @@ pub struct StateMachineTransitionEdge {
     pub set_flags: Option<OrderedMap<bool>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sync: Option<String>,
+    #[serde(rename = "decisionRef", skip_serializing_if = "Option::is_none")]
+    pub decision_ref: Option<String>,
+    #[serde(rename = "decisionOutcome", skip_serializing_if = "Option::is_none")]
+    pub decision_outcome: Option<String>,
+    #[serde(rename = "allowedRoles", skip_serializing_if = "Option::is_none")]
+    pub allowed_roles: Option<Vec<String>>,
     #[serde(rename = "ref", skip_serializing_if = "Option::is_none")]
     pub r#ref: Option<String>,
 }
@@ -400,6 +406,9 @@ pub fn build_state_machine_model(block: &InputStateTransitionsBlock) -> StateMac
                             requires: c.requires.clone(),
                             set_flags: c.set_flags.clone(),
                             sync: c.sync.clone(),
+                            decision_ref: c.decision_ref.clone(),
+                            decision_outcome: c.decision_outcome.clone(),
+                            allowed_roles: c.allowed_roles.clone(),
                             r#ref: c.r#ref.clone(),
                         })
                         .collect(),
@@ -414,6 +423,9 @@ pub fn build_state_machine_model(block: &InputStateTransitionsBlock) -> StateMac
                             requires: t.requires.clone(),
                             set_flags: t.set_flags.clone(),
                             sync: t.sync.clone(),
+                            decision_ref: t.decision_ref.clone(),
+                            decision_outcome: t.decision_outcome.clone(),
+                            allowed_roles: t.allowed_roles.clone(),
                             r#ref: t.r#ref.clone(),
                         })
                         .collect(),
@@ -463,6 +475,9 @@ pub fn build_state_machine_model(block: &InputStateTransitionsBlock) -> StateMac
                     requires: c.requires.clone(),
                     set_flags: c.set_flags.clone(),
                     sync: None,
+                    decision_ref: c.decision_ref.clone(),
+                    decision_outcome: c.decision_outcome.clone(),
+                    allowed_roles: c.allowed_roles.clone(),
                     r#ref: c.r#ref.clone(),
                 })
                 .collect(),
@@ -476,6 +491,9 @@ pub fn build_state_machine_model(block: &InputStateTransitionsBlock) -> StateMac
                     requires: t.requires.clone(),
                     set_flags: t.set_flags.clone(),
                     sync: None,
+                    decision_ref: t.decision_ref.clone(),
+                    decision_outcome: t.decision_outcome.clone(),
+                    allowed_roles: t.allowed_roles.clone(),
                     r#ref: t.r#ref.clone(),
                 })
                 .collect(),

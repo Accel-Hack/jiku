@@ -4,6 +4,7 @@
  * is computed directly by the real Jiku engine during static generation.
  */
 import { collectSpecLintWarnings } from "@jiku-lang/jiku/lint";
+import { suggestSpecRepairs, verifySpecCertificate } from "@jiku-lang/jiku/logic";
 import { validateJikuInput } from "@jiku-lang/jiku/spec-blocks";
 import {
   renderDecisionTableSvg,
@@ -22,6 +23,7 @@ type ShowcaseVariant = {
   addedLines?: readonly number[];
   filePath: string;
   mode: "jiku" | "markdown";
+  showCertificate?: boolean;
 };
 
 type ShowcaseScenario = {
@@ -218,6 +220,119 @@ forbid.axes.payment = [unpaid]`,
     ],
   },
   {
+    id: "formal-verification",
+    tabLabel: {
+      ja: "形式検証・CEGIS・証明書",
+      en: "Formal Proofs & Cert",
+    },
+    fileName: "order-formal.jiku",
+    playgroundPreset: "formal-verification",
+    variants: [
+      {
+        key: "before",
+        label: { ja: "Before（違反・冗長行）", en: "Before (Failed Cert)" },
+        filePath: "order-formal.jiku",
+        mode: "jiku",
+        showCertificate: true,
+        warnLines: [9, 17],
+        source: {
+          ja: `[spec ORDER-FORMAL] "審査必須フローと記号判定表"
+version = 1
+
+[[decision_table #gate]] "出荷前審査ルール"
+hit_policy = first
+| "会員区分" | "金額" => "判定" |
+| --- | --- => --- |
+| "vip" | "*" => "自動承認" |
+| "vip" | >= 50000 => "手動審査" |
+
+[[state_transitions #flow]] "出荷承認フロー"
+mode = single
+initial = draft
+terminal = [shipped]
+draft -> reviewed : "審査完了" { allowed_roles = [reviewer] }
+reviewed -> shipped : "出荷" { allowed_roles = [operator] }
+draft -> shipped : "即時出荷"
+
+[invariant #must_review] "出荷前に必ず審査を経由する"
+precedence.target.states = [shipped]
+precedence.requires.states = [reviewed]`,
+          en: `[spec ORDER-FORMAL] "Review Gate & Symbolic Table"
+version = 1
+
+[[decision_table #gate]] "Pre-Ship Approval Gate"
+hit_policy = first
+| "tier" | "amount" => "decision" |
+| --- | --- => --- |
+| "vip" | "*" => "auto_approve" |
+| "vip" | >= 500 => "manual_review" |
+
+[[state_transitions #flow]] "Fulfillment Flow"
+mode = single
+initial = draft
+terminal = [shipped]
+draft -> reviewed : "review" { allowed_roles = [reviewer] }
+reviewed -> shipped : "ship" { allowed_roles = [operator] }
+draft -> shipped : "fast_ship"
+
+[invariant #must_review] "Orders must be reviewed before shipping"
+precedence.target.states = [shipped]
+precedence.requires.states = [reviewed]`,
+        },
+      },
+      {
+        key: "after",
+        label: { ja: "After（修復・SHA-256 証明済）", en: "After (Verified Cert)" },
+        filePath: "order-formal.jiku",
+        mode: "jiku",
+        showCertificate: true,
+        addedLines: [8, 9],
+        source: {
+          ja: `[spec ORDER-FORMAL] "審査必須フローと記号判定表"
+version = 1
+
+[[decision_table #gate]] "出荷前審査ルール"
+hit_policy = first
+| "会員区分" | "金額" => "判定" |
+| --- | --- => --- |
+| "vip" | >= 50000 => "手動審査" |
+| "vip" | < 50000 => "自動承認" |
+
+[[state_transitions #flow]] "出荷承認フロー"
+mode = single
+initial = draft
+terminal = [shipped]
+draft -> reviewed : "審査完了" { allowed_roles = [reviewer] }
+reviewed -> shipped : "出荷" { allowed_roles = [operator] }
+
+[invariant #must_review] "出荷前に必ず審査を経由する"
+precedence.target.states = [shipped]
+precedence.requires.states = [reviewed]`,
+          en: `[spec ORDER-FORMAL] "Review Gate & Symbolic Table"
+version = 1
+
+[[decision_table #gate]] "Pre-Ship Approval Gate"
+hit_policy = first
+| "tier" | "amount" => "decision" |
+| --- | --- => --- |
+| "vip" | >= 500 => "manual_review" |
+| "vip" | < 500 => "auto_approve" |
+
+[[state_transitions #flow]] "Fulfillment Flow"
+mode = single
+initial = draft
+terminal = [shipped]
+draft -> reviewed : "review" { allowed_roles = [reviewer] }
+reviewed -> shipped : "ship" { allowed_roles = [operator] }
+
+[invariant #must_review] "Orders must be reviewed before shipping"
+precedence.target.states = [shipped]
+precedence.requires.states = [reviewed]`,
+        },
+      },
+    ],
+  },
+  {
     id: "markdown-embed",
     tabLabel: {
       ja: "Markdown 埋め込み",
@@ -281,17 +396,19 @@ function renderVariantBody(variant: ShowcaseVariant, locale: Locale): string {
     throw new Error(`Homepage showcase failed to parse ${variant.filePath}`);
   }
   const warnings = collectSpecLintWarnings(validated.document, { locale });
-  const block = validated.document.blocks[0];
-  if (!block) {
+  if (validated.document.blocks.length === 0) {
     throw new Error(`Homepage showcase had no blocks in ${variant.filePath}`);
   }
 
-  let svgHtml = "";
-  if (block.type === "decision_table") {
-    svgHtml = renderDecisionTableSvg(block);
-  } else if (block.type === "state_transitions") {
-    svgHtml = renderStateMachineSvg(block, { highlightIssues: true });
+  const svgs: string[] = [];
+  for (const block of validated.document.blocks) {
+    if (block.type === "decision_table") {
+      svgs.push(renderDecisionTableSvg(block));
+    } else if (block.type === "state_transitions") {
+      svgs.push(renderStateMachineSvg(block, { highlightIssues: true }));
+    }
   }
+  const svgHtml = svgs.join("\n");
 
   const copyLabel = isJa ? "コピー" : "Copy";
   const copiedLabel = isJa ? "コピー済み" : "Copied";
@@ -303,6 +420,25 @@ function renderVariantBody(variant: ShowcaseVariant, locale: Locale): string {
     warnLines: variant.warnLines ? new Set(variant.warnLines) : undefined,
   });
 
+  let certHtml = "";
+  if (variant.showCertificate) {
+    const cert = verifySpecCertificate(src, { filename: variant.filePath });
+    const repairReport = warnings.length > 0 ? suggestSpecRepairs(validated.document) : undefined;
+    const firstRepair = repairReport?.repairs.find((r) => r.verified) ?? repairReport?.repairs[0];
+    const repairText = firstRepair ? (isJa ? firstRepair.summaryJa : firstRepair.summary) : "";
+    const verdictLabel = cert.verdict.toUpperCase();
+    const shortHash = cert.certificate_sha256.slice(0, 12);
+    certHtml = `<div class="showcase-cert-row">
+      <span class="showcase-cert-pill is-${cert.verdict === "verified" ? "ok" : "warn"}">${escapeHtml(verdictLabel)}</span>
+      <code class="showcase-cert-hash">sha256:${escapeHtml(shortHash)}…</code>
+      ${
+        repairText
+          ? `<span class="showcase-cegis-hint"><strong>CEGIS:</strong> ${escapeHtml(repairText)}</span>`
+          : `<span class="showcase-cegis-hint">${isJa ? "全不変条件・記号判定を数学的に証明済み" : "All temporal invariants & symbolic rules proved"}</span>`
+      }
+    </div>`;
+  }
+
   const statusHtml =
     warnings.length > 0
       ? `<div class="showcase-status is-warn">
@@ -310,6 +446,7 @@ function renderVariantBody(variant: ShowcaseVariant, locale: Locale): string {
             <span class="status-dot is-warn" aria-hidden="true"></span>
             <strong>${isJa ? `検査結果 · ${warnings.length} 件の警告` : `Lint · ${warnings.length} issue${warnings.length > 1 ? "s" : ""} detected`}</strong>
           </div>
+          ${certHtml}
           <ul class="showcase-diag-list">${warnings
             .map(
               (w) =>
@@ -330,6 +467,7 @@ function renderVariantBody(variant: ShowcaseVariant, locale: Locale): string {
                   : "No warnings for the rules checked"
             }</strong>
           </div>
+          ${certHtml}
         </div>`;
 
   return `<div class="showcase-split">
@@ -415,13 +553,13 @@ export function renderQuickStartConsole(locale: Locale): string {
   }> = [
     {
       id: "native",
-      label: isJa ? "Native CLI" : "Native CLI",
+      label: "Native CLI",
       fileLabel: "terminal · macOS / Linux / Windows",
       code: `curl -fsSL https://raw.githubusercontent.com/Accel-Hack/jiku/v2/install.sh | sh
-jiku --version`,
+jiku verify --certificate cert.json docs/order-spec.md`,
       note: isJa
-        ? "Node.js / Bun 不要の Pure Rust 単体バイナリを 1 コマンドで配置し、Markdown と .jiku を即検証。"
-        : "Zero-runtime Pure Rust binary for 5 platforms—validates both Markdown and .jiku files instantly.",
+        ? "Node.js / Bun 不要の Pure Rust 単体バイナリ。形式検証を実行し、改ざん検知付き SHA-256 証明書を出力します。"
+        : "Zero-runtime Pure Rust binary for 5 platforms—runs formal verification and emits a SHA-256 certificate.",
     },
     {
       id: "action",
@@ -429,31 +567,46 @@ jiku --version`,
       fileLabel: ".github/workflows/spec.yml",
       code: `- uses: Accel-Hack/jiku/.github/actions/jiku-diff@v2
   with:
-    paths: "docs/ specs/"`,
+    paths: "docs/ specs/"
+    verify-certificate: "true"`,
       note: isJa
-        ? "履歴を取得してから実行。検証結果はジョブのサマリーで確認できます。"
-        : "Fetch the Git history first. See the job summary for results.",
+        ? "PR の行動差分と形式検証証明書（SHA-256）をジョブサマリーと Artifact に自動出力します。"
+        : "Reports behavioral diffs and attaches tamper-evident SHA-256 verification certificates in PR checks.",
+    },
+    {
+      id: "mcp",
+      label: "AI / MCP",
+      fileLabel: "mcp.json · Claude Code / Cursor / Codex",
+      code: `{
+  "mcpServers": {
+    "jiku": { "command": "jiku", "args": ["mcp"] }
+  }
+}`,
+      note: isJa
+        ? "ゼロ依存 stdio MCP サーバーで 6 ツール（jiku_verify / lint / diff / format / export / render_svg）を AI に直接提供。"
+        : "Zero-dependency stdio MCP server exposing 6 tools (jiku_verify, lint, diff, format, export, render_svg) to AI agents.",
     },
     {
       id: "wasm",
       label: "npm / Node.js",
       fileLabel: "terminal · @jiku-lang/jiku",
-      code: `npm install -D @jiku-lang/jiku && npx jiku --version`,
+      code: `npm install -D @jiku-lang/jiku && npx jiku --version
+npx jiku verify docs/order-spec.md`,
       note: isJa
-        ? "Node.js 22 以上のプロジェクトに追加します。Bun やブラウザ、Cloudflare Workers でも同じ WASM エンジンを利用できます。"
-        : "Install in a Node.js 22+ project. The same WASM engine also runs in Bun, browsers and Cloudflare Workers.",
+        ? "Node.js 22+・Bun・ブラウザ・Cloudflare Workers でネイティブと同一の WASM エンジンが動作します。"
+        : "Install in Node.js 22+. The exact same WASM engine runs in Bun, browsers, and Cloudflare Workers.",
     },
     {
       id: "vscode",
       label: "VS Code (.vsix)",
-      fileLabel: "terminal · .jiku & Markdown ```jiku LSP",
+      fileLabel: "terminal · LSP CEGIS Quick Fix & Preview",
       code: `curl -fsSL \\
   https://github.com/Accel-Hack/jiku/releases/latest/download/jiku-vscode.vsix \\
   -o /tmp/jiku-vscode.vsix
 code --install-extension /tmp/jiku-vscode.vsix`,
       note: isJa
-        ? ".jiku と Markdown 内 ```jiku のハイライト・LSP 診断/整形・ライブ SVG プレビューを 1 コマンド導入。"
-        : "1-command install for .jiku & Markdown ```jiku syntax highlighting, LSP diagnostics/formatting, and live SVG preview.",
+        ? ".jiku / Markdown ```jiku の診断・CEGIS ワンクリック修復（Quick Fix）・ライブ SVG プレビューを導入。"
+        : "Adds .jiku & Markdown diagnostics, 1-click CEGIS Quick Fixes, formal hover docs, and live SVG preview.",
     },
   ];
 

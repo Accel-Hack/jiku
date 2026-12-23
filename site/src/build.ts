@@ -276,21 +276,23 @@ async function renderHomePage(locale: Locale, assets: SiteAssets): Promise<strin
 
   const workflowMermaid = isJa
     ? `flowchart LR
-  MD["Markdown (.md)<br/>fenced jiku blocks"] --> LINT["jiku lint<br/>ルール検証"]
-  JIKU["Standalone (.jiku)<br/>6 標準ブロック + x-"] --> LINT
-  LINT --> DIFF["jiku diff --format html<br/>SVG 行動・意味差分"]
-  LINT --> BRIDGE["OpenAPI / SQL / Oracle<br/>契約・テスト自動生成"]`
+  MD["Markdown (.md)<br/>fenced jiku blocks"] --> VERIFY["jiku verify / lint<br/>記号判定 · ROBDD · 17規則"]
+  JIKU["Standalone (.jiku)<br/>6 標準ブロック + x-"] --> VERIFY
+  VERIFY --> CERT["SHA-256 証明書 + CEGIS<br/>改ざん検知 · 最小修復提案"]
+  VERIFY --> DIFF["jiku diff --format html<br/>SVG 行動差分 · 境界テスト"]
+  VERIFY --> BRIDGE["OpenAPI / SQL / Oracle<br/>契約・テスト自動生成"]`
     : `flowchart LR
-  MD["Markdown (.md)<br/>fenced jiku blocks"] --> LINT["jiku lint<br/>Deterministic checks"]
-  JIKU["Standalone (.jiku)<br/>6 Standard Blocks + x-"] --> LINT
-  LINT --> DIFF["jiku diff --format html<br/>SVG Behavioral Diff"]
-  LINT --> BRIDGE["OpenAPI / SQL / Oracle<br/>Contracts & Test Oracles"]`;
+  MD["Markdown (.md)<br/>fenced jiku blocks"] --> VERIFY["jiku verify / lint<br/>Symbolic · ROBDD · 17 rules"]
+  JIKU["Standalone (.jiku)<br/>6 Standard Blocks + x-"] --> VERIFY
+  VERIFY --> CERT["SHA-256 Cert + CEGIS<br/>Tamper-evident · Minimal Fix"]
+  VERIFY --> DIFF["jiku diff --format html<br/>SVG Diff & Boundary Probes"]
+  VERIFY --> BRIDGE["OpenAPI / SQL / Oracle<br/>Contracts & Test Oracles"]`;
 
   const layersMermaid = `flowchart LR
-  L4["Layer 4: tools & visual<br/>CLI · LSP · SVG Diff · Action @v2"] --> L3["Layer 3: catalog<br/>Core 4 + Contracts 2 + Packs"]
+  L4["Layer 4: tools & visual<br/>CLI · LSP CEGIS · MCP 6 tools · Action @v2"] --> L3["Layer 3: catalog<br/>Core 4 + Contracts 2 + Formal Verifier"]
   L4 --> L1["Layer 1: core<br/>Thin TS Wrapper / Generic AST"]
   L3 --> L2["Layer 2: protocol<br/>Envelope · URI · x- Extensions"]
-  L3 --> RUST["Pure Rust + WASM SSOT<br/>jiku-core & jiku-engine → jiku_wasm.wasm"]
+  L3 --> RUST["Pure Rust + WASM SSOT<br/>jiku-core & jiku-engine (ROBDD · Symbolic · SHA-256)"]
   L1 --> RUST`;
 
   const manifestCards = blockManifest
@@ -315,16 +317,98 @@ async function renderHomePage(locale: Locale, assets: SiteAssets): Promise<strin
 
   const copy = SITE_COPY[locale];
 
+  const formalCapabilities: ReadonlyArray<{
+    num: string;
+    tag: string;
+    title: string;
+    body: string;
+    code: string;
+  }> = isJa
+    ? [
+        {
+          num: "01",
+          tag: "Symbolic",
+          title: "記号判定表・冗長行証明",
+          body: "数値区間と列挙を空間分割し、重複・未定義・死んだ行（subsumed）を 0-Token で網羅証明します。",
+          code: "decision_table_subsumed_rule",
+        },
+        {
+          num: "02",
+          tag: "ROBDD / CTL",
+          title: "時相不変条件モデル検査",
+          body: "禁止状態だけでなく、先行条件・到達可能性・不可逆性を外部ソルバ不要の ROBDD で検証します。",
+          code: "precedence · eventually · irreversible",
+        },
+        {
+          num: "03",
+          tag: "Cross-Block & CEGIS",
+          title: "ブロック横断証明と自動修復",
+          body: "状態遷移×判定表×RBAC 職務分離×DB enum の整合性を検証し、検証済みの最小修正パッチを提案します。",
+          code: "decision_ref · allowed_roles · Quick Fix",
+        },
+        {
+          num: "04",
+          tag: "Audit & MCP",
+          title: "SHA-256 証明書と MCP 6 ツール",
+          body: "検証結果に決定論的 SHA-256 証明書を発行。CI と AI エージェントが同じ機械証明を共有できます。",
+          code: "jiku verify --certificate · jiku_verify",
+        },
+      ]
+    : [
+        {
+          num: "01",
+          tag: "Symbolic",
+          title: "Symbolic Decision Proofs",
+          body: "Partitions numeric intervals and enums to prove conflicts, gaps, and dead subsumed rules deterministically.",
+          code: "decision_table_subsumed_rule",
+        },
+        {
+          num: "02",
+          tag: "ROBDD / CTL",
+          title: "Temporal Model Checking",
+          body: "Verifies forbid, precedence, eventually, and irreversible properties with a built-in zero-dependency ROBDD engine.",
+          code: "precedence · eventually · irreversible",
+        },
+        {
+          num: "03",
+          tag: "Cross-Block & CEGIS",
+          title: "Cross-Block Proofs & Repairs",
+          body: "Checks guards, RBAC separation of duties, and DB enum coverage—then synthesizes verified minimal Quick Fixes.",
+          code: "decision_ref · allowed_roles · Quick Fix",
+        },
+        {
+          num: "04",
+          tag: "Audit & MCP",
+          title: "SHA-256 Certificates & MCP",
+          body: "Emits tamper-evident SHA-256 verification certificates in CI and exposes 6 tools over stdio MCP to AI agents.",
+          code: "jiku verify --certificate · jiku_verify",
+        },
+      ];
+
+  const formalCardsHtml = formalCapabilities
+    .map(
+      (item) => `<article class="catalog-card formal-card">
+        <div class="catalog-card-top">
+          <span class="catalog-num">${item.num}</span>
+          <span class="pack-tag">${escapeHtml(item.tag)}</span>
+        </div>
+        <h3>${escapeHtml(item.title)}</h3>
+        <p>${escapeHtml(item.body)}</p>
+        <div class="stmt-chips"><span class="stmt-chip">${escapeHtml(item.code)}</span></div>
+      </article>`,
+    )
+    .join("\n");
+
   const quickStartChecklist = isJa
     ? `<ul class="qs-points">
-        <li><strong>5 プラットフォーム単体バイナリ</strong> — macOS / Linux / Windows でランタイム不要</li>
-        <li><strong>PR 自動レビュー</strong> — <code>@v2</code> Action で判定の変化を確認</li>
-        <li><strong>ユニバーサル WASM</strong> — Node.js 22+・Bun・ブラウザ・Cloudflare Workers で同一挙動</li>
+        <li><strong>SHA-256 検証証明書</strong> — <code>jiku verify --certificate</code> で監査可能な機械証明を発行</li>
+        <li><strong>AI エージェント標準連携</strong> — <code>jiku mcp</code>（6 ツール）と公式 <code>SKILL.md</code> を内蔵</li>
+        <li><strong>5 プラットフォーム単体バイナリ + WASM</strong> — CLI・CI・VS Code・ブラウザで 100% 同一挙動</li>
       </ul>`
     : `<ul class="qs-points">
-        <li><strong>5-Platform Native Binary</strong> — zero runtime dependencies on macOS, Linux, and Windows</li>
-        <li><strong>Automated PR Reviews</strong> — <code>@v2</code> Action reports behavioral changes in pull requests</li>
-        <li><strong>Universal WASM Engine</strong> — identical semantics across Node 22+, Bun, browsers, and Workers</li>
+        <li><strong>SHA-256 Verification Certificates</strong> — emit tamper-evident proofs with <code>jiku verify --certificate</code></li>
+        <li><strong>Native AI Agent Integration</strong> — zero-dependency <code>jiku mcp</code> (6 tools) and official <code>SKILL.md</code></li>
+        <li><strong>5-Platform Binary + Universal WASM</strong> — identical results across CLI, CI, VS Code, and browsers</li>
       </ul>`;
 
   const body = `
@@ -362,8 +446,8 @@ ${renderPrReview(locale)}
   <div class="container">
     <div class="section-head">
       <span class="section-eyebrow">Verification</span>
-      <h2>${isJa ? "矛盾が起きる条件を確かめる" : "Find the conditions that cause a conflict"}</h2>
-      <p class="section-lead">${isJa ? "修正前と修正後を切り替えて、どのルールで警告が消えるかを確認できます。" : "Switch between the original and revised rules to see which edit resolves a warning."}</p>
+      <h2>${isJa ? "矛盾・時相違反・冗長行をその場で確かめる" : "Verify conflicts, temporal invariants, and dead rules live"}</h2>
+      <p class="section-lead">${isJa ? "修正前と修正後を切り替えて、どの編集で警告が消え SHA-256 証明書が通るかを確認できます。" : "Toggle before and after to see which minimal edit resolves warnings and passes the SHA-256 verification certificate."}</p>
     </div>
     ${renderHeroShowcase(locale)}
   </div>
@@ -371,14 +455,36 @@ ${renderPrReview(locale)}
 
 <section class="section is-tinted">
   <div class="container">
+    <div class="section-head-row">
+      <div class="section-head" style="margin-bottom:0">
+        <span class="section-eyebrow">Formal Verification · v2.7</span>
+        <h2>${isJa ? "外部ソルバ不要の 0-Token 数学的検証" : "Zero-Dependency 0-Token Formal Verification"}</h2>
+        <p class="section-lead">${
+          isJa
+            ? "言語コアを壊さず、Pure Rust + WASM だけで記号判定・時相モデル検査・ブロック横断証明・CEGIS 修復まで完結します。"
+            : "Symbolic decision proofs, temporal ROBDD model checking, cross-block verification, and CEGIS repairs—built right into Pure Rust + WASM."
+        }</p>
+      </div>
+      <a class="section-more-link" href="${escapeHtml(localePath(locale, "/docs/semantics/"))}">${isJa ? "形式意味論と証明書を読む" : "Read Formal Semantics"} ${ICONS.arrowRight(14)}</a>
+    </div>
+    <div class="formal-grid">${formalCardsHtml}</div>
+    <div class="formal-cta-row">
+      <a class="btn primary" href="${localePath(locale, "/playground/")}?preset=formal-verification">${isJa ? "形式検証を Playground で試す" : "Try Formal Verification in Playground"} ${ICONS.arrowRight(14)}</a>
+      <a class="btn" href="${escapeHtml(localePath(locale, "/docs/ai-agents/"))}">${isJa ? "AI エージェント / MCP 連携" : "AI Agents & MCP Guide"}</a>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
     <div class="qs-layout">
       <div class="qs-copy">
         <span class="section-eyebrow">Quick Start</span>
-        <h2>${isJa ? "1 コマンドで、すぐ検証を始める" : "Start Verifying in 1 Command"}</h2>
+        <h2>${isJa ? "1 コマンドで、検証と証明書発行を始める" : "Verify & Certify in 1 Command"}</h2>
         <p class="section-lead">${
           isJa
-            ? "既存の Markdown 設計書に <code>\`\`\`jiku</code> ブロックを添えるだけで、ローカル CLI・CI・ブラウザすべてで同一の検証が走ります。"
-            : "Add fenced <code>\`\`\`jiku</code> blocks to existing Markdown docs and run the exact same verification locally, in CI, or in the browser."
+            ? "既存の Markdown 設計書に <code>\`\`\`jiku</code> ブロックを添えるだけで、CLI・CI・VS Code・AI エージェントすべてで同一の検証が走ります。"
+            : "Add fenced <code>\`\`\`jiku</code> blocks to existing Markdown docs and run identical verification across CLI, CI, VS Code, and AI agents."
         }</p>
         ${quickStartChecklist}
       </div>
@@ -389,22 +495,22 @@ ${renderPrReview(locale)}
   </div>
 </section>
 
-<section class="section">
+<section class="section is-tinted">
   <div class="container">
     <div class="section-head">
       <span class="section-eyebrow">Behavioral Diff</span>
       <h2>${isJa ? "状態遷移の変化をレビューする" : "Review changes to a workflow"}</h2>
       <p class="section-lead">${
         isJa
-          ? "テキスト差分では見落としがちなデッドロック解消・遷移追加・禁止状態への回帰を、<code>jiku diff</code> が純 SVG の行動差分として即座に描画します。"
-          : "Instead of guessing impact from raw line diffs, <code>jiku diff</code> computes exact added transitions, deadlock changes, and invariant regressions as crisp vector SVG."
+          ? "テキスト差分では見落としがちなデッドロック解消・遷移追加・不変条件違反・数値境界のズレを、<code>jiku diff</code> が純 SVG の行動差分として即座に描画します。"
+          : "Instead of guessing impact from raw line diffs, <code>jiku diff</code> computes exact added transitions, boundary probes, deadlocks, and invariant regressions as crisp vector SVG."
       }</p>
     </div>
     ${renderBehavioralDiffShowcase(locale)}
   </div>
 </section>
 
-<section class="section is-tinted">
+<section class="section">
   <div class="container">
     <div class="section-head-row">
       <div class="section-head" style="margin-bottom:0">
@@ -422,7 +528,7 @@ ${renderPrReview(locale)}
   </div>
 </section>
 
-<section class="section">
+<section class="section is-tinted">
   <div class="container">
     <div class="section-head-row">
       <div class="section-head" style="margin-bottom:0">
@@ -430,8 +536,8 @@ ${renderPrReview(locale)}
         <h2>${isJa ? "単一の Pure Rust + WASM エンジンで一貫処理" : "One Pure Rust + WASM Engine Everywhere"}</h2>
         <p class="section-lead">${
           isJa
-            ? "Markdown / .jiku の解析・モデル検査・SVG 行動差分・OpenAPI/SQL/Oracle 生成を 4 層アーキテクチャで分離しています。"
-            : "Parsing, model checking, behavioral SVG diffs, and OpenAPI/SQL/Oracle exports run through a clean 4-layer boundary backed by one Rust + WASM core."
+            ? "Markdown / .jiku の解析・ROBDD モデル検査・SHA-256 証明書・SVG 行動差分・OpenAPI/SQL/Oracle 生成を 4 層アーキテクチャで分離しています。"
+            : "Parsing, ROBDD model checking, SHA-256 certificates, SVG behavioral diffs, and OpenAPI/SQL/Oracle exports run through one Rust + WASM core."
         }</p>
       </div>
       <a class="section-more-link" href="${escapeHtml(localePath(locale, "/docs/layers/"))}">${isJa ? "4 層アーキテクチャを読む" : "Read 4-layer spec"} ${ICONS.arrowRight(14)}</a>
@@ -439,7 +545,7 @@ ${renderPrReview(locale)}
     <div class="diagram-stack">
       <figure class="home-diagram-card" data-home-diagram="workflow">
         <div class="diagram-card-head">
-          <span><strong class="diagram-index">01</strong> ${isJa ? "検証・行動差分・契約生成パイプライン" : "Verification, Behavioral Diff & Contract Pipeline"}</span>
+          <span><strong class="diagram-index">01</strong> ${isJa ? "形式検証・証明書・行動差分・契約生成パイプライン" : "Formal Verification, Certificate, Diff & Contract Pipeline"}</span>
           <span class="diagram-card-meta">pipeline · flowchart LR</span>
         </div>
         <div class="diagram-card-body">${renderMermaidSourceToSvgTemplate(workflowMermaid)}</div>
@@ -459,11 +565,11 @@ ${renderPrReview(locale)}
   <div class="container">
     <div class="cta-band">
       <div class="cta-copy">
-        <h2>${isJa ? '最初のルールを検証しよう。' : "Check your first rule in the browser."}</h2>
+        <h2>${isJa ? '最初のルールをブラウザで証明しよう。' : "Prove your first rule in the browser."}</h2>
         <p>${
           isJa
-            ? "インストール不要。Pure Rust + WASM エンジンがブラウザ上で直接動き、矛盾検知・純 SVG 描画・OpenAPI/SQL 生成まで試せます。"
-            : "No setup required. Run the Pure Rust + WASM engine locally in your browser to test lint checks, live SVG diagrams, and OpenAPI/SQL exports."
+            ? "インストール不要。Pure Rust + WASM エンジンがブラウザ上で直接動き、時相不変条件・CEGIS 修復・SHA-256 証明書・OpenAPI/SQL 生成まで試せます。"
+            : "No setup required. Run the Pure Rust + WASM engine locally in your browser to test temporal invariants, CEGIS repairs, SHA-256 certificates, and OpenAPI/SQL exports."
         }</p>
       </div>
       <div class="cta-actions">

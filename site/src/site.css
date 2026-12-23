@@ -830,11 +830,59 @@ kbd {
   font-weight: 600;
 }
 
+.showcase-cert-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 7px;
+  font-size: 11.6px;
+  line-height: 1.45;
+}
+
+.showcase-cert-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.showcase-cert-pill.is-ok {
+  background: rgba(16, 185, 129, 0.16);
+  color: #065f46;
+}
+
+.showcase-cert-pill.is-warn {
+  background: rgba(217, 119, 6, 0.18);
+  color: #78350f;
+}
+
+.showcase-cert-hash {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(15, 23, 42, 0.07);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-strong);
+}
+
+.showcase-cegis-hint {
+  color: inherit;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .showcase-svg-stage {
   flex: 1;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 12px;
   padding: 16px;
   background:
     radial-gradient(circle at 50% 0%, rgba(36, 73, 185, 0.025), transparent 72%),
@@ -1275,6 +1323,25 @@ kbd {
 /* ===========================
    Standard 6 Blocks Catalog & General Cards
    =========================== */
+.formal-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.formal-card .stmt-chip {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.formal-cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 22px;
+}
+
 .catalog-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -2205,6 +2272,7 @@ a.card:hover {
   .doc-toc {
     display: none;
   }
+  .formal-grid,
   .catalog-grid,
   .grid-3 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2231,6 +2299,7 @@ a.card:hover {
   .mobile-menu-btn {
     display: inline-flex;
   }
+  .formal-grid,
   .catalog-grid,
   .grid-3,
   .pg-split,
