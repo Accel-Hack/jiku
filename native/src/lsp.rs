@@ -14,8 +14,11 @@ use jiku_core::{
     EdgeEndpoint, SectionNode, Span, Statement, Value,
 };
 use jiku_engine::{
-    format_jiku, format_markdown_jiku, validate_jiku_with_locale, validate_markdown_jiku,
-    validate_markdown_jiku_with_locale, Locale, SpanJson,
+    format_jiku, format_markdown_jiku,
+    logic::cross_block::spec_document_to_lite,
+    logic::repair::{suggest_spec_repairs, RepairHint},
+    validate_jiku_with_locale, validate_markdown_jiku, validate_markdown_jiku_with_locale, Locale,
+    SpanJson,
 };
 use serde_json::{json, Value as JsonValue};
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -1340,15 +1343,23 @@ fn compute_document_symbols(uri: &str, doc: &OpenDoc) -> Vec<JsonValue> {
 
 fn block_hover_doc(word: &str) -> Option<&'static str> {
     match word {
-        "state_transitions" => Some("**`state_transitions`** (Core)\n\nSingle- or multi-axis state machine with `[axis]`, `[invariant]` forbid rules, reachability, and deadlock verification."),
-        "decision_table" => Some("**`decision_table`** (Core)\n\nCondition/outcome table with `hit_policy` (`unique`, `first`, `any`, `collect`) and `condition_domains` conflict & gap checks."),
-        "permission_matrix" => Some("**`permission_matrix`** (Core)\n\nRole-by-action RBAC authorization matrix with PR escalation/revocation behavioral diff."),
+        "state_transitions" => Some("**`state_transitions`** (Core)\n\nSingle- or multi-axis state machine with `[axis]`, `[invariant]` (`forbid`, `precedence`, `eventually`, `irreversible`), ROBDD/BFS reachability, deadlock verification, and cross-block guards (`decision_ref`, `allowed_roles`)."),
+        "decision_table" => Some("**`decision_table`** (Core)\n\nCondition/outcome table with `hit_policy` (`unique`, `first`, `any`, `collect`) and symbolic conflict, gap, and subsumed-rule verification."),
+        "permission_matrix" => Some("**`permission_matrix`** (Core)\n\nRole-by-action RBAC authorization matrix with PR escalation/revocation diff and cross-block SoD verification."),
         "acceptance_criteria" => Some("**`acceptance_criteria`** (Core)\n\nExecutable `[scenario]` and `[case]` specifications cross-checked against `decision_table` and exported as test oracles."),
-        "api_operation" => Some("**`api_operation`** (Contracts)\n\nHTTP API contract (`method`, `path`, `[request_body]`, `[response]`) with JSON Schema example checks and OpenAPI 3.1 export."),
-        "data_model" => Some("**`data_model`** (Contracts)\n\nLogical/physical schema (`[table]`, `[index]`, `[fk]`, `[entity]`) with PostgreSQL SQL DDL export."),
+        "api_operation" => Some("**`api_operation`** (Contracts)\n\nHTTP API contract (`method`, `path`, `[request_body]`, `[response]`) with JSON Schema example & subtyping checks and OpenAPI 3.1 export."),
+        "data_model" => Some("**`data_model`** (Contracts)\n\nLogical/physical schema (`[table]`, `[index]`, `[fk]`, `[entity]`) with PostgreSQL SQL DDL export and state-enum cross-block checks."),
         "hit_policy" => Some("**`hit_policy`**: `unique` | `first` | `any` | `collect` — controls how overlapping decision table rules are checked."),
-        "condition_domains" => Some("**`condition_domains.<col>`**: declares the finite domain of values for a condition column to enable gap detection."),
-        "invariant" => Some("**`[invariant #id]`**: declares forbidden state/axis/flag combinations verified via BFS reachability."),
+        "condition_domains" => Some("**`condition_domains.<col>`**: declares the finite domain of values for a condition column to enable symbolic gap detection."),
+        "invariant" => Some("**`[invariant #id]`**: declares temporal/safety state invariants (`forbid`, `precedence`, `eventually`, `irreversible`) verified via ROBDD/BFS model checking."),
+        "forbid" => Some("**`forbid`**: safety invariant (`AG ¬φ`) forbidding simultaneous state/axis/flag combinations."),
+        "precedence" => Some("**`precedence`**: temporal invariant requiring `precedence.requires` to hold before reaching `precedence.target`."),
+        "eventually" => Some("**`eventually`**: liveness invariant (`AG (from ⇒ EF target)`) proving `eventually.target` remains reachable from every state satisfying `eventually.from`."),
+        "irreversible" => Some("**`irreversible`**: temporal invariant proving states matching `irreversible.forbid_after` cannot be re-entered after reaching `irreversible.when`."),
+        "forbid_after" => Some("**`forbid_after`**: states/axes/flags forbidden after reaching `irreversible.when`."),
+        "decision_ref" => Some("**`decision_ref`**: decision table reference (`&SPEC#id` or `&self#id`) guarding a transition, cross-checked against `decision_outcome`."),
+        "decision_outcome" => Some("**`decision_outcome`**: required decision table outcome for a `decision_ref`-guarded transition."),
+        "allowed_roles" => Some("**`allowed_roles`**: role IDs authorized to fire a transition, cross-checked against `permission_matrix` for dead transitions and Segregation of Duties (SoD)."),
         _ if word.starts_with("x-") => Some("**`x-*` Extension Block**\n\nDomain-specific extension block preserved cleanly by Jiku Layer 1/2 and validated via optional BlockPacks."),
         _ => None,
     }
@@ -1423,9 +1434,563 @@ fn compute_completions() -> JsonValue {
         { "label": "data_model", "kind": 7, "detail": "Contracts — Physical/logical schema (SQL DDL)" },
         { "label": "hit_policy = unique", "kind": 10, "detail": "No overlapping rules allowed" },
         { "label": "condition_domains.", "kind": 10, "detail": "Declare closed condition domain" },
-        { "label": "[invariant #", "kind": 14, "detail": "Declare forbidden state combination" },
+        { "label": "[invariant #", "kind": 14, "detail": "Declare safety/temporal invariant (forbid, precedence, eventually, irreversible)" },
         { "label": "[axis #", "kind": 14, "detail": "Declare multi-axis state axis" },
+        { "label": "precedence.target", "kind": 10, "detail": "Temporal precedence target state" },
+        { "label": "precedence.requires", "kind": 10, "detail": "Temporal precedence prerequisite state" },
+        { "label": "eventually.from", "kind": 10, "detail": "Temporal liveness trigger condition" },
+        { "label": "eventually.target", "kind": 10, "detail": "Temporal liveness target state" },
+        { "label": "irreversible.when", "kind": 10, "detail": "Irreversibility entry state" },
+        { "label": "irreversible.forbid_after", "kind": 10, "detail": "States forbidden after irreversible.when" },
+        { "label": "decision_ref = ", "kind": 10, "detail": "Cross-block decision table guard reference" },
+        { "label": "decision_outcome = ", "kind": 10, "detail": "Required outcome for decision_ref guard" },
+        { "label": "allowed_roles = [", "kind": 10, "detail": "Authorized roles for RBAC/SoD cross-block check" },
     ])
+}
+
+struct RawBlockRange {
+    block_type: String,
+    block_id: String,
+    start_line: usize,
+    end_line: usize,
+}
+
+fn parse_block_header_line(trimmed: &str) -> Option<(String, String)> {
+    let rest = trimmed.strip_prefix("[[")?;
+    let end = rest.find("]]")?;
+    let inside = rest[..end].trim();
+    let mut parts = inside.split_whitespace();
+    let btype = parts.next()?;
+    let bid_tok = parts.next()?;
+    let bid = bid_tok.strip_prefix('#')?;
+    if btype.is_empty() || bid.is_empty() {
+        return None;
+    }
+    Some((btype.to_string(), bid.to_string()))
+}
+
+fn find_raw_block_ranges(text: &str, is_markdown: bool) -> Vec<RawBlockRange> {
+    let lines: Vec<&str> = text.split('\n').collect();
+    let mut blocks = Vec::new();
+    let mut in_fence = !is_markdown;
+    let mut fence_char = '\0';
+    let mut fence_len = 0usize;
+    let mut current: Option<RawBlockRange> = None;
+
+    for (i, raw) in lines.iter().enumerate() {
+        let trimmed = raw.trim_end_matches('\r').trim();
+        if is_markdown {
+            if !in_fence {
+                let first = trimmed.chars().next();
+                if matches!(first, Some('`') | Some('~')) {
+                    let ch = first.unwrap();
+                    let count = trimmed.chars().take_while(|&c| c == ch).count();
+                    if count >= 3 {
+                        let info = trimmed[count..].trim();
+                        if info
+                            .split_whitespace()
+                            .next()
+                            .map(|tok| tok.eq_ignore_ascii_case("jiku"))
+                            .unwrap_or(false)
+                        {
+                            in_fence = true;
+                            fence_char = ch;
+                            fence_len = count;
+                        }
+                    }
+                }
+                continue;
+            }
+            let close_count = trimmed.chars().take_while(|&c| c == fence_char).count();
+            if close_count >= fence_len && trimmed[close_count..].trim().is_empty() {
+                if let Some(mut cur) = current.take() {
+                    cur.end_line = i.saturating_sub(1).max(cur.start_line);
+                    blocks.push(cur);
+                }
+                in_fence = false;
+                continue;
+            }
+        }
+
+        if let Some((block_type, block_id)) = parse_block_header_line(trimmed) {
+            if let Some(mut cur) = current.take() {
+                cur.end_line = i.saturating_sub(1).max(cur.start_line);
+                blocks.push(cur);
+            }
+            current = Some(RawBlockRange {
+                block_type,
+                block_id,
+                start_line: i,
+                end_line: i,
+            });
+        }
+    }
+    if let Some(mut cur) = current {
+        cur.end_line = lines.len().saturating_sub(1).max(cur.start_line);
+        blocks.push(cur);
+    }
+    blocks
+}
+
+fn line_no_cr<'a>(lines: &[&'a str], idx: usize) -> &'a str {
+    lines.get(idx).map(|s| s.trim_end_matches('\r')).unwrap_or("")
+}
+
+fn line_indent(line: &str) -> &str {
+    let trim_len = line.trim_start_matches([' ', '\t']).len();
+    &line[..line.len() - trim_len]
+}
+
+fn utf16_len(s: &str) -> usize {
+    s.encode_utf16().count()
+}
+
+fn delete_line_edit(lines: &[&str], idx: usize) -> JsonValue {
+    if idx + 1 < lines.len() {
+        json!({
+            "range": {
+                "start": { "line": idx, "character": 0 },
+                "end": { "line": idx + 1, "character": 0 }
+            },
+            "newText": ""
+        })
+    } else {
+        let len = utf16_len(line_no_cr(lines, idx));
+        json!({
+            "range": {
+                "start": { "line": idx, "character": 0 },
+                "end": { "line": idx, "character": len }
+            },
+            "newText": ""
+        })
+    }
+}
+
+fn normalize_edge_key(s: &str) -> String {
+    s.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+fn extract_axis_hint(summary: &str) -> Option<&str> {
+    let rest = summary.split("on axis '").nth(1)?;
+    rest.split('\'').next()
+}
+
+fn parse_axis_header(trimmed: &str) -> Option<&str> {
+    let rest = trimmed.strip_prefix("[axis")?.trim_start();
+    let rest = rest.strip_prefix('#')?;
+    let end = rest.find(']')?;
+    let id = rest[..end].trim();
+    (!id.is_empty()).then_some(id)
+}
+
+fn find_transition_line(
+    lines: &[&str],
+    block: &RawBlockRange,
+    edge_prefix: &str,
+    preferred_axis: Option<&str>,
+) -> Option<usize> {
+    let want = normalize_edge_key(edge_prefix);
+    let mut current_axis: Option<&str> = None;
+    let mut fallback: Option<usize> = None;
+    for i in (block.start_line + 1)..=block.end_line {
+        let trimmed = line_no_cr(lines, i).trim();
+        if let Some(aid) = parse_axis_header(trimmed) {
+            current_axis = Some(aid);
+            continue;
+        }
+        if trimmed.starts_with('[') {
+            current_axis = None;
+            continue;
+        }
+        let before_brace = trimmed.split('{').next().unwrap_or(trimmed);
+        if normalize_edge_key(before_brace) == want {
+            if preferred_axis.is_none() || current_axis == preferred_axis {
+                return Some(i);
+            }
+            if fallback.is_none() {
+                fallback = Some(i);
+            }
+        }
+    }
+    fallback
+}
+
+fn build_repair_edits(
+    lines: &[&str],
+    blocks: &[RawBlockRange],
+    hint: &RepairHint,
+) -> Vec<JsonValue> {
+    if hint.action == "revoke_role_permission" {
+        let Some(pm_id) = hint
+            .summary
+            .split("in #")
+            .nth(1)
+            .and_then(|s| s.split_whitespace().next())
+            .map(|s| s.trim_end_matches('.'))
+        else {
+            return Vec::new();
+        };
+        let Some(role) = hint
+            .snippet
+            .trim()
+            .strip_prefix("permissions.")
+            .and_then(|s| s.split('=').next())
+            .map(str::trim)
+        else {
+            return Vec::new();
+        };
+        let Some(pm_block) = blocks
+            .iter()
+            .find(|b| b.block_type == "permission_matrix" && b.block_id == pm_id)
+        else {
+            return Vec::new();
+        };
+        let prefix = format!("permissions.{role}");
+        for i in (pm_block.start_line + 1)..=pm_block.end_line {
+            let text = line_no_cr(lines, i);
+            let trimmed = text.trim();
+            if let Some(after) = trimmed.strip_prefix(&prefix) {
+                let rhs = after.trim_start().strip_prefix('=').map(str::trim);
+                if matches!(rhs, Some("allow") | Some("conditional")) {
+                    let indent = line_indent(text);
+                    return vec![json!({
+                        "range": {
+                            "start": { "line": i, "character": 0 },
+                            "end": { "line": i, "character": utf16_len(text) }
+                        },
+                        "newText": format!("{indent}permissions.{role} = deny")
+                    })];
+                }
+            }
+        }
+        return Vec::new();
+    }
+
+    let Some(block) = blocks
+        .iter()
+        .find(|b| b.block_type == hint.block_type && b.block_id == hint.block_id)
+    else {
+        return Vec::new();
+    };
+
+    match hint.action.as_str() {
+        "add_transition_guard" => {
+            let Some((edge_part, rest)) = hint.snippet.split_once(" { ") else {
+                return Vec::new();
+            };
+            let clause = rest.trim().trim_end_matches('}').trim();
+            if clause.is_empty() {
+                return Vec::new();
+            }
+            let Some(line_idx) = find_transition_line(
+                lines,
+                block,
+                edge_part.trim(),
+                extract_axis_hint(&hint.summary),
+            ) else {
+                return Vec::new();
+            };
+            let text = line_no_cr(lines, line_idx);
+            let trimmed = text.trim();
+            if trimmed.contains('{') && trimmed.ends_with('}') {
+                if let (Some(open_b), Some(close_b)) = (text.find('{'), text.rfind('}')) {
+                    let inner = text[open_b + 1..close_b].trim();
+                    let sep = if inner.is_empty() { " " } else { ", " };
+                    let col = byte_to_utf16_col(text, close_b);
+                    return vec![json!({
+                        "range": {
+                            "start": { "line": line_idx, "character": col },
+                            "end": { "line": line_idx, "character": col }
+                        },
+                        "newText": format!("{sep}{clause} ")
+                    })];
+                }
+            }
+            let indent = line_indent(text);
+            vec![json!({
+                "range": {
+                    "start": { "line": line_idx, "character": 0 },
+                    "end": { "line": line_idx, "character": utf16_len(text) }
+                },
+                "newText": format!("{indent}{}", hint.snippet)
+            })]
+        }
+        "add_escape_transition" => {
+            let preferred_axis = extract_axis_hint(&hint.summary);
+            let mut in_target_axis = preferred_axis.is_none();
+            let mut insert_line = block.start_line;
+            for i in (block.start_line + 1)..=block.end_line {
+                let trimmed = line_no_cr(lines, i).trim();
+                if let Some(aid) = parse_axis_header(trimmed) {
+                    if let Some(pref) = preferred_axis {
+                        if in_target_axis {
+                            break;
+                        }
+                        if aid == pref {
+                            in_target_axis = true;
+                            insert_line = i;
+                        }
+                        continue;
+                    }
+                }
+                if trimmed.starts_with("[invariant") {
+                    break;
+                }
+                if in_target_axis && !trimmed.is_empty() {
+                    insert_line = i;
+                }
+            }
+            let base = line_no_cr(lines, insert_line);
+            let end_col = utf16_len(base);
+            let indent = line_indent(base);
+            vec![json!({
+                "range": {
+                    "start": { "line": insert_line, "character": end_col },
+                    "end": { "line": insert_line, "character": end_col }
+                },
+                "newText": format!("\n{indent}{}", hint.snippet)
+            })]
+        }
+        "remove_transition" => {
+            let mut sn_lines = hint.snippet.lines();
+            let Some(first) = sn_lines.next().map(str::trim) else {
+                return Vec::new();
+            };
+            let Some(edge_prefix) = first.strip_prefix("// Remove transition:").map(str::trim)
+            else {
+                return Vec::new();
+            };
+            let preferred_axis = extract_axis_hint(&hint.summary);
+            let Some(line_idx) = find_transition_line(lines, block, edge_prefix, preferred_axis)
+            else {
+                return Vec::new();
+            };
+            let mut edits = vec![delete_line_edit(lines, line_idx)];
+            if let Some(second) = sn_lines.next().map(str::trim) {
+                if let Some(inner) = second
+                    .strip_prefix("terminal = [...,")
+                    .and_then(|s| s.strip_suffix(']'))
+                    .map(str::trim)
+                {
+                    if !inner.is_empty() {
+                        let mut current_axis: Option<&str> = None;
+                        for i in (block.start_line + 1)..=block.end_line {
+                            let text = line_no_cr(lines, i);
+                            let trimmed = text.trim();
+                            if let Some(aid) = parse_axis_header(trimmed) {
+                                current_axis = Some(aid);
+                                continue;
+                            }
+                            if preferred_axis.is_some() && current_axis != preferred_axis {
+                                continue;
+                            }
+                            if trimmed.starts_with("terminal") && trimmed.contains('[') {
+                                if let (Some(open_b), Some(close_b)) =
+                                    (text.find('['), text.rfind(']'))
+                                {
+                                    let existing = text[open_b + 1..close_b].trim();
+                                    let already =
+                                        existing.split(',').any(|s| s.trim() == inner);
+                                    if !already {
+                                        let col = byte_to_utf16_col(text, close_b);
+                                        let ins = if existing.is_empty() {
+                                            inner.to_string()
+                                        } else {
+                                            format!(", {inner}")
+                                        };
+                                        edits.push(json!({
+                                            "range": {
+                                                "start": { "line": i, "character": col },
+                                                "end": { "line": i, "character": col }
+                                            },
+                                            "newText": ins
+                                        }));
+                                    }
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            edits
+        }
+        "add_decision_rule" => {
+            let mut last_row: Option<usize> = None;
+            for i in (block.start_line + 1)..=block.end_line {
+                let trimmed = line_no_cr(lines, i).trim();
+                if trimmed.starts_with('|') && trimmed.ends_with('|') {
+                    last_row = Some(i);
+                }
+            }
+            let Some(row_idx) = last_row else {
+                return Vec::new();
+            };
+            let base = line_no_cr(lines, row_idx);
+            let end_col = utf16_len(base);
+            let indent = line_indent(base);
+            vec![json!({
+                "range": {
+                    "start": { "line": row_idx, "character": end_col },
+                    "end": { "line": row_idx, "character": end_col }
+                },
+                "newText": format!("\n{indent}{}", hint.snippet)
+            })]
+        }
+        "narrow_decision_rule" => {
+            for i in (block.start_line + 1)..=block.end_line {
+                let text = line_no_cr(lines, i);
+                if text.trim().starts_with("hit_policy") && text.contains('=') {
+                    let indent = line_indent(text);
+                    return vec![json!({
+                        "range": {
+                            "start": { "line": i, "character": 0 },
+                            "end": { "line": i, "character": utf16_len(text) }
+                        },
+                        "newText": format!("{indent}hit_policy = first")
+                    })];
+                }
+            }
+            let header = line_no_cr(lines, block.start_line);
+            let end_col = utf16_len(header);
+            let indent = line_indent(header);
+            vec![json!({
+                "range": {
+                    "start": { "line": block.start_line, "character": end_col },
+                    "end": { "line": block.start_line, "character": end_col }
+                },
+                "newText": format!("\n{indent}hit_policy = first")
+            })]
+        }
+        "remove_subsumed_rule" => {
+            let Ok(row_num) = hint.target_id.parse::<usize>() else {
+                return Vec::new();
+            };
+            if row_num == 0 {
+                return Vec::new();
+            }
+            let mut seen_sep = false;
+            let mut data_idx = 0usize;
+            for i in (block.start_line + 1)..=block.end_line {
+                let trimmed = line_no_cr(lines, i).trim();
+                if !(trimmed.starts_with('|') && trimmed.ends_with('|')) {
+                    continue;
+                }
+                if !seen_sep {
+                    if trimmed.contains("---") && trimmed.contains("=>") {
+                        seen_sep = true;
+                    }
+                    continue;
+                }
+                data_idx += 1;
+                if data_idx == row_num {
+                    return vec![delete_line_edit(lines, i)];
+                }
+            }
+            Vec::new()
+        }
+        _ => Vec::new(),
+    }
+}
+
+fn compute_code_actions(
+    uri: &str,
+    doc: &OpenDoc,
+    open_docs: &HashMap<String, OpenDoc>,
+    range: Option<(usize, usize)>,
+    only: Option<&[String]>,
+    locale: Locale,
+) -> Vec<JsonValue> {
+    if let Some(kinds) = only {
+        if !kinds.is_empty()
+            && !kinds
+                .iter()
+                .any(|k| k.is_empty() || k == "quickfix" || k.starts_with("quickfix."))
+        {
+            return Vec::new();
+        }
+    }
+
+    let is_md = is_markdown_doc(uri, &doc.language_id);
+    if is_md && !extract_embedded_jiku(&doc.text).has_jiku {
+        return Vec::new();
+    }
+
+    let res = if is_md {
+        validate_markdown_jiku_with_locale(&doc.text, Some(uri_to_filename(uri)), true, locale)
+    } else {
+        validate_jiku_with_locale(&doc.text, true, locale)
+    };
+    let Some(spec_doc) = res.document else {
+        return Vec::new();
+    };
+    let lite = spec_document_to_lite(&spec_doc);
+
+    let mut related_lites = Vec::new();
+    for (other_uri, other_doc) in open_docs {
+        if other_uri == uri {
+            continue;
+        }
+        let other_md = is_markdown_doc(other_uri, &other_doc.language_id);
+        let other_res = if other_md {
+            validate_markdown_jiku(&other_doc.text, Some(uri_to_filename(other_uri)), true)
+        } else {
+            validate_jiku_with_locale(&other_doc.text, true, locale)
+        };
+        if let Some(od) = other_res.document {
+            related_lites.push(spec_document_to_lite(&od));
+        }
+    }
+
+    let report = suggest_spec_repairs(&lite, &related_lites);
+    if report.repairs.is_empty() {
+        return Vec::new();
+    }
+
+    let lines: Vec<&str> = doc.text.split('\n').collect();
+    let raw_blocks = find_raw_block_ranges(&doc.text, is_md);
+    let mut actions = Vec::new();
+
+    for hint in &report.repairs {
+        if let Some((req_start, req_end)) = range {
+            if let Some(block) = raw_blocks
+                .iter()
+                .find(|b| b.block_type == hint.block_type && b.block_id == hint.block_id)
+            {
+                if req_end < block.start_line || req_start > block.end_line {
+                    continue;
+                }
+            }
+        }
+        let edits = build_repair_edits(&lines, &raw_blocks, hint);
+        if edits.is_empty() {
+            continue;
+        }
+        let badge = if hint.verified {
+            "[Jiku CEGIS ✓]"
+        } else {
+            "[Jiku CEGIS]"
+        };
+        let label = match locale {
+            Locale::Ja => &hint.summary_ja,
+            Locale::En => &hint.summary,
+        };
+        let mut action = json!({
+            "title": format!("{badge} {label}"),
+            "kind": "quickfix",
+            "edit": {
+                "changes": {
+                    uri: edits
+                }
+            }
+        });
+        if hint.verified {
+            action["isPreferred"] = json!(true);
+        }
+        actions.push(action);
+    }
+
+    actions
 }
 
 fn parse_position(params: Option<&JsonValue>) -> Option<(String, LspPos)> {
@@ -1516,6 +2081,9 @@ pub fn run_lsp() -> ExitCode {
                                 "positionEncoding": "utf-16",
                                 "textDocumentSync": 1,
                                 "documentFormattingProvider": true,
+                                "codeActionProvider": {
+                                    "codeActionKinds": ["quickfix"]
+                                },
                                 "documentSymbolProvider": true,
                                 "hoverProvider": true,
                                 "definitionProvider": true,
@@ -1665,6 +2233,44 @@ pub fn run_lsp() -> ExitCode {
                     let _ = write_lsp_message(
                         &mut writer,
                         &json!({ "jsonrpc": "2.0", "id": req_id, "result": edits }),
+                    );
+                }
+            }
+            "textDocument/codeAction" => {
+                if let Some(req_id) = id {
+                    let actions = params
+                        .and_then(|p| p.get("textDocument"))
+                        .and_then(|t| t.get("uri"))
+                        .and_then(JsonValue::as_str)
+                        .and_then(|uri| docs.get(uri).map(|doc| (uri, doc)))
+                        .map(|(uri, doc)| {
+                            let req_range = params.and_then(|p| p.get("range")).and_then(|r| {
+                                let start = r.get("start")?.get("line")?.as_u64()? as usize;
+                                let end = r.get("end")?.get("line")?.as_u64()? as usize;
+                                Some((start, end))
+                            });
+                            let only: Option<Vec<String>> = params
+                                .and_then(|p| p.get("context"))
+                                .and_then(|c| c.get("only"))
+                                .and_then(JsonValue::as_array)
+                                .map(|arr| {
+                                    arr.iter()
+                                        .filter_map(|v| v.as_str().map(str::to_string))
+                                        .collect()
+                                });
+                            compute_code_actions(
+                                uri,
+                                doc,
+                                &docs,
+                                req_range,
+                                only.as_deref(),
+                                locale,
+                            )
+                        })
+                        .unwrap_or_default();
+                    let _ = write_lsp_message(
+                        &mut writer,
+                        &json!({ "jsonrpc": "2.0", "id": req_id, "result": actions }),
                     );
                 }
             }

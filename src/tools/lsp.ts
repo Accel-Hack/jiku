@@ -19,6 +19,7 @@ import { type LintPageInspector, type LintSource, lintSources } from "./lint";
 import { inspectLintPageDiagnostics, type LintPageResult } from "./lint-page";
 import {
   buildWorkspaceIndex,
+  lspCodeActions,
   lspCompletions,
   lspDefinition,
   lspDocumentSymbols,
@@ -297,6 +298,7 @@ export class JikuLanguageServer {
             positionEncoding: "utf-16",
             textDocumentSync: { openClose: true, change: 1, save: { includeText: false } },
             documentFormattingProvider: true,
+            codeActionProvider: { codeActionKinds: ["quickfix"] },
             completionProvider: {
               triggerCharacters: ["[", "#", "&", ".", ":", '"', "/"],
             },
@@ -383,6 +385,16 @@ export class JikuLanguageServer {
       }
       case "textDocument/formatting":
         return reply(this.format(params.textDocument.uri));
+      case "textDocument/codeAction": {
+        const uri = params?.textDocument?.uri;
+        if (typeof uri !== "string") throw new Error("textDocument.uri is required");
+        const index = this.workspaceIndexFor(uri);
+        const range = params?.range;
+        const only = Array.isArray(params?.context?.only)
+          ? (params.context.only as string[])
+          : undefined;
+        return reply(lspCodeActions(index, uri, range, only));
+      }
       case "textDocument/completion": {
         const uri = params?.textDocument?.uri;
         const pos = params?.position;

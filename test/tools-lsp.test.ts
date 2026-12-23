@@ -524,3 +524,190 @@ ref = &REQ#reqs.
   expect((refComp?.result as any[]).map((i) => i.label)).toContain("reqs.R1");
 });
 
+function applyTextEdits(
+  text: string,
+  edits: ReadonlyArray<{
+    range: { start: { line: number; character: number }; end: { line: number; character: number } };
+    newText: string;
+  }>,
+): string {
+  const lineStarts = [0];
+  for (let i = 0; i < text.length; i += 1) {
+    if (text[i] === "\n") lineStarts.push(i + 1);
+  }
+  const toOffset = (pos: { line: number; character: number }) =>
+    (lineStarts[pos.line] ?? text.length) + pos.character;
+  const sorted = [...edits].sort((a, b) => toOffset(b.range.start) - toOffset(a.range.start));
+  let out = text;
+  for (const e of sorted) {
+    out = out.slice(0, toOffset(e.range.start)) + e.newText + out.slice(toOffset(e.range.end));
+  }
+  return out;
+}
+
+test("LSP textDocument/codeAction provides verified CEGIS quick fixes that eliminate invariant violations, plus formal hover/completion", () => {
+  const { lsp, sent, diagnosticsFor } = server();
+  const request = (id: number, method: string, params: any) => {
+    lsp.handle({ jsonrpc: "2.0", id, method, params });
+    return sent.find((m) => m.id === id);
+  };
+
+  const init = request(1, "initialize", {});
+  expect((init?.result as any).capabilities.codeActionProvider).toEqual({
+    codeActionKinds: ["quickfix"],
+  });
+
+  const buggyJiku = `[spec CEGIS-LSP] "CEGIS クイックフィックス"
+version = 1
+
+[[state_transitions #flow]] "注文と決済"
+mode = multi
+
+[axis #order] "注文"
+initial = draft
+terminal = [shipped]
+draft -> confirmed : "confirm"
+confirmed -> shipped : "ship"
+
+[axis #payment] "決済"
+initial = unpaid
+terminal = [captured]
+unpaid -> captured : "capture"
+
+[invariant #ship-requires-payment] "出荷前に決済確定が必須"
+precedence.target.axes.order = [shipped]
+precedence.requires.axes.payment = [captured]
+
+[[decision_table #rules]] "ルール"
+hit_policy = first
+| "tier" => "fee" |
+| --- => --- |
+| "*" => "free" |
+| "vip" => "vip" |
+`;
+  const uri = pathToFileURL(join(dir, "cegis.jiku")).href;
+  lsp.handle({
+    jsonrpc: "2.0",
+    method: "textDocument/didOpen",
+    params: { textDocument: { uri, text: buggyJiku } },
+  });
+  expect(diagnosticsFor(uri).map((d: any) => d.code)).toContain("JIKU_LINT_STATE_INVARIANT_VIOLATION");
+
+  // Hover on temporal keyword `precedence`
+  const precLine = buggyJiku.split("\n").findIndex((l) => l.startsWith("precedence.target"));
+  const hoverResp = request(2, "textDocument/hover", {
+    textDocument: { uri },
+    position: { line: precLine, character: 2 },
+  });
+  expect((hoverResp?.result as any)?.contents?.value).toContain("precedence");
+
+  // Request CEGIS quick fixes for the state_transitions block
+  const caResp = request(3, "textDocument/codeAction", {
+    textDocument: { uri },
+    range: { start: { line: 3, character: 0 }, end: { line: 19, character: 0 } },
+    context: { diagnostics: [], only: ["quickfix"] },
+  });
+  const actions = caResp?.result as Array<{
+    title: string;
+    kind: string;
+    isPreferred?: boolean;
+    edit: { changes: Record<string, any[]> };
+  }>;
+  expect(actions.length).toBeGreaterThanOrEqual(1);
+  const preferred = actions.find((a) => a.isPreferred && a.title.includes("[Jiku CEGIS ✓]"));
+  expect(preferred).toBeDefined();
+  expect(preferred!.kind).toBe("quickfix");
+
+  // Applying the verified quick-fix edit eliminates the invariant violation!
+  const fixedJiku = applyTextEdits(buggyJiku, preferred!.edit.changes[uri]!);
+  expect(fixedJiku).toContain('confirmed -> shipped : "ship" { requires.axes.payment = [captured] }');
+  lsp.handle({
+    jsonrpc: "2.0",
+    method: "textDocument/didChange",
+    params: { textDocument: { uri }, contentChanges: [{ text: fixedJiku }] },
+  });
+  expect(diagnosticsFor(uri).map((d: any) => d.code)).not.toContain(
+    "JIKU_LINT_STATE_INVARIANT_VIOLATION",
+  );
+
+  // Request CEGIS quick fix for subsumed rule in decision_table block
+  const dtStart = fixedJiku.split("\n").findIndex((l) => l.startsWith("[[decision_table #rules]]"));
+  const dtCaResp = request(4, "textDocument/codeAction", {
+    textDocument: { uri },
+    range: { start: { line: dtStart, character: 0 }, end: { line: dtStart + 5, character: 0 } },
+    context: { diagnostics: [] },
+  });
+  const dtActions = dtCaResp?.result as Array<{ title: string; edit: { changes: Record<string, any[]> } }>;
+  expect(dtActions.some((a) => a.title.includes("subsumed"))).toBe(true);
+  const subFix = dtActions.find((a) => a.title.includes("subsumed"))!;
+  const cleanedJiku = applyTextEdits(fixedJiku, subFix.edit.changes[uri]!);
+  expect(cleanedJiku).not.toContain('| "vip" => "vip" |');
+
+  // Markdown-embedded ```jiku quick fix preserves surrounding prose safely!
+  const mdUri = pathToFileURL(join(dir, "embedded-cegis.md")).href;
+  const mdDoc = `# Order Spec
+
+Prose mentioning confirmed -> shipped : "ship" must stay untouched.
+
+\`\`\`jiku
+[[state_transitions #order_flow]] "Order"
+mode = multi
+
+[axis #order] "Order"
+initial = draft
+terminal = [shipped]
+draft -> confirmed : "confirm"
+confirmed -> shipped : "ship"
+
+[axis #payment] "Payment"
+initial = unpaid
+terminal = [captured]
+unpaid -> captured : "capture"
+
+[invariant #no-free-ship] "No ship before capture"
+forbid.axes.order = [shipped]
+forbid.axes.payment = [unpaid]
+\`\`\`
+`;
+  lsp.handle({
+    jsonrpc: "2.0",
+    method: "textDocument/didOpen",
+    params: { textDocument: { uri: mdUri, text: mdDoc } },
+  });
+  const mdCaResp = request(5, "textDocument/codeAction", {
+    textDocument: { uri: mdUri },
+    range: { start: { line: 5, character: 0 }, end: { line: 22, character: 0 } },
+    context: { diagnostics: [] },
+  });
+  const mdActions = mdCaResp?.result as Array<{ isPreferred?: boolean; edit: { changes: Record<string, any[]> } }>;
+  const mdFix = mdActions.find((a) => a.isPreferred)!;
+  expect(mdFix).toBeDefined();
+  const fixedMd = applyTextEdits(mdDoc, mdFix.edit.changes[mdUri]!);
+  expect(fixedMd).toContain('Prose mentioning confirmed -> shipped : "ship" must stay untouched.');
+  expect(fixedMd).toContain('confirmed -> shipped : "ship" { requires.axes.payment = [captured] }');
+
+  // Formal property completions inside state_transitions
+  const compUri = pathToFileURL(join(dir, "formal-comp.jiku")).href;
+  const compSrc = `[spec FC] "補完"
+version = 1
+
+[[state_transitions #st]] "遷移"
+mode = single
+initial = a
+terminal = [b]
+[invariant #inv1] "先行"
+prec
+`;
+  lsp.handle({
+    jsonrpc: "2.0",
+    method: "textDocument/didOpen",
+    params: { textDocument: { uri: compUri, text: compSrc } },
+  });
+  const formalComp = request(6, "textDocument/completion", {
+    textDocument: { uri: compUri },
+    position: { line: 8, character: 4 },
+  });
+  expect((formalComp?.result as any[]).map((i) => i.label)).toContain("precedence.target");
+});
+
+

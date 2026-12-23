@@ -328,6 +328,43 @@ async function activate(context) {
     );
   }
 
+  if (typeof vscode.languages.registerCodeActionsProvider === "function") {
+    context.subscriptions.push(
+      vscode.languages.registerCodeActionsProvider(JIKU_SELECTOR, {
+        async provideCodeActions(doc, range, codeActionContext) {
+          if (!client || !isJikuDocument(doc)) return [];
+          /** @type {Array<{ title: string, kind?: string, isPreferred?: boolean, edit?: { changes?: Record<string, Array<{ range: any, newText: string }>> } }>} */
+          const actions = await client.request("textDocument/codeAction", {
+            textDocument: { uri: doc.uri.toString() },
+            range: {
+              start: { line: range.start.line, character: range.start.character },
+              end: { line: range.end.line, character: range.end.character },
+            },
+            context: {
+              diagnostics: [],
+              ...(codeActionContext?.only ? { only: [String(codeActionContext.only.value ?? codeActionContext.only)] } : {}),
+            },
+          });
+          return (actions ?? []).map((act) => {
+            const ca = new vscode.CodeAction(act.title, vscode.CodeActionKind?.QuickFix ?? act.kind ?? "quickfix");
+            if (act.isPreferred) ca.isPreferred = true;
+            if (act.edit?.changes) {
+              const wsEdit = new vscode.WorkspaceEdit();
+              for (const [uri, textEdits] of Object.entries(act.edit.changes)) {
+                const parsedUri = vscode.Uri.parse(uri);
+                for (const te of textEdits) {
+                  wsEdit.replace(parsedUri, toRange(te.range), te.newText);
+                }
+              }
+              ca.edit = wsEdit;
+            }
+            return ca;
+          });
+        },
+      }),
+    );
+  }
+
   if (typeof vscode.commands?.registerCommand === "function") {
     context.subscriptions.push(
       vscode.commands.registerCommand("jiku.preview", async () => {

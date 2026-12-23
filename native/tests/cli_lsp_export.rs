@@ -620,3 +620,196 @@ broken = &CORE#missing
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+#[test]
+fn native_lsp_cegis_quickfix_and_formal_hover_completions() {
+    let mut child = Command::new(BIN)
+        .arg("lsp")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("failed to spawn jiku lsp");
+
+    let mut stdin = child.stdin.take().unwrap();
+    let mut stdout = BufReader::new(child.stdout.take().unwrap());
+
+    send_lsp(
+        &mut stdin,
+        &json!({
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": { "locale": "en" }
+        }),
+    );
+    let init = read_lsp(&mut stdout);
+    assert_eq!(
+        init["result"]["capabilities"]["codeActionProvider"]["codeActionKinds"][0],
+        "quickfix"
+    );
+
+    send_lsp(
+        &mut stdin,
+        &json!({ "jsonrpc": "2.0", "method": "initialized", "params": {} }),
+    );
+
+    let buggy = r#"[spec CEGIS-NATIVE] "Order"
+version = 1
+
+[[state_transitions #flow]] "Order Flow"
+mode = multi
+
+[axis #order] "Order"
+initial = draft
+terminal = [shipped]
+draft -> confirmed : "confirm"
+confirmed -> shipped : "ship"
+
+[axis #payment] "Payment"
+initial = unpaid
+terminal = [captured]
+unpaid -> captured : "capture"
+
+[invariant #ship-requires-payment] "Payment required before shipping"
+precedence.target.axes.order = [shipped]
+precedence.requires.axes.payment = [captured]
+"#;
+    let uri = "file:///tmp/cegis-native.jiku";
+    send_lsp(
+        &mut stdin,
+        &json!({
+            "jsonrpc": "2.0",
+            "method": "textDocument/didOpen",
+            "params": {
+                "textDocument": {
+                    "uri": uri,
+                    "languageId": "jiku",
+                    "version": 1,
+                    "text": buggy,
+                }
+            }
+        }),
+    );
+    let diag_msg = read_lsp(&mut stdout);
+    let diags = diag_msg["params"]["diagnostics"].as_array().unwrap();
+    assert!(
+        diags
+            .iter()
+            .any(|d| d["code"] == "JIKU_LINT_STATE_INVARIANT_VIOLATION"),
+        "expected invariant violation diagnostic, got: {diags:?}"
+    );
+
+    // Hover on `precedence`
+    let prec_line = buggy
+        .lines()
+        .position(|l| l.starts_with("precedence.target"))
+        .unwrap();
+    send_lsp(
+        &mut stdin,
+        &json!({
+            "jsonrpc": "2.0",
+            "id": 2,
+            "method": "textDocument/hover",
+            "params": {
+                "textDocument": { "uri": uri },
+                "position": { "line": prec_line, "character": 3 }
+            }
+        }),
+    );
+    let hover = read_lsp(&mut stdout);
+    assert!(hover["result"]["contents"]["value"]
+        .as_str()
+        .unwrap()
+        .contains("precedence"));
+
+    // Completions include temporal & cross-block properties
+    send_lsp(
+        &mut stdin,
+        &json!({
+            "jsonrpc": "2.0",
+            "id": 3,
+            "method": "textDocument/completion",
+            "params": {
+                "textDocument": { "uri": uri },
+                "position": { "line": prec_line, "character": 0 }
+            }
+        }),
+    );
+    let comp = read_lsp(&mut stdout);
+    let labels: Vec<&str> = comp["result"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|i| i["label"].as_str())
+        .collect();
+    assert!(labels.contains(&"precedence.target"));
+    assert!(labels.contains(&"decision_ref = "));
+    assert!(labels.contains(&"allowed_roles = ["));
+
+    // Request CEGIS quick fixes
+    send_lsp(
+        &mut stdin,
+        &json!({
+            "jsonrpc": "2.0",
+            "id": 4,
+            "method": "textDocument/codeAction",
+            "params": {
+                "textDocument": { "uri": uri },
+                "range": {
+                    "start": { "line": 3, "character": 0 },
+                    "end": { "line": 19, "character": 0 }
+                },
+                "context": { "diagnostics": [], "only": ["quickfix"] }
+            }
+        }),
+    );
+    let ca_resp = read_lsp(&mut stdout);
+    let actions = ca_resp["result"].as_array().unwrap();
+    let preferred = actions
+        .iter()
+        .find(|a| a["isPreferred"] == true && a["title"].as_str().unwrap().contains("[Jiku CEGIS ✓]"))
+        .expect("expected verified preferred CEGIS quickfix");
+    let edit = &preferred["edit"]["changes"][uri][0];
+    let edit_line = edit["range"]["start"]["line"].as_u64().unwrap() as usize;
+    let new_text = edit["newText"].as_str().unwrap();
+    assert!(new_text.contains("requires.axes.payment = [captured]"));
+
+    // Apply the edit and verify invariant violation disappears!
+    let mut fixed_lines: Vec<String> = buggy.lines().map(str::to_string).collect();
+    fixed_lines[edit_line] = new_text.to_string();
+    let fixed_doc = format!("{}\n", fixed_lines.join("\n"));
+    send_lsp(
+        &mut stdin,
+        &json!({
+            "jsonrpc": "2.0",
+            "method": "textDocument/didChange",
+            "params": {
+                "textDocument": { "uri": uri, "version": 2 },
+                "contentChanges": [{ "text": fixed_doc }]
+            }
+        }),
+    );
+    let after_diag = read_lsp(&mut stdout);
+    let after_diags = after_diag["params"]["diagnostics"].as_array().unwrap();
+    assert!(
+        !after_diags
+            .iter()
+            .any(|d| d["code"] == "JIKU_LINT_STATE_INVARIANT_VIOLATION"),
+        "expected violation to be cleared after quickfix, got: {after_diags:?}"
+    );
+
+    send_lsp(
+        &mut stdin,
+        &json!({ "jsonrpc": "2.0", "id": 5, "method": "shutdown", "params": null }),
+    );
+    let _ = read_lsp(&mut stdout);
+    send_lsp(
+        &mut stdin,
+        &json!({ "jsonrpc": "2.0", "method": "exit", "params": null }),
+    );
+    drop(stdin);
+    let status = child.wait().unwrap();
+    assert!(status.success());
+}
+
+
