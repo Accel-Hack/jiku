@@ -66,10 +66,19 @@ for (const locale of ["ja", "en"]) {
       await fitsViewport(page);
       const outcomeInput = specEd.locator('input[data-op="dt-outcome"][data-row="2"][data-col="0"]');
       await outcomeInput.fill("$7");
-      await outcomeInput.dispatchEvent("change");
       assert.match(await editor.inputValue(), /"\$7"/);
       await page.locator('[data-tab="visual"]').click();
       assert.match(await impact.innerText(), /\$7/);
+      await editor.fill(proposed);
+
+      // Direct ?tab=edit load must keep live subscriptions intact (no reparenting disconnect bug)
+      await page.goto(origin + home + "playground/?preset=shipping-review&tab=edit");
+      await specEd.waitFor();
+      await specEd.locator('input[data-op="dt-outcome"][data-row="2"][data-col="0"]').fill("$8");
+      assert.match(await editor.inputValue(), /"\$8"/);
+      await specEd.locator('[data-action="dt-rm-rule"][data-row="1"]').click({ force: true });
+      assert.equal(await specEd.locator("tr[data-rule-row]").count(), 2);
+      assert.doesNotMatch(await editor.inputValue(), /\| "free" \| >= 60/);
       await editor.fill(proposed);
 
       await page.locator('[data-tab="oracle"]').click();

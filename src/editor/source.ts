@@ -27,6 +27,7 @@ export type ReplaceBlockSourceOptions = {
   filePath?: string;
   specKey?: string;
   registry?: JikuPackRegistry;
+  baseDocument?: SpecDocument;
 };
 
 function shortenLocalRefsInValue(val: JikuValue, specKey: string): void {
@@ -144,27 +145,28 @@ export function replaceBlockInSource(
     ...(options?.registry ? { registry: options.registry } : {}),
   });
 
-  if (!validated.document) {
+  const baseDoc = validated.document ?? options?.baseDocument;
+  if (!baseDoc) {
     throw new Error(
       `Cannot replace block #${blockId}: source failed validation (${validated.diagnostics[0]?.message ?? "invalid source"})`,
     );
   }
 
-  const idx = validated.document.blocks.findIndex((b) => b.id === blockId);
+  const idx = baseDoc.blocks.findIndex((b) => b.id === blockId);
   if (idx < 0) {
-    throw new Error(`Block #${blockId} not found in document ${validated.document.spec_key}`);
+    throw new Error(`Block #${blockId} not found in document ${baseDoc.spec_key}`);
   }
 
-  const updatedBlocks = [...validated.document.blocks];
+  const updatedBlocks = [...baseDoc.blocks];
   updatedBlocks[idx] = nextBlock;
   const updatedDoc: SpecDocument = {
-    ...validated.document,
+    ...baseDoc,
     blocks: updatedBlocks,
   };
 
   if (!isMd) {
     const nextAst = specDocumentToJikuAst(updatedDoc, options?.registry);
-    transferJikuComments(validated.ast, nextAst);
+    if (validated.ast) transferJikuComments(validated.ast, nextAst);
     return formatJikuCore(nextAst);
   }
 
@@ -178,7 +180,7 @@ export function replaceBlockInSource(
   const nextBlockNode = nextAst.blocks[idx];
   if (!nextBlockNode) return source;
 
-  const hasExplicitHeader = validated.ast.header !== undefined;
+  const hasExplicitHeader = validated.ast?.header !== undefined;
   if (!hasExplicitHeader) {
     shortenLocalRefsInBlock(nextBlockNode, updatedDoc.spec_key);
   }

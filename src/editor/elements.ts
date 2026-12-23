@@ -12,6 +12,7 @@ import type { SpecBlock, SpecDocument } from "@jiku-lang/jiku/document";
 import type { RepairHint, VerificationCertificate } from "@jiku-lang/jiku/formal";
 import type { SpecLintWarning } from "@jiku-lang/jiku/lint";
 import { validateJikuInput } from "@jiku-lang/jiku/spec-blocks";
+import { renderStateMachineSvg } from "@jiku-lang/jiku/visual";
 import type { SpecProjectDiffResult } from "../tools/diff";
 import {
   createBlockEditorSession,
@@ -24,8 +25,12 @@ import {
   type StateConditionEditInput,
 } from "./index";
 import {
+  analyzeDecisionTableRowStates,
   renderBlockEditorMarkup,
+  renderDecisionRowGutterHtml,
+  renderDecisionTableStatusChips,
   renderSpecEditorMarkup,
+  renderVerificationBar,
   type BlockEditorViewMode,
   type BlockEditorViewOptions,
   type EditorViewLocale,
@@ -148,7 +153,13 @@ function mapInputChangeToOp(
     case "dt-out-header":
       return { type: "dt_set_outcome_header", colIndex: Number(target.dataset.colIdx), header: val };
     case "dt-domain": {
-      const col = target.dataset.col ?? "";
+      const colIdx = target.dataset.colIdx;
+      const col =
+        (block.type === "decision_table" && colIdx !== undefined
+          ? block.conditions[Number(colIdx)]
+          : undefined) ??
+        target.dataset.col ??
+        "";
       const list = parseCsv(val);
       return { type: "dt_set_condition_domain", column: col, values: list.length > 0 ? list : null };
     }
@@ -401,6 +412,120 @@ function mapActionClickToOp(
   }
 }
 
+/**
+ * Patches live verification chrome, row highlights, datalists, and SVG previews
+ * in-place during text typing so focus, caret position, IME composition, and
+ * pending button clicks are never disrupted by innerHTML replacement.
+ */
+function patchLiveChrome(
+  shadow: ShadowRoot,
+  state: Pick<
+    BlockEditorState,
+    "valid" | "diagnostics" | "warnings" | "certificate" | "repairs" | "behaviorDiff" | "dirty" | "canUndo" | "canRedo" | "source"
+  >,
+  block: SpecBlock | undefined,
+  opts: { locale: EditorViewLocale; theme: "light" | "dark"; readOnly: boolean },
+): void {
+  const verifySlot = shadow.querySelector<HTMLElement>("[data-verify-slot]");
+  if (verifySlot) {
+    verifySlot.innerHTML = renderVerificationBar(state, opts.locale, opts.readOnly);
+  }
+
+  const dirtySlot = shadow.querySelector<HTMLElement>("[data-dirty-slot]");
+  if (dirtySlot) {
+    dirtySlot.innerHTML = state.dirty
+      ? `<span class="je-badge is-warn">${opts.locale === "ja" ? "未保存" : "unsaved"}</span>`
+      : "";
+  }
+
+  const undoBtn = shadow.querySelector<HTMLButtonElement>('[data-action="undo"]');
+  if (undoBtn) undoBtn.disabled = !state.canUndo;
+  const redoBtn = shadow.querySelector<HTMLButtonElement>('[data-action="redo"]');
+  if (redoBtn) redoBtn.disabled = !state.canRedo;
+  const saveBtn = shadow.querySelector<HTMLButtonElement>('[data-action="save"]');
+  if (saveBtn) saveBtn.disabled = !state.valid;
+
+  const specCode = shadow.querySelector<HTMLTextAreaElement>('[data-role="spec-code"]');
+  if (specCode && shadow.activeElement !== specCode) {
+    specCode.value = state.source;
+  }
+
+  if (block?.type === "decision_table") {
+    const stats = analyzeDecisionTableRowStates(block);
+    const statusSlot = shadow.querySelector<HTMLElement>("[data-dt-status-slot]");
+    if (statusSlot) {
+      statusSlot.innerHTML = renderDecisionTableStatusChips(
+        {
+          conflictCount: stats.conflictCount,
+          uncoveredCount: stats.uncoveredCount,
+          subsumedCount: stats.subsumedRows.size,
+        },
+        opts.locale,
+      );
+    }
+
+    for (let rIdx = 0; rIdx < block.rules.length; rIdx += 1) {
+      const rowEl = shadow.querySelector<HTMLTableRowElement>(`tr[data-rule-row="${rIdx}"]`);
+      if (!rowEl) continue;
+      const isConflict = stats.conflictRows.has(rIdx);
+      const isSubsumed = !isConflict && stats.subsumedRows.has(rIdx);
+      rowEl.classList.toggle("is-conflict", isConflict);
+      rowEl.classList.toggle("is-subsumed", isSubsumed);
+      const gutter = rowEl.querySelector<HTMLElement>(`[data-row-gutter="${rIdx}"]`);
+      if (gutter) {
+        gutter.innerHTML = renderDecisionRowGutterHtml(rIdx, isConflict, isSubsumed);
+      }
+    }
+
+    // Keep condition column domain inputs and autocomplete datalists synchronized.
+    block.conditions.forEach((col, cIdx) => {
+      const domInput = shadow.querySelector<HTMLInputElement>(
+        `input[data-op="dt-domain"][data-col-idx="${cIdx}"]`,
+      );
+      if (domInput) domInput.dataset.col = col;
+      const dlId = `je-dl-${block.id}-${cIdx}`;
+      const vals = block.condition_domains?.[col];
+      let dl = shadow.querySelector<HTMLDataListElement>(`datalist[data-dl-col="${cIdx}"]`);
+      if (vals && vals.length > 0) {
+        if (!dl) {
+          dl = document.createElement("datalist");
+          dl.id = dlId;
+          dl.dataset.dlCol = String(cIdx);
+          shadow.querySelector('[data-editor-kind="decision_table"]')?.append(dl);
+        }
+        dl.innerHTML = [...vals, "*"]
+          .map((v) => `<option value="${v.replaceAll("&", "&amp;").replaceAll('"', "&quot;")}"></option>`)
+          .join("");
+        for (const cell of shadow.querySelectorAll<HTMLInputElement>(`input[data-op="dt-cell"][data-col="${cIdx}"]`)) {
+          cell.setAttribute("list", dlId);
+        }
+      } else if (dl) {
+        dl.remove();
+        for (const cell of shadow.querySelectorAll<HTMLInputElement>(`input[data-op="dt-cell"][data-col="${cIdx}"]`)) {
+          cell.removeAttribute("list");
+        }
+      }
+    });
+  } else if (block?.type === "state_transitions") {
+    const svgBox = shadow.querySelector<HTMLElement>("[data-svg-preview]");
+    if (svgBox) {
+      svgBox.innerHTML = renderStateMachineSvg(block, { theme: opts.theme, highlightIssues: true });
+    }
+  }
+}
+
+function handleInlineFormEnter(ev: KeyboardEvent): boolean {
+  if (ev.key !== "Enter") return false;
+  const target = ev.target as HTMLElement | null;
+  if (!target?.dataset.new) return false;
+  const form = target.closest(".je-inline-form");
+  const submitBtn = form?.querySelector<HTMLButtonElement>("button[data-action]");
+  if (!submitBtn) return false;
+  ev.preventDefault();
+  submitBtn.click();
+  return true;
+}
+
 const BaseHtmlElement = (
   typeof HTMLElement !== "undefined" ? HTMLElement : class {}
 ) as typeof HTMLElement;
@@ -431,6 +556,8 @@ export class JikuBlockEditorElement extends BaseHtmlElement {
   private _activeAxisId: string | undefined;
   private _shadow: ShadowRoot | null = null;
   private _container: HTMLDivElement | null = null;
+  private _composing = false;
+  private _inPlaceUpdate = false;
 
   constructor() {
     super();
@@ -440,8 +567,26 @@ export class JikuBlockEditorElement extends BaseHtmlElement {
       style.textContent = JIKU_EDITOR_CSS;
       this._container = document.createElement("div");
       this._shadow.append(style, this._container);
+      this._shadow.addEventListener("compositionstart", () => {
+        this._composing = true;
+      });
+      this._shadow.addEventListener("compositionend", (ev) => {
+        this._composing = false;
+        this.onTextInput(ev);
+      });
+      this._shadow.addEventListener("input", (ev) => {
+        if (this._composing || (typeof InputEvent !== "undefined" && ev instanceof InputEvent && ev.isComposing)) {
+          return;
+        }
+        this.onTextInput(ev);
+      });
       this._shadow.addEventListener("change", (ev) => this.onChange(ev));
       this._shadow.addEventListener("click", (ev) => this.onClick(ev));
+      this._shadow.addEventListener("keydown", (ev) => {
+        if (ev instanceof KeyboardEvent) {
+          handleInlineFormEnter(ev);
+        }
+      });
     }
   }
 
@@ -499,6 +644,7 @@ export class JikuBlockEditorElement extends BaseHtmlElement {
   }
 
   connectedCallback(): void {
+    this.ensureSubscribed();
     this.render();
   }
 
@@ -526,6 +672,22 @@ export class JikuBlockEditorElement extends BaseHtmlElement {
     return this.getAttribute("theme") === "dark" ? "dark" : "light";
   }
 
+  private ensureSubscribed(): void {
+    if (!this._session || this._unsub) return;
+    this._unsub = this._session.subscribe((state) => {
+      if (this._inPlaceUpdate && this._shadow) {
+        patchLiveChrome(this._shadow, state, state.block, {
+          locale: this.getLocale(),
+          theme: this.getTheme(),
+          readOnly: this.hasAttribute("read-only"),
+        });
+      } else {
+        this.render();
+      }
+      this.emitChange(state);
+    });
+  }
+
   private initSession(derivedSpecKey?: string): void {
     this._unsub?.();
     this._unsub = null;
@@ -540,10 +702,7 @@ export class JikuBlockEditorElement extends BaseHtmlElement {
       siblingBlocks: this._siblingBlocks,
       relatedDocs: this._relatedDocs,
     });
-    this._unsub = this._session.subscribe((state) => {
-      this.render();
-      this.emitChange(state);
-    });
+    this.ensureSubscribed();
     this.render();
   }
 
@@ -569,12 +728,36 @@ export class JikuBlockEditorElement extends BaseHtmlElement {
     );
   }
 
+  private onTextInput(ev: Event): void {
+    if (!this._session || this.hasAttribute("read-only")) return;
+    const target = ev.target;
+    if (!(target instanceof HTMLInputElement)) return;
+    const op = mapInputChangeToOp(target, this._session.getState().block);
+    if (!op) return;
+    this._inPlaceUpdate = true;
+    try {
+      this._session.dispatch(op);
+    } finally {
+      this._inPlaceUpdate = false;
+    }
+  }
+
   private onChange(ev: Event): void {
     if (!this._session || this.hasAttribute("read-only")) return;
     const target = ev.target;
     if (!(target instanceof HTMLInputElement || target instanceof HTMLSelectElement)) return;
     const op = mapInputChangeToOp(target, this._session.getState().block);
-    if (op) this._session.dispatch(op);
+    if (!op) return;
+    if (target instanceof HTMLInputElement) {
+      this._inPlaceUpdate = true;
+      try {
+        this._session.dispatch(op);
+      } finally {
+        this._inPlaceUpdate = false;
+      }
+      return;
+    }
+    this._session.dispatch(op);
   }
 
   private onClick(ev: Event): void {
@@ -680,6 +863,7 @@ export class JikuSpecEditorElement extends BaseHtmlElement {
     "mode",
     "read-only",
     "hide-actions",
+    "hide-mode-switch",
     "file-path",
   ];
 
@@ -691,6 +875,8 @@ export class JikuSpecEditorElement extends BaseHtmlElement {
   private _activeAxisId: string | undefined;
   private _shadow: ShadowRoot | null = null;
   private _container: HTMLDivElement | null = null;
+  private _composing = false;
+  private _inPlaceUpdate = false;
 
   constructor() {
     super();
@@ -700,8 +886,26 @@ export class JikuSpecEditorElement extends BaseHtmlElement {
       style.textContent = JIKU_EDITOR_CSS;
       this._container = document.createElement("div");
       this._shadow.append(style, this._container);
+      this._shadow.addEventListener("compositionstart", () => {
+        this._composing = true;
+      });
+      this._shadow.addEventListener("compositionend", (ev) => {
+        this._composing = false;
+        this.onTextInput(ev);
+      });
+      this._shadow.addEventListener("input", (ev) => {
+        if (this._composing || (typeof InputEvent !== "undefined" && ev instanceof InputEvent && ev.isComposing)) {
+          return;
+        }
+        this.onTextInput(ev);
+      });
       this._shadow.addEventListener("change", (ev) => this.onChange(ev));
       this._shadow.addEventListener("click", (ev) => this.onClick(ev));
+      this._shadow.addEventListener("keydown", (ev) => {
+        if (ev instanceof KeyboardEvent) {
+          handleInlineFormEnter(ev);
+        }
+      });
     }
   }
 
@@ -729,7 +933,13 @@ export class JikuSpecEditorElement extends BaseHtmlElement {
     return this._session?.getState() ?? null;
   }
 
+  selectBlock(blockId: string | null): void {
+    this._activeAxisId = undefined;
+    this._session?.selectBlock(blockId);
+  }
+
   connectedCallback(): void {
+    this.ensureSubscribed();
     this.render();
   }
 
@@ -757,6 +967,23 @@ export class JikuSpecEditorElement extends BaseHtmlElement {
     return this.getAttribute("theme") === "dark" ? "dark" : "light";
   }
 
+  private ensureSubscribed(): void {
+    if (!this._session || this._unsub) return;
+    this._unsub = this._session.subscribe((state) => {
+      this._source = state.source;
+      if (this._inPlaceUpdate && this._shadow) {
+        patchLiveChrome(this._shadow, state, this.currentBlock(state), {
+          locale: this.getLocale(),
+          theme: this.getTheme(),
+          readOnly: this.hasAttribute("read-only"),
+        });
+      } else {
+        this.render();
+      }
+      this.emitChange(state);
+    });
+  }
+
   private initSession(): void {
     this._unsub?.();
     this._unsub = null;
@@ -770,11 +997,7 @@ export class JikuSpecEditorElement extends BaseHtmlElement {
       filePath: this.getAttribute("file-path") ?? undefined,
       baselineSource: this._baselineSource,
     });
-    this._unsub = this._session.subscribe((state) => {
-      this._source = state.source;
-      this.render();
-      this.emitChange(state);
-    });
+    this.ensureSubscribed();
     this.render();
   }
 
@@ -799,13 +1022,30 @@ export class JikuSpecEditorElement extends BaseHtmlElement {
     );
   }
 
-  private currentBlock(): SpecBlock | undefined {
-    const state = this._session?.getState();
-    if (!state?.document) return undefined;
+  private currentBlock(stateOverride?: SpecEditorState | null): SpecBlock | undefined {
+    const state = stateOverride ?? this._session?.getState();
+    const doc = state?.document ?? state?.draftDocument;
+    if (!doc) return undefined;
     return (
-      state.document.blocks.find((b) => b.id === state.selectedBlockId) ??
-      state.document.blocks[0]
+      doc.blocks.find((b) => b.id === state?.selectedBlockId) ??
+      doc.blocks[0]
     );
+  }
+
+  private onTextInput(ev: Event): void {
+    if (!this._session || this.hasAttribute("read-only")) return;
+    const block = this.currentBlock();
+    if (!block) return;
+    const target = ev.target;
+    if (!(target instanceof HTMLInputElement)) return;
+    const op = mapInputChangeToOp(target, block);
+    if (!op) return;
+    this._inPlaceUpdate = true;
+    try {
+      this._session.dispatchBlockOp(block.id, op);
+    } finally {
+      this._inPlaceUpdate = false;
+    }
   }
 
   private onChange(ev: Event): void {
@@ -815,7 +1055,17 @@ export class JikuSpecEditorElement extends BaseHtmlElement {
     const target = ev.target;
     if (!(target instanceof HTMLInputElement || target instanceof HTMLSelectElement)) return;
     const op = mapInputChangeToOp(target, block);
-    if (op) this._session.dispatchBlockOp(block.id, op);
+    if (!op) return;
+    if (target instanceof HTMLInputElement) {
+      this._inPlaceUpdate = true;
+      try {
+        this._session.dispatchBlockOp(block.id, op);
+      } finally {
+        this._inPlaceUpdate = false;
+      }
+      return;
+    }
+    this._session.dispatchBlockOp(block.id, op);
   }
 
   private onClick(ev: Event): void {
@@ -907,6 +1157,7 @@ export class JikuSpecEditorElement extends BaseHtmlElement {
       mode: this._mode,
       readOnly: this.hasAttribute("read-only"),
       hideActions: this.hasAttribute("hide-actions"),
+      hideModeSwitch: this.hasAttribute("hide-mode-switch"),
       filePath: this.getAttribute("file-path") ?? undefined,
       activeAxisId: this._activeAxisId,
     });

@@ -88,6 +88,8 @@ export type BlockEditorState = EditorEvaluation & {
 };
 
 export type SpecEditorState = EditorEvaluation & {
+  /** Preserved visual block tree when a live visual edit temporarily triggers a schema diagnostic. */
+  draftDocument?: SpecDocument;
   selectedBlockId: string | null;
   dirty: boolean;
   canUndo: boolean;
@@ -373,24 +375,34 @@ export function createSpecEditorSession(
   initialSource: string,
   options?: EditorEvaluateOptions,
 ): SpecEditorSession {
+  type HistoryEntry = { source: string; draftDocument?: SpecDocument };
   let savedSource = initialSource;
   let currentSource = initialSource;
-  let undoStack: string[] = [];
-  let redoStack: string[] = [];
+  let undoStack: HistoryEntry[] = [];
+  let redoStack: HistoryEntry[] = [];
   const listeners = new Set<(state: SpecEditorState) => void>();
 
   const evalInitial = evaluateSourceState(currentSource, {
     ...options,
     baselineSource: options?.baselineSource ?? savedSource,
   });
+  let draftDocument: SpecDocument | undefined = evalInitial.document;
   let selectedBlockId: string | null = evalInitial.document?.blocks[0]?.id ?? null;
 
-  const computeState = (): SpecEditorState => {
+  const computeState = (nextDraft?: SpecDocument): SpecEditorState => {
     const evaluated = evaluateSourceState(currentSource, {
       ...options,
       baselineSource: options?.baselineSource ?? savedSource,
     });
-    const blocks = evaluated.document?.blocks ?? [];
+    if (evaluated.document) {
+      draftDocument = evaluated.document;
+    } else if (nextDraft) {
+      draftDocument = nextDraft;
+    } else {
+      draftDocument = undefined;
+    }
+    const activeDoc = evaluated.document ?? draftDocument;
+    const blocks = activeDoc?.blocks ?? [];
     if (selectedBlockId && !blocks.some((b) => b.id === selectedBlockId)) {
       selectedBlockId = blocks[0]?.id ?? null;
     } else if (!selectedBlockId && blocks[0]) {
@@ -398,6 +410,7 @@ export function createSpecEditorSession(
     }
     return {
       ...evaluated,
+      ...(!evaluated.document && draftDocument ? { draftDocument } : {}),
       selectedBlockId,
       dirty: currentSource !== savedSource,
       canUndo: undoStack.length > 0,
@@ -405,7 +418,7 @@ export function createSpecEditorSession(
     };
   };
 
-  let state = computeState();
+  let state = computeState(draftDocument);
 
   const emit = (nextState: SpecEditorState) => {
     state = nextState;
@@ -413,13 +426,13 @@ export function createSpecEditorSession(
     return state;
   };
 
-  const commitSource = (nextSource: string): SpecEditorState => {
+  const commitSource = (nextSource: string, nextDraft?: SpecDocument): SpecEditorState => {
     if (nextSource === currentSource) return state;
-    undoStack.push(currentSource);
+    undoStack.push({ source: currentSource, draftDocument });
     if (undoStack.length > 100) undoStack.shift();
     redoStack = [];
     currentSource = nextSource;
-    return emit(computeState());
+    return emit(computeState(nextDraft));
   };
 
   return {
@@ -429,15 +442,22 @@ export function createSpecEditorSession(
       return emit({ ...state, selectedBlockId });
     },
     dispatchBlockOp(blockId, op) {
-      const target = state.document?.blocks.find((b) => b.id === blockId);
-      if (!target) return state;
+      const baseDoc = state.document ?? state.draftDocument;
+      const targetIdx = baseDoc?.blocks.findIndex((b) => b.id === blockId) ?? -1;
+      if (!baseDoc || targetIdx < 0) return state;
+      const target = baseDoc.blocks[targetIdx]!;
       const nextBlock = applyBlockEditOp(target, op);
+      const nextDoc: SpecDocument = {
+        ...baseDoc,
+        blocks: baseDoc.blocks.map((b, i) => (i === targetIdx ? nextBlock : b)),
+      };
       const nextSource = replaceBlockInSource(currentSource, blockId, nextBlock, {
         filePath: options?.filePath,
         specKey: options?.specKey,
         registry: options?.registry,
+        baseDocument: baseDoc,
       });
-      return commitSource(nextSource);
+      return commitSource(nextSource, nextDoc);
     },
     setSource(nextSource) {
       return commitSource(nextSource);
@@ -465,17 +485,17 @@ export function createSpecEditorSession(
     },
     undo() {
       const prev = undoStack.pop();
-      if (prev === undefined) return state;
-      redoStack.push(currentSource);
-      currentSource = prev;
-      return emit(computeState());
+      if (!prev) return state;
+      redoStack.push({ source: currentSource, draftDocument });
+      currentSource = prev.source;
+      return emit(computeState(prev.draftDocument));
     },
     redo() {
       const next = redoStack.pop();
-      if (next === undefined) return state;
-      undoStack.push(currentSource);
-      currentSource = next;
-      return emit(computeState());
+      if (!next) return state;
+      undoStack.push({ source: currentSource, draftDocument });
+      currentSource = next.source;
+      return emit(computeState(next.draftDocument));
     },
     reset() {
       undoStack = [];
@@ -485,7 +505,7 @@ export function createSpecEditorSession(
     },
     markSaved() {
       savedSource = currentSource;
-      return emit(computeState());
+      return emit(computeState(draftDocument));
     },
     subscribe(listener) {
       listeners.add(listener);
