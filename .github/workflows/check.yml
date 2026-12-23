@@ -34,6 +34,7 @@ jobs:
           VSCODE_PATH=/usr/share/code/code xvfb-run -a bun scripts/vscode-e2e.ts
       - run: bash test/review-action.sh
       - run: node dist/cli.js lint examples/verify-quickstart.jiku examples/order-spec.md
+      - run: node dist/cli.js verify examples/verify-quickstart.jiku examples/order-spec.md
       - run: bun run pack:npm -- --verify
       - run: bun run pack:vsix
       - run: node test/release-version.mjs
@@ -64,3 +65,4 @@ jobs:
       - run: cargo test --workspace --manifest-path native/Cargo.toml
       - run: bun run test:mutation:rust
       - run: cargo run --manifest-path native/Cargo.toml -- lint examples/verify-quickstart.jiku examples/order-spec.md
+      - run: cargo run --manifest-path native/Cargo.toml -- verify examples/verify-quickstart.jiku examples/order-spec.md

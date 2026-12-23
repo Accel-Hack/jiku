@@ -67,6 +67,7 @@ jobs:
           BIN="native/target/${{ matrix.target }}/release/jiku"
           "$BIN" --version
           "$BIN" lint examples/verify-quickstart.jiku examples/order-spec.md
+          "$BIN" verify examples/verify-quickstart.jiku examples/order-spec.md
           "$BIN" export --target oracle examples/verify-quickstart.jiku >/dev/null
           "$BIN" preview examples/order-spec.md /tmp/jiku-smoke-preview.html
           grep -q "<!doctype html>" /tmp/jiku-smoke-preview.html
@@ -79,6 +80,7 @@ jobs:
           $bin = "native/target/${{ matrix.target }}/release/jiku.exe"
           & $bin --version
           & $bin lint examples/verify-quickstart.jiku examples/order-spec.md
+          & $bin verify examples/verify-quickstart.jiku examples/order-spec.md
           & $bin export --target oracle examples/verify-quickstart.jiku | Out-Null
           & $bin preview examples/order-spec.md "$env:TEMP\jiku-smoke-preview.html"
           Select-String -Path "$env:TEMP\jiku-smoke-preview.html" -Pattern "<!doctype html>" -Quiet | Out-Null
