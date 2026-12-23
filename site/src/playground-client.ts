@@ -9,6 +9,11 @@ import {
   parseJikuCore,
   replaceMarkdownJikuFences,
 } from "@jiku-lang/jiku/core";
+import {
+  registerJikuEditorElements,
+  type JikuSpecChangeDetail,
+  type JikuSpecEditorElement,
+} from "@jiku-lang/jiku/editor-elements";
 import { exportSpecToOpenApi, exportSpecToSqlDdl } from "@jiku-lang/jiku/exporters";
 import { highlightJikuAutoHtml } from "@jiku-lang/jiku/highlight";
 import { collectSpecLintWarnings } from "@jiku-lang/jiku/lint";
@@ -49,6 +54,7 @@ async function mountPlayground(): Promise<void> {
   root.innerHTML = `<p class="pg-muted">${isJa ? "Rust/WASM エンジンを読み込み中..." : "Loading Rust/WASM engine..."}</p>`;
   try {
     await initJikuWasm(wasmUrl);
+    registerJikuEditorElements();
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     root.innerHTML = `<div class="pg-card pg-errors"><h3>WASM Initialization Error</h3><p>${esc(msg)}</p></div>`;
@@ -67,6 +73,7 @@ async function mountPlayground(): Promise<void> {
       </label>
       <div class="pg-tabs" role="group" aria-label="${isJa ? "出力" : "Output"}">
         <button type="button" data-tab="visual" class="pg-tab active" aria-pressed="true">${isJa ? "ビジュアル & 検証" : "Visual & Lint"}</button>
+        <button type="button" data-tab="edit" class="pg-tab" aria-pressed="false">${isJa ? "ビジュアル編集" : "Visual Edit"}</button>
         <button type="button" data-tab="oracle" class="pg-tab" aria-pressed="false">${isJa ? "テストオラクル" : "Test Oracle"}</button>
         <button type="button" data-tab="contracts" class="pg-tab" aria-pressed="false">OpenAPI / SQL</button>
       </div>
@@ -104,7 +111,8 @@ async function mountPlayground(): Promise<void> {
   const formatBtn = document.getElementById("pg-format-btn") as HTMLButtonElement;
   const output = document.getElementById("pg-output") as HTMLDivElement;
   const tabButtons = [...root.querySelectorAll<HTMLButtonElement>(".pg-tab")];
-  let activeTab: "visual" | "oracle" | "contracts" = "visual";
+  let activeTab: "visual" | "edit" | "oracle" | "contracts" = "visual";
+  let specEditorEl: JikuSpecEditorElement | null = null;
 
   const syncScroll = () => {
     highlightPre.scrollTop = editor.scrollTop;
@@ -131,6 +139,33 @@ async function mountPlayground(): Promise<void> {
     const src = editor.value;
     const isMd = isMarkdownSource(src);
     renderHighlight(src, isMd);
+
+    if (activeTab === "edit") {
+      const nextPath = isMd ? "playground.md" : "playground.jiku";
+      const nextBaseline = select.value === "shipping-review" ? approved : undefined;
+      if (!specEditorEl || !output.contains(specEditorEl)) {
+        specEditorEl = document.createElement("jiku-spec-editor") as JikuSpecEditorElement;
+        specEditorEl.className = "pg-visual-editor";
+        specEditorEl.setAttribute("locale", locale);
+        specEditorEl.setAttribute("file-path", nextPath);
+        specEditorEl.setAttribute("hide-actions", "");
+        specEditorEl.addEventListener("jiku-change", (event: Event) => {
+          const detail = (event as CustomEvent<JikuSpecChangeDetail>).detail;
+          if (!detail || detail.source === editor.value) return;
+          editor.value = detail.source;
+          renderHighlight(detail.source, isMarkdownSource(detail.source));
+        });
+        output.replaceChildren(specEditorEl);
+      }
+      if (specEditorEl.getAttribute("file-path") !== nextPath) {
+        specEditorEl.setAttribute("file-path", nextPath);
+      }
+      specEditorEl.baselineSource = nextBaseline;
+      specEditorEl.source = src;
+      return;
+    }
+
+    specEditorEl = null;
 
     const res = validateJikuInput(src, {
       allowTbd: true,
@@ -290,6 +325,20 @@ async function mountPlayground(): Promise<void> {
   }
 
   const params = new URLSearchParams(window.location.search);
+  const requestedTab = params.get("tab");
+  if (
+    requestedTab === "visual" ||
+    requestedTab === "edit" ||
+    requestedTab === "oracle" ||
+    requestedTab === "contracts"
+  ) {
+    activeTab = requestedTab;
+    for (const b of tabButtons) {
+      const isActive = b.dataset.tab === activeTab;
+      b.classList.toggle("active", isActive);
+      b.setAttribute("aria-pressed", String(isActive));
+    }
+  }
   const requestedPreset = params.get("preset");
   const initialPreset =
     PLAYGROUND_PRESETS.find((p) => p.id === requestedPreset)?.id ??

@@ -597,6 +597,20 @@ npx jiku verify docs/order-spec.md`,
         : "Install in Node.js 22+. The exact same WASM engine runs in Bun, browsers, and Cloudflare Workers.",
     },
     {
+      id: "embed",
+      label: isJa ? "UI 組み込み" : "Embed UI",
+      fileLabel: "app.ts · @jiku-lang/jiku/editor-elements",
+      code: `import { initJikuWasm } from "@jiku-lang/jiku/wasm";
+import { registerJikuEditorElements } from "@jiku-lang/jiku/editor-elements";
+
+await initJikuWasm("/assets/jiku_wasm.wasm");
+registerJikuEditorElements();
+// Mount <jiku-block-editor> or <jiku-spec-editor> in React / Vue / HTML`,
+      note: isJa
+        ? "ゼロ React・Shadow DOM・CSS 変数（--jiku-ed-*）対応。外部サービスへ数行でビジュアル編集 UI を組み込めます。"
+        : "Zero-React Shadow DOM Web Components themed via --jiku-ed-* tokens—drop into React, Vue, Svelte, or plain HTML.",
+    },
+    {
       id: "vscode",
       label: "VS Code (.vsix)",
       fileLabel: "terminal · LSP CEGIS Quick Fix & Preview",

@@ -119,6 +119,15 @@ export const DOC_ITEMS: Record<Locale, readonly DocNavItem[]> = {
       sourceFile: "docs/ai-agents.jp.md",
     },
     {
+      slug: "embedding-editor",
+      group: "operations",
+      title: "ビジュアルエディタ組み込みガイド",
+      shortTitle: "エディタ組み込み",
+      description:
+        "フレームワーク非依存の Web Components（<jiku-block-editor> / <jiku-spec-editor>）と Headless API を外部サービスへ組み込む手順。",
+      sourceFile: "docs/embedding-editor.jp.md",
+    },
+    {
       slug: "governance",
       group: "operations",
       title: "適合性・Diff/Merge・運用仕様",
@@ -261,6 +270,15 @@ export const DOC_ITEMS: Record<Locale, readonly DocNavItem[]> = {
       description:
         "Connect Claude Code, Cursor, Codex, and Antigravity via the official SKILL.md and zero-dependency jiku mcp stdio server.",
       sourceFile: "docs/ai-agents.en.md",
+    },
+    {
+      slug: "embedding-editor",
+      group: "operations",
+      title: "Embedding the Visual Editor",
+      shortTitle: "Embedding Editor",
+      description:
+        "Embed framework-agnostic Web Components (<jiku-block-editor> / <jiku-spec-editor>) or the headless API into React, Vue, Svelte, or plain HTML.",
+      sourceFile: "docs/embedding-editor.en.md",
     },
     {
       slug: "governance",

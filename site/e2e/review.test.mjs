@@ -59,6 +59,19 @@ for (const locale of ["ja", "en"]) {
       assert.match(await impact.innerText(), /55.*\$5/);
       assert.ok((await editor.inputValue()).startsWith("# Shipping policy"));
 
+      await page.locator('[data-tab="edit"]').click();
+      assert.equal(await page.locator('[data-tab="edit"]').getAttribute("aria-pressed"), "true");
+      const specEd = page.locator("#pg-output jiku-spec-editor");
+      await specEd.waitFor();
+      await fitsViewport(page);
+      const outcomeInput = specEd.locator('input[data-op="dt-outcome"][data-row="2"][data-col="0"]');
+      await outcomeInput.fill("$7");
+      await outcomeInput.dispatchEvent("change");
+      assert.match(await editor.inputValue(), /"\$7"/);
+      await page.locator('[data-tab="visual"]').click();
+      assert.match(await impact.innerText(), /\$7/);
+      await editor.fill(proposed);
+
       await page.locator('[data-tab="oracle"]').click();
       assert.equal(await page.locator('[data-tab="oracle"]').getAttribute("aria-pressed"), "true");
       assert.equal(await page.locator('[data-tab="visual"]').getAttribute("aria-pressed"), "false");

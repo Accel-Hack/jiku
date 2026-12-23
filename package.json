@@ -55,6 +55,7 @@
     "./packs/contracts": "./src/packs/contracts.ts",
     "./visual": "./src/visual/index.ts",
     "./editor": "./src/editor/index.ts",
+    "./editor-elements": "./src/editor/elements.ts",
     "./highlight": "./src/visual/highlight.ts",
     "./grammars/jiku.tmLanguage.json": "./editors/vscode/syntaxes/jiku.tmLanguage.json",
     "./grammars/jiku.markdown.injection.json": "./editors/vscode/syntaxes/jiku.markdown.injection.json",
