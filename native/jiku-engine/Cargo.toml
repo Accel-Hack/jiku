@@ -1,6 +1,6 @@
 [package]
 name = "jiku-engine"
-version = "2.7.1"
+version = "2.8.0"
 edition = "2024"
 publish = false
 description = "Pure Rust Jiku v2 Layer 2/3 validation, interval decision-table verification, BFS state-machine model checking, behavioral diff, and zero-dep SVG generation."
