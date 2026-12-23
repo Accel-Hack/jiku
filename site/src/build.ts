@@ -424,10 +424,10 @@ async function renderHomePage(locale: Locale, assets: SiteAssets): Promise<strin
         },
         {
           num: "03",
-          tag: "Headless & Canonical",
-          title: "本文を壊さず正規テキストへ直接書き戻し",
-          body: "独自 UI 用の Headless Session API も完備。Markdown 本文やコメントを保持したまま正規 .jiku / .md をそのまま正本に保ちます。",
-          code: "@jiku-lang/jiku/editor · jiku-change / jiku-save",
+          tag: "Studio & Headless",
+          title: "1 コマンド起動の Studio と独自 UI 向け API",
+          body: "ローカルは jiku studio . で即起動、独自 UI には @jiku-lang/jiku/editor。本文・コメントを保持し正規 .jiku / .md を直接保存します。",
+          code: "jiku studio . · @jiku-lang/jiku/editor",
         },
       ]
     : [
@@ -447,10 +447,10 @@ async function renderHomePage(locale: Locale, assets: SiteAssets): Promise<strin
         },
         {
           num: "03",
-          tag: "Headless & Canonical",
-          title: "Canonical Text Stays Single Source of Truth",
-          body: "Use the headless session API for custom UIs—edits patch only the target block while preserving Markdown prose and comments.",
-          code: "@jiku-lang/jiku/editor · jiku-change / jiku-save",
+          tag: "Studio & Headless",
+          title: "1-Command Local Studio & Headless API",
+          body: "Run jiku studio . locally or use @jiku-lang/jiku/editor for custom UIs—preserving Markdown prose and comments atomically.",
+          code: "jiku studio . · @jiku-lang/jiku/editor",
         },
       ];
 
@@ -472,13 +472,13 @@ async function renderHomePage(locale: Locale, assets: SiteAssets): Promise<strin
     ? `<ul class="qs-points">
         <li><strong>SHA-256 検証証明書</strong> — <code>jiku verify --certificate</code> で監査可能な機械証明を発行</li>
         <li><strong>AI エージェント標準連携</strong> — <code>jiku mcp</code>（6 ツール）と公式 <code>SKILL.md</code> を内蔵</li>
-        <li><strong>組み込みビジュアル編集 UI</strong> — <code>@jiku-lang/jiku/editor-elements</code> で外部サービスにも即導入</li>
+        <li><strong>ローカル Studio & 組み込み UI</strong> — <code>jiku studio .</code> で即視覚編集、<code>editor-elements</code> で外部サービスへ組み込み</li>
         <li><strong>5 プラットフォーム単体バイナリ + WASM</strong> — CLI・CI・VS Code・ブラウザで 100% 同一挙動</li>
       </ul>`
     : `<ul class="qs-points">
         <li><strong>SHA-256 Verification Certificates</strong> — emit tamper-evident proofs with <code>jiku verify --certificate</code></li>
         <li><strong>Native AI Agent Integration</strong> — zero-dependency <code>jiku mcp</code> (6 tools) and official <code>SKILL.md</code></li>
-        <li><strong>Embeddable Visual Editor UI</strong> — drop <code>@jiku-lang/jiku/editor-elements</code> into any web app</li>
+        <li><strong>Local Studio & Embeddable UI</strong> — run <code>jiku studio .</code> locally or embed <code>editor-elements</code> in any app</li>
         <li><strong>5-Platform Binary + Universal WASM</strong> — identical results across CLI, CI, VS Code, and browsers</li>
       </ul>`;
 

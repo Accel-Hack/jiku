@@ -597,6 +597,16 @@ npx jiku verify docs/order-spec.md`,
         : "Install in Node.js 22+. The exact same WASM engine runs in Bun, browsers, and Cloudflare Workers.",
     },
     {
+      id: "studio",
+      label: isJa ? "Studio (GUI)" : "Studio (GUI)",
+      fileLabel: "terminal · jiku studio (127.0.0.1)",
+      code: `jiku studio .
+# Opens http://127.0.0.1:4310 — visual table/state/RBAC editor + Git HEAD diff`,
+      note: isJa
+        ? "単体バイナリ／npm CLI どちらでも 1 コマンドで起動。Markdown 本文を壊さずローカルで視覚編集・即時検証できます。"
+        : "Launch in 1 command from the standalone native binary or npm CLI—edit visually with live 0-token proofs and Git HEAD diffs.",
+    },
+    {
       id: "embed",
       label: isJa ? "UI 組み込み" : "Embed UI",
       fileLabel: "app.ts · @jiku-lang/jiku/editor-elements",

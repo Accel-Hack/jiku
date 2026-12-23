@@ -111,6 +111,7 @@
   },
   "scripts": {
     "build:wasm": "bun scripts/build-wasm.ts",
+    "build:studio": "bun scripts/build-studio.ts",
     "build": "bun scripts/build-npm.ts",
     "pack:npm": "bun scripts/pack-npm.ts",
     "pack:vsix": "bun scripts/build-vsix.ts",

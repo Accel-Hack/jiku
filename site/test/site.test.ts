@@ -101,7 +101,9 @@ describe("jiku-site zero-React static build", () => {
       for (const html of [homeHtml, enHome]) {
         expect(html).toContain('data-showcase-tab="formal-verification"');
         expect(html).toContain('data-qs-tab="mcp"');
+        expect(html).toContain('data-qs-tab="studio"');
         expect(html).toContain('data-qs-tab="embed"');
+        expect(html).toContain('jiku studio .');
         expect(html).toContain('data-home-visual-editor');
         expect(html).toContain('/docs/embedding-editor/');
         expect(html).toContain('tab=edit');

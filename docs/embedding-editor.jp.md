@@ -22,6 +22,7 @@ flowchart LR
 
 | 用途 | 使うエントリポイント | 特徴 |
 | --- | --- | --- |
+| ローカルのリポジトリを 1 コマンドで視覚編集したい | `jiku studio [dir]`（Rust 単体バイナリ / npm CLI） | `127.0.0.1` 限定起動・CSRF 保護・ファイルツリー・Git `HEAD` 行動差分・アトミック保存を内蔵 |
 | ページ内の 1 ブロックだけ編集したい（ADeT X・Wiki・管理画面） | `@jiku-lang/jiku/editor-elements` (`<jiku-block-editor>`) | `SpecBlock` JSON または `.jiku` を渡し、確定時に `jiku-save` で正規 `SpecBlock` とテキストを受け取る |
 | `.jiku` / `.md` ファイル全体を編集したい（Studio・Playground） | `@jiku-lang/jiku/editor-elements` (`<jiku-spec-editor>`) | ブロック切替・分割表示・Markdown 本文保持・`baselineSource` との行動差分を内蔵 |
 | 自社デザインシステムで UI をフルスクラッチしたい | `@jiku-lang/jiku/editor` | UI なしの不変リデューサー・セッション・Undo/Redo・CEGIS 修復・証明書計算のみ利用 |

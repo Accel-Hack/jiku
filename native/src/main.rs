@@ -3,6 +3,7 @@
 mod lsp;
 mod mcp;
 mod init;
+mod studio;
 
 use jiku_engine::{
     diff_jiku_inputs, export_openapi_json, export_openapi_yaml, export_sql_ddl, export_test_oracle_json,
@@ -27,6 +28,7 @@ Usage:
   jiku verify  [--format text|json] [--certificate <out.json>] [--allow-tbd] [--locale en|ja] <files/dirs...>
   jiku fmt     [--check] <files...>
   jiku init    [dir] [--review] [--locale en|ja]
+  jiku studio  [dir] [--port 4310] [--no-open] [--locale en|ja]
   jiku demo    [--locale en|ja]
   jiku diff    [--locale en|ja] [--format text|json] <before> <after>
   jiku tbd     [--strict] [--format text|json] <files/dirs...>
@@ -46,6 +48,7 @@ jiku（純 Rust ネイティブ CLI・QuickJS 不使用）
   jiku verify  [--format text|json] [--certificate <出力.json>] [--allow-tbd] [--locale en|ja] <ファイル/ディレクトリ...>
   jiku fmt     [--check] <ファイル...>
   jiku init    [dir] [--review] [--locale en|ja]
+  jiku studio  [dir] [--port 4310] [--no-open] [--locale en|ja]
   jiku demo    [--locale en|ja]
   jiku diff    [--locale en|ja] [--format text|json] <変更前> <変更後>
   jiku tbd     [--strict] [--format text|json] <ファイル/ディレクトリ...>
@@ -868,6 +871,7 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         "init" => init::run(&args[1..]),
+        "studio" => studio::run_studio(&args[1..]),
         "lint" => cmd_lint(&args[1..]),
         "verify" => cmd_verify(&args[1..]),
         "fmt" => cmd_fmt(&args[1..]),
