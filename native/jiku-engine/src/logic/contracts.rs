@@ -106,13 +106,20 @@ fn permissions(old: &Value, new: &Value, changes: &mut Changes) {
     }
 }
 
+fn invariant_body_same(a: &Value, b: &Value) -> bool {
+    a["forbid"] == b["forbid"]
+        && a["precedence"] == b["precedence"]
+        && a["eventually"] == b["eventually"]
+        && a["irreversible"] == b["irreversible"]
+}
+
 fn protect(old: &Value, new: &Value, changes: &mut Changes) {
     let mut edited = BTreeSet::new();
     for inv in list(&old["invariants"]) {
         let next = list(&new["invariants"])
             .iter()
             .find(|i| i["id"] == inv["id"]);
-        if next.is_some_and(|i| i["forbid"] == inv["forbid"]) {
+        if next.is_some_and(|i| invariant_body_same(i, inv)) {
             continue;
         }
         let id = inv["id"].as_str().unwrap_or_default();

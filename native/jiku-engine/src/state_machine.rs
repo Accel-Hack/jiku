@@ -3,13 +3,10 @@
 //! cycles without terminal, and unreachable transitions.
 
 use crate::model::{
-    CreationTransition, StateAxis, StateInvariant, StateTransition, StateTransitionsBlock,
-    TransitionRequires,
+    CreationTransition, StateAxis, StateTransition, StateTransitionsBlock, TransitionRequires,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
-
-pub const MAX_STATE_SPACE: usize = 2048;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct TraceStep {
@@ -23,6 +20,7 @@ pub struct TraceStep {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct InvariantViolation {
     pub invariant_id: String,
+    pub kind: String,
     pub snapshot: BTreeMap<String, Option<String>>,
     pub flags: BTreeMap<String, bool>,
     pub trace: Vec<TraceStep>,
@@ -36,12 +34,6 @@ pub struct StateAnalysis {
     pub cycles_without_terminal: Vec<String>,
     pub unreachable_transitions: Vec<String>,
     pub invariant_violations: Vec<InvariantViolation>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-struct MachineState {
-    axes: BTreeMap<String, Option<String>>,
-    flags: BTreeMap<String, bool>,
 }
 
 fn effective_axes(block: &StateTransitionsBlock) -> Vec<StateAxis> {
@@ -58,66 +50,6 @@ fn effective_axes(block: &StateTransitionsBlock) -> Vec<StateAxis> {
             transitions: block.transitions.clone(),
         }]
     }
-}
-
-fn initial_axis_state(axis: &StateAxis) -> Option<String> {
-    if axis.initial.is_some() {
-        return axis.initial.clone();
-    }
-    if !axis.creation_transitions.is_empty() {
-        return None;
-    }
-    axis.states
-        .first()
-        .cloned()
-        .or_else(|| axis.transitions.first().map(|t| t.from.clone()))
-        .or_else(|| axis.terminal.first().cloned())
-}
-
-fn check_requires(req: &Option<TransitionRequires>, state: &MachineState) -> bool {
-    let Some(r) = req else {
-        return true;
-    };
-    for (ax, allowed) in &r.axes {
-        let Some(Some(cur)) = state.axes.get(ax) else {
-            return false;
-        };
-        if !allowed.iter().any(|s| s == cur) {
-            return false;
-        }
-    }
-    for (fl, expected) in &r.flags {
-        let cur = state.flags.get(fl).copied().unwrap_or(false);
-        if cur != *expected {
-            return false;
-        }
-    }
-    true
-}
-
-fn violates_invariant(inv: &StateInvariant, state: &MachineState, is_multi: bool) -> bool {
-    if inv.forbid_states.is_empty() && inv.forbid_axes.is_empty() && inv.forbid_flags.is_empty() {
-        return false;
-    }
-    if !is_multi && !inv.forbid_states.is_empty() {
-        let cur = state.axes.get("_default").and_then(|o| o.as_deref());
-        if !cur.is_some_and(|c| inv.forbid_states.iter().any(|s| s == c)) {
-            return false;
-        }
-    }
-    for (ax, forbidden) in &inv.forbid_axes {
-        let cur = state.axes.get(ax).and_then(|o| o.as_deref());
-        if !cur.is_some_and(|c| forbidden.iter().any(|s| s == c)) {
-            return false;
-        }
-    }
-    for (fl, expected) in &inv.forbid_flags {
-        let cur = state.flags.get(fl).copied().unwrap_or(false);
-        if cur != *expected {
-            return false;
-        }
-    }
-    true
 }
 
 fn axis_deadlocks_and_cycles(axis: &StateAxis) -> (Vec<String>, Vec<String>) {
@@ -271,78 +203,221 @@ fn axis_deadlocks_and_cycles(axis: &StateAxis) -> (Vec<String>, Vec<String>) {
     (deadlocks, cycles)
 }
 
-#[derive(Clone)]
-enum CandidateTransition<'a> {
-    Create(&'a str, &'a CreationTransition),
-    Normal(&'a str, &'a StateTransition),
+fn to_input_condition(c: &crate::model::StateCondition) -> crate::logic::InputInvariantForbid {
+    crate::logic::InputInvariantForbid {
+        axes: if c.axes.is_empty() {
+            None
+        } else {
+            Some(crate::logic::OrderedMap(
+                c.axes.iter().map(|(k, v)| (k.clone(), v.clone())).collect(),
+            ))
+        },
+        states: if c.states.is_empty() {
+            None
+        } else {
+            Some(c.states.clone())
+        },
+        flags: if c.flags.is_empty() {
+            None
+        } else {
+            Some(crate::logic::OrderedMap(
+                c.flags.iter().map(|(k, v)| (k.clone(), *v)).collect(),
+            ))
+        },
+    }
 }
 
-impl<'a> CandidateTransition<'a> {
-    fn key(&self) -> String {
-        match self {
-            CandidateTransition::Create(ax, ct) => format!("{ax}:*->{}:{}", ct.to, ct.event),
-            CandidateTransition::Normal(ax, tr) => format!("{ax}:{}->{}:{}", tr.from, tr.to, tr.event),
-        }
-    }
+fn to_input_requires(r: &Option<TransitionRequires>) -> Option<crate::logic::InputTransitionRequires> {
+    let req = r.as_ref()?;
+    Some(crate::logic::InputTransitionRequires {
+        axes: if req.axes.is_empty() {
+            None
+        } else {
+            Some(crate::logic::OrderedMap(
+                req.axes.iter().map(|(k, v)| (k.clone(), v.clone())).collect(),
+            ))
+        },
+        flags: if req.flags.is_empty() {
+            None
+        } else {
+            Some(crate::logic::OrderedMap(
+                req.flags.iter().map(|(k, v)| (k.clone(), *v)).collect(),
+            ))
+        },
+    })
+}
 
-    fn sync_group(&self) -> Option<&'a str> {
-        match self {
-            CandidateTransition::Create(_, ct) => ct.sync.as_deref(),
-            CandidateTransition::Normal(_, tr) => tr.sync.as_deref(),
-        }
+fn to_input_set_flags(sf: &BTreeMap<String, bool>) -> Option<crate::logic::OrderedMap<bool>> {
+    if sf.is_empty() {
+        None
+    } else {
+        Some(crate::logic::OrderedMap(
+            sf.iter().map(|(k, v)| (k.clone(), *v)).collect(),
+        ))
     }
+}
 
-    fn axis_id(&self) -> &'a str {
-        match self {
-            CandidateTransition::Create(ax, _) | CandidateTransition::Normal(ax, _) => ax,
-        }
-    }
-
-    fn enabled(&self, state: &MachineState) -> bool {
-        match self {
-            CandidateTransition::Create(ax, ct) => {
-                state.axes.get(*ax).is_some_and(Option::is_none) && check_requires(&ct.requires, state)
+pub fn to_input_state_block(block: &StateTransitionsBlock) -> crate::logic::InputStateTransitionsBlock {
+    let map_creation = |ct: &CreationTransition| crate::logic::InputCreationEdge {
+        to: ct.to.clone(),
+        event: ct.event.clone(),
+        guard: ct.guard.clone(),
+        requires: to_input_requires(&ct.requires),
+        set_flags: to_input_set_flags(&ct.set_flags),
+        sync: ct.sync.clone(),
+        r#ref: None,
+    };
+    let map_trans = |tr: &StateTransition| crate::logic::InputTransitionEdge {
+        from: tr.from.clone(),
+        to: tr.to.clone(),
+        event: tr.event.clone(),
+        guard: tr.guard.clone(),
+        requires: to_input_requires(&tr.requires),
+        set_flags: to_input_set_flags(&tr.set_flags),
+        sync: tr.sync.clone(),
+        r#ref: None,
+    };
+    let invariants: Vec<crate::logic::InputDeclaredInvariant> = block
+        .invariants
+        .iter()
+        .map(|inv| {
+            let forbid_cond = crate::model::StateCondition {
+                states: inv.forbid_states.clone(),
+                axes: inv.forbid_axes.clone(),
+                flags: inv.forbid_flags.clone(),
+            };
+            crate::logic::InputDeclaredInvariant {
+                id: inv.id.clone(),
+                description: Some(inv.description.clone()),
+                forbid: if forbid_cond.is_empty() {
+                    None
+                } else {
+                    Some(to_input_condition(&forbid_cond))
+                },
+                precedence: inv
+                    .precedence
+                    .as_ref()
+                    .map(|(t, r)| crate::logic::InputInvariantPrecedence {
+                        target: to_input_condition(t),
+                        requires: to_input_condition(r),
+                    }),
+                eventually: inv
+                    .eventually
+                    .as_ref()
+                    .map(|(f, t)| crate::logic::InputInvariantEventually {
+                        from: to_input_condition(f),
+                        target: to_input_condition(t),
+                    }),
+                irreversible: inv.irreversible.as_ref().map(|(w, fa)| {
+                    crate::logic::InputInvariantIrreversible {
+                        when: to_input_condition(w),
+                        forbid_after: fa.as_ref().map(to_input_condition),
+                    }
+                }),
             }
-            CandidateTransition::Normal(ax, tr) => {
-                state
+        })
+        .collect();
+
+    crate::logic::InputStateTransitionsBlock {
+        id: block.id.clone(),
+        title: block.title.clone(),
+        mode: block.mode.clone(),
+        initial: block.initial.clone(),
+        terminal: if block.terminal.is_empty() {
+            None
+        } else {
+            Some(block.terminal.clone())
+        },
+        states: if block.states.is_empty() {
+            None
+        } else {
+            Some(
+                block
+                    .states
+                    .iter()
+                    .map(|s| crate::logic::InputStateItem {
+                        name: s.clone(),
+                        description: None,
+                        attributes: None,
+                    })
+                    .collect(),
+            )
+        },
+        creation_transitions: if block.creation_transitions.is_empty() {
+            None
+        } else {
+            Some(block.creation_transitions.iter().map(map_creation).collect())
+        },
+        transitions: if block.transitions.is_empty() {
+            None
+        } else {
+            Some(block.transitions.iter().map(map_trans).collect())
+        },
+        axes: if block.axes.is_empty() {
+            None
+        } else {
+            Some(
+                block
                     .axes
-                    .get(*ax)
-                    .and_then(|o| o.as_deref())
-                    == Some(tr.from.as_str())
-                    && check_requires(&tr.requires, state)
-            }
-        }
-    }
-
-    fn apply(&self, state: &mut MachineState) -> TraceStep {
-        match self {
-            CandidateTransition::Create(ax, ct) => {
-                state.axes.insert((*ax).to_string(), Some(ct.to.clone()));
-                for (k, v) in &ct.set_flags {
-                    state.flags.insert(k.clone(), *v);
-                }
-                TraceStep {
-                    axis_id: (*ax).to_string(),
-                    kind: "create".to_string(),
-                    from: None,
-                    to: ct.to.clone(),
-                    event: ct.event.clone(),
-                }
-            }
-            CandidateTransition::Normal(ax, tr) => {
-                state.axes.insert((*ax).to_string(), Some(tr.to.clone()));
-                for (k, v) in &tr.set_flags {
-                    state.flags.insert(k.clone(), *v);
-                }
-                TraceStep {
-                    axis_id: (*ax).to_string(),
-                    kind: "transition".to_string(),
-                    from: Some(tr.from.clone()),
-                    to: tr.to.clone(),
-                    event: tr.event.clone(),
-                }
-            }
-        }
+                    .iter()
+                    .map(|ax| crate::logic::InputAxis {
+                        id: ax.id.clone(),
+                        title: ax.title.clone(),
+                        description: None,
+                        initial: ax.initial.clone(),
+                        terminal: if ax.terminal.is_empty() {
+                            None
+                        } else {
+                            Some(ax.terminal.clone())
+                        },
+                        states: if ax.states.is_empty() {
+                            None
+                        } else {
+                            Some(
+                                ax.states
+                                    .iter()
+                                    .map(|s| crate::logic::InputStateItem {
+                                        name: s.clone(),
+                                        description: None,
+                                        attributes: None,
+                                    })
+                                    .collect(),
+                            )
+                        },
+                        creation_transitions: if ax.creation_transitions.is_empty() {
+                            None
+                        } else {
+                            Some(ax.creation_transitions.iter().map(map_creation).collect())
+                        },
+                        transitions: ax.transitions.iter().map(map_trans).collect(),
+                    })
+                    .collect(),
+            )
+        },
+        flags: if block.flags.is_empty() {
+            None
+        } else {
+            Some(
+                block
+                    .flags
+                    .iter()
+                    .map(|f| crate::logic::InputFlag {
+                        id: f.id.clone(),
+                        title: f.title.clone(),
+                        default: f.default,
+                        description: None,
+                        set_when: None,
+                        clear_when: None,
+                        impact: None,
+                    })
+                    .collect(),
+            )
+        },
+        invariants: if invariants.is_empty() {
+            None
+        } else {
+            Some(invariants)
+        },
     }
 }
 
@@ -358,152 +433,40 @@ pub fn analyze_state_machine(block: &StateTransitionsBlock) -> StateAnalysis {
         cycles_without_terminal.extend(c);
     }
 
-    // Build initial state
-    let mut init_axes = BTreeMap::new();
-    for ax in &axes {
-        init_axes.insert(ax.id.clone(), initial_axis_state(ax));
-    }
-    let mut init_flags = BTreeMap::new();
-    for f in &block.flags {
-        init_flags.insert(f.id.clone(), f.default.unwrap_or(false));
-    }
-    let initial = MachineState {
-        axes: init_axes,
-        flags: init_flags,
-    };
+    let input = to_input_state_block(block);
+    let full = crate::logic::state_machine::analyze_state_machine_full(&input, &Default::default());
 
-    // Collect all candidate transitions & sync groups
-    let mut all_candidates: Vec<CandidateTransition<'_>> = Vec::new();
-    let mut sync_groups: BTreeMap<String, Vec<usize>> = BTreeMap::new();
-    for ax in &axes {
-        for ct in &ax.creation_transitions {
-            let idx = all_candidates.len();
-            if let Some(sg) = &ct.sync {
-                sync_groups.entry(sg.clone()).or_default().push(idx);
-            }
-            all_candidates.push(CandidateTransition::Create(&ax.id, ct));
-        }
-        for tr in &ax.transitions {
-            let idx = all_candidates.len();
-            if let Some(sg) = &tr.sync {
-                sync_groups.entry(sg.clone()).or_default().push(idx);
-            }
-            all_candidates.push(CandidateTransition::Normal(&ax.id, tr));
-        }
-    }
-
-    // BFS state exploration
-    let mut visited: HashSet<MachineState> = HashSet::new();
-    let mut queue: VecDeque<(MachineState, Vec<TraceStep>)> = VecDeque::new();
-    let mut fired_keys: HashSet<String> = HashSet::new();
-    let mut violated_ids: HashSet<String> = HashSet::new();
-    let mut invariant_violations: Vec<InvariantViolation> = Vec::new();
-    let mut truncated = false;
-
-    visited.insert(initial.clone());
-    queue.push_back((initial, Vec::new()));
-
-    while let Some((cur, trace)) = queue.pop_front() {
-        for inv in &block.invariants {
-            if !violated_ids.contains(&inv.id) && violates_invariant(inv, &cur, is_multi) {
-                violated_ids.insert(inv.id.clone());
-                invariant_violations.push(InvariantViolation {
-                    invariant_id: inv.id.clone(),
-                    snapshot: cur.axes.clone(),
-                    flags: cur.flags.clone(),
-                    trace: trace.clone(),
-                });
-            }
-        }
-
-        // Fire unsynchronized transitions
-        for cand in &all_candidates {
-            if cand.sync_group().is_some() {
-                continue;
-            }
-            if !cand.enabled(&cur) {
-                continue;
-            }
-            fired_keys.insert(cand.key());
-            let mut next = cur.clone();
-            let step = cand.apply(&mut next);
-            if visited.len() >= MAX_STATE_SPACE {
-                truncated = true;
-                break;
-            }
-            if visited.insert(next.clone()) {
-                let mut next_trace = trace.clone();
-                next_trace.push(step);
-                queue.push_back((next, next_trace));
-            }
-        }
-
-        if truncated {
-            break;
-        }
-
-        // Fire synchronized transitions (all axes in sync group must have an enabled transition)
-        for indices in sync_groups.values() {
-            let mut by_axis: BTreeMap<&str, Vec<&CandidateTransition<'_>>> = BTreeMap::new();
-            for &idx in indices {
-                let cand = &all_candidates[idx];
-                by_axis.entry(cand.axis_id()).or_default().push(cand);
-            }
-            let enabled_per_axis: Vec<Vec<&CandidateTransition<'_>>> = by_axis
-                .values()
-                .map(|cands| cands.iter().copied().filter(|c| c.enabled(&cur)).collect())
-                .collect();
-            if enabled_per_axis.iter().any(Vec::is_empty) {
-                continue;
-            }
-            // Cartesian product of enabled transitions across synchronized axes
-            let mut combos: Vec<Vec<&CandidateTransition<'_>>> = vec![Vec::new()];
-            for axis_cands in enabled_per_axis {
-                let mut next_combos = Vec::new();
-                for prefix in &combos {
-                    for c in &axis_cands {
-                        let mut row = prefix.clone();
-                        row.push(*c);
-                        next_combos.push(row);
-                    }
-                }
-                combos = next_combos;
-            }
-            for combo in combos {
-                let mut next = cur.clone();
-                let mut next_trace = trace.clone();
-                for c in combo {
-                    fired_keys.insert(c.key());
-                    next_trace.push(c.apply(&mut next));
-                }
-                if visited.len() >= MAX_STATE_SPACE {
-                    truncated = true;
-                    break;
-                }
-                if visited.insert(next.clone()) {
-                    queue.push_back((next, next_trace));
-                }
-            }
-        }
-
-        if truncated {
-            break;
-        }
-    }
-
-    let unreachable_transitions = if is_multi && !truncated {
-        all_candidates
-            .iter()
-            .map(CandidateTransition::key)
-            .filter(|k| !fired_keys.contains(k))
-            .collect()
+    let unreachable_transitions = if is_multi && !full.truncated {
+        full.unreachable_transitions.into_iter().map(|t| t.key).collect()
     } else {
         Vec::new()
     };
 
+    let invariant_violations = full
+        .invariant_violations
+        .into_iter()
+        .map(|v| InvariantViolation {
+            invariant_id: v.invariant_id,
+            kind: v.kind.unwrap_or_else(|| "forbid".to_string()),
+            snapshot: v.snapshot.0.into_iter().collect(),
+            flags: BTreeMap::new(),
+            trace: v
+                .trace
+                .into_iter()
+                .map(|s| TraceStep {
+                    axis_id: s.axis_id,
+                    kind: s.kind,
+                    from: s.from,
+                    to: s.to,
+                    event: s.event,
+                })
+                .collect(),
+        })
+        .collect();
+
     StateAnalysis {
-        reachable_state_count: visited.len(),
-        truncated,
+        reachable_state_count: full.reachable_state_count,
+        truncated: full.truncated,
         deadlocks,
         cycles_without_terminal,
         unreachable_transitions,

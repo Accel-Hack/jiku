@@ -87,12 +87,26 @@ export type StateMachineEvaluation = {
   blockedCount: number;
 };
 
+export type StateMachineInvariantCondition = {
+  axes?: Record<string, readonly (string | null)[]>;
+  flags?: Record<string, boolean>;
+};
+
 export type StateMachineInvariant = {
   id: string;
   description?: string;
-  forbid: {
-    axes?: Record<string, readonly (string | null)[]>;
-    flags?: Record<string, boolean>;
+  forbid?: StateMachineInvariantCondition;
+  precedence?: {
+    target: StateMachineInvariantCondition;
+    requires: StateMachineInvariantCondition;
+  };
+  eventually?: {
+    from: StateMachineInvariantCondition;
+    target: StateMachineInvariantCondition;
+  };
+  irreversible?: {
+    when: StateMachineInvariantCondition;
+    forbid_after?: StateMachineInvariantCondition;
   };
 };
 
@@ -117,6 +131,7 @@ export type StateMachineTransitionKey = {
 export type StateMachineInvariantViolation = {
   invariantId: string;
   description?: string;
+  kind?: "precedence" | "eventually" | "irreversible";
   snapshot: Record<string, string | null>;
   trace: StateMachineTraceStep[];
 };
@@ -568,14 +583,4 @@ export function contractChanges(before: SpecDocument["blocks"][number] | null, a
   );
 }
 
-export {
-  analyzeDecisionTableSymbolic,
-  checkDecisionTableEquivalence,
-  type DecisionTableEquivalenceResult,
-  type DecisionTableSymbolicAnalysis,
-  type RedundantRuleFinding,
-  type SubsumedRuleFinding,
-  type SymbolicDecisionDiffRegion,
-  type SymbolicDecisionOptions,
-  type SymbolicRegion,
-} from "./formal";
+export * from "./formal";

@@ -232,16 +232,59 @@ pub fn collect_lint_warnings_with_locale(
                 }
                 for viol in analysis.invariant_violations {
                     let steps = viol.trace.len();
-                    let msg = if ja {
-                        format!(
-                            "状態遷移「{}」(#{}) の禁止不変条件 '#{}' に {steps} ステップで到達します。",
-                            st.title, st.id, viol.invariant_id
-                        )
-                    } else {
-                        format!(
-                            "Forbidden invariant '#{}' in #{} is reachable in {steps} step(s).",
-                            viol.invariant_id, st.id
-                        )
+                    let msg = match viol.kind.as_str() {
+                        "precedence" => {
+                            if ja {
+                                format!(
+                                    "状態遷移「{}」(#{}) の先行条件不変条件 '#{}' が {steps} ステップで破られます。",
+                                    st.title, st.id, viol.invariant_id
+                                )
+                            } else {
+                                format!(
+                                    "Precedence invariant '#{}' in #{} is violated in {steps} step(s).",
+                                    viol.invariant_id, st.id
+                                )
+                            }
+                        }
+                        "eventually" => {
+                            if ja {
+                                format!(
+                                    "状態遷移「{}」(#{}) の到達可能性不変条件 '#{}' が {steps} ステップ後の状態から満たせません。",
+                                    st.title, st.id, viol.invariant_id
+                                )
+                            } else {
+                                format!(
+                                    "Eventually invariant '#{}' in #{} cannot reach its target after {steps} step(s).",
+                                    viol.invariant_id, st.id
+                                )
+                            }
+                        }
+                        "irreversible" => {
+                            if ja {
+                                format!(
+                                    "状態遷移「{}」(#{}) の不可逆不変条件 '#{}' が {steps} ステップで破られます。",
+                                    st.title, st.id, viol.invariant_id
+                                )
+                            } else {
+                                format!(
+                                    "Irreversible invariant '#{}' in #{} is violated in {steps} step(s).",
+                                    viol.invariant_id, st.id
+                                )
+                            }
+                        }
+                        _ => {
+                            if ja {
+                                format!(
+                                    "状態遷移「{}」(#{}) の禁止不変条件 '#{}' に {steps} ステップで到達します。",
+                                    st.title, st.id, viol.invariant_id
+                                )
+                            } else {
+                                format!(
+                                    "Forbidden invariant '#{}' in #{} is reachable in {steps} step(s).",
+                                    viol.invariant_id, st.id
+                                )
+                            }
+                        }
                     };
                     push_warn(
                         &mut out,
@@ -254,12 +297,12 @@ pub fn collect_lint_warnings_with_locale(
                 if analysis.truncated {
                     let msg = if ja {
                         format!(
-                            "状態遷移「{}」(#{}) の状態空間探索が上限（2,048 状態）に達しました。",
+                            "状態遷移「{}」(#{}) の状態空間探索が上限に達したため探索を打ち切りました。",
                             st.title, st.id
                         )
                     } else {
                         format!(
-                            "State space exploration in #{} reached the 2,048-state limit.",
+                            "State space exploration in #{} reached the symbolic exploration limit.",
                             st.id
                         )
                     };

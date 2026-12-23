@@ -3,10 +3,12 @@
 //! and WASM/TypeScript bindings.
 
 pub mod acceptance_oracle;
+pub mod bdd;
 pub mod contracts;
 pub mod decision;
 pub mod state_machine;
 pub mod symbolic_decision;
+pub mod symbolic_state;
 
 use serde::de::{MapAccess, Visitor};
 use serde::ser::SerializeMap;
@@ -179,14 +181,33 @@ pub struct InputFlag {
     pub impact: Option<String>,
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq, Eq)]
 pub struct InputInvariantForbid {
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub axes: Option<OrderedMap<Vec<String>>>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub states: Option<Vec<String>>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub flags: Option<OrderedMap<bool>>,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
+pub struct InputInvariantPrecedence {
+    pub target: InputInvariantForbid,
+    pub requires: InputInvariantForbid,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
+pub struct InputInvariantEventually {
+    pub from: InputInvariantForbid,
+    pub target: InputInvariantForbid,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
+pub struct InputInvariantIrreversible {
+    pub when: InputInvariantForbid,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub forbid_after: Option<InputInvariantForbid>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -194,7 +215,14 @@ pub struct InputDeclaredInvariant {
     pub id: String,
     #[serde(default)]
     pub description: Option<String>,
-    pub forbid: InputInvariantForbid,
+    #[serde(default)]
+    pub forbid: Option<InputInvariantForbid>,
+    #[serde(default)]
+    pub precedence: Option<InputInvariantPrecedence>,
+    #[serde(default)]
+    pub eventually: Option<InputInvariantEventually>,
+    #[serde(default)]
+    pub irreversible: Option<InputInvariantIrreversible>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]

@@ -141,27 +141,73 @@ const multiTransitionRequires = v.pipe(
   }),
 );
 
-const singleInvariantForbid = v.pipe(
+const singleStateCondition = v.pipe(
   v.strictObject({
     states: v.optional(uniqueRequireStates),
     flags: v.optional(flagRecord),
   }),
   v.check(
     (f) => f.states !== undefined || f.flags !== undefined,
-    "forbid には states または flags の少なくとも一方を指定してください。",
+    "条件には states または flags の少なくとも一方を指定してください。",
   ),
   v.metadata({
     anyOf: [{ required: ["states"] }, { required: ["flags"] }],
   }),
 );
 
-const singleStateInvariant = v.strictObject({
-  id: safeStateId,
-  description: v.optional(text),
-  forbid: singleInvariantForbid,
-});
+function hasExactlyOneInvariantKind(inv: {
+  forbid?: unknown;
+  precedence?: unknown;
+  eventually?: unknown;
+  irreversible?: unknown;
+}): boolean {
+  const count =
+    Number(inv.forbid !== undefined) +
+    Number(inv.precedence !== undefined) +
+    Number(inv.eventually !== undefined) +
+    Number(inv.irreversible !== undefined);
+  return count === 1;
+}
 
-const multiInvariantForbid = v.pipe(
+const singleStateInvariant = v.pipe(
+  v.strictObject({
+    id: safeStateId,
+    description: v.optional(text),
+    forbid: v.optional(singleStateCondition),
+    precedence: v.optional(
+      v.strictObject({
+        target: singleStateCondition,
+        requires: singleStateCondition,
+      }),
+    ),
+    eventually: v.optional(
+      v.strictObject({
+        from: singleStateCondition,
+        target: singleStateCondition,
+      }),
+    ),
+    irreversible: v.optional(
+      v.strictObject({
+        when: singleStateCondition,
+        forbid_after: v.optional(singleStateCondition),
+      }),
+    ),
+  }),
+  v.check(
+    (inv) => hasExactlyOneInvariantKind(inv),
+    "不変条件には forbid・precedence・eventually・irreversible のいずれか 1 つを指定してください。",
+  ),
+  v.metadata({
+    oneOf: [
+      { required: ["forbid"] },
+      { required: ["precedence"] },
+      { required: ["eventually"] },
+      { required: ["irreversible"] },
+    ],
+  }),
+);
+
+const multiStateCondition = v.pipe(
   v.strictObject({
     axes: v.optional(
       v.intersect([
@@ -173,18 +219,50 @@ const multiInvariantForbid = v.pipe(
   }),
   v.check(
     (f) => f.axes !== undefined || f.flags !== undefined,
-    "forbid には axes または flags の少なくとも一方を指定してください。",
+    "条件には axes または flags の少なくとも一方を指定してください。",
   ),
   v.metadata({
     anyOf: [{ required: ["axes"] }, { required: ["flags"] }],
   }),
 );
 
-const multiStateInvariant = v.strictObject({
-  id: safeStateId,
-  description: v.optional(text),
-  forbid: multiInvariantForbid,
-});
+const multiStateInvariant = v.pipe(
+  v.strictObject({
+    id: safeStateId,
+    description: v.optional(text),
+    forbid: v.optional(multiStateCondition),
+    precedence: v.optional(
+      v.strictObject({
+        target: multiStateCondition,
+        requires: multiStateCondition,
+      }),
+    ),
+    eventually: v.optional(
+      v.strictObject({
+        from: multiStateCondition,
+        target: multiStateCondition,
+      }),
+    ),
+    irreversible: v.optional(
+      v.strictObject({
+        when: multiStateCondition,
+        forbid_after: v.optional(multiStateCondition),
+      }),
+    ),
+  }),
+  v.check(
+    (inv) => hasExactlyOneInvariantKind(inv),
+    "不変条件には forbid・precedence・eventually・irreversible のいずれか 1 つを指定してください。",
+  ),
+  v.metadata({
+    oneOf: [
+      { required: ["forbid"] },
+      { required: ["precedence"] },
+      { required: ["eventually"] },
+      { required: ["irreversible"] },
+    ],
+  }),
+);
 
 const stateDefinitionEntry = v.strictObject({
   name: text,
@@ -349,6 +427,29 @@ function hasValidTransitionRequires(block: {
   );
 }
 
+type StateConditionLike = {
+  states?: readonly string[];
+  axes?: Record<string, readonly string[]>;
+  flags?: Record<string, boolean>;
+};
+
+function invariantConditions(inv: {
+  forbid?: StateConditionLike;
+  precedence?: { target: StateConditionLike; requires: StateConditionLike };
+  eventually?: { from: StateConditionLike; target: StateConditionLike };
+  irreversible?: { when: StateConditionLike; forbid_after?: StateConditionLike };
+}): StateConditionLike[] {
+  const out: StateConditionLike[] = [];
+  if (inv.forbid) out.push(inv.forbid);
+  if (inv.precedence) out.push(inv.precedence.target, inv.precedence.requires);
+  if (inv.eventually) out.push(inv.eventually.from, inv.eventually.target);
+  if (inv.irreversible) {
+    out.push(inv.irreversible.when);
+    if (inv.irreversible.forbid_after) out.push(inv.irreversible.forbid_after);
+  }
+  return out;
+}
+
 function hasValidStateInvariants(block: {
   creation_transitions?: readonly { to: string }[];
   transitions?: readonly { from: string; to: string }[];
@@ -359,11 +460,10 @@ function hasValidStateInvariants(block: {
   }[];
   flags?: readonly { id: string }[];
   invariants?: readonly {
-    forbid: {
-      states?: readonly string[];
-      axes?: Record<string, readonly string[]>;
-      flags?: Record<string, boolean>;
-    };
+    forbid?: StateConditionLike;
+    precedence?: { target: StateConditionLike; requires: StateConditionLike };
+    eventually?: { from: StateConditionLike; target: StateConditionLike };
+    irreversible?: { when: StateConditionLike; forbid_after?: StateConditionLike };
   }[];
 }): boolean {
   if (!block.invariants?.length) return true;
@@ -373,38 +473,42 @@ function hasValidStateInvariants(block: {
     for (const axis of block.axes) {
       axisStates.set(axis.id, knownStatesOf(axis));
     }
-    return block.invariants.every((inv) => {
-      if (inv.forbid.flags) {
-        for (const flagId of Object.keys(inv.forbid.flags)) {
-          if (!flagIds.has(flagId)) return false;
-        }
-      }
-      if (inv.forbid.axes) {
-        for (const [axisId, states] of Object.entries(inv.forbid.axes)) {
-          const known = axisStates.get(axisId);
-          if (!known || !states.every((state) => known.has(state))) {
-            return false;
+    return block.invariants.every((inv) =>
+      invariantConditions(inv).every((cond) => {
+        if (cond.flags) {
+          for (const flagId of Object.keys(cond.flags)) {
+            if (!flagIds.has(flagId)) return false;
           }
         }
-      }
-      return true;
-    });
+        if (cond.axes) {
+          for (const [axisId, states] of Object.entries(cond.axes)) {
+            const known = axisStates.get(axisId);
+            if (!known || !states.every((state) => known.has(state))) {
+              return false;
+            }
+          }
+        }
+        return true;
+      }),
+    );
   }
   const known = knownStatesOf({
     creation_transitions: block.creation_transitions,
     transitions: block.transitions ?? [],
   });
-  return block.invariants.every((inv) => {
-    if (inv.forbid.flags) {
-      for (const flagId of Object.keys(inv.forbid.flags)) {
-        if (!flagIds.has(flagId)) return false;
+  return block.invariants.every((inv) =>
+    invariantConditions(inv).every((cond) => {
+      if (cond.flags) {
+        for (const flagId of Object.keys(cond.flags)) {
+          if (!flagIds.has(flagId)) return false;
+        }
       }
-    }
-    if (inv.forbid.states) {
-      if (!inv.forbid.states.every((state) => known.has(state))) return false;
-    }
-    return true;
-  });
+      if (cond.states) {
+        if (!cond.states.every((state) => known.has(state))) return false;
+      }
+      return true;
+    }),
+  );
 }
 
 const stateGraphMetaFields = {

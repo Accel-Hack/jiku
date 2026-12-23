@@ -132,7 +132,7 @@ pub struct ApplyStateTransitionResult {
     pub reason: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct StateMachineInvariantForbid {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub axes: Option<OrderedMap<Vec<Option<String>>>>,
@@ -141,11 +141,37 @@ pub struct StateMachineInvariantForbid {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct StateMachineInvariantPrecedence {
+    pub target: StateMachineInvariantForbid,
+    pub requires: StateMachineInvariantForbid,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct StateMachineInvariantEventually {
+    pub from: StateMachineInvariantForbid,
+    pub target: StateMachineInvariantForbid,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct StateMachineInvariantIrreversible {
+    pub when: StateMachineInvariantForbid,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub forbid_after: Option<StateMachineInvariantForbid>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct StateMachineInvariant {
     pub id: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
-    pub forbid: StateMachineInvariantForbid,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub forbid: Option<StateMachineInvariantForbid>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub precedence: Option<StateMachineInvariantPrecedence>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub eventually: Option<StateMachineInvariantEventually>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub irreversible: Option<StateMachineInvariantIrreversible>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -177,6 +203,8 @@ pub struct StateMachineInvariantViolation {
     pub invariant_id: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
     pub snapshot: OrderedMap<Option<String>>,
     pub trace: Vec<StateMachineTraceStep>,
 }
@@ -713,6 +741,28 @@ pub fn format_state_transition_key(
     format!("{axis_id}:{}->{to}:{event}", from.unwrap_or("*"))
 }
 
+fn lower_input_condition(cond: &crate::logic::InputInvariantForbid) -> StateMachineInvariantForbid {
+    let mut axes: OrderedMap<Vec<Option<String>>> = OrderedMap::new();
+    if let Some(ax_map) = &cond.axes {
+        for (ax_id, states) in ax_map.iter() {
+            axes.insert(
+                ax_id.clone(),
+                states.iter().map(|s| Some(s.clone())).collect(),
+            );
+        }
+    }
+    if let Some(states) = &cond.states {
+        axes.insert(
+            "main".to_owned(),
+            states.iter().map(|s| Some(s.clone())).collect(),
+        );
+    }
+    StateMachineInvariantForbid {
+        axes: if axes.is_empty() { None } else { Some(axes) },
+        flags: cond.flags.clone(),
+    }
+}
+
 pub fn declared_state_machine_invariants(
     block: &InputStateTransitionsBlock,
 ) -> Vec<StateMachineInvariant> {
@@ -720,30 +770,22 @@ pub fn declared_state_machine_invariants(
         return Vec::new();
     };
     invs.iter()
-        .map(|inv| {
-            let mut axes: OrderedMap<Vec<Option<String>>> = OrderedMap::new();
-            if let Some(ax_map) = &inv.forbid.axes {
-                for (ax_id, states) in ax_map.iter() {
-                    axes.insert(
-                        ax_id.clone(),
-                        states.iter().map(|s| Some(s.clone())).collect(),
-                    );
-                }
-            }
-            if let Some(states) = &inv.forbid.states {
-                axes.insert(
-                    "main".to_owned(),
-                    states.iter().map(|s| Some(s.clone())).collect(),
-                );
-            }
-            StateMachineInvariant {
-                id: inv.id.clone(),
-                description: inv.description.clone(),
-                forbid: StateMachineInvariantForbid {
-                    axes: if axes.is_empty() { None } else { Some(axes) },
-                    flags: inv.forbid.flags.clone(),
-                },
-            }
+        .map(|inv| StateMachineInvariant {
+            id: inv.id.clone(),
+            description: inv.description.clone(),
+            forbid: inv.forbid.as_ref().map(lower_input_condition),
+            precedence: inv.precedence.as_ref().map(|p| StateMachineInvariantPrecedence {
+                target: lower_input_condition(&p.target),
+                requires: lower_input_condition(&p.requires),
+            }),
+            eventually: inv.eventually.as_ref().map(|e| StateMachineInvariantEventually {
+                from: lower_input_condition(&e.from),
+                target: lower_input_condition(&e.target),
+            }),
+            irreversible: inv.irreversible.as_ref().map(|ir| StateMachineInvariantIrreversible {
+                when: lower_input_condition(&ir.when),
+                forbid_after: ir.forbid_after.as_ref().map(lower_input_condition),
+            }),
         })
         .collect()
 }
@@ -850,34 +892,15 @@ fn matches_forbidden_invariant(
     fixed_flags: Option<&OrderedMap<bool>>,
     dynamic_flags: Option<&OrderedMap<bool>>,
 ) -> bool {
-    let axis_entries = inv.forbid.axes.as_ref().map(|m| m.0.as_slice()).unwrap_or(&[]);
-    let flag_entries = inv.forbid.flags.as_ref().map(|m| m.0.as_slice()).unwrap_or(&[]);
-    if axis_entries.is_empty() && flag_entries.is_empty() {
+    let Some(forbid) = &inv.forbid else {
         return false;
-    }
-    for (axis_id, forbidden_vals) in axis_entries {
-        let actual = current_by_axis.get(axis_id).cloned().flatten();
-        if !forbidden_vals.iter().any(|v| v == &actual) {
-            return false;
-        }
-    }
-    if !flag_entries.is_empty() {
-        for &(ref flag_id, expected) in flag_entries {
-            if let Some(actual) = dynamic_flags.and_then(|d| d.get(flag_id).copied()) {
-                if actual != expected {
-                    return false;
-                }
-            } else if let Some(fixed) = fixed_flags {
-                let actual = fixed.get(flag_id).copied().unwrap_or(false);
-                if actual != expected {
-                    return false;
-                }
-            } else {
-                return false;
-            }
-        }
-    }
-    true
+    };
+    crate::logic::symbolic_state::matches_condition_explicit(
+        forbid,
+        current_by_axis,
+        fixed_flags,
+        dynamic_flags,
+    )
 }
 
 #[derive(Clone)]
@@ -1116,6 +1139,7 @@ pub fn explore_state_machine(
                 invariant_violations.push(StateMachineInvariantViolation {
                     invariant_id: inv.id.clone(),
                     description: inv.description.clone(),
+                    kind: None,
                     snapshot: current.axes.clone(),
                     trace: current.trace.clone(),
                 });
@@ -1311,7 +1335,7 @@ pub fn explore_state_machine(
             if violated_invariant_ids.contains(&inv.id) {
                 continue;
             }
-            let Some(inv_flags) = &inv.forbid.flags else {
+            let Some(inv_flags) = inv.forbid.as_ref().and_then(|f| f.flags.as_ref()) else {
                 continue;
             };
             if inv_flags.is_empty() {
@@ -1384,6 +1408,7 @@ pub fn explore_state_machine(
                     invariant_violations.push(StateMachineInvariantViolation {
                         invariant_id: inv.id.clone(),
                         description: inv.description.clone(),
+                        kind: None,
                         snapshot: cur.axes.clone(),
                         trace: cur.trace.clone(),
                     });
@@ -1506,6 +1531,52 @@ pub fn explore_state_machine(
                     }
                 }
             }
+        }
+    }
+
+    // Automatically promote to Pure Rust ROBDD symbolic model checking when explicit BFS
+    // exceeds the default state budget (unless caller passed an explicit `maxStates` cap).
+    if truncated && options.max_states.is_none() {
+        if let Ok((mut sym_analysis, _, _, _)) =
+            crate::logic::symbolic_state::verify_state_machine_bdd_core(
+                &model,
+                &initial_axes,
+                &base_flags,
+                fixed_flags,
+                &dynamic_flag_ids,
+                &sync_axes_by_tag,
+                &all_transitions,
+                &invariants,
+                crate::logic::bdd::DEFAULT_BDD_MAX_NODES,
+                crate::logic::symbolic_state::DEFAULT_MAX_SYMBOLIC_STEPS,
+            )
+        {
+            if !sym_analysis.truncated {
+                sym_analysis.covering_traces = covering_traces;
+                return ExploredStateMachine {
+                    analysis: sym_analysis,
+                    initial_snapshot,
+                    negative_cases,
+                };
+            }
+        }
+    }
+
+    // Verify temporal properties (precedence, eventually, irreversible) on explicit graph.
+    let temporal_violations = crate::logic::symbolic_state::verify_temporal_invariants_explicit(
+        &model,
+        &initial_axes,
+        &base_flags,
+        fixed_flags,
+        &dynamic_flag_ids,
+        &sync_axes_by_tag,
+        &invariants,
+        max_states,
+        truncated,
+    );
+    for tv in temporal_violations {
+        if violated_invariant_ids.insert(tv.invariant_id.clone()) {
+            invariant_violations.push(tv);
         }
     }
 

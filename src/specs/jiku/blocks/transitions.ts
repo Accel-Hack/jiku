@@ -536,33 +536,65 @@ export function stateTransitionsToJiku(
   }
 
   if (block.invariants) {
-    for (const inv of block.invariants) {
-      const stmts: JikuStatement[] = [];
-      if ("states" in inv.forbid && inv.forbid.states) {
+    const pushCondition = (
+      prefix: string[],
+      cond: {
+        states?: readonly string[];
+        axes?: Record<string, readonly string[]>;
+        flags?: Record<string, boolean>;
+      },
+      stmts: JikuStatement[],
+    ) => {
+      if (cond.states) {
         stmts.push(
-          prop(["forbid", "states"], {
+          prop([...prefix, "states"], {
             kind: "list",
-            items: inv.forbid.states.map(encodeSymbolOrString),
+            items: cond.states.map(encodeSymbolOrString),
           }),
         );
       }
-      if ("axes" in inv.forbid && inv.forbid.axes) {
-        for (const [axisId, axisStates] of Object.entries(inv.forbid.axes)) {
+      if (cond.axes) {
+        for (const [axisId, axisStates] of Object.entries(cond.axes)) {
           stmts.push(
-            prop(["forbid", "axes", axisId], {
+            prop([...prefix, "axes", axisId], {
               kind: "list",
               items: axisStates.map(encodeSymbolOrString),
             }),
           );
         }
       }
-      if (inv.forbid.flags) {
-        for (const [flagId, flagVal] of Object.entries(inv.forbid.flags)) {
+      if (cond.flags) {
+        for (const [flagId, flagVal] of Object.entries(cond.flags)) {
           stmts.push(
-            prop(["forbid", "flags", flagId], {
+            prop([...prefix, "flags", flagId], {
               kind: "boolean",
               value: flagVal,
             }),
+          );
+        }
+      }
+    };
+
+    for (const inv of block.invariants) {
+      const stmts: JikuStatement[] = [];
+      if (inv.forbid) {
+        pushCondition(["forbid"], inv.forbid, stmts);
+      }
+      if (inv.precedence) {
+        pushCondition(["precedence", "target"], inv.precedence.target, stmts);
+        pushCondition(["precedence", "requires"], inv.precedence.requires, stmts);
+      }
+      if (inv.eventually) {
+        pushCondition(["eventually", "from"], inv.eventually.from, stmts);
+        pushCondition(["eventually", "target"], inv.eventually.target, stmts);
+      }
+      if (inv.irreversible) {
+        pushCondition(["irreversible", "when"], inv.irreversible.when, stmts);
+        if (inv.irreversible.forbid_after) {
+          pushCondition(
+            ["irreversible", "forbid_after"],
+            inv.irreversible.forbid_after,
+            stmts,
           );
         }
       }

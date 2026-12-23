@@ -93,3 +93,37 @@ export function checkDecisionTableEquivalence(
     { before, after, options },
   );
 }
+
+export type SymbolicStateOptions = {
+  maxNodes?: number;
+  maxSteps?: number;
+  fixedFlags?: Record<string, boolean>;
+  invariants?: readonly import("./logic").StateMachineInvariant[];
+};
+
+export type StateMachineSymbolicAnalysis = {
+  blockId: string;
+  method: "symbolic_bdd";
+  complete: boolean;
+  truncated: boolean;
+  reachableStateCount: number;
+  bddNodes: number;
+  diameterSteps: number;
+  invariantsProved: string[];
+  analysis: import("./logic").StateMachineAnalysis;
+};
+
+/**
+ * Verifies a state machine using the Pure Rust ROBDD symbolic model checker
+ * (supporting safety, precedence, liveness/eventually, and irreversibility
+ * without explicit state-space enumeration limits).
+ */
+export function analyzeStateMachineSymbolic(
+  block: BlockOf<"state_transitions">,
+  options: SymbolicStateOptions = {},
+): StateMachineSymbolicAnalysis {
+  return invokeWasmJson<StateMachineSymbolicAnalysis>(
+    "logic.analyze_state_machine_symbolic",
+    { block, options },
+  );
+}

@@ -313,27 +313,47 @@ export function collectSpecLintWarnings(
         break;
       }
       case "state_transitions": {
+        const formatInvariantViolation = (
+          violation: ReturnType<typeof analyzeStateMachine>["invariantViolations"][number],
+        ): string => {
+          const label = violation.description ?? violation.invariantId;
+          const pathEn =
+            violation.trace.length > 0
+              ? ` via ${violation.trace.map((s) => s.event).join(" -> ")}`
+              : " from the initial state";
+          const pathJa =
+            violation.trace.length > 0
+              ? `（経路: ${violation.trace.map((s) => s.event).join(" → ")}）`
+              : "（初期状態）";
+          switch (violation.kind) {
+            case "precedence":
+              return isEn
+                ? `Precedence invariant "${label}" (#${violation.invariantId}) in #${block.id} is violated${pathEn}.`
+                : `状態遷移「${block.title}」(#${block.id}) の先行条件不変条件「${label}」(${violation.invariantId}) が破られます${pathJa}。`;
+            case "eventually":
+              return isEn
+                ? `Eventually invariant "${label}" (#${violation.invariantId}) in #${block.id} cannot reach its target${pathEn}.`
+                : `状態遷移「${block.title}」(#${block.id}) の到達可能性不変条件「${label}」(${violation.invariantId}) を満たせない状態に到達します${pathJa}。`;
+            case "irreversible":
+              return isEn
+                ? `Irreversible invariant "${label}" (#${violation.invariantId}) in #${block.id} is violated${pathEn}.`
+                : `状態遷移「${block.title}」(#${block.id}) の不可逆不変条件「${label}」(${violation.invariantId}) が破られます${pathJa}。`;
+            default:
+              return isEn
+                ? `Forbidden invariant "${label}" (#${violation.invariantId}) in #${block.id} is reachable${pathEn}.`
+                : `状態遷移「${block.title}」(#${block.id}) の禁止状態不変条件「${label}」(${violation.invariantId}) に到達します${pathJa}。`;
+          }
+        };
         if (block.mode === "single") {
           checkStateGraphDeadlocks(out, block, block, undefined, locale);
           if (block.invariants?.length) {
             const analysis = analyzeStateMachine(block);
             for (const violation of analysis.invariantViolations) {
-              const message = isEn
-                ? `Forbidden invariant "${violation.description ?? violation.invariantId}" (#${violation.invariantId}) in #${block.id} is reachable${
-                    violation.trace.length > 0
-                      ? ` via ${violation.trace.map((s) => s.event).join(" -> ")}`
-                      : " from the initial state"
-                  }.`
-                : `状態遷移「${block.title}」(#${block.id}) の禁止状態不変条件「${violation.description ?? violation.invariantId}」(${violation.invariantId}) に到達します${
-                    violation.trace.length > 0
-                      ? `（経路: ${violation.trace.map((s) => s.event).join(" → ")}）`
-                      : "（初期状態）"
-                  }。`;
               addWarning(
                 out,
                 block,
                 "state_invariant_violation",
-                message,
+                formatInvariantViolation(violation),
                 violation.invariantId,
               );
             }
@@ -374,22 +394,11 @@ export function collectSpecLintWarnings(
             addWarning(out, block, "state_space_truncated", message, "truncated");
           }
           for (const violation of analysis.invariantViolations) {
-            const message = isEn
-              ? `Forbidden invariant "${violation.description ?? violation.invariantId}" (#${violation.invariantId}) in #${block.id} is reachable${
-                  violation.trace.length > 0
-                    ? ` via ${violation.trace.map((s) => s.event).join(" -> ")}`
-                    : " from the initial state"
-                }.`
-              : `状態遷移「${block.title}」(#${block.id}) の禁止状態不変条件「${violation.description ?? violation.invariantId}」(${violation.invariantId}) に到達します${
-                  violation.trace.length > 0
-                    ? `（経路: ${violation.trace.map((s) => s.event).join(" → ")}）`
-                    : "（初期状態）"
-                }。`;
             addWarning(
               out,
               block,
               "state_invariant_violation",
-              message,
+              formatInvariantViolation(violation),
               violation.invariantId,
             );
           }

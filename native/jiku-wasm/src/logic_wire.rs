@@ -20,6 +20,7 @@ use jiku_engine::logic::state_machine::{
 use jiku_engine::logic::symbolic_decision::{
     SymbolicDecisionOptions, analyze_decision_table_symbolic, check_decision_table_equivalence,
 };
+use jiku_engine::logic::symbolic_state::{SymbolicStateOptions, analyze_state_machine_symbolic};
 use jiku_engine::logic::{
     InputConditionCell, InputDecisionTableBlock, InputPermissionMatrixBlock, InputSpecDocLite,
     InputStateTransitionsBlock,
@@ -198,6 +199,18 @@ pub fn dispatch_logic_op(op: &str, payload: &str) -> Option<String> {
         "logic.analyze_state_machine" => {
             match serde_json::from_str::<AnalyzeStateMachineReq>(payload) {
                 Ok(req) => to_json(&analyze_state_machine_full(&req.block, &req.options)),
+                Err(e) => err_json(e),
+            }
+        }
+        "logic.analyze_state_machine_symbolic" => {
+            #[derive(Deserialize)]
+            struct Req {
+                block: InputStateTransitionsBlock,
+                #[serde(default)]
+                options: SymbolicStateOptions,
+            }
+            match serde_json::from_str::<Req>(payload) {
+                Ok(req) => to_json(&analyze_state_machine_symbolic(&req.block, &req.options)),
                 Err(e) => err_json(e),
             }
         }
