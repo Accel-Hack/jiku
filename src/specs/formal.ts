@@ -198,3 +198,181 @@ export function verifyCrossBlock(
     },
   );
 }
+
+export type RepairActionKind =
+  | "add_transition_guard"
+  | "add_escape_transition"
+  | "remove_transition"
+  | "add_decision_rule"
+  | "narrow_decision_rule"
+  | "remove_subsumed_rule"
+  | "add_enum_values"
+  | "revoke_role_permission"
+  | "grant_role_permission"
+  | "fix_decision_guard";
+
+export type RepairHint = {
+  id: string;
+  rule: string;
+  blockId: string;
+  blockType: string;
+  targetId: string;
+  action: RepairActionKind;
+  summary: string;
+  summaryJa: string;
+  snippet: string;
+  verified: boolean;
+  sideEffects?: string[];
+};
+
+export type SpecRepairReport = {
+  specKey: string;
+  repairs: RepairHint[];
+  verifiedCount: number;
+};
+
+/**
+ * Synthesizes minimal, model-checker-verified (CEGIS) repair hints for
+ * state-machine invariant violations, decision-table defects, and cross-block issues.
+ */
+export function suggestSpecRepairs(
+  doc: Pick<import("./document").SpecDocument, "blocks"> & {
+    spec_key?: string;
+    title?: string;
+  },
+  relatedDocs: readonly (Pick<import("./document").SpecDocument, "spec_key" | "blocks"> & {
+    title?: string;
+  })[] = [],
+): SpecRepairReport {
+  return invokeWasmJson<SpecRepairReport>("logic.suggest_spec_repairs", {
+    doc: {
+      spec_key: doc.spec_key ?? "__page__",
+      title: doc.title ?? "",
+      blocks: doc.blocks,
+    },
+    relatedDocs: relatedDocs.map((d) => ({
+      spec_key: d.spec_key,
+      title: d.title ?? "",
+      blocks: d.blocks,
+    })),
+  });
+}
+
+export type SynthesizedDecisionBoundaryTest = {
+  blockId: string;
+  label: string;
+  kind: "changed" | "newly_covered" | "newly_uncovered" | "boundary_unchanged";
+  inputs: Record<string, string>;
+  beforeOutcomes: string[][];
+  afterOutcomes: string[][];
+};
+
+export type SynthesizedStateRegressionTest = {
+  blockId: string;
+  label: string;
+  kind:
+    | "introduced_violation"
+    | "resolved_violation"
+    | "introduced_deadlock"
+    | "transition_added"
+    | "transition_removed";
+  trace: import("./logic").StateMachineTraceStep[];
+};
+
+export type DiffSynthesizedTests = {
+  decisionBoundaryTests: SynthesizedDecisionBoundaryTest[];
+  stateRegressionTests: SynthesizedStateRegressionTest[];
+};
+
+/**
+ * Synthesizes boundary-pair decision tests and replayable state regression traces
+ * directly from the semantic diff between `before` and `after`.
+ */
+export function synthesizeDiffTests(
+  before: Pick<import("./document").SpecDocument, "blocks"> & {
+    spec_key?: string;
+    title?: string;
+  },
+  after: Pick<import("./document").SpecDocument, "blocks"> & {
+    spec_key?: string;
+    title?: string;
+  },
+): DiffSynthesizedTests {
+  return invokeWasmJson<DiffSynthesizedTests>("logic.synthesize_diff_tests", {
+    before: {
+      spec_key: before.spec_key ?? "__before__",
+      title: before.title ?? "",
+      blocks: before.blocks,
+    },
+    after: {
+      spec_key: after.spec_key ?? "__after__",
+      title: after.title ?? "",
+      blocks: after.blocks,
+    },
+  });
+}
+
+export type DecisionTableProofSummary = {
+  blockId: string;
+  method: string;
+  complete: boolean;
+  truncated: boolean;
+  domainSize: number;
+  conflictCount: number;
+  uncoveredCount: number;
+  subsumedRuleCount: number;
+};
+
+export type StateMachineProofSummary = {
+  blockId: string;
+  method: string;
+  complete: boolean;
+  truncated: boolean;
+  reachableStateCount: number;
+  invariantsProved: string[];
+  violationCount: number;
+  deadlockCount: number;
+  unreachableTransitionCount: number;
+};
+
+export type FormalVerificationSummary = {
+  specKey: string;
+  verdict: "verified" | "failed" | "incomplete";
+  complete: boolean;
+  decisionTables: DecisionTableProofSummary[];
+  stateMachines: StateMachineProofSummary[];
+  crossBlock: CrossBlockVerificationReport;
+  repairs: RepairHint[];
+  unchecked: string[];
+};
+
+/**
+ * Produces a unified formal verification summary combining symbolic decision-table
+ * proofs, ROBDD/BFS state-machine proofs, cross-block verification, and CEGIS repairs.
+ */
+export function verifySpecFormal(
+  doc: Pick<import("./document").SpecDocument, "blocks"> & {
+    spec_key?: string;
+    title?: string;
+  },
+  options: {
+    relatedDocs?: readonly (Pick<import("./document").SpecDocument, "spec_key" | "blocks"> & {
+      title?: string;
+    })[];
+    includeRepairs?: boolean;
+  } = {},
+): FormalVerificationSummary {
+  return invokeWasmJson<FormalVerificationSummary>("logic.verify_spec_formal", {
+    doc: {
+      spec_key: doc.spec_key ?? "__page__",
+      title: doc.title ?? "",
+      blocks: doc.blocks,
+    },
+    relatedDocs: (options.relatedDocs ?? []).map((d) => ({
+      spec_key: d.spec_key,
+      title: d.title ?? "",
+      blocks: d.blocks,
+    })),
+    includeRepairs: options.includeRepairs ?? true,
+  });
+}

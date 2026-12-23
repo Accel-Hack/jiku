@@ -1,4 +1,8 @@
+import type { BlockOf } from "@jiku-lang/jiku/document";
 import {
+  applyStateTransition,
+  evaluateStateMachine,
+  initialStateMachineSnapshot,
   matchesDecisionConditionCell,
   type AcceptanceCaseOracle,
   type DecisionConditionCell,
@@ -6,6 +10,7 @@ import {
   type PermissionCheckOracle,
   type SpecTestOracle,
   type StateMachineOracle,
+  type StateMachineSnapshot,
 } from "@jiku-lang/jiku/logic";
 
 export type OracleFailure = {
@@ -497,4 +502,264 @@ export function assertSpecOraclePassed(
   throw new Error(
     `Jiku oracle verification failed (${report.failed}/${report.total} failed):\n${lines.join("\n")}`,
   );
+}
+
+export type StateMachineMbtOptions = {
+  /** Deterministic PRNG seed (default: 0x5eed1234). */
+  seed?: number;
+  /** Number of randomized trace trials (default: 40). */
+  trials?: number;
+  /** Maximum transition attempts per trial (default: 24). */
+  maxSteps?: number;
+  /** Include disallowed/blocked transition attempts (default: true). */
+  includeInvalid?: boolean;
+};
+
+export type StateMachineMbtStep = {
+  axisId: string;
+  kind: "create" | "transition";
+  from: string | null;
+  to: string;
+  event: string;
+  flags: Record<string, boolean>;
+  expectedAllowed: boolean;
+  actualAllowed: boolean;
+};
+
+export type StateMachineMbtFailure = {
+  seed: number;
+  trial: number;
+  originalTrace: StateMachineMbtStep[];
+  shrunkTrace: StateMachineMbtStep[];
+  divergingStep: StateMachineMbtStep;
+};
+
+export type StateMachineMbtReport = {
+  blockId: string;
+  seed: number;
+  trialsRun: number;
+  stepsExecuted: number;
+  passed: boolean;
+  failure?: StateMachineMbtFailure;
+};
+
+function makeXorShift32(seed: number): () => number {
+  let state = (seed >>> 0) || 0x5eed1234;
+  return () => {
+    state ^= state << 13;
+    state ^= state >>> 17;
+    state ^= state << 5;
+    return (state >>> 0) / 0x1_0000_0000;
+  };
+}
+
+/**
+ * Replays a candidate trace prefix + final step against both the formal Jiku
+ * state-machine model and `impl`. Returns the replayed `StateMachineMbtStep[]`
+ * if the trace stays model-valid on every prefix step AND reproduces a
+ * divergence on the final step; otherwise returns `null`.
+ */
+function replayCandidateForShrink<S>(
+  block: BlockOf<"state_transitions">,
+  impl: StateMachineImplementation<S>,
+  steps: readonly StateMachineMbtStep[],
+): StateMachineMbtStep[] | null {
+  if (steps.length === 0) return null;
+  let snap: StateMachineSnapshot = initialStateMachineSnapshot(block);
+  let implState = impl.init(snap);
+  const replayed: StateMachineMbtStep[] = [];
+
+  for (let i = 0; i < steps.length; i += 1) {
+    const cand = steps[i]!;
+    const evalRes = evaluateStateMachine(block, snap);
+    const axisEval = evalRes.axes.find((a) => a.id === cand.axisId);
+    const matchingAction = axisEval?.actions.find(
+      (a) =>
+        a.kind === cand.kind &&
+        a.from === cand.from &&
+        a.to === cand.to &&
+        a.event === cand.event,
+    );
+    const expectedAllowed = matchingAction?.allowed ?? false;
+    const isLast = i === steps.length - 1;
+
+    if (!isLast && !expectedAllowed) {
+      return null;
+    }
+
+    const res = impl.step(implState, {
+      axisId: cand.axisId,
+      kind: cand.kind,
+      from: cand.from,
+      to: cand.to,
+      event: cand.event,
+      flags: { ...snap.flags },
+    });
+    const actualAllowed = res.ok;
+    const recorded: StateMachineMbtStep = {
+      axisId: cand.axisId,
+      kind: cand.kind,
+      from: cand.from,
+      to: cand.to,
+      event: cand.event,
+      flags: { ...snap.flags },
+      expectedAllowed,
+      actualAllowed,
+    };
+    replayed.push(recorded);
+
+    if (actualAllowed !== expectedAllowed) {
+      return replayed;
+    }
+
+    if (expectedAllowed) {
+      const applied = applyStateTransition(block, snap, cand.axisId, cand.event, cand.to);
+      if (!applied.applied) return null;
+      snap = applied.next;
+      if (res.ok) implState = res.state;
+    }
+  }
+  return null;
+}
+
+function shrinkDivergingTrace<S>(
+  block: BlockOf<"state_transitions">,
+  impl: StateMachineImplementation<S>,
+  original: readonly StateMachineMbtStep[],
+): StateMachineMbtStep[] {
+  let best = [...original];
+
+  // 1. Try empty prefix + final step directly (length 1).
+  if (best.length > 1) {
+    const direct = replayCandidateForShrink(block, impl, [best[best.length - 1]!]);
+    if (direct) return direct;
+  }
+
+  // 2. Delta-debugging 1-minimal subsequence shrinking.
+  let improved = true;
+  while (improved && best.length > 1) {
+    improved = false;
+    for (let removeIdx = 0; removeIdx < best.length - 1; removeIdx += 1) {
+      const candidate = [
+        ...best.slice(0, removeIdx),
+        ...best.slice(removeIdx + 1),
+      ];
+      const shrunk = replayCandidateForShrink(block, impl, candidate);
+      if (shrunk && shrunk.length < best.length) {
+        best = shrunk;
+        improved = true;
+        break;
+      }
+    }
+  }
+
+  return best;
+}
+
+/**
+ * Stateful Model-Based Testing (MBT) for a `state_transitions` block:
+ * uses a deterministic seeded PRNG to drive randomized valid and invalid
+ * transition sequences against `impl`, checking agreement with Jiku's formal
+ * state-machine semantics at every step and automatically shrinking the first
+ * diverging trace to a minimal counterexample.
+ */
+export function runStateMachineModelBasedTest<S>(
+  block: BlockOf<"state_transitions">,
+  impl: StateMachineImplementation<S>,
+  options: StateMachineMbtOptions = {},
+): StateMachineMbtReport {
+  const seed = options.seed ?? 0x5eed1234;
+  const trials = options.trials ?? 40;
+  const maxSteps = options.maxSteps ?? 24;
+  const includeInvalid = options.includeInvalid ?? true;
+  const rand = makeXorShift32(seed);
+
+  let stepsExecuted = 0;
+  let trialsRun = 0;
+
+  for (let trial = 0; trial < trials; trial += 1) {
+    trialsRun += 1;
+    let snap: StateMachineSnapshot = initialStateMachineSnapshot(block);
+    let implState = impl.init(snap);
+    const trace: StateMachineMbtStep[] = [];
+
+    for (let stepIdx = 0; stepIdx < maxSteps; stepIdx += 1) {
+      const evalRes = evaluateStateMachine(block, snap);
+      const allowed = evalRes.axes.flatMap((a) =>
+        a.actions.filter((act) => act.allowed),
+      );
+      const blocked = includeInvalid
+        ? evalRes.axes.flatMap((a) => a.actions.filter((act) => !act.allowed))
+        : [];
+
+      const chooseBlocked =
+        blocked.length > 0 && (allowed.length === 0 || rand() < 0.3);
+      const pool = chooseBlocked ? blocked : allowed;
+      if (pool.length === 0) break;
+
+      const pick = pool[Math.floor(rand() * pool.length)]!;
+      const expectedAllowed = pick.allowed;
+      const res = impl.step(implState, {
+        axisId: pick.axisId,
+        kind: pick.kind,
+        from: pick.from,
+        to: pick.to,
+        event: pick.event,
+        flags: { ...snap.flags },
+      });
+      stepsExecuted += 1;
+      const actualAllowed = res.ok;
+      const recorded: StateMachineMbtStep = {
+        axisId: pick.axisId,
+        kind: pick.kind,
+        from: pick.from,
+        to: pick.to,
+        event: pick.event,
+        flags: { ...snap.flags },
+        expectedAllowed,
+        actualAllowed,
+      };
+      trace.push(recorded);
+
+      if (actualAllowed !== expectedAllowed) {
+        const shrunkTrace = shrinkDivergingTrace(block, impl, trace);
+        const divergingStep = shrunkTrace[shrunkTrace.length - 1] ?? recorded;
+        return {
+          blockId: block.id,
+          seed,
+          trialsRun,
+          stepsExecuted,
+          passed: false,
+          failure: {
+            seed,
+            trial,
+            originalTrace: trace,
+            shrunkTrace,
+            divergingStep,
+          },
+        };
+      }
+
+      if (expectedAllowed && res.ok) {
+        const applied = applyStateTransition(
+          block,
+          snap,
+          pick.axisId,
+          pick.event,
+          pick.to,
+        );
+        if (!applied.applied) break;
+        snap = applied.next;
+        implState = res.state;
+      }
+    }
+  }
+
+  return {
+    blockId: block.id,
+    seed,
+    trialsRun,
+    stepsExecuted,
+    passed: true,
+  };
 }

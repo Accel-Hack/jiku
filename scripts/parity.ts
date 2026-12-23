@@ -83,6 +83,16 @@ for (const result of [JSON.parse(native).decision_tables[0], JSON.parse(host).pa
   assert.equal(result.comparable, false);
   assert.equal(result.reason, "condition_count_changed");
 }
-console.log("Rust, WASM and TypeScript agree on validation, formatting and shipping changes.");
+const verifyClean = compare("jiku_verify", { source: finite });
+assert.equal(JSON.parse(verifyClean.native).verdict, "verified");
+assert.equal(JSON.parse(verifyClean.host).verdict, "verified");
+assert.equal(JSON.parse(verifyClean.native).complete, true);
+assert.equal(JSON.parse(verifyClean.host).complete, true);
+const verifyConflict = compare("jiku_verify", { source: source.replace(">= 50", ">= 40") });
+assert.equal(JSON.parse(verifyConflict.native).verdict, "failed");
+assert.equal(JSON.parse(verifyConflict.host).verdict, "failed");
+assert.equal(JSON.parse(verifyConflict.native).repairs.length, JSON.parse(verifyConflict.host).repairs.length);
+
+console.log("Rust, WASM and TypeScript agree on validation, verification, formatting and shipping changes.");
 
 compare("jiku_diff", { before: source, after: "[spec" });
