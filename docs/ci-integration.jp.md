@@ -8,6 +8,7 @@
 flowchart TD
   EV["PR / main への push"] --> FMT["jiku fmt --check<br/>正規形チェック"]
   FMT --> LINT["jiku lint<br/>0-Token モデル検査・参照検証"]
+  LINT --> VERIFY["jiku verify --certificate<br/>SHA-256 形式検証証明書"]
   LINT --> DIFF["jiku diff (PR)<br/>行動差分 Markdown & SVG HTML"]
   LINT --> TBD["jiku tbd --strict (main)<br/>未決 ? ゼロのリリースゲート"]
   DIFF --> PR["PR コメント自動投稿<br/>.github/actions/jiku-diff"]
@@ -41,6 +42,8 @@ jobs:
           locale: "ja"
           fail-on-warnings: "true"
           require-comparable: "true"
+          verify-certificate: "true"
+          certificate-path: "dist/verify-cert.json"
           strict-tbd: ${{ github.ref == 'refs/heads/main' }}
 ```
 
@@ -85,6 +88,7 @@ GitHub Action は比較元のコミットにあるルートの `jiku.json` を�
 - run: curl -fsSL https://raw.githubusercontent.com/Accel-Hack/jiku/v2/install.sh | sh
 - run: ~/.local/bin/jiku fmt --check specs/
 - run: ~/.local/bin/jiku lint --locale ja docs/ specs/
+- run: ~/.local/bin/jiku verify --certificate dist/cert.json docs/ specs/
 
 # 方法 B: Node.js 22+（ビジュアル差分 HTML・OpenAPI/SQL ドリフトを含む全機能）
 - uses: actions/setup-node@v4
@@ -93,6 +97,7 @@ GitHub Action は比較元のコミットにあるルートの `jiku.json` を�
 # 事前に npm install -D @jiku-lang/jiku を実行し、package-lock.json をコミット
 - run: npm ci
 - run: npx jiku lint --locale ja docs/ specs/
+- run: npx jiku verify --certificate dist/cert.json docs/ specs/
 - run: npx jiku diff --git origin/main..HEAD --format html -o diff.html specs/
 ```
 
@@ -102,8 +107,8 @@ GitHub Action は比較元のコミットにあるルートの `jiku.json` を�
 
 | 終了コード | 意味 | 条件 | stdout |
 | --- | --- | --- | --- |
-| `0` | 成功 | エラー 0 件（警告のみ・`--help`・`--version` を含む） | 出力／サマリー |
-| `1` | 失敗 | 検証エラー、未整形ファイル（`fmt --check`）、未決 TBD 残存（`tbd --strict`）、I/O エラー | コマンド別 |
+| `0` | 成功 | エラー 0 件（`verify` は全ファイル `verified`、警告のみ・`--help`・`--version` を含む） | 出力／サマリー |
+| `1` | 失敗 | 検証エラー、`verify` の `failed` / `incomplete`、未整形ファイル（`fmt --check`）、未決 TBD 残存（`tbd --strict`）、I/O エラー | コマンド別 |
 | `2` | 使い方誤り | 引数不足・未知オプション・不正なオプション値 | 空 |
 
 ### PR で検査範囲を確認する
@@ -124,6 +129,7 @@ Action の `fail-on-warnings` は現在の警告すべて、`require-comparable`
 | `fail-on-escalation` | 許可への変更、拒否から条件付き許可への変更 |
 | `fail-on-condition-change` | 条件文の編集・削除。権限表の ID や操作名が変わり、以前の条件を対応付けできない場合を含む |
 | `require-comparable` | 探索上限、対応付け不能な軸、未対応のスキーマ変更など |
+| `verify-certificate` | `jiku verify` で SHA-256 検証証明書を生成し、`failed` または `incomplete` 判定をブロック（`certificate-path` で JSON 保存可） |
 
 ブロックIDを変更した場合も、元の禁止条件の削除と新しい権限表の許可を個別に検査します。対応付けできない禁止条件は `baseline_unmapped` として残ります。
 

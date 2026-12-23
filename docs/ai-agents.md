@@ -7,26 +7,27 @@ flowchart LR
   AGENT["AI Coding Agent<br/>Claude Code / Cursor / Codex"]
   SKILL["SKILL.md<br/>6-block syntax & rules"]
   MCP["jiku mcp (stdio)<br/>Pure Rust or Node/Bun"]
-  ENG["0-Token Engine<br/>BFS · Intervals · Schema"]
+  ENG["0-Token Engine<br/>ROBDD · Symbolic · CEGIS · SHA-256"]
   PR["Verified Spec &<br/>Behavioral Diff"]
   SKILL -.->|guides authoring| AGENT
   AGENT -->|JSON-RPC 2.0| MCP
   MCP --> ENG
-  ENG -->|diagnostics · diff · SVG · exports| AGENT
+  ENG -->|diagnostics · certs · repairs · diff · SVG| AGENT
   AGENT --> PR
 ```
 
 ## 1. Built-in MCP Tools (`jiku mcp`)
 
-`jiku mcp` speaks standard MCP JSON-RPC 2.0 over stdio (zero external SDK or network calls) in both the **Pure Rust native binary** and **`@jiku-lang/jiku`**.
+`jiku mcp` speaks standard MCP JSON-RPC 2.0 over stdio (zero external SDK or network calls) in both the **Pure Rust native binary** and **`@jiku-lang/jiku`**, exposing the same 6 tools.
 
 | Tool | Inputs | Output |
 | --- | --- | --- |
 | `jiku_lint` | `source` or `path`, `filename?`, `allow_tbd?` | Structured JSON (`valid`, `diagnostics`, `warnings`, `tbdItems`) covering all 0-Token checks |
+| `jiku_verify` | `source` or `path`, `filename?`, `allow_tbd?`, `include_repairs?`, `mbt_trials?` | Unified formal verification summary (symbolic decision tables, ROBDD temporal invariants, cross-block checks), verified CEGIS repair hints, stateful MBT trace shrinking, and SHA-256 verification certificate |
 | `jiku_diff` | `before` & `after` (or `before_path` & `after_path`) | Semantic & behavioral diff (state transitions, decision rules, permission escalations/revocations) . Read `structuredContent` for `before` and `after` validation, `diff`, in-scope completion (`complete`) and exclusions (`unchecked`) |
 | `jiku_format` | `source` or `path`, `filename?` | Canonically formatted `.jiku` or Markdown with formatted ```` ```jiku ```` fences |
 | `jiku_export` | `source` or `path`, `target`: `openapi \| sql \| oracle`, `format?` | OpenAPI 3.1 (YAML/JSON), PostgreSQL SQL DDL, or executable test oracle JSON |
-| `jiku_render_svg` | `source` or `path`, `filename?` | Standalone zero-React inline SVG diagrams for `state_transitions` and `decision_table` |
+| `jiku_render_svg` | `source` or `path`, `filename?` | Standalone zero-React inline SVG diagrams for `state_transitions` and `decision_table` with violation/subsumed/conflict highlights |
 
 ## 2. Configure Your MCP Client
 

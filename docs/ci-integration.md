@@ -8,6 +8,7 @@ Automate canonical format checks, 0-token linting for `.jiku` and Markdown-embed
 flowchart TD
   EV["PR / push to main"] --> FMT["jiku fmt --check<br/>Canonical format"]
   FMT --> LINT["jiku lint<br/>0-Token model & ref checks"]
+  LINT --> VERIFY["jiku verify --certificate<br/>SHA-256 formal certificate"]
   LINT --> DIFF["jiku diff (PR)<br/>Behavioral Markdown & SVG HTML"]
   LINT --> TBD["jiku tbd --strict (main)<br/>Zero unresolved ? gate"]
   DIFF --> PR["PR Comment<br/>.github/actions/jiku-diff"]
@@ -41,6 +42,8 @@ jobs:
           locale: "en"
           fail-on-warnings: "true"
           require-comparable: "true"
+          verify-certificate: "true"
+          certificate-path: "dist/verify-cert.json"
           strict-tbd: ${{ github.ref == 'refs/heads/main' }}
 ```
 
@@ -85,6 +88,7 @@ The GitHub Action reads `jiku.json` at the root of the base commit. A proposal c
 - run: curl -fsSL https://raw.githubusercontent.com/Accel-Hack/jiku/v2/install.sh | sh
 - run: ~/.local/bin/jiku fmt --check specs/
 - run: ~/.local/bin/jiku lint --locale en docs/ specs/
+- run: ~/.local/bin/jiku verify --certificate dist/cert.json docs/ specs/
 
 # Option B: Node.js 22+ (full CLI including HTML visual diff & OpenAPI/SQL drift)
 - uses: actions/setup-node@v4
@@ -93,6 +97,7 @@ The GitHub Action reads `jiku.json` at the root of the base commit. A proposal c
 # Run npm install -D @jiku-lang/jiku locally and commit the package lockfile first.
 - run: npm ci
 - run: npx jiku lint --locale en docs/ specs/
+- run: npx jiku verify --certificate dist/cert.json docs/ specs/
 - run: npx jiku diff --git origin/main..HEAD --format html -o diff.html specs/
 ```
 
@@ -102,8 +107,8 @@ Every command follows [tooling section 2](../spec/tooling.en.md#2-exit-status-an
 
 | Exit code | Result | Conditions | stdout |
 | --- | --- | --- | --- |
-| `0` | Success | Zero errors (including warnings only, `--help`, `--version`) | Output / summary |
-| `1` | Failure | Validation error, unformatted file (`fmt --check`), unresolved TBD (`tbd --strict`), or I/O failure | Per command |
+| `0` | Success | Zero errors (`verify` requires every file to be `verified`; warnings only, `--help`, `--version`) | Output / summary |
+| `1` | Failure | Validation error, `verify` `failed` / `incomplete`, unformatted file (`fmt --check`), unresolved TBD (`tbd --strict`), or I/O failure | Per command |
 | `2` | Usage error | Missing argument, unknown option, or invalid option value | Empty |
 
 ### Review coverage in a pull request
@@ -124,6 +129,7 @@ The Action's `fail-on-warnings` covers all current warnings. `require-comparable
 | `fail-on-escalation` | A new grant or a change from denied to conditional access |
 | `fail-on-condition-change` | Edits or removal of permission conditions, including a condition left unmatched by a renamed action or matrix. A reviewer assesses the wording. |
 | `require-comparable` | Search limits, unmapped axes or unsupported schema changes |
+| `verify-certificate` | Runs `jiku verify` to emit SHA-256 verification certificates and blocks `failed` or `incomplete` verdicts (optionally saved via `certificate-path`) |
 
 Across block ID changes, removed invariants and grants in new matrices are reviewed separately. A protection with no matching block is marked `baseline_unmapped`.
 

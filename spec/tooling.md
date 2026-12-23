@@ -16,3 +16,4 @@
 - <a name="5-整形fmt"></a>[5. 整形（fmt）](tooling.jp.md#5-整形fmt)
 - <a name="6-検査lint"></a>[6. 検査（lint）](tooling.jp.md#6-検査lint)
 - <a name="7-エディタと-lsp"></a>[7. エディタと LSP](tooling.jp.md#7-エディタと-lsp)
+- <a name="8-形式検証と検証証明書verify"></a>[8. 形式検証と検証証明書（verify）](tooling.jp.md#8-形式検証と検証証明書verify)

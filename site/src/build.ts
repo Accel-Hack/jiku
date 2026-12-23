@@ -91,12 +91,12 @@ function renderCodeFrame(opts: {
 
 const BLOCK_DESCRIPTIONS: Record<string, { ja: string; en: string }> = {
   state_transitions: {
-    ja: "単軸・多軸の状態遷移と禁止不変条件（forbid）。到達不能・デッドロック・不変条件違反を 0 トークン検査。",
-    en: "Single- and multi-axis state machines with forbid invariants; checks unreachability, deadlocks, and invariant violations.",
+    ja: "単軸・多軸の状態遷移と時相不変条件（forbid / precedence / eventually / irreversible）。ROBDD/BFS で 0 トークン証明。",
+    en: "Single- and multi-axis state machines with temporal invariants (forbid, precedence, eventually, irreversible), proved via ROBDD/BFS.",
   },
   decision_table: {
-    ja: "条件ドメインと結果列の判定表。重複衝突（conflict）と未網羅ギャップ（gap）を決定論的に検出。",
-    en: "Condition/outcome decision tables with hit policies; deterministically detects rule conflicts and coverage gaps.",
+    ja: "条件ドメインと結果列の判定表。記号分割により重複衝突・未網羅ギャップ・包含ルールを 0 トークン証明。",
+    en: "Condition/outcome decision tables with hit policies; symbolically proves rule conflicts, coverage gaps, and subsumed rules.",
   },
   permission_matrix: {
     ja: "ロール × 操作の認可マトリクス。PR での権限昇格・剥奪を行動差分で可視化。",
@@ -237,6 +237,7 @@ function renderShell(opts: {
           <li><a href="${escapeHtml(localePath(opts.locale, "/docs/layers/"))}">${isJa ? "4 層アーキテクチャ" : "4-Layer Architecture"}</a></li>
           <li><a href="${escapeHtml(localePath(opts.locale, "/docs/blocks/"))}">${isJa ? "標準 6 ブロック" : "6 Standard Blocks"}</a></li>
           <li><a href="${escapeHtml(localePath(opts.locale, "/docs/lowering/"))}">${isJa ? "変換・Lint 仕様" : "Lowering & Lint"}</a></li>
+          <li><a href="${escapeHtml(localePath(opts.locale, "/docs/semantics/"))}">${isJa ? "形式意味論・証明書" : "Formal Semantics"}</a></li>
         </ul>
       </div>
       <div class="footer-col">

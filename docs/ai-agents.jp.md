@@ -7,26 +7,27 @@ flowchart LR
   AGENT["AI コーディングエージェント<br/>Claude Code / Cursor / Codex"]
   SKILL["SKILL.md<br/>標準 6 ブロック規約"]
   MCP["jiku mcp (stdio)<br/>純 Rust / Node / Bun"]
-  ENG["0 トークン検証エンジン<br/>BFS · 区間判定 · Schema"]
+  ENG["0 トークン検証エンジン<br/>ROBDD · 記号分割 · CEGIS · SHA-256"]
   PR["検証済み仕様 &<br/>行動差分レビュー"]
   SKILL -.->|記法ガイド| AGENT
   AGENT -->|JSON-RPC 2.0| MCP
   MCP --> ENG
-  ENG -->|診断 · 差分 · SVG · 契約出力| AGENT
+  ENG -->|診断 · 証明書 · 修復案 · 差分 · SVG| AGENT
   AGENT --> PR
 ```
 
 ## 1. 内蔵 MCP ツール一覧（`jiku mcp`）
 
-`jiku mcp` は外部 SDK やネットワーク通信を一切使わない標準 stdio JSON-RPC 2.0 サーバーです。**純 Rust ネイティブバイナリ**と **`@jiku-lang/jiku`** の両方で同じ 5 ツールを提供します。
+`jiku mcp` は外部 SDK やネットワーク通信を一切使わない標準 stdio JSON-RPC 2.0 サーバーです。**純 Rust ネイティブバイナリ**と **`@jiku-lang/jiku`** の両方で同じ 6 ツールを提供します。
 
 | ツール名 | 主な引数 | 出力内容 |
 | --- | --- | --- |
 | `jiku_lint` | `source` または `path`, `filename?`, `allow_tbd?` | 構文・スキーマ・全 0 トークン論理検証の構造化 JSON（`valid`, `diagnostics`, `warnings`, `tbdItems`） |
+| `jiku_verify` | `source` または `path`, `filename?`, `allow_tbd?`, `include_repairs?`, `mbt_trials?` | 記号判定表・ROBDD 時相不変条件・クロスブロック形式検証の統合サマリー、CEGIS 最小修復ヒント、状態 MBT 反例縮小、SHA-256 検証証明書 |
 | `jiku_diff` | `before` & `after`（または `before_path` & `after_path`） | 状態遷移・判定表・権限昇格／剥奪の意味・行動差分 JSON 。`structuredContent` から `before`・`after` の検証結果、`diff`、検査対象内の完了フラグ `complete`、未検証範囲 `unchecked` を取得 |
 | `jiku_format` | `source` または `path`, `filename?` | 正規形に整形した `.jiku`、または本文を保持した Markdown |
 | `jiku_export` | `source` または `path`, `target`: `openapi \| sql \| oracle`, `format?` | OpenAPI 3.1（YAML/JSON）・PostgreSQL SQL DDL・テストオラクル JSON |
-| `jiku_render_svg` | `source` または `path`, `filename?` | `state_transitions` / `decision_table` の Zero-React スタンドアロン SVG 配列 |
+| `jiku_render_svg` | `source` または `path`, `filename?` | `state_transitions` / `decision_table` の Zero-React スタンドアロン SVG 配列（違反・包含・競合ハイライト付き） |
 
 ## 2. MCP クライアントの設定
 

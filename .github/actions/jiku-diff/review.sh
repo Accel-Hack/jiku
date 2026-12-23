@@ -28,6 +28,20 @@ config=$(git ls-tree "$base" -- jiku.json)
 if [[ -n "$config" ]]; then
   git show "$base:jiku.json" >"$out/base.json"
 fi
+if [[ ${VERIFY_CERTIFICATE:-false} == true ]]; then
+  verify_args=(verify --format json)
+  if [[ -n ${CERTIFICATE_PATH:-} ]]; then
+    verify_args+=(--certificate "$CERTIFICATE_PATH")
+  fi
+  if "${cli[@]}" "${verify_args[@]}" "${paths[@]}" > "$out/verify.json"; then
+    :
+  else
+    verify_rc=$?
+    if [[ "$verify_rc" -ne 1 ]]; then
+      exit "$verify_rc"
+    fi
+  fi
+fi
 node "$GITHUB_ACTION_PATH/summary.mjs" "$out"
 if [[ ${ANNOTATE:-false} == true ]]; then
   node "$GITHUB_ACTION_PATH/annotations.mjs" "$out/json" "$base" "$head"

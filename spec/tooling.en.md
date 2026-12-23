@@ -2,7 +2,7 @@
 
 [English](tooling.en.md) · [日本語](tooling.jp.md)
 
-This specification defines the external behavior of command-line tools and editor integrations that handle `.jiku` files: exit status, diagnostic output, how the input set is built, the behavior of formatting and checking, and positions in editors. Other documents define the meaning of the language; this one covers only how results reach people and programs. Sections 1–7 are normative. See also the [grammar](grammar.en.md), [Layer 2 conversion](lowering.en.md), [references](references.en.md), and [conformance](governance.en.md) specifications.
+This specification defines the external behavior of command-line tools and editor integrations that handle `.jiku` files: exit status, diagnostic output, how the input set is built, formatting, checking, formal verification, and positions in editors. Other documents define the meaning of the language; this one covers only how results reach people and programs. Sections 1–8 are normative. See also the [grammar](grammar.en.md), [Layer 2 conversion](lowering.en.md), [formal semantics](semantics.en.md), [references](references.en.md), and [conformance](governance.en.md) specifications.
 
 ## 1. Scope
 
@@ -164,4 +164,17 @@ Editor integrations (Language Server Protocol and similar) map tool diagnostics 
 - A formatting request (`textDocument/formatting`) returns a single edit that replaces the whole document with the canonical form of section 5. Return no edit for a document that cannot be validated.
 - A document being edited is validated with its unsaved content. Checks that use the input set (the reference checks of section 6) read other workspace files with their saved content.
 
-Reference implementation: start the language server with `bun run lsp` (`src/tools/lsp.ts`); it speaks LSP over standard input and output and supports diagnostics (with source spans), formatting, completion (`textDocument/completion`), hover (`textDocument/hover`), go-to-definition (`textDocument/definition`), find references (`textDocument/references`), cross-file rename (`textDocument/prepareRename` and `textDocument/rename`), and document symbols (`textDocument/documentSymbol`). When an ancestor `jiku.json` explicitly includes the edited file in its non-recursive `inputs` list, the server uses that input set; otherwise the input set is the `.jiku` files in the edited page's directory (section 4.1 item 3), and an unsaved buffer (such as `untitled:`) is checked alone ([references section 7](references.en.md#7-projects-and-resolution-rules) rule 4). Edits are checked once typing pauses for 200 ms; saved neighbours are re-read only when they change. A message the server cannot use gets a JSON-RPC error (or, for a notification, a `window/logMessage`) and does not stop the server.
+Reference implementation: start the language server with `bun run lsp` (`src/tools/lsp.ts`) or `jiku lsp` (native Rust binary); it speaks LSP over standard input and output and supports diagnostics (with source spans), formatting, CEGIS quick fixes (`textDocument/codeAction`), completion (`textDocument/completion`), hover (`textDocument/hover`), go-to-definition (`textDocument/definition`), find references (`textDocument/references`), cross-file rename (`textDocument/prepareRename` and `textDocument/rename`), and document symbols (`textDocument/documentSymbol`). When an ancestor `jiku.json` explicitly includes the edited file in its non-recursive `inputs` list, the server uses that input set; otherwise the input set is the `.jiku` files in the edited page's directory (section 4.1 item 3), and an unsaved buffer (such as `untitled:`) is checked alone ([references section 7](references.en.md#7-projects-and-resolution-rules) rule 4). Edits are checked once typing pauses for 200 ms; saved neighbours are re-read only when they change. A message the server cannot use gets a JSON-RPC error (or, for a notification, a `window/logMessage`) and does not stop the server.
+
+## 8. Formal verification and certificates (verify)
+
+The formal verification subcommand (`jiku verify`) runs symbolic decision-table partitioning, ROBDD/BFS temporal model checking, and cross-block verification over the input set, emitting deterministic SHA-256 verification certificates per [semantics section 6](semantics.en.md#6-verification-certificates-and-completeness-contract).
+
+| Verdict (`verdict`) | Meaning | Exit status |
+| --- | --- | --- |
+| `"verified"` | All pages passed syntax, schema, symbolic decision-table, temporal invariant, and cross-block checks completely with zero violations | `0` |
+| `"failed"` | At least one syntax/schema error, decision conflict/gap/subsumed rule, invariant violation/deadlock, or cross-block finding | `1` |
+| `"incomplete"` | No violation detected, but state-space or symbolic bounds prevented a complete proof | `1` |
+
+- **T-12** `verify` MUST return exit status `0` only when every verified file has `verdict: "verified"`, `1` on `"failed"`, `"incomplete"`, or input-set failure, and `2` on command-line usage errors.
+- **T-13** When `--certificate <path>` is specified, `verify` MUST write canonical deterministic JSON (including `source_sha256` and `certificate_sha256`) to that path. When multiple files are passed, `verify` resolves `decision_ref`, `permission_matrix`, and `data_model` references across the entire input set.
