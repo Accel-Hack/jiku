@@ -13,12 +13,13 @@ const requests = [
   { method: "notifications/initialized" },
   { id: 2, method: "tools/list" },
   call(3, "jiku_lint", { source: after, filename: "shipping.md" }),
-  call(4, "jiku_diff", { before, after }),
-  call(5, "jiku_export", { source: after, target: "oracle" }),
-  call(6, "jiku_format", { source: after.replace("hit_policy = unique", "hit_policy=unique") }),
-  call(7, "jiku_render_svg", { source: after }),
-  call(8, "jiku_lint", {}),
-  { id: 9, method: "ping" },
+  call(4, "jiku_verify", { source: after, filename: "shipping.md" }),
+  call(5, "jiku_diff", { before, after }),
+  call(6, "jiku_export", { source: after, target: "oracle" }),
+  call(7, "jiku_format", { source: after.replace("hit_policy = unique", "hit_policy=unique") }),
+  call(8, "jiku_render_svg", { source: after }),
+  call(9, "jiku_lint", {}),
+  { id: 10, method: "ping" },
 ];
 const input = requests.map(request => JSON.stringify({ jsonrpc: "2.0", ...request }) + "\n").join("");
 const run = spawnSync(process.execPath, [process.argv[2] ?? "dist/cli.js", "mcp"], {
@@ -27,12 +28,14 @@ const run = spawnSync(process.execPath, [process.argv[2] ?? "dist/cli.js", "mcp"
 assert.equal(run.status, 0, run.error?.message ?? run.stderr);
 assert.ok(run.stdout.length, "MCP must respond before EOF");
 const replies = run.stdout.trim().split("\n").map(line => JSON.parse(line));
-assert.deepEqual(replies.map(r => r.id), [1, 2, 3, 4, 5, 6, 7, 8, 9]);
-const [init, list, lint, diff, oracle, fmt, svg, invalid, ping] = replies.map(r => r.result);
+assert.deepEqual(replies.map(r => r.id), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+const [init, list, lint, verify, diff, oracle, fmt, svg, invalid, ping] = replies.map(r => r.result);
 assert.equal(init.serverInfo.version, JSON.parse(read("package.json")).version);
-assert.deepEqual(list.tools.map(t => t.name).sort(), requests.slice(3, 8).map(r => r.params.name).sort());
+assert.deepEqual(list.tools.map(t => t.name).sort(), requests.slice(3, 9).map(r => r.params.name).sort());
 const payload = result => JSON.parse(result.content[0].text);
 assert.equal(payload(lint).valid, true);
+assert.equal(payload(verify).verdict, "verified");
+assert.equal(verify.structuredContent.complete, true);
 assert.equal(diff.structuredContent.before.valid, true);
 assert.equal(diff.structuredContent.after.valid, true);
 assert.equal(diff.structuredContent.complete, true);

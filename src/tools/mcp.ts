@@ -13,6 +13,7 @@
 import { readFileSync } from "node:fs";
 import packageJson from "../../package.json";
 import { exportSpecToOpenApi, exportSpecToSqlDdl } from "@jiku-lang/jiku/exporters";
+import { verifySpecFormal } from "@jiku-lang/jiku/formal";
 import { collectSpecLintWarnings } from "@jiku-lang/jiku/lint";
 import { extractSpecTestOracle } from "@jiku-lang/jiku/logic";
 import {
@@ -76,6 +77,41 @@ export const MCP_TOOL_DEFINITIONS: readonly McpToolDefinition[] = [
           type: "string",
           enum: ["en", "ja"],
           description: "Diagnostic language ('en' default, or 'ja').",
+        },
+      },
+    },
+  },
+  {
+    name: "jiku_verify",
+    description:
+      "Run full formal verification on a .jiku or Markdown specification: symbolic decision-table proofs, ROBDD/BFS temporal state-machine proofs, cross-block guard/RBAC/SoD/DB-enum verification, and model-checked CEGIS repair hints.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        source: {
+          type: "string",
+          description: "Raw .jiku or Markdown source text containing ```jiku blocks.",
+        },
+        path: {
+          type: "string",
+          description: "Path to a local .jiku or .md file (used when source is omitted).",
+        },
+        filename: {
+          type: "string",
+          description: "Optional virtual filename (e.g. 'order-spec.md') for Markdown spec_key derivation.",
+        },
+        allow_tbd: {
+          type: "boolean",
+          description: "Allow unresolved `?` TBD markers without failing validation (default: true).",
+        },
+        locale: {
+          type: "string",
+          enum: ["en", "ja"],
+          description: "Diagnostic language ('en' default, or 'ja').",
+        },
+        include_repairs: {
+          type: "boolean",
+          description: "Include model-checked CEGIS minimal repair hints for detected violations (default: true).",
         },
       },
     },
@@ -273,6 +309,51 @@ export class JikuMcpServer {
             2,
           ),
         );
+      }
+      case "jiku_verify": {
+        const resolved = resolveInput(args, "source", "path", "filename");
+        if ("error" in resolved) return toolErr(resolved.error);
+        const allowTbd = typeof args.allow_tbd === "boolean" ? args.allow_tbd : true;
+        const locale = args.locale === "ja" ? "ja" : "en";
+        const includeRepairs =
+          typeof args.include_repairs === "boolean" ? args.include_repairs : true;
+        const filePath = effectiveFilePath(resolved.filename, resolved.source);
+        const res = validateJikuInput(resolved.source, { allowTbd, filePath });
+        const warnings = res.document
+          ? collectSpecLintWarnings(res.document, { locale })
+          : [];
+        const formal = res.document
+          ? verifySpecFormal(res.document, { includeRepairs })
+          : null;
+        const complete = res.valid && (formal?.complete ?? false);
+        const verdict = !res.valid
+          ? "failed"
+          : (formal?.verdict ?? "verified") === "verified" && warnings.length === 0
+            ? "verified"
+            : (formal?.verdict ?? "verified") === "incomplete"
+              ? "incomplete"
+              : warnings.length > 0 || formal?.verdict === "failed"
+                ? "failed"
+                : "verified";
+        const payload = {
+          valid: res.valid,
+          verdict,
+          complete,
+          specKey: res.document?.spec_key ?? null,
+          title: res.document?.title ?? null,
+          diagnostics: res.diagnostics,
+          warnings,
+          tbdItems: res.tbdItems,
+          decisionTables: formal?.decisionTables ?? [],
+          stateMachines: formal?.stateMachines ?? [],
+          crossBlock: formal?.crossBlock ?? null,
+          repairs: formal?.repairs ?? [],
+          unchecked: formal?.unchecked ?? [],
+        };
+        return {
+          ...toolOk(JSON.stringify(payload, null, 2)),
+          structuredContent: payload,
+        };
       }
       case "jiku_diff": {
         if (args.change_reason !== undefined && typeof args.change_reason !== "string") return toolErr("change_reason must be a string");

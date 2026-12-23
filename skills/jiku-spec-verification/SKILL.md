@@ -80,6 +80,7 @@ When connected to the built-in zero-dependency `jiku mcp` server (stdio JSON-RPC
 | Tool | Required / Key Inputs | Purpose |
 | --- | --- | --- |
 | `jiku_lint` | `source` or `path` (`filename?`, `allow_tbd?`) | Run syntax, schema, and all 0-Token logic checks (returns JSON diagnostics & warnings) |
+| `jiku_verify` | `source` or `path` (`filename?`, `allow_tbd?`, `include_repairs?`) | Run full formal verification (symbolic decision proofs, ROBDD/BFS temporal proofs, cross-block checks, and CEGIS minimal repair hints) |
 | `jiku_diff` | `before` & `after` (or `before_path` & `after_path`) | Compute semantic & behavioral diff across state machines, decision tables, and permissions |
 | `jiku_format` | `source` or `path` (`filename?`) | Return canonically formatted `.jiku` or Markdown with formatted ` ```jiku ` fences |
 | `jiku_export` | `source` or `path`, `target`: `"openapi" \| "sql" \| "oracle"`, `format?` | Export OpenAPI 3.1 (YAML/JSON), PostgreSQL SQL DDL, or executable test oracle JSON |

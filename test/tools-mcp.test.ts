@@ -57,13 +57,13 @@ test("JikuMcpServer handles initialize, ping, notifications, tools/list, and unk
   expect(list.result.tools.map((t: any) => t.name)).toEqual(
     MCP_TOOL_DEFINITIONS.map((t) => t.name),
   );
-  expect(list.result.tools).toHaveLength(5);
+  expect(list.result.tools).toHaveLength(6);
 
   const unknown = server.handleMessage({ jsonrpc: "2.0", id: 4, method: "unknown/op" });
   expect(unknown?.error?.code).toBe(-32601);
 });
 
-test("JikuMcpServer executes all 5 tools across .jiku and Markdown inputs", () => {
+test("JikuMcpServer executes all 6 tools across .jiku and Markdown inputs", () => {
   const server = new JikuMcpServer();
 
   // 1. jiku_lint on Markdown with conflict
@@ -78,6 +78,28 @@ test("JikuMcpServer executes all 5 tools across .jiku and Markdown inputs", () =
   const lintPayload = JSON.parse(lintRes.result.content[0].text);
   expect(lintPayload.valid).toBe(true);
   expect(lintPayload.warnings.some((w: any) => w.rule === "decision_table_conflict")).toBe(true);
+
+  // 1b. jiku_verify returns formal proofs + CEGIS repairs on conflict and verified on clean spec
+  const verifyClean = server.handleMessage({
+    jsonrpc: "2.0",
+    id: 101,
+    method: "tools/call",
+    params: { name: "jiku_verify", arguments: { source: sampleJiku } },
+  }) as any;
+  expect(verifyClean.result.isError).toBe(false);
+  expect(verifyClean.result.structuredContent.verdict).toBe("verified");
+  expect(verifyClean.result.structuredContent.complete).toBe(true);
+  expect(verifyClean.result.structuredContent.decisionTables).toHaveLength(1);
+
+  const verifyConflict = server.handleMessage({
+    jsonrpc: "2.0",
+    id: 102,
+    method: "tools/call",
+    params: { name: "jiku_verify", arguments: { source: mdConflict, filename: "checkout.md" } },
+  }) as any;
+  expect(verifyConflict.result.isError).toBe(false);
+  expect(verifyConflict.result.structuredContent.verdict).toBe("failed");
+  expect(verifyConflict.result.structuredContent.repairs.length).toBeGreaterThan(0);
 
   // 2. jiku_diff
   const afterJiku = sampleJiku.replace('| "free" => "5" |', '| "free" => "8" |');
@@ -137,7 +159,7 @@ test("JikuMcpServer executes all 5 tools across .jiku and Markdown inputs", () =
   expect(svgs[0].svg).toContain("<svg ");
 });
 
-test("official AI coding agent SKILL.md has valid YAML frontmatter and documents all 5 MCP tools", () => {
+test("official AI coding agent SKILL.md has valid YAML frontmatter and documents all 6 MCP tools", () => {
   const skillText = readFileSync(
     join(root, "skills/jiku-spec-verification/SKILL.md"),
     "utf8",

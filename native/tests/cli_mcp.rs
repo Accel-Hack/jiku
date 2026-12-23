@@ -78,6 +78,7 @@ fn native_mcp_serves_all_five_tools_over_stdio() {
         tool_names,
         vec![
             "jiku_lint",
+            "jiku_verify",
             "jiku_diff",
             "jiku_format",
             "jiku_export",
@@ -109,6 +110,27 @@ fn native_mcp_serves_all_five_tools_over_stdio() {
         .unwrap()
         .iter()
         .any(|w| w["rule"] == "decision_table_conflict"));
+
+    // 4b. jiku_verify on Markdown with a conflict returns verdict = failed + repairs
+    send_ndjson(
+        &mut stdin,
+        &json!({
+            "jsonrpc": "2.0",
+            "id": 40,
+            "method": "tools/call",
+            "params": {
+                "name": "jiku_verify",
+                "arguments": { "source": md_conflict, "filename": "shipping.md" }
+            }
+        }),
+    );
+    let verify_resp = read_ndjson(&mut stdout);
+    assert_eq!(verify_resp["result"]["isError"], false);
+    assert_eq!(verify_resp["result"]["structuredContent"]["verdict"], "failed");
+    assert!(!verify_resp["result"]["structuredContent"]["repairs"]
+        .as_array()
+        .unwrap()
+        .is_empty());
 
     // 5. jiku_diff
     let before = "[spec S] \"S\"\nversion = 1\n\n[[decision_table #fee]] \"Fee\"\nhit_policy = unique\n| \"tier\" => \"fee\" |\n| --- => --- |\n| \"pro\" => \"0\" |\n";

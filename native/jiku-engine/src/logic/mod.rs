@@ -7,6 +7,7 @@ pub mod bdd;
 pub mod contracts;
 pub mod cross_block;
 pub mod decision;
+pub mod repair;
 pub mod state_machine;
 pub mod symbolic_decision;
 pub mod symbolic_state;

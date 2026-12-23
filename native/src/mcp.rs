@@ -158,6 +158,21 @@ fn tool_definitions() -> Value {
             }
         },
         {
+            "name": "jiku_verify",
+            "description": "Run full formal verification on a .jiku or Markdown specification: symbolic decision-table proofs, ROBDD/BFS temporal state-machine proofs, cross-block guard/RBAC/SoD/DB-enum verification, and model-checked CEGIS repair hints.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "source": { "type": "string", "description": "Raw .jiku or Markdown source text containing ```jiku blocks." },
+                    "path": { "type": "string", "description": "Path to a local .jiku or .md file (used when source is omitted)." },
+                    "filename": { "type": "string", "description": "Optional virtual filename (e.g. 'order-spec.md') for Markdown spec_key derivation." },
+                    "allow_tbd": { "type": "boolean", "description": "Allow unresolved `?` TBD markers without failing validation (default: true)." },
+                    "locale": { "type": "string", "enum": ["en", "ja"], "description": "Diagnostic language ('en' default, or 'ja')." },
+                    "include_repairs": { "type": "boolean", "description": "Include model-checked CEGIS minimal repair hints for detected violations (default: true)." }
+                }
+            }
+        },
+        {
             "name": "jiku_diff",
             "description": "Return structuredContent with before/after validation, diff, complete, unchecked, authorReason, actions and approvals. Compute a semantic and behavioral diff between two versions of a .jiku or Markdown-embedded ```jiku specification (state transitions, decision table rules, permission escalations/revocations).",
             "inputSchema": {
@@ -271,6 +286,68 @@ fn call_tool(name: &str, args: &Value) -> Value {
                 "tbdItems": res.tbd_items,
             });
             tool_ok(serde_json::to_string_pretty(&payload).unwrap_or_default())
+        }
+        "jiku_verify" => {
+            let (source, filename) = match resolve_input(args, "source", "path", "filename") {
+                Ok(v) => v,
+                Err(e) => return tool_err(e),
+            };
+            let allow_tbd = args
+                .get("allow_tbd")
+                .and_then(Value::as_bool)
+                .unwrap_or(true);
+            let locale = args
+                .get("locale")
+                .and_then(Value::as_str)
+                .map(Locale::parse)
+                .unwrap_or(Locale::En);
+            let include_repairs = args
+                .get("include_repairs")
+                .and_then(Value::as_bool)
+                .unwrap_or(true);
+            let res = validate_any(&source, filename.as_deref(), allow_tbd, locale);
+            let formal = res.document.as_ref().map(|d| {
+                jiku_engine::logic::repair::build_formal_verification_summary_native(
+                    d,
+                    include_repairs,
+                )
+            });
+            let complete = res.valid && formal.as_ref().is_some_and(|f| f.complete);
+            let verdict = if !res.valid {
+                "failed"
+            } else {
+                let f_verdict = formal
+                    .as_ref()
+                    .map(|f| f.verdict.as_str())
+                    .unwrap_or("verified");
+                if f_verdict == "verified" && res.warnings.is_empty() {
+                    "verified"
+                } else if f_verdict == "incomplete" {
+                    "incomplete"
+                } else if !res.warnings.is_empty() || f_verdict == "failed" {
+                    "failed"
+                } else {
+                    "verified"
+                }
+            };
+            let payload = json!({
+                "valid": res.valid,
+                "verdict": verdict,
+                "complete": complete,
+                "specKey": res.document.as_ref().map(|d| d.spec_key.as_str()),
+                "title": res.document.as_ref().map(|d| d.title.as_str()),
+                "diagnostics": res.diagnostics,
+                "warnings": res.warnings,
+                "tbdItems": res.tbd_items,
+                "decisionTables": formal.as_ref().map(|f| &f.decision_tables).cloned().unwrap_or_default(),
+                "stateMachines": formal.as_ref().map(|f| &f.state_machines).cloned().unwrap_or_default(),
+                "crossBlock": formal.as_ref().map(|f| &f.cross_block),
+                "repairs": formal.as_ref().map(|f| &f.repairs).cloned().unwrap_or_default(),
+                "unchecked": formal.as_ref().map(|f| &f.unchecked).cloned().unwrap_or_default(),
+            });
+            let mut reply = tool_ok(serde_json::to_string_pretty(&payload).unwrap_or_default());
+            reply["structuredContent"] = payload;
+            reply
         }
         "jiku_diff" => {
             if args.get("change_reason").is_some_and(|r| !r.is_string()) {

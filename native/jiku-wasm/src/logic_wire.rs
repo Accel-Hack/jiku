@@ -341,6 +341,50 @@ pub fn dispatch_logic_op(op: &str, payload: &str) -> Option<String> {
                 Err(e) => err_json(e),
             }
         }
+        "logic.suggest_spec_repairs" => {
+            match serde_json::from_str::<VerifyAcceptanceReq>(payload) {
+                Ok(req) => to_json(&jiku_engine::logic::repair::suggest_spec_repairs(
+                    &req.doc,
+                    &req.related_docs,
+                )),
+                Err(e) => err_json(e),
+            }
+        }
+        "logic.synthesize_diff_tests" => {
+            #[derive(Deserialize)]
+            struct SynthReq {
+                before: InputSpecDocLite,
+                after: InputSpecDocLite,
+            }
+            match serde_json::from_str::<SynthReq>(payload) {
+                Ok(req) => to_json(&jiku_engine::logic::repair::synthesize_diff_tests(
+                    &req.before,
+                    &req.after,
+                )),
+                Err(e) => err_json(e),
+            }
+        }
+        "logic.verify_spec_formal" => {
+            #[derive(Deserialize)]
+            struct VerifyFormalReq {
+                doc: InputSpecDocLite,
+                #[serde(rename = "relatedDocs", default)]
+                related_docs: Vec<InputSpecDocLite>,
+                #[serde(rename = "includeRepairs", default = "default_true")]
+                include_repairs: bool,
+            }
+            fn default_true() -> bool {
+                true
+            }
+            match serde_json::from_str::<VerifyFormalReq>(payload) {
+                Ok(req) => to_json(&jiku_engine::logic::repair::build_formal_verification_summary(
+                    &req.doc,
+                    &req.related_docs,
+                    req.include_repairs,
+                )),
+                Err(e) => err_json(e),
+            }
+        }
         "schema.validate" => match serde_json::from_str::<ValidateJsonSchemaReq>(payload) {
             Ok(req) => {
                 let locale_en = req
