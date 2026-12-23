@@ -7,6 +7,26 @@ export type RegressionCase = { specKey: string; blockId: string } & (
   | { kind: "trace"; steps: StateMachineTraceStep[]; expected: false }
 );
 
+const REGION_RANGE_RE = /^(-?\d+(?:\.\d+)?)(\.\.<?)(-?\d+(?:\.\d+)?)$/;
+
+function boundaryValuesForConstraint(constraint: string): string[] {
+  const m = REGION_RANGE_RE.exec(constraint.trim());
+  if (!m) return [];
+  const low = Number(m[1]);
+  const exclusive = m[2] === "..<";
+  const high = Number(m[3]);
+  if (!Number.isFinite(low) || !Number.isFinite(high)) return [];
+  const out = [String(low)];
+  if (exclusive) {
+    if (Number.isInteger(low) && Number.isInteger(high) && high - low >= 2) {
+      out.push(String(high - 1));
+    }
+  } else if (high !== low) {
+    out.push(String(high));
+  }
+  return out;
+}
+
 /** Use only structured witnesses. Never parse user-controlled display text. */
 export function regressionCases(diff: SpecProjectDiffResult): RegressionCase[] {
   const cases: RegressionCase[] = [];
@@ -14,10 +34,30 @@ export function regressionCases(diff: SpecProjectDiffResult): RegressionCase[] {
     const { behavior, specKey } = page;
     for (const table of behavior?.decisionTables ?? []) {
       if (!table.comparable) continue;
+      const seenKeys = new Set<string>();
+      const pushDecision = (inputs: Record<string, string>, expected: string[][]) => {
+        const key = `${specKey}\0${table.blockId}\0${JSON.stringify(inputs)}`;
+        if (seenKeys.has(key)) return;
+        seenKeys.add(key);
+        cases.push({ kind: "decision", specKey, blockId: table.blockId, inputs, expected });
+      };
       for (const row of [...table.changedOutcomes, ...table.newlyUncovered, ...table.newlyCovered]) {
         const inputs = Object.fromEntries(table.conditionLabels.map((label, i) => [label, row.inputs[i]!]));
-        cases.push({ kind: "decision", specKey, blockId: table.blockId, inputs,
-          expected: "beforeOutcomes" in row ? row.beforeOutcomes : [] });
+        pushDecision(inputs, "beforeOutcomes" in row ? row.beforeOutcomes : []);
+      }
+      // Enrich with exact boundary endpoints from symbolic diff regions so off-by-one regressions are caught.
+      for (const reg of table.changedRegions ?? []) {
+        const expected = reg.kind === "newly_covered" ? [] : reg.beforeOutcomes;
+        const baseInputs = Object.fromEntries(
+          table.conditionLabels.map((label, i) => [label, reg.witness[i] ?? ""]),
+        );
+        for (const label of table.conditionLabels) {
+          const constraint = reg.region[label];
+          if (!constraint) continue;
+          for (const boundaryVal of boundaryValuesForConstraint(constraint)) {
+            pushDecision({ ...baseInputs, [label]: boundaryVal }, expected);
+          }
+        }
       }
     }
     for (const matrix of behavior?.permissionMatrices ?? []) {

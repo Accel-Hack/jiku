@@ -61,6 +61,7 @@ import { runLanguageServer } from "./tools/lsp";
 import { runMcpServer } from "./tools/mcp";
 import {
   verifySpecCertificate,
+  verifySpecProjectCertificates,
   type VerificationCertificate,
 } from "./specs/formal";
 import {
@@ -1027,18 +1028,26 @@ export async function runCli(
           );
           return 1;
         }
+        const loaded: Array<{ file: string; source: string }> = [];
+        for (const file of files) {
+          loaded.push({ file, source: await readUtf8File(file) });
+        }
+        const certs: VerificationCertificate[] =
+          loaded.length === 1
+            ? [
+                verifySpecCertificate(loaded[0]!.source, {
+                  filename: loaded[0]!.file,
+                  allowTbd,
+                }),
+              ]
+            : verifySpecProjectCertificates(
+                loaded.map((l) => ({ source: l.source, filename: l.file })),
+                { allowTbd },
+              );
         const entries: Array<{
           file: string;
           certificate: VerificationCertificate;
-        }> = [];
-        for (const file of files) {
-          const source = await readUtf8File(file);
-          const certificate = verifySpecCertificate(source, {
-            filename: file,
-            allowTbd,
-          });
-          entries.push({ file, certificate });
-        }
+        }> = loaded.map((l, idx) => ({ file: l.file, certificate: certs[idx]! }));
         const anyFailed = entries.some((e) => e.certificate.verdict === "failed");
         const allComplete = entries.every((e) => e.certificate.complete);
         const overallVerdict: "verified" | "failed" | "incomplete" = anyFailed

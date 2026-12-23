@@ -1315,8 +1315,20 @@ pub fn build_formal_verification_summary_native(
     doc: &crate::model::SpecDocument,
     include_repairs: bool,
 ) -> FormalVerificationSummary {
+    build_formal_verification_summary_native_with_related(doc, &[], include_repairs)
+}
+
+pub fn build_formal_verification_summary_native_with_related(
+    doc: &crate::model::SpecDocument,
+    related_docs: &[&crate::model::SpecDocument],
+    include_repairs: bool,
+) -> FormalVerificationSummary {
     let lite = spec_document_to_lite(doc);
-    build_formal_verification_summary(&lite, &[], include_repairs)
+    let related_lites: Vec<InputSpecDocLite> = related_docs
+        .iter()
+        .map(|d| spec_document_to_lite(d))
+        .collect();
+    build_formal_verification_summary(&lite, &related_lites, include_repairs)
 }
 
 #[allow(dead_code)]

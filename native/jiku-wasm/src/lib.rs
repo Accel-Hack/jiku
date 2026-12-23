@@ -298,6 +298,31 @@ pub fn invoke_json(op: &str, payload: &str) -> String {
                 Err(e) => err_json(e),
             }
         }
+        "engine.verify_certificates_project" => {
+            #[derive(serde::Deserialize)]
+            struct InputItem {
+                source: String,
+                #[serde(default)]
+                filename: Option<String>,
+            }
+            #[derive(serde::Deserialize)]
+            struct Req {
+                inputs: Vec<InputItem>,
+                #[serde(rename = "allowTbd", default)]
+                allow_tbd: bool,
+            }
+            match serde_json::from_str::<Req>(payload) {
+                Ok(req) => {
+                    let refs: Vec<(&str, Option<&str>)> = req
+                        .inputs
+                        .iter()
+                        .map(|i| (i.source.as_str(), i.filename.as_deref()))
+                        .collect();
+                    to_json(&jiku_engine::verify_certificates_project(&refs, req.allow_tbd))
+                }
+                Err(e) => err_json(e),
+            }
+        }
         "engine.verify_certificate_integrity" => {
             match serde_json::from_str::<jiku_engine::VerificationCertificate>(payload) {
                 Ok(cert) => to_json(&jiku_engine::verify_certificate_integrity(&cert)),

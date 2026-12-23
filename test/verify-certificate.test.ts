@@ -7,7 +7,10 @@ import { join, resolve } from "node:path";
 import {
   verifyCertificateIntegrity,
   verifySpecCertificate,
+  verifySpecProjectCertificates,
 } from "@jiku-lang/jiku/logic";
+import { diffSpecSources, regressionCases } from "@jiku-lang/jiku/tools/diff";
+import { renderSvgWasm } from "@jiku-lang/jiku/wasm";
 import { runCli } from "../src/cli";
 
 const CLEAN_SPEC = `[spec VERIFY-CLEAN] "Order & Shipping"
@@ -267,4 +270,98 @@ describe("Verification Certificates & jiku verify CLI (PR 5)", () => {
       await rm(dir, { recursive: true, force: true });
     }
   });
+
+  test("verifySpecProjectCertificates and multi-file jiku verify resolve cross-page guards across files", async () => {
+    const policyPage = `[spec POLICY] "Approval Policy"
+version = 1
+
+[[decision_table #gate]] "Gate"
+hit_policy = unique
+condition_domains.Risk = ["low", "high"]
+| "Risk" => "Decision" |
+| --- => --- |
+| "low" => "approve" |
+| "high" => "reject" |
+`;
+    const flowOk = `[spec FLOW] "Workflow"
+version = 1
+
+[[state_transitions #order]] "Order"
+mode = single
+initial = draft
+terminal = [approved]
+draft -> approved : "approve_order" { decision_ref = &POLICY#gate, decision_outcome = "approve" }
+`;
+    const flowBad = flowOk.replace('decision_outcome = "approve"', 'decision_outcome = "never_possible"');
+
+    const okCerts = verifySpecProjectCertificates([
+      { source: policyPage, filename: "policy.jiku" },
+      { source: flowOk, filename: "flow.jiku" },
+    ]);
+    expect(okCerts).toHaveLength(2);
+    expect(okCerts[1]?.verdict).toBe("verified");
+    expect(okCerts[1]?.checked_guards).toBe(1);
+    expect(okCerts[1]?.cross_block_findings).toBe(0);
+    expect(verifyCertificateIntegrity(okCerts[1]!)).toBe(true);
+
+    const badCerts = verifySpecProjectCertificates([
+      { source: policyPage, filename: "policy.jiku" },
+      { source: flowBad, filename: "flow.jiku" },
+    ]);
+    expect(badCerts[1]?.verdict).toBe("failed");
+    expect(badCerts[1]?.checked_guards).toBe(1);
+    expect(badCerts[1]?.cross_block_findings).toBe(1);
+    expect(verifyCertificateIntegrity(badCerts[1]!)).toBe(true);
+
+    // Multi-file CLI catches cross-page guard violation with exit code 1
+    const dir = await mkdtemp(join(tmpdir(), "jiku-xpage-verify-"));
+    try {
+      const p1 = join(dir, "policy.jiku");
+      const p2 = join(dir, "flow.jiku");
+      await writeFile(p1, policyPage, "utf8");
+      await writeFile(p2, flowBad, "utf8");
+      const res = await captureCli(["verify", "--format", "json", p1, p2], dir);
+      expect(res.code).toBe(1);
+      const bundle = JSON.parse(res.stdout);
+      expect(bundle.verdict).toBe("failed");
+      expect(bundle.files[1].certificate.cross_block_findings).toBe(1);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("regressionCases synthesizes exact numeric interval boundary endpoints from changedRegions", async () => {
+    const root = resolve(import.meta.dir, "..");
+    const approved = await readFile(join(root, "examples/review/approved/shipping.md"), "utf8");
+    const proposed = await readFile(join(root, "examples/review/proposed/shipping.md"), "utf8");
+    const diff = diffSpecSources(
+      [{ file: "shipping.md", source: approved }],
+      [{ file: "shipping.md", source: proposed }],
+    );
+    const decisionTotals = regressionCases(diff)
+      .filter((c) => c.kind === "decision")
+      .map((c) => c.inputs.total);
+    // 50..<60 yields exact lower bound 50, interior witness 55, and integer upper bound 59
+    expect(decisionTotals).toContain("50");
+    expect(decisionTotals).toContain("55");
+    expect(decisionTotals).toContain("59");
+  });
+
+  test("renderSvgWasm highlights invariant-violating edges and subsumed decision rules", () => {
+    const svgs = renderSvgWasm(`${BROKEN_SPEC}
+[[decision_table #dead]] "Subsumed Table"
+hit_policy = first
+| "Tier" | "Amount" => "Discount" |
+| --- | --- => --- |
+| "pro" | "*" => "20%" |
+| "pro" | ">= 100" => "50%" |
+`);
+    const smSvg = svgs.find((s) => s.block_type === "state_transitions")?.svg ?? "";
+    const dtSvg = svgs.find((s) => s.block_id === "dead")?.svg ?? "";
+    expect(smSvg).toContain('data-violation="true"');
+    expect(smSvg).toContain("violation(s)");
+    expect(dtSvg).toContain('data-subsumed="true"');
+    expect(dtSvg).toContain("[subsumed]");
+  });
 });
+

@@ -443,6 +443,24 @@ export function verifySpecCertificate(
 }
 
 /**
+ * Verifies a multi-file project with cross-page formal verification (`decision_ref`,
+ * `permission_matrix`, and `data_model` column `ref` resolved across all peer documents)
+ * and emits deterministic SHA-256 certificates matching Native Rust bit-for-bit.
+ */
+export function verifySpecProjectCertificates(
+  inputs: readonly { source: string; filename?: string }[],
+  options: { allowTbd?: boolean } = {},
+): VerificationCertificate[] {
+  return invokeWasmJson<VerificationCertificate[]>("engine.verify_certificates_project", {
+    inputs: inputs.map((item) => ({
+      source: item.source,
+      ...(item.filename ? { filename: item.filename } : {}),
+    })),
+    allowTbd: options.allowTbd ?? false,
+  });
+}
+
+/**
  * Recomputes the canonical SHA-256 digest of a verification certificate and returns
  * `true` if and only if its contents have not been tampered with.
  */
