@@ -181,14 +181,33 @@
     },
     {
       "id": "decision-table-gap-truncated",
-      "description": "A decision_table whose declared condition_domains exceed 64 combinations reports decision_table_gap_truncated instead of silently skipping.",
-      "input": "[spec L-024] \"lint\"\nversion = 1\n\n[[decision_table #dt]] \"大規模ドメイン\"\nhit_policy = first\ncondition_domains.\"A\" = [\"a1\", \"a2\", \"a3\", \"a4\", \"a5\"]\ncondition_domains.\"B\" = [\"b1\", \"b2\", \"b3\", \"b4\", \"b5\"]\ncondition_domains.\"C\" = [\"c1\", \"c2\", \"c3\"]\n| \"A\" | \"B\" | \"C\" => \"結果\" |\n| --- | --- | --- => --- |\n| \"*\" | \"*\" | \"*\" => \"OK\" |\n",
+      "description": "A decision_table whose symbolic region partition exceeds the 16,384-node budget reports decision_table_gap_truncated instead of silently skipping.",
+      "input": "[spec L-024] \"lint\"\nversion = 1\n\n[[decision_table #dt]] \"高分岐ドメイン\"\nhit_policy = first\ncondition_domains.C1 = [\"0\", \"1\"]\ncondition_domains.C2 = [\"0\", \"1\"]\ncondition_domains.C3 = [\"0\", \"1\"]\ncondition_domains.C4 = [\"0\", \"1\"]\ncondition_domains.C5 = [\"0\", \"1\"]\ncondition_domains.C6 = [\"0\", \"1\"]\ncondition_domains.C7 = [\"0\", \"1\"]\ncondition_domains.C8 = [\"0\", \"1\"]\ncondition_domains.C9 = [\"0\", \"1\"]\ncondition_domains.C10 = [\"0\", \"1\"]\ncondition_domains.C11 = [\"0\", \"1\"]\ncondition_domains.C12 = [\"0\", \"1\"]\ncondition_domains.C13 = [\"0\", \"1\"]\ncondition_domains.C14 = [\"0\", \"1\"]\ncondition_domains.C15 = [\"0\", \"1\"]\ncondition_domains.C16 = [\"0\", \"1\"]\ncondition_domains.C17 = [\"0\", \"1\"]\ncondition_domains.C18 = [\"0\", \"1\"]\ncondition_domains.C19 = [\"0\", \"1\"]\ncondition_domains.C20 = [\"0\", \"1\"]\ncondition_domains.C21 = [\"0\", \"1\"]\ncondition_domains.C22 = [\"0\", \"1\"]\ncondition_domains.C23 = [\"0\", \"1\"]\ncondition_domains.C24 = [\"0\", \"1\"]\ncondition_domains.C25 = [\"0\", \"1\"]\ncondition_domains.C26 = [\"0\", \"1\"]\ncondition_domains.C27 = [\"0\", \"1\"]\n| \"C1\" | \"C2\" | \"C3\" | \"C4\" | \"C5\" | \"C6\" | \"C7\" | \"C8\" | \"C9\" | \"C10\" | \"C11\" | \"C12\" | \"C13\" | \"C14\" | \"C15\" | \"C16\" | \"C17\" | \"C18\" | \"C19\" | \"C20\" | \"C21\" | \"C22\" | \"C23\" | \"C24\" | \"C25\" | \"C26\" | \"C27\" => \"結果\" |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- => --- |\n| \"0\" | \"0\" | \"0\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" => \"OK\" |\n| \"*\" | \"*\" | \"*\" | \"0\" | \"0\" | \"0\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" => \"OK\" |\n| \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"0\" | \"0\" | \"0\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" => \"OK\" |\n| \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"0\" | \"0\" | \"0\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" => \"OK\" |\n| \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"0\" | \"0\" | \"0\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" => \"OK\" |\n| \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"0\" | \"0\" | \"0\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" => \"OK\" |\n| \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"0\" | \"0\" | \"0\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" => \"OK\" |\n| \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"0\" | \"0\" | \"0\" | \"*\" | \"*\" | \"*\" => \"OK\" |\n| \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"*\" | \"0\" | \"0\" | \"0\" => \"OK\" |\n",
       "expectedWarnings": [
         {
           "rule": "decision_table_gap_truncated",
           "blockId": "dt",
           "blockType": "decision_table",
           "targetId": "gap_truncated"
+        }
+      ]
+    },
+    {
+      "id": "decision-table-symbolic-large-domain",
+      "description": "A decision_table with >64 combinations (e.g. 125 combinations) is verified completely via symbolic region partitioning without truncation.",
+      "input": "[spec L-026] \"lint\"\nversion = 1\n\n[[decision_table #dt]] \"大規模ドメイン\"\nhit_policy = first\ncondition_domains.\"A\" = [\"a1\", \"a2\", \"a3\", \"a4\", \"a5\"]\ncondition_domains.\"B\" = [\"b1\", \"b2\", \"b3\", \"b4\", \"b5\"]\ncondition_domains.\"C\" = [\"c1\", \"c2\", \"c3\", \"c4\", \"c5\"]\n| \"A\" | \"B\" | \"C\" => \"結果\" |\n| --- | --- | --- => --- |\n| \"*\" | \"*\" | \"*\" => \"OK\" |\n",
+      "expectedWarnings": []
+    },
+    {
+      "id": "decision-table-subsumed-rule",
+      "description": "Under hit_policy = first, a rule completely covered by earlier rules reports decision_table_subsumed_rule.",
+      "input": "[spec L-027] \"lint\"\nversion = 1\n\n[[decision_table #dt]] \"包含ルール\"\nhit_policy = first\n| \"会員\" | \"金額\" => \"送料\" |\n| --- | --- => --- |\n| \"有料\" | \"*\" => \"無料\" |\n| \"有料\" | \">= 5000\" => \"特別\" |\n| \"無料\" | \"*\" => \"550円\" |\n",
+      "expectedWarnings": [
+        {
+          "rule": "decision_table_subsumed_rule",
+          "blockId": "dt",
+          "blockType": "decision_table",
+          "targetId": "2"
         }
       ]
     },

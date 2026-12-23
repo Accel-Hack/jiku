@@ -76,6 +76,7 @@
     "./spec-link": "./src/specs/spec-link.ts",
     "./lint": "./src/specs/lint.ts",
     "./logic": "./src/specs/logic.ts",
+    "./formal": "./src/specs/formal.ts",
     "./wasm": "./src/wasm.ts",
     "./wasm/jiku_wasm.wasm": "./wasm/jiku_wasm.wasm",
     "./soft-warnings": "./src/specs/soft-warnings.ts",

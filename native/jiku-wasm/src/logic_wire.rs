@@ -17,6 +17,9 @@ use jiku_engine::logic::state_machine::{
     diff_state_machine_behavior, evaluate_state_machine, format_state_transition_key,
     initial_state_machine_snapshot,
 };
+use jiku_engine::logic::symbolic_decision::{
+    SymbolicDecisionOptions, analyze_decision_table_symbolic, check_decision_table_equivalence,
+};
 use jiku_engine::logic::{
     InputConditionCell, InputDecisionTableBlock, InputPermissionMatrixBlock, InputSpecDocLite,
     InputStateTransitionsBlock,
@@ -237,6 +240,35 @@ pub fn dispatch_logic_op(op: &str, payload: &str) -> Option<String> {
         "logic.detect_decision_table_conflicts" => {
             match serde_json::from_str::<InputDecisionTableBlock>(payload) {
                 Ok(block) => to_json(&detect_decision_table_conflicts_full(&block)),
+                Err(e) => err_json(e),
+            }
+        }
+        "logic.analyze_decision_table_symbolic" => {
+            #[derive(Deserialize)]
+            struct Req {
+                block: InputDecisionTableBlock,
+                #[serde(default)]
+                options: SymbolicDecisionOptions,
+            }
+            match serde_json::from_str::<Req>(payload) {
+                Ok(req) => to_json(&analyze_decision_table_symbolic(&req.block, &req.options)),
+                Err(e) => err_json(e),
+            }
+        }
+        "logic.check_decision_table_equivalence" => {
+            #[derive(Deserialize)]
+            struct Req {
+                before: InputDecisionTableBlock,
+                after: InputDecisionTableBlock,
+                #[serde(default)]
+                options: SymbolicDecisionOptions,
+            }
+            match serde_json::from_str::<Req>(payload) {
+                Ok(req) => to_json(&check_decision_table_equivalence(
+                    &req.before,
+                    &req.after,
+                    &req.options,
+                )),
                 Err(e) => err_json(e),
             }
         }

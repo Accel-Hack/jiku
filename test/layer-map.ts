@@ -64,6 +64,7 @@ export const specFileLayers: Record<string, Layer> = {
   "src/specs/catalog-helpers.ts": "catalog-index",
   "src/specs/document-json-schema.ts": "catalog-index",
   "src/specs/document.ts": "catalog-index",
+  "src/specs/formal.ts": "catalog-index",
   "src/specs/lint.ts": "catalog-index",
   "src/specs/logic.ts": "catalog-index",
   "src/specs/public-patterns.ts": "catalog-index",

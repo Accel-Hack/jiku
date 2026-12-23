@@ -1,19 +1,22 @@
 //! Full Layer 3 decision-table interval predicate algebra, evaluation, conflict
 //! detection, gap analysis, and behavioral diff — matching `src/specs/logic.ts`.
 
+use crate::logic::symbolic_decision::{
+    DEFAULT_MAX_SYMBOLIC_NODES, SymbolicDecisionDiffRegion, SymbolicRegion, check_gaps_symbolic,
+    check_decision_table_equivalence,
+};
 use crate::logic::{InputConditionCell, InputDecisionTableBlock};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 
-const MAX_COMBINATION_CHECK: usize = 64;
 const DEFAULT_MAX_BEHAVIOR_DIFF_COMBINATIONS: usize = 256;
 
 #[derive(Debug, Clone, Copy)]
-struct NumericInterval {
-    low: f64,
-    low_closed: bool,
-    high: f64,
-    high_closed: bool,
+pub(crate) struct NumericInterval {
+    pub(crate) low: f64,
+    pub(crate) low_closed: bool,
+    pub(crate) high: f64,
+    pub(crate) high_closed: bool,
 }
 
 fn is_interval_non_empty(iv: NumericInterval) -> bool {
@@ -48,7 +51,7 @@ fn intersect_two_intervals(a: NumericInterval, b: NumericInterval) -> Option<Num
     }
 }
 
-fn interval_contains(iv: NumericInterval, x: f64) -> bool {
+pub(crate) fn interval_contains(iv: NumericInterval, x: f64) -> bool {
     let low_ok = if iv.low_closed {
         x >= iv.low
     } else {
@@ -62,7 +65,7 @@ fn interval_contains(iv: NumericInterval, x: f64) -> bool {
     low_ok && high_ok
 }
 
-fn pick_interval_witness(iv: NumericInterval) -> f64 {
+pub(crate) fn pick_interval_witness(iv: NumericInterval) -> f64 {
     if iv.low.is_finite() && iv.high.is_finite() {
         if iv.low == iv.high {
             return iv.low;
@@ -92,7 +95,7 @@ fn pick_interval_witness(iv: NumericInterval) -> f64 {
     0.0
 }
 
-fn format_js_number(n: f64) -> String {
+pub(crate) fn format_js_number(n: f64) -> String {
     let n = if n == 0.0 { 0.0 } else { n };
     n.to_string()
 }
@@ -233,7 +236,7 @@ fn parse_numeric_predicate_intervals(atom: &str) -> Option<Vec<NumericInterval>>
     }
 }
 
-fn parse_numeric_atom_intervals(atom: &str) -> Option<Vec<NumericInterval>> {
+pub(crate) fn parse_numeric_atom_intervals(atom: &str) -> Option<Vec<NumericInterval>> {
     if let Some(pred) = parse_numeric_predicate_intervals(atom) {
         return Some(pred);
     }
@@ -249,7 +252,7 @@ fn parse_numeric_atom_intervals(atom: &str) -> Option<Vec<NumericInterval>> {
     None
 }
 
-fn parse_string_neq_atom(atom: &str) -> Option<String> {
+pub(crate) fn parse_string_neq_atom(atom: &str) -> Option<String> {
     let trimmed = atom.trim();
     if let Some(rest) = trimmed.strip_prefix("!=") {
         let rest_trimmed = rest.trim_start();
@@ -358,7 +361,10 @@ pub fn matches_decision_condition_cell(
     false
 }
 
-fn collect_column_atoms(block: &InputDecisionTableBlock, col_idx: usize) -> (Vec<String>, Vec<String>) {
+pub(crate) fn collect_column_atoms(
+    block: &InputDecisionTableBlock,
+    col_idx: usize,
+) -> (Vec<String>, Vec<String>) {
     let label = block
         .conditions
         .get(col_idx)
@@ -392,7 +398,7 @@ fn collect_column_atoms(block: &InputDecisionTableBlock, col_idx: usize) -> (Vec
     (atoms, domain_atoms)
 }
 
-fn is_numeric_atoms_set(atoms: &[String]) -> bool {
+pub(crate) fn is_numeric_atoms_set(atoms: &[String]) -> bool {
     let mut has_any = false;
     let mut has_pred_or_range = false;
     for atom in atoms {
@@ -693,86 +699,34 @@ pub fn evaluate_decision_table_full(
 pub struct DecisionTableGapSummary {
     pub checked: bool,
     #[serde(rename = "totalCombinations")]
-    pub total_combinations: usize,
+    pub total_combinations: u64,
     #[serde(rename = "uncoveredCount")]
-    pub uncovered_count: usize,
+    pub uncovered_count: u64,
     #[serde(rename = "sampleUncovered")]
     pub sample_uncovered: Vec<Vec<String>>,
+    #[serde(rename = "uncoveredRegions", skip_serializing_if = "Option::is_none")]
+    pub uncovered_regions: Option<Vec<SymbolicRegion>>,
 }
 
 pub fn detect_decision_table_gaps_full(block: &InputDecisionTableBlock) -> DecisionTableGapSummary {
-    let columns = collect_condition_choices(block);
-    if columns.iter().any(|c| c.choices.is_empty()) {
-        return DecisionTableGapSummary {
-            checked: false,
-            total_combinations: 0,
-            uncovered_count: 0,
-            sample_uncovered: Vec::new(),
-        };
-    }
-    let mut total = 1usize;
-    for col in &columns {
-        total = total.saturating_mul(col.choices.len());
-        if total > MAX_COMBINATION_CHECK {
-            return DecisionTableGapSummary {
-                checked: false,
-                total_combinations: total,
-                uncovered_count: 0,
-                sample_uncovered: Vec::new(),
-            };
-        }
-    }
-
-    let mut uncovered: Vec<Vec<String>> = Vec::new();
-    let mut uncovered_count = 0usize;
-    let mut current: Vec<Option<String>> = vec![None; columns.len()];
-
-    fn walk(
-        depth: usize,
-        columns: &[DecisionConditionChoice],
-        block: &InputDecisionTableBlock,
-        current: &mut [Option<String>],
-        uncovered_count: &mut usize,
-        uncovered: &mut Vec<Vec<String>>,
-    ) {
-        if depth == columns.len() {
-            let matched = block
-                .rules
-                .iter()
-                .any(|rule| rule_matches_selection(&rule.values, current));
-            if !matched {
-                *uncovered_count += 1;
-                if uncovered.len() < 3 {
-                    uncovered.push(
-                        current
-                            .iter()
-                            .map(|c| c.clone().unwrap_or_default())
-                            .collect(),
-                    );
-                }
-            }
-            return;
-        }
-        for choice in &columns[depth].choices {
-            current[depth] = Some(choice.clone());
-            walk(depth + 1, columns, block, current, uncovered_count, uncovered);
-        }
-    }
-
-    walk(
-        0,
-        &columns,
-        block,
-        &mut current,
-        &mut uncovered_count,
-        &mut uncovered,
-    );
-
+    let sym = check_gaps_symbolic(block, DEFAULT_MAX_SYMBOLIC_NODES);
+    let sample_uncovered: Vec<Vec<String>> = sym
+        .uncovered_regions
+        .iter()
+        .take(3)
+        .map(|r| r.witness.clone())
+        .collect();
+    let uncovered_regions = if sym.uncovered_regions.is_empty() {
+        None
+    } else {
+        Some(sym.uncovered_regions)
+    };
     DecisionTableGapSummary {
-        checked: true,
-        total_combinations: total,
-        uncovered_count,
-        sample_uncovered: uncovered,
+        checked: sym.checked,
+        total_combinations: sym.total_combinations,
+        uncovered_count: sym.uncovered_count,
+        sample_uncovered,
+        uncovered_regions,
     }
 }
 
@@ -977,14 +931,18 @@ pub struct DecisionTableBehaviorDiff {
     pub comparable: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub equivalent: Option<bool>,
     #[serde(rename = "totalCombinations")]
-    pub total_combinations: usize,
+    pub total_combinations: u64,
     #[serde(rename = "changedOutcomes")]
     pub changed_outcomes: Vec<ChangedOutcomeEntry>,
     #[serde(rename = "newlyCovered")]
     pub newly_covered: Vec<NewlyCoveredEntry>,
     #[serde(rename = "newlyUncovered")]
     pub newly_uncovered: Vec<NewlyUncoveredEntry>,
+    #[serde(rename = "changedRegions", skip_serializing_if = "Option::is_none")]
+    pub changed_regions: Option<Vec<SymbolicDecisionDiffRegion>>,
     #[serde(rename = "addedConflicts")]
     pub added_conflicts: Vec<DecisionTableConflict>,
     #[serde(rename = "removedConflicts")]
@@ -1039,10 +997,12 @@ pub fn diff_decision_table_behavior(
             outcome_labels,
             comparable: false,
             reason: Some(reason.to_owned()),
+            equivalent: None,
             total_combinations: 0,
             changed_outcomes: Vec::new(),
             newly_covered: Vec::new(),
             newly_uncovered: Vec::new(),
+            changed_regions: None,
             added_conflicts,
             removed_conflicts,
         };
@@ -1091,23 +1051,29 @@ pub fn diff_decision_table_behavior(
             outcome_labels,
             comparable: false,
             reason: Some("no_concrete_choices".to_owned()),
+            equivalent: None,
             total_combinations: 0,
             changed_outcomes: Vec::new(),
             newly_covered: Vec::new(),
             newly_uncovered: Vec::new(),
+            changed_regions: None,
             added_conflicts,
             removed_conflicts,
         };
     }
 
-    let limit = options
+    let explicit_limit = options
         .max_combinations
-        .map(|n| (n.floor() as isize).max(1) as usize)
-        .unwrap_or(DEFAULT_MAX_BEHAVIOR_DIFF_COMBINATIONS);
-    let mut total = 1usize;
+        .map(|n| (n.floor() as isize).max(1) as u64);
+    let limit = explicit_limit.unwrap_or(DEFAULT_MAX_BEHAVIOR_DIFF_COMBINATIONS as u64);
+    let mut total = 1u64;
     for choices in &union_choices {
-        total = total.saturating_mul(choices.len());
-        if total > limit {
+        total = total.saturating_mul(choices.len() as u64);
+    }
+
+    if total > limit {
+        // Explicit caller cap is always honored strictly for backward compatibility.
+        if explicit_limit.is_some() {
             return DecisionTableBehaviorDiff {
                 block_id: after.id.clone(),
                 block_title: after.title.clone(),
@@ -1115,14 +1081,77 @@ pub fn diff_decision_table_behavior(
                 outcome_labels,
                 comparable: false,
                 reason: Some("combination_limit_exceeded".to_owned()),
+                equivalent: None,
                 total_combinations: total,
                 changed_outcomes: Vec::new(),
                 newly_covered: Vec::new(),
                 newly_uncovered: Vec::new(),
+                changed_regions: None,
                 added_conflicts,
                 removed_conflicts,
             };
         }
+        // Without an explicit cap, fall back to exact symbolic region partitioning.
+        let sym = check_decision_table_equivalence(before, after, &Default::default());
+        if !sym.comparable {
+            return DecisionTableBehaviorDiff {
+                block_id: after.id.clone(),
+                block_title: after.title.clone(),
+                condition_labels,
+                outcome_labels,
+                comparable: false,
+                reason: Some("combination_limit_exceeded".to_owned()),
+                equivalent: None,
+                total_combinations: total,
+                changed_outcomes: Vec::new(),
+                newly_covered: Vec::new(),
+                newly_uncovered: Vec::new(),
+                changed_regions: None,
+                added_conflicts,
+                removed_conflicts,
+            };
+        }
+        let mut changed_outcomes = Vec::new();
+        let mut newly_covered = Vec::new();
+        let mut newly_uncovered = Vec::new();
+        for reg in &sym.changed_regions {
+            match reg.kind.as_str() {
+                "newly_covered" => newly_covered.push(NewlyCoveredEntry {
+                    inputs: reg.witness.clone(),
+                    after_outcomes: reg.after_outcomes.clone(),
+                }),
+                "newly_uncovered" => newly_uncovered.push(NewlyUncoveredEntry {
+                    inputs: reg.witness.clone(),
+                    before_outcomes: reg.before_outcomes.clone(),
+                }),
+                _ => changed_outcomes.push(ChangedOutcomeEntry {
+                    inputs: reg.witness.clone(),
+                    before_outcomes: reg.before_outcomes.clone(),
+                    after_outcomes: reg.after_outcomes.clone(),
+                }),
+            }
+        }
+        let regions_opt = if sym.changed_regions.is_empty() {
+            None
+        } else {
+            Some(sym.changed_regions)
+        };
+        return DecisionTableBehaviorDiff {
+            block_id: after.id.clone(),
+            block_title: after.title.clone(),
+            condition_labels,
+            outcome_labels,
+            comparable: true,
+            reason: None,
+            equivalent: Some(sym.equivalent),
+            total_combinations: total,
+            changed_outcomes,
+            newly_covered,
+            newly_uncovered,
+            changed_regions: regions_opt,
+            added_conflicts,
+            removed_conflicts,
+        };
     }
 
     let mut changed_outcomes = Vec::new();
@@ -1192,6 +1221,16 @@ pub fn diff_decision_table_behavior(
         &mut newly_uncovered,
     );
 
+    let sym = check_decision_table_equivalence(before, after, &Default::default());
+    let equivalent = Some(
+        changed_outcomes.is_empty() && newly_covered.is_empty() && newly_uncovered.is_empty(),
+    );
+    let changed_regions = if sym.comparable && !sym.changed_regions.is_empty() {
+        Some(sym.changed_regions)
+    } else {
+        None
+    };
+
     DecisionTableBehaviorDiff {
         block_id: after.id.clone(),
         block_title: after.title.clone(),
@@ -1199,10 +1238,12 @@ pub fn diff_decision_table_behavior(
         outcome_labels,
         comparable: true,
         reason: None,
+        equivalent,
         total_combinations: total,
         changed_outcomes,
         newly_covered,
         newly_uncovered,
+        changed_regions,
         added_conflicts,
         removed_conflicts,
     }

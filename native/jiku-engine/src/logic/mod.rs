@@ -6,6 +6,7 @@ pub mod acceptance_oracle;
 pub mod contracts;
 pub mod decision;
 pub mod state_machine;
+pub mod symbolic_decision;
 
 use serde::de::{MapAccess, Visitor};
 use serde::ser::SerializeMap;
