@@ -244,6 +244,7 @@ function renderShell(opts: {
         <h3>${isJa ? "試す・見る" : "Explore"}</h3>
         <ul>
           <li><a href="${escapeHtml(localePath(opts.locale, "/playground/"))}">Playground</a></li>
+          <li><a href="${escapeHtml(localePath(opts.locale, "/docs/embedding-editor/"))}">${isJa ? "ビジュアルエディタ組み込み" : "Embedding Visual Editor"}</a></li>
           <li><a href="${escapeHtml(localePath(opts.locale, "/examples/"))}">${isJa ? "作例集" : "Examples"}</a></li>
           <li><a href="/examples/verify-quickstart.html">${isJa ? "クイックスタート作例" : "Verification Quickstart"}</a></li>
           <li><a href="/examples/jiku-showcase.html">${isJa ? "総合ショーケース" : "Jiku Showcase"}</a></li>
@@ -289,7 +290,7 @@ async function renderHomePage(locale: Locale, assets: SiteAssets): Promise<strin
   VERIFY --> BRIDGE["OpenAPI / SQL / Oracle<br/>Contracts & Test Oracles"]`;
 
   const layersMermaid = `flowchart LR
-  L4["Layer 4: tools & visual<br/>CLI · LSP CEGIS · MCP 6 tools · Action @v2"] --> L3["Layer 3: catalog<br/>Core 4 + Contracts 2 + Formal Verifier"]
+  L4["Layer 4: tools & visual<br/>CLI · LSP · MCP · Web Components Editor"] --> L3["Layer 3: catalog<br/>Core 4 + Contracts 2 + Formal Verifier"]
   L4 --> L1["Layer 1: core<br/>Thin TS Wrapper / Generic AST"]
   L3 --> L2["Layer 2: protocol<br/>Envelope · URI · x- Extensions"]
   L3 --> RUST["Pure Rust + WASM SSOT<br/>jiku-core & jiku-engine (ROBDD · Symbolic · SHA-256)"]
@@ -399,15 +400,85 @@ async function renderHomePage(locale: Locale, assets: SiteAssets): Promise<strin
     )
     .join("\n");
 
+  const visualEditorCards: ReadonlyArray<{
+    num: string;
+    tag: string;
+    title: string;
+    body: string;
+    code: string;
+  }> = isJa
+    ? [
+        {
+          num: "01",
+          tag: "Web Components",
+          title: "どのフレームワークにも数行で組み込み",
+          body: "React 依存ゼロの Shadow DOM 要素と CSS 変数（--jiku-ed-*）で、React 19・Vue 3・Svelte・既存画面にそのまま埋め込めます。",
+          code: "<jiku-block-editor> · <jiku-spec-editor>",
+        },
+        {
+          num: "02",
+          tag: "Live Verification",
+          title: "表・図を編集しながら 0-Token 即時検証",
+          body: "判定表・状態遷移・権限マトリクス・受入条件を視覚編集するたび、矛盾・時相違反・CEGIS 修復・SHA-256 証明書を即時更新します。",
+          code: "0-Token Lint · CEGIS Quick Fix · SHA-256",
+        },
+        {
+          num: "03",
+          tag: "Headless & Canonical",
+          title: "本文を壊さず正規テキストへ直接書き戻し",
+          body: "独自 UI 用の Headless Session API も完備。Markdown 本文やコメントを保持したまま正規 .jiku / .md をそのまま正本に保ちます。",
+          code: "@jiku-lang/jiku/editor · jiku-change / jiku-save",
+        },
+      ]
+    : [
+        {
+          num: "01",
+          tag: "Web Components",
+          title: "Drop Into Any Service in Lines",
+          body: "Zero-React Shadow DOM elements with --jiku-ed-* theme tokens—ready for React 19, Vue 3, Svelte, or plain HTML.",
+          code: "<jiku-block-editor> · <jiku-spec-editor>",
+        },
+        {
+          num: "02",
+          tag: "Live Verification",
+          title: "Edit Tables & Flows with Live Proofs",
+          body: "Every cell, transition, permission, and scenario edit re-runs 0-token checks, CEGIS repair hints, and SHA-256 certificates.",
+          code: "0-Token Lint · CEGIS Quick Fix · SHA-256",
+        },
+        {
+          num: "03",
+          tag: "Headless & Canonical",
+          title: "Canonical Text Stays Single Source of Truth",
+          body: "Use the headless session API for custom UIs—edits patch only the target block while preserving Markdown prose and comments.",
+          code: "@jiku-lang/jiku/editor · jiku-change / jiku-save",
+        },
+      ];
+
+  const visualEditorCardsHtml = visualEditorCards
+    .map(
+      (item) => `<article class="catalog-card">
+        <div class="catalog-card-top">
+          <span class="catalog-num">${item.num}</span>
+          <span class="pack-tag">${escapeHtml(item.tag)}</span>
+        </div>
+        <h3>${escapeHtml(item.title)}</h3>
+        <p>${escapeHtml(item.body)}</p>
+        <div class="stmt-chips"><span class="stmt-chip">${escapeHtml(item.code)}</span></div>
+      </article>`,
+    )
+    .join("\n");
+
   const quickStartChecklist = isJa
     ? `<ul class="qs-points">
         <li><strong>SHA-256 検証証明書</strong> — <code>jiku verify --certificate</code> で監査可能な機械証明を発行</li>
         <li><strong>AI エージェント標準連携</strong> — <code>jiku mcp</code>（6 ツール）と公式 <code>SKILL.md</code> を内蔵</li>
+        <li><strong>組み込みビジュアル編集 UI</strong> — <code>@jiku-lang/jiku/editor-elements</code> で外部サービスにも即導入</li>
         <li><strong>5 プラットフォーム単体バイナリ + WASM</strong> — CLI・CI・VS Code・ブラウザで 100% 同一挙動</li>
       </ul>`
     : `<ul class="qs-points">
         <li><strong>SHA-256 Verification Certificates</strong> — emit tamper-evident proofs with <code>jiku verify --certificate</code></li>
         <li><strong>Native AI Agent Integration</strong> — zero-dependency <code>jiku mcp</code> (6 tools) and official <code>SKILL.md</code></li>
+        <li><strong>Embeddable Visual Editor UI</strong> — drop <code>@jiku-lang/jiku/editor-elements</code> into any web app</li>
         <li><strong>5-Platform Binary + Universal WASM</strong> — identical results across CLI, CI, VS Code, and browsers</li>
       </ul>`;
 
@@ -475,7 +546,29 @@ ${renderPrReview(locale)}
   </div>
 </section>
 
-<section class="section">
+<section class="section" data-home-visual-editor>
+  <div class="container">
+    <div class="section-head-row">
+      <div class="section-head" style="margin-bottom:0">
+        <span class="section-eyebrow">Visual Editor · Web Components</span>
+        <h2>${isJa ? "人が直接編集でき、あらゆるサービスへ組み込める UI" : "Visual Editing for Humans—Embeddable Anywhere"}</h2>
+        <p class="section-lead">${
+          isJa
+            ? "AI が書いたルールを人が表・状態遷移・権限マトリクスで直感的に手直しし、そのまま外部プロダクトへ組み込めるゼロ依存 Web Components を提供します。"
+            : "Let humans refine AI-authored rules via tables, state diagrams, and permission matrices—or embed the exact same zero-React components into your own app."
+        }</p>
+      </div>
+      <a class="section-more-link" href="${escapeHtml(localePath(locale, "/docs/embedding-editor/"))}">${isJa ? "組み込みガイドを読む" : "Read Embedding Guide"} ${ICONS.arrowRight(14)}</a>
+    </div>
+    <div class="grid-3">${visualEditorCardsHtml}</div>
+    <div class="formal-cta-row">
+      <a class="btn primary" href="${localePath(locale, "/playground/")}?preset=shipping-review&amp;tab=edit">${isJa ? "Playground でビジュアル編集を試す" : "Try Visual Edit in Playground"} ${ICONS.arrowRight(14)}</a>
+      <a class="btn" href="${escapeHtml(localePath(locale, "/docs/embedding-editor/"))}">${isJa ? "React / Vue / HTML 組み込み手順" : "Embed in React, Vue & HTML"}</a>
+    </div>
+  </div>
+</section>
+
+<section class="section is-tinted">
   <div class="container">
     <div class="qs-layout">
       <div class="qs-copy">
@@ -495,7 +588,7 @@ ${renderPrReview(locale)}
   </div>
 </section>
 
-<section class="section is-tinted">
+<section class="section">
   <div class="container">
     <div class="section-head">
       <span class="section-eyebrow">Behavioral Diff</span>
@@ -510,7 +603,7 @@ ${renderPrReview(locale)}
   </div>
 </section>
 
-<section class="section">
+<section class="section is-tinted">
   <div class="container">
     <div class="section-head-row">
       <div class="section-head" style="margin-bottom:0">
@@ -528,7 +621,7 @@ ${renderPrReview(locale)}
   </div>
 </section>
 
-<section class="section is-tinted">
+<section class="section">
   <div class="container">
     <div class="section-head-row">
       <div class="section-head" style="margin-bottom:0">

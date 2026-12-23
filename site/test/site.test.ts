@@ -101,6 +101,10 @@ describe("jiku-site zero-React static build", () => {
       for (const html of [homeHtml, enHome]) {
         expect(html).toContain('data-showcase-tab="formal-verification"');
         expect(html).toContain('data-qs-tab="mcp"');
+        expect(html).toContain('data-qs-tab="embed"');
+        expect(html).toContain('data-home-visual-editor');
+        expect(html).toContain('/docs/embedding-editor/');
+        expect(html).toContain('tab=edit');
         expect(html).toContain('verify-certificate: &quot;true&quot;');
         expect(html).toContain('/docs/semantics/');
         expect(html).toContain('/playground/?preset=formal-verification');
@@ -136,6 +140,8 @@ describe("jiku-site zero-React static build", () => {
         "docs/layers/index.html",
         "docs/semantics/index.html",
         "en/docs/semantics/index.html",
+        "docs/embedding-editor/index.html",
+        "en/docs/embedding-editor/index.html",
         "docs/ci-integration/index.html",
         "en/docs/ci-integration/index.html",
         "docs/architecture/index.html",

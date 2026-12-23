@@ -2148,6 +2148,21 @@ a.card:hover {
   min-width: 0;
 }
 
+.pg-visual-editor {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  --jiku-ed-bg: var(--surface);
+  --jiku-ed-border: var(--border);
+  --jiku-ed-text: var(--ink-strong);
+  --jiku-ed-text-muted: var(--ink-muted);
+  --jiku-ed-accent: var(--brand);
+  --jiku-ed-accent-bg: var(--brand-soft);
+  --jiku-ed-radius: var(--radius-md);
+  --jiku-ed-font: var(--font-sans);
+  --jiku-ed-mono: var(--font-mono);
+}
+
 .pg-card {
   min-width: 0;
   background: var(--surface);
@@ -2304,7 +2319,7 @@ a.card:hover {
   .grid-3,
   .pg-split,
   .footer-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .doc-layout,
   .doc-layout.no-toc {

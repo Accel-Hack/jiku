@@ -326,6 +326,7 @@ export function createBlockEditorSession(
       const repaired = applyCegisRepairToBlock(currentBlock, repair, {
         specKey: options?.specKey,
         registry: options?.registry,
+        siblingBlocks: options?.siblingBlocks,
       });
       if (!repaired) return state;
       return commitBlock(repaired);
