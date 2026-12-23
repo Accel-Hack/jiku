@@ -1567,3 +1567,46 @@ export function lspCodeActions(
 
   return actions;
 }
+
+/**
+ * Applies a single CEGIS `RepairHint` to `.jiku` or Markdown-embedded source using
+ * the exact same line-based edit synthesis as LSP `textDocument/codeAction`.
+ * Returns `null` when no mechanical edit is available for the hint.
+ */
+export function applyRepairHintToSource(
+  source: string,
+  isMarkdown: boolean,
+  hint: RepairHint,
+): string | null {
+  const lines = source.split("\n");
+  const rawBlocks = findRawBlockRanges(source, isMarkdown);
+  const edits = buildRepairEdits(lines, rawBlocks, hint);
+  if (edits.length === 0) return null;
+
+  const lineStarts: number[] = [];
+  let offset = 0;
+  for (let i = 0; i < lines.length; i += 1) {
+    lineStarts.push(offset);
+    offset += (lines[i]?.length ?? 0) + 1;
+  }
+  const toOffset = (pos: { line: number; character: number }): number => {
+    if (pos.line >= lineStarts.length) return source.length;
+    const base = lineStarts[Math.max(0, pos.line)] ?? 0;
+    const lineLen = lines[pos.line]?.length ?? 0;
+    return base + Math.min(Math.max(0, pos.character), lineLen);
+  };
+
+  const sorted = edits
+    .map((e) => ({
+      start: toOffset(e.range.start),
+      end: toOffset(e.range.end),
+      newText: e.newText,
+    }))
+    .sort((a, b) => b.start - a.start || b.end - a.end);
+
+  let next = source;
+  for (const edit of sorted) {
+    next = next.slice(0, edit.start) + edit.newText + next.slice(edit.end);
+  }
+  return next;
+}
