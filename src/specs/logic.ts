@@ -168,6 +168,7 @@ export type DecisionTableGapSummary = {
   totalCombinations: number;
   uncoveredCount: number;
   sampleUncovered: string[][];
+  uncoveredRegions?: import("./formal").SymbolicRegion[];
 };
 
 export type DecisionTableConflict = {
@@ -221,6 +222,7 @@ export type DecisionTableBehaviorDiff = {
   outcomeLabels: string[];
   comparable: boolean;
   reason?: "condition_count_changed" | "condition_columns_changed" | "no_concrete_choices" | "combination_limit_exceeded";
+  equivalent?: boolean;
   totalCombinations: number;
   changedOutcomes: {
     inputs: string[];
@@ -235,6 +237,7 @@ export type DecisionTableBehaviorDiff = {
     inputs: string[];
     beforeOutcomes: string[][];
   }[];
+  changedRegions?: import("./formal").SymbolicDecisionDiffRegion[];
   addedConflicts: DecisionTableConflict[];
   removedConflicts: DecisionTableConflict[];
 };
@@ -564,3 +567,15 @@ export function contractChanges(before: SpecDocument["blocks"][number] | null, a
     "logic.contract_changes", [before, after],
   );
 }
+
+export {
+  analyzeDecisionTableSymbolic,
+  checkDecisionTableEquivalence,
+  type DecisionTableEquivalenceResult,
+  type DecisionTableSymbolicAnalysis,
+  type RedundantRuleFinding,
+  type SubsumedRuleFinding,
+  type SymbolicDecisionDiffRegion,
+  type SymbolicDecisionOptions,
+  type SymbolicRegion,
+} from "./formal";

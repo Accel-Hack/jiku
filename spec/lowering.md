@@ -16,7 +16,7 @@
 - <a name="42-図表マトリクス判定表ブロックdiagram_matrix4-種"></a>[4.2 図表・マトリクス・判定表ブロック（diagram_matrix、4 種）](lowering.jp.md#42-図表マトリクス判定表ブロックdiagram_matrix4-種)
 - <a name="43-拡張ブロックx-"></a>[4.3 拡張ブロック（x-）](lowering.jp.md#43-拡張ブロックx-)
 - <a name="5-ブロックパックと外部語彙レジストリ"></a>[5. ブロックパックと外部語彙レジストリ](lowering.jp.md#5-ブロックパックと外部語彙レジストリ)
-- <a name="6-設計品質-lint-ルール全-12-種"></a>[6. 設計品質 lint ルール（全 12 種）](lowering.jp.md#6-設計品質-lint-ルール全-12-種)
+- <a name="6-設計品質-lint-ルール全-13-種"></a>[6. 設計品質 lint ルール（全 13 種）](lowering.jp.md#6-設計品質-lint-ルール全-13-種)
 - <a name="7-入力ファイルと埋め込み-jiku"></a>[7. 入力ファイルと埋め込み Jiku](lowering.jp.md#7-入力ファイルと埋め込み-jiku)
 - <a name="71-入力ファイルと文字コード"></a>[7.1 入力ファイルと文字コード](lowering.jp.md#71-入力ファイルと文字コード)
 - <a name="72-markdown-埋め込み抽出規則"></a>[7.2 Markdown 埋め込み抽出規則](lowering.jp.md#72-markdown-埋め込み抽出規則)

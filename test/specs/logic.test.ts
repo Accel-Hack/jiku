@@ -575,7 +575,7 @@ ready -> done : "完了B"
     expect(evalCollect.activeIndices).toEqual([0, 1, 2]);
     expect(evalCollect.outcomes).toHaveLength(3);
 
-    // Gap check reports checked: false when combinations exceed 64 or a column is wildcard-only.
+    // Symbolic gap check solves >64 combinations accurately without brute-force truncation.
     const hugeTable: BlockOf<"decision_table"> = {
       id: "huge",
       title: "大規模",
@@ -591,6 +591,20 @@ ready -> done : "完了B"
       ],
     };
     expect(detectDecisionTableGaps(hugeTable)).toMatchObject({
+      checked: true,
+      totalCombinations: 125,
+      uncoveredCount: 120,
+    });
+    // Wildcard-only column without condition_domains reports checked: false.
+    const wildcardOnly: BlockOf<"decision_table"> = {
+      id: "wild",
+      title: "ワイルドカード",
+      type: "decision_table",
+      hit_policy: "first",
+      conditions: ["c1"],
+      rules: [{ values: ["*"], outcomes: ["ok"] }],
+    };
+    expect(detectDecisionTableGaps(wildcardOnly)).toMatchObject({
       checked: false,
       uncoveredCount: 0,
     });

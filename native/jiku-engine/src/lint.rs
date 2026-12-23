@@ -1,9 +1,7 @@
 //! Pure Rust Layer 3 design-quality linter (all 12 Jiku v2 lint rules) with
 //! native bilingual diagnostics (`Locale::En` and `Locale::Ja`).
 
-use crate::intervals::{
-    detect_decision_table_conflicts, detect_decision_table_gaps, evaluate_decision_table,
-};
+use crate::intervals::{detect_decision_table_conflicts, evaluate_decision_table};
 use crate::model::{DecisionTableBlock, SpecBlock, SpecDocument};
 use crate::state_machine::analyze_state_machine;
 use serde::{Deserialize, Serialize};
@@ -302,49 +300,107 @@ pub fn collect_lint_warnings_with_locale(
                         msg,
                     );
                 }
-                let gaps = detect_decision_table_gaps(dt);
-                if gaps.truncated {
+                let input_dt: crate::logic::InputDecisionTableBlock = dt.into();
+                let sym = crate::logic::symbolic_decision::analyze_decision_table_symbolic(
+                    &input_dt,
+                    &Default::default(),
+                );
+                for sub in &sym.subsumed_rules {
+                    let row = sub.rule_index + 1;
                     let msg = if ja {
+                        if sub.subsumed_by.is_empty() {
+                            format!(
+                                "判定表「{}」(#{}) のルール #{row} は条件が空集合のため一度も一致しません。",
+                                dt.title, dt.id
+                            )
+                        } else {
+                            let by = sub
+                                .subsumed_by
+                                .iter()
+                                .map(|i| format!("#{}", i + 1))
+                                .collect::<Vec<_>>()
+                                .join("・");
+                            format!(
+                                "判定表「{}」(#{}) のルール #{row} は先行ルール（{by}）に完全に包含されるため一度も採用されません。",
+                                dt.title, dt.id
+                            )
+                        }
+                    } else if sub.subsumed_by.is_empty() {
                         format!(
-                            "判定表「{}」(#{}) の condition_domains 組合せ数が上限（64 通り）を超えました。",
-                            dt.title, dt.id
+                            "Rule #{row} in #{} has an unsatisfiable condition and can never match.",
+                            dt.id
                         )
                     } else {
+                        let by = sub
+                            .subsumed_by
+                            .iter()
+                            .map(|i| format!("#{}", i + 1))
+                            .collect::<Vec<_>>()
+                            .join(", ");
                         format!(
-                            "Decision table #{} condition_domains exceed the 64-combination limit.",
+                            "Rule #{row} in #{} is completely subsumed by earlier rule(s) ({by}) and can never fire.",
                             dt.id
                         )
                     };
                     push_warn(
                         &mut out,
                         blk,
-                        "decision_table_gap_truncated",
-                        Some("gap_truncated".to_string()),
+                        "decision_table_subsumed_rule",
+                        Some(row.to_string()),
                         msg,
                     );
-                } else if !gaps.uncovered.is_empty() {
-                    let sample = gaps.uncovered[0].join(" / ");
-                    let msg = if ja {
-                        format!(
-                            "判定表「{}」(#{}) の宣言済みドメインに {} 件の未定義組合せがあります（例: {sample}）。",
-                            dt.title,
-                            dt.id,
-                            gaps.uncovered.len()
-                        )
-                    } else {
-                        format!(
-                            "Decision table #{} has {} uncovered domain combination(s) (e.g. {sample}).",
-                            dt.id,
-                            gaps.uncovered.len()
-                        )
-                    };
-                    push_warn(
-                        &mut out,
-                        blk,
-                        "decision_table_gap",
-                        Some("gap".to_string()),
-                        msg,
-                    );
+                }
+                let all_domains_declared = !dt.conditions.is_empty()
+                    && dt.conditions.iter().all(|col| {
+                        dt.condition_domains
+                            .get(col)
+                            .is_some_and(|vals| !vals.is_empty())
+                    });
+                if all_domains_declared {
+                    if !sym.checked && sym.domain_size > 0 {
+                        let msg = if ja {
+                            format!(
+                                "判定表「{}」(#{}) の網羅性検査が記号分割上限に達しました（全 {} 通り）。",
+                                dt.title, dt.id, sym.domain_size
+                            )
+                        } else {
+                            format!(
+                                "Decision table #{} completeness check exceeded the symbolic verification budget ({} combinations).",
+                                dt.id, sym.domain_size
+                            )
+                        };
+                        push_warn(
+                            &mut out,
+                            blk,
+                            "decision_table_gap_truncated",
+                            Some("gap_truncated".to_string()),
+                            msg,
+                        );
+                    } else if sym.checked && sym.uncovered_count > 0 {
+                        let sample = sym
+                            .uncovered_regions
+                            .first()
+                            .map(|r| r.witness.join(" / "))
+                            .unwrap_or_default();
+                        let msg = if ja {
+                            format!(
+                                "判定表「{}」(#{}) の宣言済みドメインに {} 件の未定義組合せがあります（例: {sample}）。",
+                                dt.title, dt.id, sym.uncovered_count
+                            )
+                        } else {
+                            format!(
+                                "Decision table #{} has {} uncovered domain combination(s) (e.g. {sample}).",
+                                dt.id, sym.uncovered_count
+                            )
+                        };
+                        push_warn(
+                            &mut out,
+                            blk,
+                            "decision_table_gap",
+                            Some("gap".to_string()),
+                            msg,
+                        );
+                    }
                 }
             }
             SpecBlock::AcceptanceCriteria(ac) => {

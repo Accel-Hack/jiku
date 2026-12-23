@@ -2,6 +2,7 @@ import { findInvisibleCharacters, formatInvisibleCharacterHit } from "../text";
 import { addDirectedEdge, stronglyConnectedComponents } from "./directed-graph";
 import type { Block, BlockOf, SpecBlock, SpecDocument } from "./document";
 import { validateJsonSchemaExample } from "./json-schema-check";
+import { analyzeDecisionTableSymbolic } from "./formal";
 import {
   type AcceptanceDecisionCheckResult,
   analyzeStateMachine,
@@ -27,6 +28,7 @@ export type SpecLintRule =
   | "decision_table_conflict"
   | "decision_table_gap"
   | "decision_table_gap_truncated"
+  | "decision_table_subsumed_rule"
   | "acceptance_case_mismatch"
   | "api_example_invalid"
   | "invisible_character";
@@ -263,6 +265,25 @@ export function collectSpecLintWarnings(
             "decision_table_conflict",
             message,
             conflict.targetId,
+          );
+        }
+        for (const sub of analyzeDecisionTableSymbolic(block).subsumedRules) {
+          const row = sub.ruleIndex + 1;
+          const byJa = sub.subsumedBy.map((i) => `#${i + 1}`).join("・");
+          const byEn = sub.subsumedBy.map((i) => `#${i + 1}`).join(", ");
+          const message = isEn
+            ? sub.subsumedBy.length === 0
+              ? `Rule #${row} in #${block.id} has an unsatisfiable condition and can never match.`
+              : `Rule #${row} in #${block.id} is completely subsumed by earlier rule(s) (${byEn}) and can never fire.`
+            : sub.subsumedBy.length === 0
+              ? `判定表「${block.title}」(#${block.id}) のルール #${row} は条件が空集合のため一度も一致しません。`
+              : `判定表「${block.title}」(#${block.id}) のルール #${row} は先行ルール（${byJa}）に完全に包含されるため一度も採用されません。`;
+          addWarning(
+            out,
+            block,
+            "decision_table_subsumed_rule",
+            message,
+            String(row),
           );
         }
         if (
