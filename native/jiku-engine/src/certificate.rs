@@ -5,7 +5,8 @@
 //! WASM, and TypeScript produce byte-for-byte identical `source_sha256` and
 //! `certificate_sha256` digests for the same input specification.
 
-use crate::logic::repair::build_formal_verification_summary_native;
+use crate::logic::repair::build_formal_verification_summary_native_with_related;
+use crate::model::SpecDocument;
 use crate::{Locale, ValidationResult, validate_jiku_with_locale, validate_markdown_jiku_with_locale};
 use jiku_core::extract_embedded_jiku;
 use serde::{Deserialize, Serialize};
@@ -228,6 +229,7 @@ fn is_truncation_warning(rule: &str) -> bool {
 fn build_certificate_from_validation(
     source: &str,
     validation: &ValidationResult,
+    related_docs: &[&SpecDocument],
 ) -> VerificationCertificate {
     let source_sha256 = sha256_hex(source.as_bytes());
     let solver = CertificateSolverInfo {
@@ -267,7 +269,7 @@ fn build_certificate_from_validation(
         return cert;
     };
 
-    let summary = build_formal_verification_summary_native(doc, false);
+    let summary = build_formal_verification_summary_native_with_related(doc, related_docs, false);
 
     let decision_tables: Vec<CertificateDecisionTableProof> = summary
         .decision_tables
@@ -350,10 +352,22 @@ fn build_certificate_from_validation(
     cert
 }
 
+fn validate_auto_for_cert(source: &str, filename: Option<&str>, allow_tbd: bool) -> ValidationResult {
+    let is_md = filename.is_some_and(|name| {
+        let lower = name.to_ascii_lowercase();
+        lower.ends_with(".md") || lower.ends_with(".markdown")
+    }) || extract_embedded_jiku(source).has_jiku;
+    if is_md {
+        validate_markdown_jiku_with_locale(source, filename, allow_tbd, Locale::En)
+    } else {
+        validate_jiku_with_locale(source, allow_tbd, Locale::En)
+    }
+}
+
 /// Verifies standalone `.jiku` source and emits a deterministic SHA-256 certificate.
 pub fn verify_certificate_jiku(source: &str, allow_tbd: bool) -> VerificationCertificate {
     let validation = validate_jiku_with_locale(source, allow_tbd, Locale::En);
-    build_certificate_from_validation(source, &validation)
+    build_certificate_from_validation(source, &validation, &[])
 }
 
 /// Verifies Markdown-embedded ` ```jiku ` blocks and emits a deterministic SHA-256 certificate.
@@ -363,7 +377,7 @@ pub fn verify_certificate_markdown(
     allow_tbd: bool,
 ) -> VerificationCertificate {
     let validation = validate_markdown_jiku_with_locale(markdown, filename, allow_tbd, Locale::En);
-    build_certificate_from_validation(markdown, &validation)
+    build_certificate_from_validation(markdown, &validation, &[])
 }
 
 /// Auto-detects standalone `.jiku` vs Markdown-embedded ` ```jiku ` input and emits a certificate.
@@ -372,15 +386,30 @@ pub fn verify_certificate_auto(
     filename: Option<&str>,
     allow_tbd: bool,
 ) -> VerificationCertificate {
-    let is_md = filename.is_some_and(|name| {
-        let lower = name.to_ascii_lowercase();
-        lower.ends_with(".md") || lower.ends_with(".markdown")
-    }) || extract_embedded_jiku(source).has_jiku;
-    if is_md {
-        verify_certificate_markdown(source, filename, allow_tbd)
-    } else {
-        verify_certificate_jiku(source, allow_tbd)
-    }
+    let validation = validate_auto_for_cert(source, filename, allow_tbd);
+    build_certificate_from_validation(source, &validation, &[])
+}
+
+/// Verifies a multi-file project with full cross-page formal verification (`decision_ref`,
+/// `permission_matrix`, and `data_model` column `ref` links resolved across all valid peers).
+pub fn verify_certificates_project(
+    inputs: &[(&str, Option<&str>)],
+    allow_tbd: bool,
+) -> Vec<VerificationCertificate> {
+    let validations: Vec<ValidationResult> = inputs
+        .iter()
+        .map(|(src, fname)| validate_auto_for_cert(src, *fname, allow_tbd))
+        .collect();
+    let all_docs: Vec<&SpecDocument> = validations
+        .iter()
+        .filter(|v| v.valid)
+        .filter_map(|v| v.document.as_ref())
+        .collect();
+    inputs
+        .iter()
+        .zip(validations.iter())
+        .map(|((src, _), val)| build_certificate_from_validation(src, val, &all_docs))
+        .collect()
 }
 
 /// Recomputes `certificate_sha256` from the certificate body and checks exact integrity.

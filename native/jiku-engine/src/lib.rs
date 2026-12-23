@@ -17,7 +17,7 @@ pub mod svg;
 pub use certificate::{
     CertificateDecisionTableProof, CertificateSolverInfo, CertificateStateMachineProof,
     VerificationCertificate, sha256_hex, verify_certificate_auto, verify_certificate_integrity,
-    verify_certificate_jiku, verify_certificate_markdown,
+    verify_certificate_jiku, verify_certificate_markdown, verify_certificates_project,
 };
 pub use diff::{
     BehaviorDiffResult, DecisionDiffSummary, PermissionChange, PermissionDiffSummary,

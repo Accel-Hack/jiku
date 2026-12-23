@@ -8,7 +8,7 @@ use jiku_engine::{
     diff_jiku_inputs, export_openapi_json, export_openapi_yaml, export_sql_ddl, export_test_oracle_json,
     format_jiku, format_markdown_jiku, list_tbd, render_preview_html, render_svg,
     validate_jiku_with_locale, validate_markdown_jiku_with_locale, verify_certificate_auto,
-    Locale, ValidationResult, VerificationCertificate,
+    verify_certificates_project, Locale, ValidationResult, VerificationCertificate,
 };
 use serde::Serialize;
 use std::collections::HashSet;
@@ -711,7 +711,7 @@ fn cmd_verify(args: &[String]) -> ExitCode {
         }
     };
 
-    let mut entries: Vec<CertificateBundleEntry> = Vec::with_capacity(files.len());
+    let mut file_contents: Vec<(String, String)> = Vec::with_capacity(files.len());
     for file in &files {
         let content = match fs::read_to_string(file) {
             Ok(c) => c,
@@ -720,12 +720,25 @@ fn cmd_verify(args: &[String]) -> ExitCode {
                 return ExitCode::from(1);
             }
         };
-        let cert = verify_certificate_auto(&content, file.to_str(), allow_tbd);
-        entries.push(CertificateBundleEntry {
-            file: file.display().to_string(),
-            certificate: cert,
-        });
+        file_contents.push((file.display().to_string(), content));
     }
+
+    let certs: Vec<VerificationCertificate> = if file_contents.len() == 1 {
+        let (fname, content) = &file_contents[0];
+        vec![verify_certificate_auto(content, Some(fname.as_str()), allow_tbd)]
+    } else {
+        let refs: Vec<(&str, Option<&str>)> = file_contents
+            .iter()
+            .map(|(fname, content)| (content.as_str(), Some(fname.as_str())))
+            .collect();
+        verify_certificates_project(&refs, allow_tbd)
+    };
+
+    let entries: Vec<CertificateBundleEntry> = file_contents
+        .into_iter()
+        .zip(certs)
+        .map(|((file, _), certificate)| CertificateBundleEntry { file, certificate })
+        .collect();
 
     let any_failed = entries.iter().any(|e| e.certificate.verdict == "failed");
     let all_complete = entries.iter().all(|e| e.certificate.complete);
