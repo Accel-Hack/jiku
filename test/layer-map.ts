@@ -98,6 +98,6 @@ export function layerOf(file: string): Layer {
     return mapped;
   }
   if (file.startsWith("src/tools/") || file === "src/i18n.ts") return "tools";
-  if (file.startsWith("src/visual/")) return "visual";
+  if (file.startsWith("src/visual/") || file.startsWith("src/editor/")) return "visual";
   return "app";
 }
