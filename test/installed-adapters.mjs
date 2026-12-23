@@ -30,7 +30,7 @@ try {
       JIKU_QUOTE_URL: "http://127.0.0.1:" + server.address().port + "/quote" },
   });
   for (const adapter of ["shipping.mts", "python.mjs", "http.mjs"]) await execute(adapter);
-  assert.deepEqual(totals, [50, 55]);
+  assert.deepEqual(totals, [50, 55, 59]);
   threshold = 60;
   await assert.rejects(execute("http.mjs"), error => error.code === 1 && error.stdout.includes("$5"));
   console.log("Verified packaged TypeScript, Python and HTTP adapters and rejected the changed shipping fee.");
