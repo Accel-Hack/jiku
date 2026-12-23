@@ -280,6 +280,30 @@ pub fn invoke_json(op: &str, payload: &str) -> String {
                 Err(e) => err_json(e),
             }
         }
+        "engine.verify_certificate" => {
+            #[derive(serde::Deserialize)]
+            struct Req {
+                source: String,
+                #[serde(default)]
+                filename: Option<String>,
+                #[serde(rename = "allowTbd", default)]
+                allow_tbd: bool,
+            }
+            match serde_json::from_str::<Req>(payload) {
+                Ok(req) => to_json(&jiku_engine::verify_certificate_auto(
+                    &req.source,
+                    req.filename.as_deref(),
+                    req.allow_tbd,
+                )),
+                Err(e) => err_json(e),
+            }
+        }
+        "engine.verify_certificate_integrity" => {
+            match serde_json::from_str::<jiku_engine::VerificationCertificate>(payload) {
+                Ok(cert) => to_json(&jiku_engine::verify_certificate_integrity(&cert)),
+                Err(e) => err_json(e),
+            }
+        }
         other => err_json(format!("unknown WASM operation: {other}")),
     }
 }

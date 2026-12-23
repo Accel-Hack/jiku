@@ -60,6 +60,10 @@ import { lintSpecs } from "./tools/lint";
 import { runLanguageServer } from "./tools/lsp";
 import { runMcpServer } from "./tools/mcp";
 import {
+  verifySpecCertificate,
+  type VerificationCertificate,
+} from "./specs/formal";
+import {
   collectProjectTbds,
   formatTbdReportJson,
   formatTbdReportText,
@@ -942,6 +946,157 @@ export async function runCli(
           io.stdout(formatDriftReportText(report));
         }
         return report.hasDrift ? 1 : 0;
+      }
+
+      case "verify": {
+        let format: "text" | "json" = "text";
+        let allowTbd = false;
+        let certOut: string | undefined;
+        const positional: string[] = [];
+        for (let i = 0; i < rest.length; i += 1) {
+          const arg = rest[i]!;
+          if (arg === "--format") {
+            const next = rest[++i];
+            if (next !== "text" && next !== "json") {
+              io.stderr(
+                ja
+                  ? `不正な --format 値です: ${next ?? "(未指定)"}\n`
+                  : `Invalid --format value: ${next ?? "(missing)"}\n`,
+              );
+              return 2;
+            }
+            format = next;
+          } else if (arg.startsWith("--format=")) {
+            const val = arg.slice("--format=".length);
+            if (val !== "text" && val !== "json") {
+              io.stderr(
+                ja
+                  ? `不正な --format 値です: ${val}\n`
+                  : `Invalid --format value: ${val}\n`,
+              );
+              return 2;
+            }
+            format = val;
+          } else if (arg === "--certificate") {
+            const next = rest[++i];
+            if (!next) {
+              io.stderr(
+                ja
+                  ? "--certificate には出力ファイルパスを指定してください。\n"
+                  : "--certificate requires an output file path.\n",
+              );
+              return 2;
+            }
+            certOut = next;
+          } else if (arg.startsWith("--certificate=")) {
+            const val = arg.slice("--certificate=".length);
+            if (!val) {
+              io.stderr(
+                ja
+                  ? "--certificate には出力ファイルパスを指定してください。\n"
+                  : "--certificate requires an output file path.\n",
+              );
+              return 2;
+            }
+            certOut = val;
+          } else if (arg === "--allow-tbd") {
+            allowTbd = true;
+          } else if (arg === "--") {
+            positional.push(...rest.slice(i + 1));
+            break;
+          } else if (arg.startsWith("-")) {
+            io.stderr(
+              ja ? `未知のオプションです: ${arg}\n` : `Unknown option: ${arg}\n`,
+            );
+            return 2;
+          } else {
+            positional.push(arg);
+          }
+        }
+        const resolved = resolveDefaultInputs(positional, cwd);
+        if (!resolved) {
+          io.stderr(`${formatCliMessage("missing_inputs", locale)}\n`);
+          return 2;
+        }
+        const files = await listJikuInputs(resolved.inputs);
+        if (files.length === 0) {
+          io.stderr(
+            ja
+              ? "検証対象の .jiku または Markdown 埋め込みファイルが見つかりません。\n"
+              : "No .jiku or embedded-jiku Markdown files found.\n",
+          );
+          return 1;
+        }
+        const entries: Array<{
+          file: string;
+          certificate: VerificationCertificate;
+        }> = [];
+        for (const file of files) {
+          const source = await readUtf8File(file);
+          const certificate = verifySpecCertificate(source, {
+            filename: file,
+            allowTbd,
+          });
+          entries.push({ file, certificate });
+        }
+        const anyFailed = entries.some((e) => e.certificate.verdict === "failed");
+        const allComplete = entries.every((e) => e.certificate.complete);
+        const overallVerdict: "verified" | "failed" | "incomplete" = anyFailed
+          ? "failed"
+          : !allComplete
+            ? "incomplete"
+            : "verified";
+        const payloadObj =
+          entries.length === 1
+            ? entries[0]!.certificate
+            : {
+                certificate_version: 1,
+                verdict: overallVerdict,
+                complete: allComplete,
+                files: entries,
+              };
+        const jsonPayload = JSON.stringify(payloadObj, null, 2);
+
+        if (certOut) {
+          const outPath = resolve(cwd, certOut);
+          await mkdir(dirname(outPath), { recursive: true });
+          await writeFile(outPath, `${jsonPayload}\n`, "utf8");
+        }
+
+        if (format === "json") {
+          io.stdout(`${jsonPayload}\n`);
+        } else {
+          for (const entry of entries) {
+            const c = entry.certificate;
+            const key = c.spec_key ?? "-";
+            const status = c.verdict.toUpperCase();
+            io.stdout(
+              ja
+                ? `${entry.file} [${status}] spec=${key} complete=${c.complete} 判定表=${c.decision_tables.length} 状態機械=${c.state_machines.length} クロスブロック違反=${c.cross_block_findings} cert=${c.certificate_sha256.slice(0, 12)}\n`
+                : `${entry.file} [${status}] spec=${key} complete=${c.complete} decision_tables=${c.decision_tables.length} state_machines=${c.state_machines.length} cross_block_findings=${c.cross_block_findings} cert=${c.certificate_sha256.slice(0, 12)}\n`,
+            );
+            if (c.unchecked.length > 0) {
+              io.stdout(
+                ja
+                  ? `  未検証: ${c.unchecked.join(", ")}\n`
+                  : `  unchecked: ${c.unchecked.join(", ")}\n`,
+              );
+            }
+          }
+          if (certOut) {
+            io.stdout(
+              ja
+                ? `検証証明書を ${certOut} に出力しました。\n`
+                : `Wrote verification certificate to ${certOut}\n`,
+            );
+          }
+          io.stdout(
+            ja
+              ? `形式検証完了: ${entries.length} ファイル、総合判定=${overallVerdict}、完全性=${allComplete}\n`
+              : `Verified ${entries.length} file(s): verdict=${overallVerdict}, complete=${allComplete}\n`,
+          );
+        }
+        return overallVerdict === "verified" ? 0 : 1;
       }
 
       case "lsp": {

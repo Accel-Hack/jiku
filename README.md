@@ -21,6 +21,7 @@ Review an AI-generated change with the people who own the rule. See who pays mor
   <a href="spec/layers.en.md">Layer architecture</a> ·
   <a href="spec/blocks.en.md">6 Standard blocks</a> ·
   <a href="spec/lowering.en.md">Lowering & lint</a> ·
+  <a href="spec/semantics.en.md">Formal semantics</a> ·
   <a href="spec/references.en.md">References</a> ·
   <a href="spec/tooling.en.md">Tooling</a> ·
   <a href="spec/governance.en.md">Conformance</a> ·
@@ -95,6 +96,7 @@ Pick the runtime you already have—no `git clone` required.
 | Goal | Command |
 | --- | --- |
 | Lint standalone `.jiku` & Markdown-embedded specs | `jiku lint docs/order-spec.md specs/` |
+| Run formal verification & emit SHA-256 certificate | `jiku verify --certificate cert.json specs/` |
 | Switch CLI output language (`en` default / `ja`) | `jiku lint --locale ja specs/` |
 | Generate standalone zero-React visual diff HTML | `jiku diff --git main..HEAD --format html -o diff.html specs/` |
 | Post PR behavioral diff via GitHub Action | `uses: Accel-Hack/jiku/.github/actions/jiku-diff@v2` |
@@ -192,11 +194,11 @@ The [showcase](examples/jiku-showcase.jiku) shows all 6 standard block types plu
 | --- | --- | --- |
 | Parse, format, AST diff, Markdown bridge | `@jiku-lang/jiku/core`, `native/jiku-core` | `parseJikuCore`, `formatJikuCore`, `diffJikuAst`, `extractEmbeddedJiku` ([Grammar](spec/grammar.en.md) · [Conformance](spec/conformance/)) |
 | Validate, format, 3-way merge, packs | `@jiku-lang/jiku`, `@jiku-lang/jiku/merge`, `@jiku-lang/jiku/plugin` | `validateSpecJiku`, `formatSpecJiku`, `createPackRegistry` ([JSON Schema](spec/document.schema.json)) |
-| Logic verification, diffs, oracles | `@jiku-lang/jiku/logic`, `@jiku-lang/jiku/oracle` | `analyzeStateMachine`, `detectDecisionTableConflicts`, `diffSpecBehavior`, `extractSpecTestOracle` |
-| Pure Rust engine & WASM | `native/jiku-engine`, `native/jiku-wasm` | Zero-QuickJS validation, BFS model checker, interval verifier, SVG & C-ABI WASM ([Native README](native/README.en.md)) |
+| Formal verification, diffs, oracles, certificates | `@jiku-lang/jiku/logic`, `@jiku-lang/jiku/oracle` | `analyzeStateMachineSymbolic`, `verifyCrossBlock`, `suggestSpecRepairs`, `verifySpecCertificate`, `extractSpecTestOracle` ([Formal semantics](spec/semantics.en.md)) |
+| Pure Rust engine & WASM | `native/jiku-engine`, `native/jiku-wasm` | Zero-QuickJS validation, BFS/ROBDD model checker, symbolic decision solver, SHA-256 certificates, SVG & C-ABI WASM ([Native README](native/README.en.md)) |
 | Zero-React visual diff & SVG | `@jiku-lang/jiku/visual`, `@jiku-lang/jiku/diff-report` | `renderStateMachineSvg`, `renderDecisionTableSvg`, `renderVisualDiffHtml` |
 | CLI, i18n, LSP & GitHub Action | `jiku` CLI (`--locale en\|ja`), `.github/actions/jiku-diff` | [Tooling](spec/tooling.en.md) · [CI Guide](docs/ci-integration.en.md) · [VS Code & Neovim](editors/README.en.md) |
-| AI Coding Agents & MCP | `jiku mcp`, `skills/jiku-spec-verification/SKILL.md` | Zero-dependency stdio MCP (5 tools) & portable agent skill ([AI Agents Guide](docs/ai-agents.en.md)) |
+| AI Coding Agents & MCP | `jiku mcp`, `skills/jiku-spec-verification/SKILL.md` | Zero-dependency stdio MCP (6 tools incl. `jiku_verify`) & portable agent skill ([AI Agents Guide](docs/ai-agents.en.md)) |
 
 ## Development
 

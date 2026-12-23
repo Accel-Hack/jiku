@@ -93,6 +93,23 @@ assert.equal(JSON.parse(verifyConflict.native).verdict, "failed");
 assert.equal(JSON.parse(verifyConflict.host).verdict, "failed");
 assert.equal(JSON.parse(verifyConflict.native).repairs.length, JSON.parse(verifyConflict.host).repairs.length);
 
-console.log("Rust, WASM and TypeScript agree on validation, verification, formatting and shipping changes.");
+// Verify bit-for-bit SHA-256 certificate parity between Native Rust CLI and TS/WASM
+{
+  const { readFileSync } = await import("node:fs");
+  const { verifySpecCertificate, verifyCertificateIntegrity } = await import("../src/specs/formal");
+  const target = "examples/verify-quickstart.jiku";
+  const cliRun = spawnSync(binary, ["verify", "--format", "json", target], {
+    encoding: "utf8",
+    timeout: 10000,
+  });
+  assert.equal(cliRun.status, 0, cliRun.error?.message ?? cliRun.stderr);
+  const nativeCert = JSON.parse(cliRun.stdout);
+  const wasmCert = verifySpecCertificate(readFileSync(target, "utf8"), { filename: target });
+  assert.deepEqual(nativeCert, wasmCert);
+  assert.equal(nativeCert.verdict, "verified");
+  assert.equal(verifyCertificateIntegrity(nativeCert), true);
+}
+
+console.log("Rust, WASM and TypeScript agree on validation, verification, certificates, formatting and shipping changes.");
 
 compare("jiku_diff", { before: source, after: "[spec" });

@@ -31,6 +31,7 @@ AIが書き、機械が検証し、人が決める。
 
 コマンド:
   lint [--partial] [--fail-on-warnings] [--check-code-refs] [--format text|json] [paths...]  仕様（.jiku / .md）の検証・参照検査・論理検証 lint
+  verify [--format text|json] [--certificate <out.json>] [--allow-tbd] [paths...]            形式検証を実行し決定論的 SHA-256 検証証明書を出力
   fmt [--check] [--format text|json] [paths...]                         正規形への整形（--check で差分検証）
   diff <before> <after> [--format text|markdown|json|html|test] [--require-all] [--policy] [-o <file>]  ファイル／ディレクトリ間の意味・行動・ビジュアル差分
   diff --git <base>..<head> [paths...] [--format ...] [-o <file>]       Git リビジョン間の意味・行動・ビジュアル差分
@@ -60,6 +61,7 @@ Usage:
 
 Commands:
   lint [--partial] [--fail-on-warnings] [--check-code-refs] [--format text|json] [paths...]  Validate .jiku / Markdown specs, refs, and logic lint
+  verify [--format text|json] [--certificate <out.json>] [--allow-tbd] [paths...]            Run formal verification and emit a deterministic SHA-256 certificate
   fmt [--check] [--format text|json] [paths...]                         Format to canonical syntax (--check verifies formatting)
   diff <before> <after> [--format text|markdown|json|html|test] [--require-all] [--policy] [-o <file>]  Semantic, behavioral, and visual diff between paths
   diff --git <base>..<head> [paths...] [--format ...] [-o <file>]       Semantic, behavioral, and visual diff across git refs
