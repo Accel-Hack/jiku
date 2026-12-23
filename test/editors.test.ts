@@ -322,6 +322,14 @@ test("the VS Code extension wires documents, diagnostics, formatting, LSP intell
       public selectionRange: Range,
     ) {}
   }
+  class CodeAction {
+    isPreferred?: boolean;
+    edit?: WorkspaceEdit;
+    constructor(
+      public title: string,
+      public kind?: string,
+    ) {}
+  }
   const vscode = {
     Range,
     MarkdownString,
@@ -330,6 +338,8 @@ test("the VS Code extension wires documents, diagnostics, formatting, LSP intell
     Location,
     WorkspaceEdit,
     DocumentSymbol,
+    CodeAction,
+    CodeActionKind: { QuickFix: "quickfix" },
     ViewColumn: { Beside: 2 },
     Diagnostic: class {
       code?: string;
@@ -388,6 +398,7 @@ test("the VS Code extension wires documents, diagnostics, formatting, LSP intell
       registerReferenceProvider: (_s: string, p: any) => ((providers.references = p), { dispose() {} }),
       registerRenameProvider: (_s: string, p: any) => ((providers.rename = p), { dispose() {} }),
       registerDocumentSymbolProvider: (_s: string, p: any) => ((providers.symbols = p), { dispose() {} }),
+      registerCodeActionsProvider: (_s: string, p: any) => ((providers.codeActions = p), { dispose() {} }),
     },
   };
   mock.module("vscode", () => vscode);
@@ -424,9 +435,42 @@ test("the VS Code extension wires documents, diagnostics, formatting, LSP intell
   const renameEdit = await providers.rename.provideRenameEdits(doc, { line: 3, character: 23 }, "intro");
   expect(renameEdit.edits[0].newText).toBe("intro");
 
+  // CEGIS Quick Fix code actions through VS Code provider
+  text = `[spec V-FIX] "Quick Fix"
+version = 1
+
+[[state_transitions #flow]] "Order"
+mode = multi
+
+[axis #order] "Order"
+initial = draft
+terminal = [shipped]
+draft -> confirmed : "confirm"
+confirmed -> shipped : "ship"
+
+[axis #payment] "Payment"
+initial = unpaid
+terminal = [captured]
+unpaid -> captured : "capture"
+
+[invariant #no-unpaid-ship] "No ship before payment"
+forbid.axes.order = [shipped]
+forbid.axes.payment = [unpaid]
+`;
+  version = 2;
+  listeners.onDidChangeTextDocument!({ document: doc });
+  const quickFixes = await providers.codeActions.provideCodeActions(
+    doc,
+    { start: { line: 3, character: 0 }, end: { line: 20, character: 0 } },
+    {},
+  );
+  expect(quickFixes.length).toBeGreaterThanOrEqual(1);
+  expect(quickFixes[0].isPreferred).toBe(true);
+  expect(quickFixes[0].edit.edits[0].newText).toContain("requires.axes.payment = [captured]");
+
   // Formatting
   text = unformatted;
-  version = 2;
+  version = 3;
   listeners.onDidChangeTextDocument!({ document: doc });
   const edits = await providers.format.provideDocumentFormattingEdits(doc, { tabSize: 2, insertSpaces: true });
   expect(edits).toHaveLength(1);

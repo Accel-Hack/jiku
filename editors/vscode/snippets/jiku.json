@@ -113,5 +113,66 @@
       "$0"
     ],
     "description": "物理データモデルブロック"
+  },
+  "State Transitions Temporal Invariants Block": {
+    "prefix": "state_transitions_temporal",
+    "body": [
+      "[[state_transitions #${1:workflow}]] \"${2:時相不変条件付き状態遷移}\"",
+      "mode = multi",
+      "",
+      "[axis #${3:order}] \"${4:注文}\"",
+      "initial = ${5:draft}",
+      "terminal = [${6:shipped}, ${7:cancelled}]",
+      "${5:draft} -> ${8:confirmed} : \"${9:確定}\"",
+      "${8:confirmed} -> ${6:shipped} : \"${10:出荷}\" { requires.axes.${11:payment} = [${12:captured}] }",
+      "${5:draft} -> ${7:cancelled} : \"${13:取消}\"",
+      "${8:confirmed} -> ${7:cancelled} : \"${13:取消}\"",
+      "",
+      "[axis #${11:payment}] \"${14:決済}\"",
+      "initial = ${15:unpaid}",
+      "terminal = [${12:captured}, ${16:voided}]",
+      "${15:unpaid} -> ${12:captured} : \"${17:売上確定}\"",
+      "${15:unpaid} -> ${16:voided} : \"${18:決済取消}\"",
+      "",
+      "[invariant #${19:ship-requires-payment}] \"${20:出荷前に決済確定が必須}\"",
+      "precedence.target.axes.${3:order} = [${6:shipped}]",
+      "precedence.requires.axes.${11:payment} = [${12:captured}]",
+      "",
+      "[invariant #${21:draft-eventually-terminates}] \"${22:すべての注文は終端へ到達可能}\"",
+      "eventually.from.axes.${3:order} = [${5:draft}, ${8:confirmed}]",
+      "eventually.target.axes.${3:order} = [${6:shipped}, ${7:cancelled}]",
+      "",
+      "[invariant #${23:shipped-irreversible}] \"${24:出荷済みから未出荷へ戻せない}\"",
+      "irreversible.when.axes.${3:order} = [${6:shipped}]",
+      "irreversible.forbid_after.axes.${3:order} = [${5:draft}, ${8:confirmed}]",
+      "$0"
+    ],
+    "description": "時相不変条件 (precedence / eventually / irreversible) 付き多軸状態遷移"
+  },
+  "Cross-Block Guarded Workflow": {
+    "prefix": "cross_block_workflow",
+    "body": [
+      "[[decision_table #${1:risk_rules}]] \"${2:審査ルール}\"",
+      "hit_policy = unique",
+      "condition_domains.\"${3:リスク}\" = [\"low\", \"high\"]",
+      "| \"${3:リスク}\" => \"${4:判定}\" |",
+      "| --- => --- |",
+      "| \"low\" => \"${5:approve}\" |",
+      "| \"high\" => \"${6:review}\" |",
+      "",
+      "[[permission_matrix #${7:rbac}]] \"${8:操作権限}\"",
+      "[role #${9:reviewer}] \"${10:承認者}\"",
+      "[action] \"${11:承認}\"",
+      "permissions.${9:reviewer} = allow",
+      "",
+      "[[state_transitions #${12:approval_flow}]] \"${13:承認ワークフロー}\"",
+      "mode = single",
+      "initial = ${14:pending}",
+      "terminal = [${15:approved}]",
+      "[transitions]",
+      "${14:pending} -> ${15:approved} : \"${11:承認}\" { decision_ref = &self#${1:risk_rules}, decision_outcome = \"${5:approve}\", allowed_roles = [${9:reviewer}] }",
+      "$0"
+    ],
+    "description": "判定表・権限表・状態遷移を横断検証するワークフロー (decision_ref / allowed_roles)"
   }
 }

@@ -1,6 +1,7 @@
 import { blockSearchTypeLabels } from "@jiku-lang/jiku/block-labels";
 import { blockManifest, blockManifestByType } from "@jiku-lang/jiku/block-manifest";
 import type { SpecDocument } from "@jiku-lang/jiku/document";
+import { type RepairHint, suggestSpecRepairs } from "@jiku-lang/jiku/logic";
 import { isMarkdownFilePath, validateJikuInput } from "@jiku-lang/jiku/spec-blocks";
 import { parseJikuCore } from "../core";
 import type {
@@ -17,6 +18,13 @@ type LspRange = { start: LspPosition; end: LspPosition };
 type LspLocation = { uri: string; range: LspRange };
 type LspTextEdit = { range: LspRange; newText: string };
 type LspWorkspaceEdit = { changes: Record<string, LspTextEdit[]> };
+
+type LspCodeAction = {
+  title: string;
+  kind: "quickfix";
+  isPreferred?: boolean;
+  edit: LspWorkspaceEdit;
+};
 
 type LspCompletionItem = {
   label: string;
@@ -117,7 +125,7 @@ const BLOCK_SECTION_KINDS: Record<string, readonly { kind: string; detail: strin
     { kind: "axis", detail: '状態軸 (multi) ([axis #id] "軸名")' },
     { kind: "state", detail: '状態説明 ([state #name] "説明")' },
     { kind: "flag", detail: '単発フラグ ([flag #id] "フラグ名")' },
-    { kind: "invariant", detail: '禁止状態不変条件 ([invariant #id] "説明")' },
+    { kind: "invariant", detail: '不変条件 ([invariant #id] forbid / precedence / eventually / irreversible)' },
     { kind: "transitions", detail: "遷移一覧 (single) ([transitions])" },
   ],
   data_model: [
@@ -132,6 +140,31 @@ const BLOCK_SECTION_KINDS: Record<string, readonly { kind: string; detail: strin
     { kind: "role", detail: 'ロール ([role #id] "ロール名")' },
     { kind: "action", detail: '操作権限 ([action] "操作名")' },
   ],
+};
+
+const KEYWORD_HOVER_DOCS: Record<string, string> = {
+  invariant:
+    "**`[invariant #id]`** — 状態遷移の時相・安全性不変条件を宣言します。\n\n- `forbid`: 禁止状態組合せ（安全性 `AG ¬φ`）\n- `precedence`: 先行条件（到達前に `requires` を必須化）\n- `eventually`: 到達可能性（活性 `AG (from ⇒ EF target)`）\n- `irreversible`: 不可逆性（`when` 後に `forbid_after` を禁止）",
+  forbid:
+    "**`forbid`** — 同時に成立してはならない状態・軸・フラグの組合せ（安全性 `AG ¬φ`）。ROBDD / BFS で全到達可能状態を検査します。",
+  precedence:
+    "**`precedence`** — `precedence.target` へ到達する前に `precedence.requires` の成立を必須にする時相不変条件。",
+  eventually:
+    "**`eventually`** — `eventually.from` を満たす任意の状態から必ず `eventually.target` へ到達可能であることを証明する活性不変条件（CTL `AG (from ⇒ EF target)`）。",
+  irreversible:
+    "**`irreversible`** — 一度 `irreversible.when` に到達した後は `irreversible.forbid_after` へ再遷移できないことを証明する不可逆不変条件。",
+  forbid_after:
+    "**`forbid_after`** — `irreversible` 不変条件で、`when` 到達後に禁止する状態・軸・フラグ条件。",
+  decision_ref:
+    "**`decision_ref`** — 遷移ガードとして参照する判定表（`&SPEC#table` または `&self#table`）。`decision_outcome` と組でクロスブロック検証されます。",
+  decision_outcome:
+    "**`decision_outcome`** — `decision_ref` で参照する判定表が返すべき結果値。到達不能・包含ルールとの不整合を自動検出します。",
+  allowed_roles:
+    "**`allowed_roles`** — 遷移を実行できるロール ID の配列。`permission_matrix` との整合（デッド遷移・職務分離 SoD 違反）を自動検証します。",
+  hit_policy:
+    "**`hit_policy`** — 判定表の適用規則（`unique` | `first` | `any` | `collect`）。記号検証による競合・包含ルール検出の基準になります。",
+  condition_domains:
+    "**`condition_domains.<col>`** — 条件列の閉じた定義域（列挙値配列）を宣言し、記号分割による未カバー領域（gap）検出を有効化します。",
 };
 
 function computeLineStarts(text: string): number[] {
@@ -750,6 +783,39 @@ export function lspCompletions(
     }
   }
 
+  // 6. Formal verification property completions inside state_transitions / decision_table
+  const keyStartMatch = /(?:^\s*|\{\s*|,\s*)([A-Za-z_][A-Za-z0-9_.]*)$/.exec(prefix);
+  if (keyStartMatch && enclosing) {
+    const query = keyStartMatch[1] ?? "";
+    if (enclosing.type === "state_transitions") {
+      const stateProps: readonly { label: string; detail: string }[] = [
+        { label: "forbid.", detail: "禁止状態組合せ (安全性 AG ¬φ)" },
+        { label: "precedence.target", detail: "先行条件の対象状態 (precedence)" },
+        { label: "precedence.requires", detail: "先行条件の必須状態 (precedence)" },
+        { label: "eventually.from", detail: "到達可能性の開始条件 (eventually)" },
+        { label: "eventually.target", detail: "到達可能性の目標状態 (eventually)" },
+        { label: "irreversible.when", detail: "不可逆状態の起点 (irreversible)" },
+        { label: "irreversible.forbid_after", detail: "不可逆到達後の禁止状態 (irreversible)" },
+        { label: "decision_ref", detail: "遷移ガードで参照する判定表 (&SPEC#id / &self#id)" },
+        { label: "decision_outcome", detail: "decision_ref に要求する結果値" },
+        { label: "allowed_roles", detail: "遷移を許可するロール配列 (RBAC / SoD 検証)" },
+      ];
+      const matched = stateProps
+        .filter((p) => p.label.startsWith(query))
+        .map((p) => ({ label: p.label, kind: 10, detail: p.detail }));
+      if (matched.length > 0) return matched;
+    } else if (enclosing.type === "decision_table") {
+      const dtProps: readonly { label: string; detail: string }[] = [
+        { label: "hit_policy", detail: "判定表の適用規則 (unique / first / any / collect)" },
+        { label: "condition_domains.", detail: "条件列の閉じた定義域 (gap 記号検証)" },
+      ];
+      const matched = dtProps
+        .filter((p) => p.label.startsWith(query))
+        .map((p) => ({ label: p.label, kind: 10, detail: p.detail }));
+      if (matched.length > 0) return matched;
+    }
+  }
+
   return [];
 }
 
@@ -845,6 +911,37 @@ export function lspHover(
       contents: { kind: "markdown", value: lines.join("\n") },
       range: def.nameRange,
     };
+  }
+
+  // 4. Hover on formal verification / schema keywords
+  const lineStart = doc.lineStarts[Math.min(pos.line, doc.lineStarts.length - 1)] ?? 0;
+  const lineEnd =
+    pos.line + 1 < doc.lineStarts.length ? doc.lineStarts[pos.line + 1]! - 1 : doc.normalized.length;
+  const lineText = doc.normalized.slice(lineStart, lineEnd);
+  if (lineText.length > 0) {
+    const col = Math.max(
+      0,
+      Math.min(pos.character - (doc.bomInText && pos.line === 0 ? 1 : 0), lineText.length - 1),
+    );
+    const isWord = (ch: string) => /[A-Za-z0-9_-]/.test(ch);
+    if (isWord(lineText[col]!)) {
+      let start = col;
+      while (start > 0 && isWord(lineText[start - 1]!)) start -= 1;
+      let end = col;
+      while (end + 1 < lineText.length && isWord(lineText[end + 1]!)) end += 1;
+      const word = lineText.slice(start, end + 1);
+      const docText = KEYWORD_HOVER_DOCS[word];
+      if (docText) {
+        const bomShift = doc.bomInText && pos.line === 0 ? 1 : 0;
+        return {
+          contents: { kind: "markdown", value: docText },
+          range: {
+            start: { line: pos.line, character: start + bomShift },
+            end: { line: pos.line, character: end + 1 + bomShift },
+          },
+        };
+      }
+    }
   }
 
   return null;
@@ -1092,4 +1189,381 @@ export function lspDocumentSymbols(
       children: blockSymbols,
     },
   ];
+}
+
+type RawBlockRange = {
+  blockType: string;
+  blockId: string;
+  startLine: number;
+  endLine: number;
+};
+
+function findRawBlockRanges(text: string, isMarkdown: boolean): RawBlockRange[] {
+  const lines = text.split("\n");
+  const blocks: RawBlockRange[] = [];
+  let inFence = !isMarkdown;
+  let fenceChar = "";
+  let fenceLen = 0;
+  let current: RawBlockRange | undefined;
+
+  const headerRe = /^\[\[([A-Za-z_][A-Za-z0-9_-]*)\s+#([A-Za-z_][A-Za-z0-9_-]*)\s*\]\]/;
+
+  for (let i = 0; i < lines.length; i += 1) {
+    const raw = lines[i]!;
+    const trimmed = (raw.endsWith("\r") ? raw.slice(0, -1) : raw).trim();
+    if (isMarkdown) {
+      if (!inFence) {
+        const open = /^(`{3,}|~{3,})\s*jiku(?:\s|$)/i.exec(trimmed);
+        if (open) {
+          inFence = true;
+          fenceChar = open[1]![0]!;
+          fenceLen = open[1]!.length;
+        }
+        continue;
+      }
+      if (
+        trimmed.length >= fenceLen &&
+        trimmed.startsWith(fenceChar.repeat(fenceLen)) &&
+        new RegExp(`^\\${fenceChar}{${fenceLen},}\\s*$`).test(trimmed)
+      ) {
+        if (current) {
+          current.endLine = Math.max(current.startLine, i - 1);
+          blocks.push(current);
+          current = undefined;
+        }
+        inFence = false;
+        continue;
+      }
+    }
+
+    const m = headerRe.exec(trimmed);
+    if (m) {
+      if (current) {
+        current.endLine = Math.max(current.startLine, i - 1);
+        blocks.push(current);
+      }
+      current = { blockType: m[1]!, blockId: m[2]!, startLine: i, endLine: i };
+    }
+  }
+  if (current) {
+    current.endLine = Math.max(current.startLine, lines.length - 1);
+    blocks.push(current);
+  }
+  return blocks;
+}
+
+function lineNoCr(lines: readonly string[], idx: number): string {
+  const raw = lines[idx] ?? "";
+  return raw.endsWith("\r") ? raw.slice(0, -1) : raw;
+}
+
+function lineIndent(line: string): string {
+  const m = /^[ \t]*/.exec(line);
+  return m ? m[0] : "";
+}
+
+function deleteLineEdit(lines: readonly string[], idx: number): LspTextEdit {
+  if (idx + 1 < lines.length) {
+    return {
+      range: { start: { line: idx, character: 0 }, end: { line: idx + 1, character: 0 } },
+      newText: "",
+    };
+  }
+  const len = lineNoCr(lines, idx).length;
+  return {
+    range: { start: { line: idx, character: 0 }, end: { line: idx, character: len } },
+    newText: "",
+  };
+}
+
+function normalizeEdgeKey(s: string): string {
+  return s.replace(/\s+/g, " ").trim();
+}
+
+function extractAxisHint(summary: string): string | undefined {
+  const m = /on axis '([^']+)'/.exec(summary);
+  return m?.[1];
+}
+
+function findTransitionLine(
+  lines: readonly string[],
+  block: RawBlockRange,
+  edgePrefix: string,
+  preferredAxis?: string,
+): number | undefined {
+  const want = normalizeEdgeKey(edgePrefix);
+  let currentAxis: string | undefined;
+  let fallback: number | undefined;
+  for (let i = block.startLine + 1; i <= block.endLine; i += 1) {
+    const trimmed = lineNoCr(lines, i).trim();
+    const axisMatch = /^\[axis\s+#([A-Za-z_][A-Za-z0-9_-]*)\]/.exec(trimmed);
+    if (axisMatch) {
+      currentAxis = axisMatch[1];
+      continue;
+    }
+    if (/^\[/.test(trimmed)) {
+      currentAxis = undefined;
+      continue;
+    }
+    const beforeBrace = trimmed.includes("{") ? trimmed.slice(0, trimmed.indexOf("{")) : trimmed;
+    if (normalizeEdgeKey(beforeBrace) === want) {
+      if (!preferredAxis || currentAxis === preferredAxis) return i;
+      if (fallback === undefined) fallback = i;
+    }
+  }
+  return fallback;
+}
+
+function buildRepairEdits(
+  lines: readonly string[],
+  blocks: readonly RawBlockRange[],
+  hint: RepairHint,
+): LspTextEdit[] {
+  if (hint.action === "revoke_role_permission") {
+    const pmMatch = /in #([A-Za-z_][A-Za-z0-9_-]*)/.exec(hint.summary);
+    const pmId = pmMatch?.[1];
+    const permMatch = /^permissions\.([A-Za-z_][A-Za-z0-9_-]*)\s*=\s*deny$/.exec(hint.snippet.trim());
+    if (!pmId || !permMatch) return [];
+    const role = permMatch[1]!;
+    const pmBlock = blocks.find((b) => b.blockType === "permission_matrix" && b.blockId === pmId);
+    if (!pmBlock) return [];
+    const pat = new RegExp(`^permissions\\.${role}\\s*=\\s*(allow|conditional)\\b`);
+    for (let i = pmBlock.startLine + 1; i <= pmBlock.endLine; i += 1) {
+      const text = lineNoCr(lines, i);
+      if (pat.test(text.trim())) {
+        return [
+          {
+            range: { start: { line: i, character: 0 }, end: { line: i, character: text.length } },
+            newText: `${lineIndent(text)}permissions.${role} = deny`,
+          },
+        ];
+      }
+    }
+    return [];
+  }
+
+  const block = blocks.find((b) => b.blockType === hint.blockType && b.blockId === hint.blockId);
+  if (!block) return [];
+
+  if (hint.action === "add_transition_guard") {
+    const braceIdx = hint.snippet.indexOf(" { ");
+    if (braceIdx < 0) return [];
+    const edgePrefix = hint.snippet.slice(0, braceIdx).trim();
+    const clause = hint.snippet.slice(braceIdx + 3).trim().replace(/\}\s*$/, "").trim();
+    if (!clause) return [];
+    const lineIdx = findTransitionLine(lines, block, edgePrefix, extractAxisHint(hint.summary));
+    if (lineIdx === undefined) return [];
+    const text = lineNoCr(lines, lineIdx);
+    const trimmed = text.trim();
+    if (trimmed.includes("{") && trimmed.endsWith("}")) {
+      const closePos = text.lastIndexOf("}");
+      const inner = text.slice(text.indexOf("{") + 1, closePos).trim();
+      const prefix = inner.length > 0 ? ", " : " ";
+      return [
+        {
+          range: { start: { line: lineIdx, character: closePos }, end: { line: lineIdx, character: closePos } },
+          newText: `${prefix}${clause} `,
+        },
+      ];
+    }
+    return [
+      {
+        range: { start: { line: lineIdx, character: 0 }, end: { line: lineIdx, character: text.length } },
+        newText: `${lineIndent(text)}${hint.snippet}`,
+      },
+    ];
+  }
+
+  if (hint.action === "add_escape_transition") {
+    const preferredAxis = extractAxisHint(hint.summary);
+    let inTargetAxis = !preferredAxis;
+    let insertLine = block.startLine;
+    for (let i = block.startLine + 1; i <= block.endLine; i += 1) {
+      const trimmed = lineNoCr(lines, i).trim();
+      const axisMatch = /^\[axis\s+#([A-Za-z_][A-Za-z0-9_-]*)\]/.exec(trimmed);
+      if (axisMatch) {
+        if (preferredAxis) {
+          if (inTargetAxis) break;
+          if (axisMatch[1] === preferredAxis) {
+            inTargetAxis = true;
+            insertLine = i;
+          }
+          continue;
+        }
+      }
+      if (/^\[invariant\b/.test(trimmed)) break;
+      if (inTargetAxis && trimmed.length > 0) insertLine = i;
+    }
+    const baseLine = lineNoCr(lines, insertLine);
+    return [
+      {
+        range: {
+          start: { line: insertLine, character: baseLine.length },
+          end: { line: insertLine, character: baseLine.length },
+        },
+        newText: `\n${lineIndent(baseLine)}${hint.snippet}`,
+      },
+    ];
+  }
+
+  if (hint.action === "remove_transition") {
+    const snippetLines = hint.snippet.split("\n");
+    const first = snippetLines[0]?.trim() ?? "";
+    const prefix = "// Remove transition:";
+    if (!first.startsWith(prefix)) return [];
+    const edgePrefix = first.slice(prefix.length).trim();
+    const preferredAxis = extractAxisHint(hint.summary);
+    const lineIdx = findTransitionLine(lines, block, edgePrefix, preferredAxis);
+    if (lineIdx === undefined) return [];
+    const edits: LspTextEdit[] = [deleteLineEdit(lines, lineIdx)];
+    const termLine = snippetLines[1]?.trim() ?? "";
+    const termMatch = /^terminal\s*=\s*\[\.\.\.,\s*([A-Za-z_][A-Za-z0-9_-]*)\]$/.exec(termLine);
+    if (termMatch) {
+      const newTerm = termMatch[1]!;
+      let currentAxis: string | undefined;
+      for (let i = block.startLine + 1; i <= block.endLine; i += 1) {
+        const text = lineNoCr(lines, i);
+        const trimmed = text.trim();
+        const am = /^\[axis\s+#([A-Za-z_][A-Za-z0-9_-]*)\]/.exec(trimmed);
+        if (am) {
+          currentAxis = am[1];
+          continue;
+        }
+        if (preferredAxis && currentAxis !== preferredAxis) continue;
+        if (/^terminal\s*=\s*\[/.test(trimmed) && text.includes("]")) {
+          const closeIdx = text.lastIndexOf("]");
+          const openIdx = text.indexOf("[");
+          const existing = text.slice(openIdx + 1, closeIdx).trim();
+          const already = existing.split(",").some((s) => s.trim() === newTerm);
+          if (!already) {
+            edits.push({
+              range: { start: { line: i, character: closeIdx }, end: { line: i, character: closeIdx } },
+              newText: existing.length > 0 ? `, ${newTerm}` : newTerm,
+            });
+          }
+          break;
+        }
+      }
+    }
+    return edits;
+  }
+
+  if (hint.action === "add_decision_rule") {
+    let lastRow: number | undefined;
+    for (let i = block.startLine + 1; i <= block.endLine; i += 1) {
+      const trimmed = lineNoCr(lines, i).trim();
+      if (trimmed.startsWith("|") && trimmed.endsWith("|")) lastRow = i;
+    }
+    if (lastRow === undefined) return [];
+    const baseLine = lineNoCr(lines, lastRow);
+    return [
+      {
+        range: {
+          start: { line: lastRow, character: baseLine.length },
+          end: { line: lastRow, character: baseLine.length },
+        },
+        newText: `\n${lineIndent(baseLine)}${hint.snippet}`,
+      },
+    ];
+  }
+
+  if (hint.action === "narrow_decision_rule") {
+    for (let i = block.startLine + 1; i <= block.endLine; i += 1) {
+      const text = lineNoCr(lines, i);
+      if (/^hit_policy\s*=/.test(text.trim())) {
+        return [
+          {
+            range: { start: { line: i, character: 0 }, end: { line: i, character: text.length } },
+            newText: `${lineIndent(text)}hit_policy = first`,
+          },
+        ];
+      }
+    }
+    const header = lineNoCr(lines, block.startLine);
+    return [
+      {
+        range: {
+          start: { line: block.startLine, character: header.length },
+          end: { line: block.startLine, character: header.length },
+        },
+        newText: `\n${lineIndent(header)}hit_policy = first`,
+      },
+    ];
+  }
+
+  if (hint.action === "remove_subsumed_rule") {
+    const rowNum = Number.parseInt(hint.targetId, 10);
+    if (!Number.isFinite(rowNum) || rowNum < 1) return [];
+    let seenSep = false;
+    let dataIdx = 0;
+    for (let i = block.startLine + 1; i <= block.endLine; i += 1) {
+      const trimmed = lineNoCr(lines, i).trim();
+      if (!(trimmed.startsWith("|") && trimmed.endsWith("|"))) continue;
+      if (!seenSep) {
+        if (trimmed.includes("---") && trimmed.includes("=>")) seenSep = true;
+        continue;
+      }
+      dataIdx += 1;
+      if (dataIdx === rowNum) return [deleteLineEdit(lines, i)];
+    }
+    return [];
+  }
+
+  return [];
+}
+
+/** CEGIS Quick Fixes (`textDocument/codeAction`). */
+export function lspCodeActions(
+  index: WorkspaceIndex,
+  uri: string,
+  range?: LspRange,
+  only?: readonly string[],
+): LspCodeAction[] {
+  if (
+    only &&
+    only.length > 0 &&
+    !only.some((k) => k === "" || k === "quickfix" || k.startsWith("quickfix."))
+  ) {
+    return [];
+  }
+  const doc = index.byUri.get(uri);
+  if (!doc || !doc.document) return [];
+
+  const relatedDocs: SpecDocument[] = [];
+  for (const [otherUri, other] of index.byUri.entries()) {
+    if (otherUri !== uri && other.document) relatedDocs.push(other.document);
+  }
+
+  let report;
+  try {
+    report = suggestSpecRepairs(doc.document, relatedDocs);
+  } catch {
+    return [];
+  }
+  if (report.repairs.length === 0) return [];
+
+  const isMarkdown = isMarkdownFilePath(doc.path);
+  const lines = doc.text.split("\n");
+  const rawBlocks = findRawBlockRanges(doc.text, isMarkdown);
+  const actions: LspCodeAction[] = [];
+
+  for (const hint of report.repairs) {
+    const block = rawBlocks.find((b) => b.blockType === hint.blockType && b.blockId === hint.blockId);
+    if (range && block) {
+      if (range.end.line < block.startLine || range.start.line > block.endLine) {
+        continue;
+      }
+    }
+    const edits = buildRepairEdits(lines, rawBlocks, hint);
+    if (edits.length === 0) continue;
+    const badge = hint.verified ? "[Jiku CEGIS ✓]" : "[Jiku CEGIS]";
+    actions.push({
+      title: `${badge} ${hint.summary}`,
+      kind: "quickfix",
+      ...(hint.verified ? { isPreferred: true } : {}),
+      edit: { changes: { [uri]: edits } },
+    });
+  }
+
+  return actions;
 }
