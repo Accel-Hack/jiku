@@ -88,12 +88,12 @@ hit_policy = first
 
 | `type` | 必須・主要フィールドと制約 |
 | --- | --- |
-| `state_transitions` | `mode`（`single` / `multi`）。`single` は `transitions`（`from`, `event`, `to`、任意 `guard`, `requires`, `set_flags`, `sync`, `ref`）と任意 `initial`, `terminal`, `states`, `creation_transitions`。`multi` は 2〜8 個の `axes`（一意な `id`・`title`）。両モードで任意 `flags`（1〜50 件）と `invariants`（`[invariant #id]`、1〜50 件：`forbid` / `precedence` / `eventually` / `irreversible` のいずれか 1 種）を指定可能 |
+| `state_transitions` | `mode`（`single` / `multi`）。`single` は `transitions`（`from`, `event`, `to`、任意 `guard`, `requires`, `set_flags`, `sync`, `decision_ref`, `decision_outcome`, `allowed_roles`, `ref`）と任意 `initial`, `terminal`, `states`, `creation_transitions`。`multi` は 2〜8 個の `axes`（一意な `id`・`title`）。両モードで任意 `flags`（1〜50 件）と `invariants`（`[invariant #id]`、1〜50 件：`forbid` / `precedence` / `eventually` / `irreversible` のいずれか 1 種）を指定可能 |
 | `decision_table` | 1 列以上の `conditions` と `rules`（`values`: 文字列・`"*"`・または 2 件以上の重複・`"*"` なし文字列リスト、`outcomes`、任意 `reason`）。任意 `outcome_columns`・`description`・`hit_policy`（`first` / `unique` / `any` / `collect`）・`condition_domains` |
 | `permission_matrix` | 1〜50 件の `roles`（一意 `id`・`title`）と 1〜200 件の `actions`（`action`, `permissions` マップ［全ロール網羅］、任意 `condition`・`ref`） |
 | `acceptance_criteria` | 1〜200 件の `scenarios`（`title`, `given`, `when`, `then`、任意 `ref`・`cases`）。各 `case` はブロック内一意の `id`（`#<block>.<case>` で参照可能）、1〜200 件の `inputs`、`expected`、任意 `requirement_ref` を持つ |
 | `api_operation` | `method`（HTTP メソッド）、`/` 始まりの `path`、1 件以上の `responses`（`100`〜`599` または `default`、`description`、任意 `error_ref`, `headers`, `content`）。任意 `description`, `authentication`, `common_response_refs`, `parameters`（パスパラメータは `path` の `{placeholder}` と 1 対 1 一致・必須）, `request_body` |
-| `data_model` | `mode = physical`: 1〜200 件の `tables`（SQL 名 `name`、`columns` 4 列パイプ表、`primary_key`［非 NULL］、任意 `indexes`, `foreign_keys`, `group`, `scope`）と任意 `groups`（1〜50 件）。`mode = logical`: 1〜200 件の `entities`（`id`, `title`、任意 `description`, `attributes`, `ref`）と `relations`（`from`, `to`, `title`, `from_count`, `to_count`） |
+| `data_model` | `mode = physical`: 1〜200 件の `tables`（SQL 名 `name`、`columns` 4 列パイプ表［末尾 `{ default, check, enum, ref }` 可］、`primary_key`［非 NULL］、任意 `indexes`, `foreign_keys`, `group`, `scope`）と任意 `groups`（1〜50 件）。`mode = logical`: 1〜200 件の `entities`（`id`, `title`、任意 `description`, `attributes`, `ref`）と `relations`（`from`, `to`, `title`, `from_count`, `to_count`） |
 
 ## 検証と診断
 

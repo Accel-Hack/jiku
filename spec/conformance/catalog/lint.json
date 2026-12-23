@@ -242,6 +242,64 @@
           "targetId": "pay_before_ship"
         }
       ]
+    },
+    {
+      "id": "cross-block-unsatisfiable-guard",
+      "description": "A state_transitions edge whose decision_ref + decision_outcome can never be produced by the referenced decision_table reports cross_block_unsatisfiable_guard.",
+      "input": "[spec L-030] \"lint\"\nversion = 1\n\n[[decision_table #dt]] \"判定\"\nhit_policy = first\n| \"会員\" => \"結果\" |\n| --- => --- |\n| \"*\" => \"却下\" |\n| \"有料\" => \"承認\" |\n\n[[state_transitions #st]] \"状態\"\nmode = single\ninitial = draft\nterminal = [approved]\ndraft -> approved : \"approve\" { decision_ref = &L-030#dt, decision_outcome = \"承認\" }\n",
+      "expectedWarnings": [
+        {
+          "rule": "decision_table_subsumed_rule",
+          "blockId": "dt",
+          "blockType": "decision_table",
+          "targetId": "2"
+        },
+        {
+          "rule": "cross_block_unsatisfiable_guard",
+          "blockId": "st",
+          "blockType": "state_transitions",
+          "targetId": "main:draft->approved:approve"
+        }
+      ]
+    },
+    {
+      "id": "cross-block-permission-dead-transition",
+      "description": "A state_transitions edge bound to a permission_matrix action where no permitted role can fire it reports cross_block_permission_dead_transition.",
+      "input": "[spec L-031] \"lint\"\nversion = 1\n\n[[state_transitions #st]] \"状態\"\nmode = single\ninitial = draft\nterminal = [approved]\ndraft -> approved : \"approve\" { allowed_roles = [approver] }\n\n[[permission_matrix #pm]] \"権限\"\n[role #approver] \"承認者\"\n[action] \"approve\"\npermissions.approver = deny\nref = &L-031#st\n",
+      "expectedWarnings": [
+        {
+          "rule": "cross_block_permission_dead_transition",
+          "blockId": "st",
+          "blockType": "state_transitions",
+          "targetId": "main:draft->approved:approve"
+        }
+      ]
+    },
+    {
+      "id": "cross-block-sod-violation",
+      "description": "A permission_matrix granting a single role access across disjoint allowed_roles transitions reports cross_block_sod_violation.",
+      "input": "[spec L-032] \"lint\"\nversion = 1\n\n[[state_transitions #st]] \"経費\"\nmode = single\ninitial = draft\nterminal = [approved]\ndraft -> submitted : \"submit\" { allowed_roles = [applicant] }\nsubmitted -> approved : \"approve\" { allowed_roles = [approver] }\n\n[[permission_matrix #pm]] \"権限\"\n[role #applicant] \"申請者\"\n[role #approver] \"承認者\"\n[action] \"submit\"\npermissions.applicant = allow\npermissions.approver = deny\nref = &L-032#st\n[action] \"approve\"\npermissions.applicant = allow\npermissions.approver = allow\nref = &L-032#st\n",
+      "expectedWarnings": [
+        {
+          "rule": "cross_block_sod_violation",
+          "blockId": "st",
+          "blockType": "state_transitions",
+          "targetId": "applicant:main:submitted->approved:approve"
+        }
+      ]
+    },
+    {
+      "id": "cross-block-state-enum-mismatch",
+      "description": "A physical data_model column whose enum omits a reachable state from its referenced state_transitions block reports cross_block_state_enum_mismatch.",
+      "input": "[spec L-033] \"lint\"\nversion = 1\n\n[[state_transitions #st]] \"状態\"\nmode = single\ninitial = open\nterminal = [closed, archived]\nopen -> closed : \"close\"\nopen -> archived : \"archive\"\n\n[[data_model #dm]] \"ER\"\nmode = physical\n[table #items]\nprimary_key = [id]\n| \"name\" | \"type\" | \"nullable\" | \"description\" |\n| --- | --- | --- | --- |\n| id | uuid | false | \"ID\" |\n| status | \"varchar(32)\" | false | \"状態\" | { enum = [\"open\", \"closed\"], ref = &L-033#st }\n",
+      "expectedWarnings": [
+        {
+          "rule": "cross_block_state_enum_mismatch",
+          "blockId": "dm",
+          "blockType": "data_model",
+          "targetId": "items.status"
+        }
+      ]
     }
   ]
 }

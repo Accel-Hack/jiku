@@ -270,45 +270,94 @@ const stateDefinitionEntry = v.strictObject({
   attributes: v.optional(nonemptyStrings),
 });
 
-const singleCreationTransitionEntry = v.strictObject({
-  event: text,
-  to: text,
-  guard: v.optional(text),
-  requires: v.optional(singleTransitionRequires),
-  set_flags: v.optional(flagRecord),
-  ref: v.optional(extendedRef),
-});
+const allowedRolesList = v.pipe(
+  v.array(safeStateId),
+  v.minLength(1),
+  v.check(unique, "allowed_roles に重複したロール ID があります。"),
+  v.metadata({ uniqueItems: true }),
+);
 
-const singleTransitionEntry = v.strictObject({
-  from: text,
-  event: text,
-  to: text,
-  guard: v.optional(text),
-  requires: v.optional(singleTransitionRequires),
-  set_flags: v.optional(flagRecord),
-  ref: v.optional(extendedRef),
-});
+const hasDecisionRefIfOutcome = (edge: {
+  decision_ref?: string;
+  decision_outcome?: string;
+}): boolean =>
+  edge.decision_outcome === undefined || edge.decision_ref !== undefined;
 
-const multiCreationTransitionEntry = v.strictObject({
-  event: text,
-  to: text,
-  guard: v.optional(text),
-  requires: v.optional(multiTransitionRequires),
-  set_flags: v.optional(flagRecord),
-  sync: v.optional(safeStateId),
-  ref: v.optional(extendedRef),
-});
+const singleCreationTransitionEntry = v.pipe(
+  v.strictObject({
+    event: text,
+    to: text,
+    guard: v.optional(text),
+    requires: v.optional(singleTransitionRequires),
+    set_flags: v.optional(flagRecord),
+    decision_ref: v.optional(extendedRef),
+    decision_outcome: v.optional(text),
+    allowed_roles: v.optional(allowedRolesList),
+    ref: v.optional(extendedRef),
+  }),
+  v.check(
+    (edge) => hasDecisionRefIfOutcome(edge),
+    "decision_outcome を指定する場合は decision_ref も指定してください。",
+  ),
+);
 
-const multiTransitionEntry = v.strictObject({
-  from: text,
-  event: text,
-  to: text,
-  guard: v.optional(text),
-  requires: v.optional(multiTransitionRequires),
-  set_flags: v.optional(flagRecord),
-  sync: v.optional(safeStateId),
-  ref: v.optional(extendedRef),
-});
+const singleTransitionEntry = v.pipe(
+  v.strictObject({
+    from: text,
+    event: text,
+    to: text,
+    guard: v.optional(text),
+    requires: v.optional(singleTransitionRequires),
+    set_flags: v.optional(flagRecord),
+    decision_ref: v.optional(extendedRef),
+    decision_outcome: v.optional(text),
+    allowed_roles: v.optional(allowedRolesList),
+    ref: v.optional(extendedRef),
+  }),
+  v.check(
+    (edge) => hasDecisionRefIfOutcome(edge),
+    "decision_outcome を指定する場合は decision_ref も指定してください。",
+  ),
+);
+
+const multiCreationTransitionEntry = v.pipe(
+  v.strictObject({
+    event: text,
+    to: text,
+    guard: v.optional(text),
+    requires: v.optional(multiTransitionRequires),
+    set_flags: v.optional(flagRecord),
+    sync: v.optional(safeStateId),
+    decision_ref: v.optional(extendedRef),
+    decision_outcome: v.optional(text),
+    allowed_roles: v.optional(allowedRolesList),
+    ref: v.optional(extendedRef),
+  }),
+  v.check(
+    (edge) => hasDecisionRefIfOutcome(edge),
+    "decision_outcome を指定する場合は decision_ref も指定してください。",
+  ),
+);
+
+const multiTransitionEntry = v.pipe(
+  v.strictObject({
+    from: text,
+    event: text,
+    to: text,
+    guard: v.optional(text),
+    requires: v.optional(multiTransitionRequires),
+    set_flags: v.optional(flagRecord),
+    sync: v.optional(safeStateId),
+    decision_ref: v.optional(extendedRef),
+    decision_outcome: v.optional(text),
+    allowed_roles: v.optional(allowedRolesList),
+    ref: v.optional(extendedRef),
+  }),
+  v.check(
+    (edge) => hasDecisionRefIfOutcome(edge),
+    "decision_outcome を指定する場合は decision_ref も指定してください。",
+  ),
+);
 
 const stateFlag = v.strictObject({
   id: safeStateId,

@@ -127,3 +127,74 @@ export function analyzeStateMachineSymbolic(
     { block, options },
   );
 }
+
+export type CrossBlockRule =
+  | "cross_block_unsatisfiable_guard"
+  | "cross_block_permission_dead_transition"
+  | "cross_block_sod_violation"
+  | "cross_block_state_enum_mismatch";
+
+export type CrossBlockFinding = {
+  rule: CrossBlockRule;
+  blockId: string;
+  blockType: "state_transitions" | "data_model";
+  targetId: string;
+  relatedBlockId?: string;
+  relatedSpecKey?: string;
+  detail: string;
+  detailJa: string;
+  roleId?: string;
+  trace?: import("./logic").StateMachineTraceStep[];
+  missingValues?: string[];
+};
+
+export type RoleReachabilitySummary = {
+  stateBlockId: string;
+  permissionBlockId: string;
+  roleId: string;
+  reachableStateCount: number;
+  reachableStates: string[];
+  reachableTerminals: string[];
+  canReachTerminal: boolean;
+  truncated: boolean;
+};
+
+export type CrossBlockVerificationReport = {
+  specKey: string;
+  findings: CrossBlockFinding[];
+  roleReachability: RoleReachabilitySummary[];
+  checkedGuards: number;
+  checkedPermissions: number;
+  checkedEnums: number;
+};
+
+/**
+ * Formally verifies cross-block consistency across `state_transitions`,
+ * `decision_table`, `permission_matrix`, and physical `data_model` blocks
+ * (including cross-page references when `relatedDocs` are supplied).
+ */
+export function verifyCrossBlock(
+  doc: Pick<import("./document").SpecDocument, "blocks"> & {
+    spec_key?: string;
+    title?: string;
+  },
+  relatedDocs: readonly (Pick<import("./document").SpecDocument, "spec_key" | "blocks"> & {
+    title?: string;
+  })[] = [],
+): CrossBlockVerificationReport {
+  return invokeWasmJson<CrossBlockVerificationReport>(
+    "logic.verify_cross_block",
+    {
+      doc: {
+        spec_key: doc.spec_key ?? "__page__",
+        title: doc.title ?? "",
+        blocks: doc.blocks,
+      },
+      relatedDocs: relatedDocs.map((d) => ({
+        spec_key: d.spec_key,
+        title: d.title ?? "",
+        blocks: d.blocks,
+      })),
+    },
+  );
+}

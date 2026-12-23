@@ -272,7 +272,7 @@ describe("Jiku v1.0 language-agnostic conformance suite: catalog/lint", () => {
   test("declares specVersion 1.0 and covers all 13 rules", () => {
     expect(suite.specVersion).toBe("1.0");
     const rules = new Set(suite.cases.flatMap((c) => c.expectedWarnings.map((w) => w.rule)));
-    expect(rules.size).toBe(13);
+    expect(rules.size).toBe(17);
   });
 
   for (const c of suite.cases) {

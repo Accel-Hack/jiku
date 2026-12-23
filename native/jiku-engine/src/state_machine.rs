@@ -265,7 +265,14 @@ pub fn to_input_state_block(block: &StateTransitionsBlock) -> crate::logic::Inpu
         requires: to_input_requires(&ct.requires),
         set_flags: to_input_set_flags(&ct.set_flags),
         sync: ct.sync.clone(),
-        r#ref: None,
+        decision_ref: ct.decision_ref.clone(),
+        decision_outcome: ct.decision_outcome.clone(),
+        allowed_roles: if ct.allowed_roles.is_empty() {
+            None
+        } else {
+            Some(ct.allowed_roles.clone())
+        },
+        r#ref: ct.r#ref.clone(),
     };
     let map_trans = |tr: &StateTransition| crate::logic::InputTransitionEdge {
         from: tr.from.clone(),
@@ -275,7 +282,14 @@ pub fn to_input_state_block(block: &StateTransitionsBlock) -> crate::logic::Inpu
         requires: to_input_requires(&tr.requires),
         set_flags: to_input_set_flags(&tr.set_flags),
         sync: tr.sync.clone(),
-        r#ref: None,
+        decision_ref: tr.decision_ref.clone(),
+        decision_outcome: tr.decision_outcome.clone(),
+        allowed_roles: if tr.allowed_roles.is_empty() {
+            None
+        } else {
+            Some(tr.allowed_roles.clone())
+        },
+        r#ref: tr.r#ref.clone(),
     };
     let invariants: Vec<crate::logic::InputDeclaredInvariant> = block
         .invariants

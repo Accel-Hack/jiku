@@ -40,6 +40,7 @@ const columns = v.pipe(
           v.metadata({ uniqueItems: true }),
         ),
       ),
+      ref: v.optional(extendedRef),
       description: v.optional(text),
     }),
   ),

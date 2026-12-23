@@ -332,6 +332,15 @@ pub fn dispatch_logic_op(op: &str, payload: &str) -> Option<String> {
                 Err(e) => err_json(e),
             }
         }
+        "logic.verify_cross_block" => {
+            match serde_json::from_str::<VerifyAcceptanceReq>(payload) {
+                Ok(req) => to_json(&jiku_engine::logic::cross_block::verify_cross_block(
+                    &req.doc,
+                    &req.related_docs,
+                )),
+                Err(e) => err_json(e),
+            }
+        }
         "schema.validate" => match serde_json::from_str::<ValidateJsonSchemaReq>(payload) {
             Ok(req) => {
                 let locale_en = req

@@ -528,6 +528,26 @@
                             {}
                           ]
                         },
+                        "decision_ref": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "spec://ページキー[#ブロック[.項目]]、ref://資料キー[/サブキー][#アンカー]、http(s)://URL、または code://相対パス[#L開始[-L終了]] の参照。"
+                        },
+                        "decision_outcome": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "allowed_roles": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "英字始まりの識別子（半角英数字・ハイフン・下線）。",
+                            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+                          },
+                          "minItems": 1,
+                          "uniqueItems": true
+                        },
                         "ref": {
                           "type": "string",
                           "minLength": 1,
@@ -609,6 +629,26 @@
                             },
                             {}
                           ]
+                        },
+                        "decision_ref": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "spec://ページキー[#ブロック[.項目]]、ref://資料キー[/サブキー][#アンカー]、http(s)://URL、または code://相対パス[#L開始[-L終了]] の参照。"
+                        },
+                        "decision_outcome": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "allowed_roles": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "英字始まりの識別子（半角英数字・ハイフン・下線）。",
+                            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+                          },
+                          "minItems": 1,
+                          "uniqueItems": true
                         },
                         "ref": {
                           "type": "string",
@@ -1277,6 +1317,26 @@
                                 "description": "英字始まりの識別子（半角英数字・ハイフン・下線）。",
                                 "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
                               },
+                              "decision_ref": {
+                                "type": "string",
+                                "minLength": 1,
+                                "description": "spec://ページキー[#ブロック[.項目]]、ref://資料キー[/サブキー][#アンカー]、http(s)://URL、または code://相対パス[#L開始[-L終了]] の参照。"
+                              },
+                              "decision_outcome": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "allowed_roles": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "description": "英字始まりの識別子（半角英数字・ハイフン・下線）。",
+                                  "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+                                },
+                                "minItems": 1,
+                                "uniqueItems": true
+                              },
                               "ref": {
                                 "type": "string",
                                 "minLength": 1,
@@ -1396,6 +1456,26 @@
                                 "minLength": 1,
                                 "description": "英字始まりの識別子（半角英数字・ハイフン・下線）。",
                                 "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+                              },
+                              "decision_ref": {
+                                "type": "string",
+                                "minLength": 1,
+                                "description": "spec://ページキー[#ブロック[.項目]]、ref://資料キー[/サブキー][#アンカー]、http(s)://URL、または code://相対パス[#L開始[-L終了]] の参照。"
+                              },
+                              "decision_outcome": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "allowed_roles": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "description": "英字始まりの識別子（半角英数字・ハイフン・下線）。",
+                                  "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+                                },
+                                "minItems": 1,
+                                "uniqueItems": true
                               },
                               "ref": {
                                 "type": "string",
@@ -2543,6 +2623,11 @@
                                 },
                                 "minItems": 1,
                                 "uniqueItems": true
+                              },
+                              "ref": {
+                                "type": "string",
+                                "minLength": 1,
+                                "description": "spec://ページキー[#ブロック[.項目]]、ref://資料キー[/サブキー][#アンカー]、http(s)://URL、または code://相対パス[#L開始[-L終了]] の参照。"
                               },
                               "description": {
                                 "type": "string",

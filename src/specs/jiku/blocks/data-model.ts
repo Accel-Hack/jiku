@@ -509,6 +509,9 @@ export function dataModelToJiku(block: DataModelBlock): JikuBlockNode {
             }),
           );
         }
+        if (col.ref !== undefined) {
+          colEntries.push(entry("ref", encodeRefValue(col.ref)));
+        }
         const attrs = formatInlineObjectFromEntries(colEntries);
         stmts.push({
           kind: "pipe_row",

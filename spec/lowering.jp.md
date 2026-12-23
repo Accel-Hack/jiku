@@ -158,12 +158,13 @@ flowchart TD
 <a name="6-設計品質-lint-ルール全-19-種"></a>
 <a name="6-設計品質-lint-ルール全-21-種"></a>
 <a name="6-設計品質-lint-ルール全-12-種"></a>
+<a name="6-設計品質-lint-ルール全-13-種"></a>
 
-## 6. 設計品質 lint ルール（全 13 種）
+## 6. 設計品質 lint ルール（全 17 種）
 
-設計品質 lint は、スキーマ検証を通過した `SpecDocument` に対して非ブロッキングのソフト警告を報告します。各警告は `{ rule, blockId, blockTitle, blockType, targetId?, message }` を持ち、`invisible_character` だけは `codePoint`, `path`, `index`, `count` も持ちます。複数ページをまとめて検査するツールでは、同一ページ内の検査に加えてページ横断の `acceptance_case_mismatch` も報告します。
+設計品質 lint は、スキーマ検証を通過した `SpecDocument` に対して非ブロッキングのソフト警告を報告します。各警告は `{ rule, blockId, blockTitle, blockType, targetId?, message }` を持ち、`invisible_character` だけは `codePoint`, `path`, `index`, `count` も持ちます。複数ページをまとめて検査するツールでは、同一ページ内の検査に加えてページ横断の `acceptance_case_mismatch` およびブロック横断検証も報告します。
 
-- `targetId` は、発火の原因になった要素の ID です。グループはその `id`、`state_deadlock` は状態名、`decision_table_conflict` は 1 始まり行番号ペア `"<rowA>-<rowB>"`、`decision_table_gap` は `"gap"`、`decision_table_gap_truncated` は `"gap_truncated"`、`decision_table_subsumed_rule` は 1 始まり行番号 `"<row>"`、`state_unreachable_transition` は `"<axisId>:<from>-><to>:<event>"`（生成遷移は `from` を `"*"`）、`state_invariant_violation` は不変条件の `id`、`state_space_truncated` は `"truncated"`、`acceptance_case_mismatch` はケースの `id`、`api_example_invalid` は `"request_body:<media>"`・`"response:<code>:<media>"` です。`state_cycle_without_terminal` は循環する状態名を UTF-16 コード単位の昇順に並べた先頭の 1 つで、循環 1 つにつき警告は 1 件です。`invisible_character` には `targetId` がありません。
+- `targetId` は、発火の原因になった要素の ID です。グループはその `id`、`state_deadlock` は状態名、`decision_table_conflict` は 1 始まり行番号ペア `"<rowA>-<rowB>"`、`decision_table_gap` は `"gap"`、`decision_table_gap_truncated` は `"gap_truncated"`、`decision_table_subsumed_rule` は 1 始まり行番号 `"<row>"`、`state_unreachable_transition`・`cross_block_unsatisfiable_guard`・`cross_block_permission_dead_transition` は `"<axisId>:<from>-><to>:<event>"`（生成遷移は `from` を `"*"`、単軸は `axisId` を `"main"`）、`cross_block_sod_violation` は `"<roleId>:<transitionKey>"`、`cross_block_state_enum_mismatch` は `"<table>.<column>"`、`state_invariant_violation` は不変条件の `id`、`state_space_truncated` は `"truncated"`、`acceptance_case_mismatch` はケースの `id`、`api_example_invalid` は `"request_body:<media>"`・`"response:<code>:<media>"` です。`state_cycle_without_terminal` は循環する状態名を UTF-16 コード単位の昇順に並べた先頭の 1 つで、循環 1 つにつき警告は 1 件です。`invisible_character` には `targetId` がありません。
 - `message` は人が読むための文面であり、規範ではありません。警告の順序は規定しません。
 
 | `rule` | 対象ブロック | 発火条件 |
@@ -178,6 +179,10 @@ flowchart TD
 | `decision_table_gap` | `decision_table` | 全条件列に `condition_domains` が宣言されており、記号的領域分割検査でどのルールにも一致しない組み合わせが存在する |
 | `decision_table_gap_truncated` | `decision_table` | 全条件列に `condition_domains` が宣言されているが、記号的領域分割のノード上限（16,384 ノード）を超えて網羅性検査を打ち切った |
 | `decision_table_subsumed_rule` | `decision_table` | 条件が空集合（到達不能）であるか、`hit_policy = first` で先行ルールの和集合に完全に包含され一度も採用されないルール行がある |
+| `cross_block_unsatisfiable_guard` | `state_transitions` | 遷移の `decision_ref` / `decision_outcome` ガードが、参照先 `decision_table` の記号解析でどの入力でも生成不能（該当ルール不在または全該当ルールが包含・空条件）である |
+| `cross_block_permission_dead_transition` | `state_transitions` | `permission_matrix` に結合された遷移（`allowed_roles` または `action.ref` 一致）を実行可能なロールが 0 件である |
+| `cross_block_sod_violation` | `state_transitions` | 単一ロールが `allowed_roles` で分離された 2 遷移を単独で連続実行できる、または `permission_matrix` が `allowed_roles` 外のロールに到達可能な遷移を許可している |
+| `cross_block_state_enum_mismatch` | `data_model`（`physical`） | `state_transitions` を `ref` 参照する物理カラムの `enum` 定義に、参照先の到達可能状態が不足している |
 | `acceptance_case_mismatch` | `acceptance_criteria` | シナリオまたはケースの `ref` / `requirement_ref` が同一ページ内（複数ページ検査時は他ページも含む）の `decision_table` を指し、ケースの `inputs` が対象判定表の全条件列を備えるとき、一致ルール 0 件・`unique`/`any` 衝突・または `expected` と厳密一致しない評価結果となる |
 | `api_example_invalid` | `api_operation` | `request_body.content.*`・`responses.*.content.*` で `example` が同じ項目の JSON Schema（`schema`）の制約に適合しない |
 | `invisible_character` | 全ブロック | ブロック内の任意の文字列値に文中 BOM（`U+FEFF`）・ゼロ幅スペース（`U+200B`）・ワードジョイナー（`U+2060`）・ソフトハイフン（`U+00AD`）・双方向制御文字（`U+202A`–`U+202E`, `U+2066`–`U+2069`）が含まれる（`U+200C`/`U+200D` は除外）。同一項目・同一コードポイントは 1 件に集約 |
