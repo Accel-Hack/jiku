@@ -361,4 +361,97 @@ forbid.axes.payment = [unpaid]
 `,
     },
   },
+  {
+    id: "formal-verification",
+    label: {
+      ja: "形式検証（時相不変条件・CEGIS・証明書）",
+      en: "Formal Verification (Temporal Invariants, CEGIS & Cert)",
+    },
+    summary: {
+      ja: "先行条件（precedence）・到達可能性（eventually）・不可逆性（irreversible）・包含ルール・CEGIS 修復ヒントと SHA-256 検証証明書を実演。",
+      en: "Demonstrates precedence/eventually/irreversible invariants, subsumed-rule detection, verified CEGIS repair hints, and SHA-256 certificates.",
+    },
+    source: {
+      ja: `[spec FORMAL-DEMO] "形式検証 & CEGIS 修復デモ"
+version = 1
+
+[[state_transitions #order_flow]] "注文・決済の時相モデル"
+mode = multi
+
+[axis #order] "注文"
+initial = draft
+terminal = [shipped, cancelled]
+draft -> confirmed : "確定"
+confirmed -> shipped : "出荷"
+draft -> cancelled : "取消"
+confirmed -> cancelled : "取消"
+
+[axis #payment] "決済"
+initial = unpaid
+terminal = [captured, voided]
+unpaid -> captured : "売上確定"
+unpaid -> voided : "決済取消"
+
+[invariant #ship_after_capture] "出荷前に売上確定が必須（先行条件）"
+precedence.target.axes.order = [shipped]
+precedence.requires.axes.payment = [captured]
+
+[invariant #always_terminates] "すべての注文は終端へ到達可能（活性）"
+eventually.from.axes.order = [draft, confirmed]
+eventually.target.axes.order = [shipped, cancelled]
+
+[invariant #shipped_irreversible] "出荷済みは未出荷へ戻らない（不可逆性）"
+irreversible.when.axes.order = [shipped]
+irreversible.forbid_after.axes.order = [draft, confirmed]
+
+[[decision_table #approval]] "審査ルール（包含ルール検出）"
+hit_policy = first
+condition_domains."リスク" = ["low", "high"]
+| "リスク" => "判定" |
+| --- => --- |
+| "*" => "auto_approve" |
+| "high" => "manual_review" |
+`,
+      en: `[spec FORMAL-DEMO-EN] "Formal Verification & CEGIS Repair Demo"
+version = 1
+
+[[state_transitions #order_flow]] "Order & Payment Temporal Model"
+mode = multi
+
+[axis #order] "Order"
+initial = draft
+terminal = [shipped, cancelled]
+draft -> confirmed : "confirm"
+confirmed -> shipped : "ship"
+draft -> cancelled : "cancel"
+confirmed -> cancelled : "cancel"
+
+[axis #payment] "Payment"
+initial = unpaid
+terminal = [captured, voided]
+unpaid -> captured : "capture"
+unpaid -> voided : "void"
+
+[invariant #ship_after_capture] "Payment capture must precede shipping"
+precedence.target.axes.order = [shipped]
+precedence.requires.axes.payment = [captured]
+
+[invariant #always_terminates] "Every order can still reach a terminal state"
+eventually.from.axes.order = [draft, confirmed]
+eventually.target.axes.order = [shipped, cancelled]
+
+[invariant #shipped_irreversible] "Shipped orders never revert to draft or confirmed"
+irreversible.when.axes.order = [shipped]
+irreversible.forbid_after.axes.order = [draft, confirmed]
+
+[[decision_table #approval]] "Approval Rules (Subsumed Rule Detection)"
+hit_policy = first
+condition_domains.risk = ["low", "high"]
+| "risk" => "decision" |
+| --- => --- |
+| "*" => "auto_approve" |
+| "high" => "manual_review" |
+`,
+    },
+  },
 ];

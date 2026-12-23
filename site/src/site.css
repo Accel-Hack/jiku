@@ -2102,13 +2102,15 @@ a.card:hover {
   font-size: 13.5px;
 }
 
-.pg-ok {
+.pg-ok,
+.pg-cert-ok {
   border-color: var(--ok-border);
   background: var(--ok-bg);
   color: var(--ok-ink);
 }
 
-.pg-warnings {
+.pg-warnings,
+.pg-cert-warn {
   border-color: var(--warn-border);
   background: var(--warn-bg);
   color: var(--warn-ink);

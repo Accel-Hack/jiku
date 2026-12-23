@@ -189,3 +189,26 @@ grep -q '変更はありません' "$REPORT.comment"
 HAS_DIFF=true bash "$GITHUB_ACTION_PATH/comment.sh"
 grep -q 'pr comment 42' writes
 test "$(wc -l < writes)" = 2
+
+# Verification certificates: verified spec passes and writes cert JSON; violated spec blocks.
+cp "$GITHUB_ACTION_PATH/../../../examples/order-spec.md" verified-order.md
+git add verified-order.md
+git commit -qm 'Add verified order spec'
+: > output
+: > summary
+PATHS=verified-order.md LOCALE=en BASE_REF=HEAD HEAD_REF=HEAD FAIL_WARNINGS=false FAIL_BREAKING=false FAIL_PROTECTION=false REQUIRE_COMPARABLE=false VERIFY_CERTIFICATE=true CERTIFICATE_PATH="$work/cert.json" bash "$GITHUB_ACTION_PATH/review.sh"
+grep -qx 'certificate_verdict=verified' output
+grep -qx 'blocked=false' output
+grep -q 'Certificate · verified' summary
+test -s "$work/cert.json"
+grep -q '"certificate_sha256"' "$work/cert.json"
+
+sed -i 's/ { requires.axes.payment = \[captured\] }//' verified-order.md
+git commit -qam 'Break verified order spec'
+: > output
+: > summary
+PATHS=verified-order.md LOCALE=en BASE_REF=HEAD~1 HEAD_REF=HEAD FAIL_WARNINGS=false FAIL_BREAKING=false FAIL_PROTECTION=false REQUIRE_COMPARABLE=false VERIFY_CERTIFICATE=true CERTIFICATE_PATH="$work/cert-fail.json" bash "$GITHUB_ACTION_PATH/review.sh"
+grep -qx 'certificate_verdict=failed' output
+grep -qx 'blocked=true' output
+grep -q 'Blocked by.*verifyCertificate' summary
+test -s "$work/cert-fail.json"

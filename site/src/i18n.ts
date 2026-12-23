@@ -79,8 +79,17 @@ export const DOC_ITEMS: Record<Locale, readonly DocNavItem[]> = {
       title: "変換・カタログ仕様（Lowering）",
       shortTitle: "変換・カタログ仕様",
       description:
-        "Layer 1 AST から Layer 2/3 JSON への変換規則と設計品質 lint 12 ルール。",
+        "Layer 1 AST から Layer 2/3 JSON への変換規則と設計品質 lint 17 ルール。",
       sourceFile: "spec/lowering.jp.md",
+    },
+    {
+      slug: "semantics",
+      group: "catalog",
+      title: "形式意味論と検証証明書（Semantics）",
+      shortTitle: "形式意味論・証明書",
+      description:
+        "記号判定表分割・時相不変条件（ROBDD/CTL）・クロスブロック証明・CEGIS 修復・SHA-256 検証証明書の規範仕様。",
+      sourceFile: "spec/semantics.jp.md",
     },
     {
       slug: "tooling",
@@ -214,8 +223,17 @@ export const DOC_ITEMS: Record<Locale, readonly DocNavItem[]> = {
       title: "Lowering & Catalog Semantics",
       shortTitle: "Lowering & Catalog",
       description:
-        "Lowering rules from Layer 1 AST to JSON plus all 12 design-quality lint rules.",
+        "Lowering rules from Layer 1 AST to JSON plus all 17 design-quality lint rules.",
       sourceFile: "spec/lowering.en.md",
+    },
+    {
+      slug: "semantics",
+      group: "catalog",
+      title: "Formal Semantics & Verification Certificates",
+      shortTitle: "Formal Semantics",
+      description:
+        "Normative semantics for symbolic decision tables, ROBDD/CTL temporal invariants, cross-block proofs, CEGIS repairs, and SHA-256 certificates.",
+      sourceFile: "spec/semantics.en.md",
     },
     {
       slug: "tooling",

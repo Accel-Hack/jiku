@@ -46,6 +46,14 @@ inputs:
     description: Reject changed tables that cannot be compared and truncated state diffs.
     required: false
     default: "false"
+  verify-certificate:
+    description: Run formal verification (`jiku verify`) to emit SHA-256 verification certificates and block on failed/incomplete verdicts.
+    required: false
+    default: "false"
+  certificate-path:
+    description: Optional output file path for the generated SHA-256 verification certificate JSON (used when verify-certificate is true).
+    required: false
+    default: ""
   annotate:
     description: Show up to ten findings on PR files using GitHub Actions annotations.
     required: false
@@ -70,6 +78,9 @@ outputs:
   report-path:
     description: Path to the generated Markdown diff report.
     value: ${{ steps.diff.outputs.report_path }}
+  certificate-verdict:
+    description: Overall formal verification verdict ("verified", "failed", "incomplete", or empty when verify-certificate is false).
+    value: ${{ steps.diff.outputs.certificate_verdict }}
 
 runs:
   using: composite
@@ -103,6 +114,8 @@ runs:
         FAIL_PROTECTION: ${{ inputs.fail-on-protection-change }}
         FAIL_WARNINGS: ${{ inputs.fail-on-warnings }}
         REQUIRE_COMPARABLE: ${{ inputs.require-comparable }}
+        VERIFY_CERTIFICATE: ${{ inputs.verify-certificate }}
+        CERTIFICATE_PATH: ${{ inputs.certificate-path }}
       run: bash "$GITHUB_ACTION_PATH/review.sh"
 
     - name: Post PR behavioral diff comment

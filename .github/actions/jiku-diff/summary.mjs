@@ -29,6 +29,29 @@ const reasons = blockedRules(review, active);
 if ((policy.requireComparable || process.env.REQUIRE_COMPARABLE === "true") && incomplete.length > 0
     && !reasons.includes("requireComparable")) reasons.push("requireComparable");
 if (process.env.FAIL_WARNINGS === "true" && warnings.length) reasons.push("failOnWarnings");
+let certificateVerdict = "";
+const certificateLines = [];
+if (existsSync(join(dir, "verify.json"))) {
+  const rawVerify = JSON.parse(read("verify.json"));
+  const certs = Array.isArray(rawVerify)
+    ? rawVerify
+    : Array.isArray(rawVerify?.certificates)
+      ? rawVerify.certificates
+      : rawVerify && typeof rawVerify === "object"
+        ? [rawVerify]
+        : [];
+  if (certs.some((c) => c.verdict === "failed")) certificateVerdict = "failed";
+  else if (certs.some((c) => c.verdict === "incomplete")) certificateVerdict = "incomplete";
+  else if (certs.length > 0) certificateVerdict = "verified";
+  if (certificateVerdict && certificateVerdict !== "verified") {
+    reasons.push("verifyCertificate");
+  }
+  for (const c of certs) {
+    const key = c.spec_key ?? c.file ?? "spec";
+    const sha = typeof c.certificate_sha256 === "string" ? c.certificate_sha256.slice(0, 12) : "—";
+    certificateLines.push(`- ${key} · ${String(c.verdict ?? "unknown").toUpperCase()} · \`sha256:${sha}\``);
+  }
+}
 const blocked = reasons.length > 0;
 const ja = process.env.LOCALE === "ja";
 const summary = [
@@ -36,6 +59,7 @@ const summary = [
   ...(blocked ? [`${ja ? "停止理由" : "Blocked by"} · ${reasons.join(", ")}`] : []),
   `${ja ? "判定" : "Impact"} · ${review?.impact ?? "legacy report"}`,
   `${ja ? "警告" : "Warnings"}: ${warnings.length} · ${ja ? "未完了の比較" : "Incomplete comparisons"}: ${incomplete.length}`,
+  ...(certificateVerdict ? [`${ja ? "検証証明書" : "Certificate"} · ${certificateVerdict}`, ...certificateLines] : []),
   ...(review ? [`${ja ? "未検査" : "Unchecked"} · ${review.unchecked.join(", ")}`, `${ja ? "要承認" : "Approval"} · ${approvals?.join(", ") || "—"}`] : []),
   ...warnings.map((w) => `- ${w.code} · ${w.message}`),
   ...incomplete.map((item) => `- #${item.blockId ?? item.file} · ${item.reason ?? "state_space_truncated"}`),
@@ -44,4 +68,7 @@ const summary = [
 const report = join(dir, "markdown");
 if (!read("markdown").trim()) throw new Error("Missing Jiku report");
 appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + "\n" + read("markdown"));
-appendFileSync(process.env.GITHUB_OUTPUT, `has_diff=${hasChanges}\nreport_path=${report}\nblocked=${blocked}\n`);
+appendFileSync(
+  process.env.GITHUB_OUTPUT,
+  `has_diff=${hasChanges}\nreport_path=${report}\nblocked=${blocked}\ncertificate_verdict=${certificateVerdict}\n`,
+);

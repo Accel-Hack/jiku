@@ -122,6 +122,8 @@ describe("jiku-site zero-React static build", () => {
 
       for (const mermaidDoc of [
         "docs/layers/index.html",
+        "docs/semantics/index.html",
+        "en/docs/semantics/index.html",
         "docs/ci-integration/index.html",
         "en/docs/ci-integration/index.html",
         "docs/architecture/index.html",
@@ -221,6 +223,34 @@ describe("jiku-site zero-React static build", () => {
       expect(res.valid).toBe(true);
       expect(res.document?.blocks.length).toBe(2);
       expect(collectSpecLintWarnings(res.document!)).toEqual([]);
+    }
+  });
+
+  test("formal-verification preset produces SHA-256 certificate, subsumed rule, and verified CEGIS repair in both locales", async () => {
+    const { validateSpecJiku } = await import("@jiku-lang/jiku/spec-blocks");
+    const { collectSpecLintWarnings } = await import("@jiku-lang/jiku/lint");
+    const { suggestSpecRepairs, verifySpecCertificate } = await import("@jiku-lang/jiku/logic");
+    const { PLAYGROUND_PRESETS } = await import("../src/playground-presets");
+
+    const preset = PLAYGROUND_PRESETS.find((p) => p.id === "formal-verification");
+    expect(preset).toBeDefined();
+    for (const locale of ["ja", "en"] as const) {
+      const src = preset!.source[locale];
+      const res = validateSpecJiku(src, { allowTbd: true });
+      expect(res.valid).toBe(true);
+      expect(res.document).toBeDefined();
+      const warnings = collectSpecLintWarnings(res.document!, { locale });
+      const rules = new Set(warnings.map((w) => w.rule));
+      expect(rules.has("state_invariant_violation")).toBe(true);
+      expect(rules.has("decision_table_subsumed_rule")).toBe(true);
+
+      const cert = verifySpecCertificate(src, { allowTbd: true });
+      expect(cert.verdict).toBe("failed");
+      expect(cert.certificate_sha256).toMatch(/^[0-9a-f]{64}$/);
+
+      const repairs = suggestSpecRepairs(res.document!);
+      expect(repairs.verifiedCount).toBeGreaterThanOrEqual(1);
+      expect(repairs.repairs.some((r) => r.verified && r.action === "add_transition_guard")).toBe(true);
     }
   });
 });

@@ -2,9 +2,9 @@
 
 [English](tooling.en.md) · [日本語](tooling.jp.md)
 
-[対象](#1-対象) · [終了ステータスと出力先](#2-終了ステータスと出力先) · [診断の出力](#3-診断の出力) · [入力集合とファイルの読み方](#4-入力集合とファイルの読み方) · [整形（fmt）](#5-整形fmt) · [検査（lint）](#6-検査lint) · [エディタと LSP](#7-エディタと-lsp) · [言語仕様](./grammar.jp.md) · [Layer 2 変換仕様](./lowering.jp.md) · [参照と名前解決](./references.jp.md) · [適合性・運用仕様](./governance.jp.md)
+[対象](#1-対象) · [終了ステータスと出力先](#2-終了ステータスと出力先) · [診断の出力](#3-診断の出力) · [入力集合とファイルの読み方](#4-入力集合とファイルの読み方) · [整形（fmt）](#5-整形fmt) · [検査（lint）](#6-検査lint) · [エディタと LSP](#7-エディタと-lsp) · [形式検証（verify）](#8-形式検証と検証証明書verify) · [言語仕様](./grammar.jp.md) · [Layer 2 変換仕様](./lowering.jp.md) · [形式意味論](./semantics.jp.md) · [参照と名前解決](./references.jp.md) · [適合性・運用仕様](./governance.jp.md)
 
-本書は、`.jiku` ファイルを扱うコマンドラインツールとエディタ連携が守る外部仕様を定めます。対象は、終了ステータス、診断の出力形式、入力集合の作り方、整形と検査の振る舞い、エディタでの位置の扱いです。言語の意味は他の文書が定めます。本書は、その結果を人やプログラムへどう渡すかだけを扱います。第 1〜7 節はすべて規範（Normative）です。
+本書は、`.jiku` ファイルを扱うコマンドラインツールとエディタ連携が守る外部仕様を定めます。対象は、終了ステータス、診断の出力形式、入力集合の作り方、整形・検査・形式検証の振る舞い、エディタでの位置の扱いです。言語の意味は他の文書が定めます。本書は、その結果を人やプログラムへどう渡すかだけを扱います。第 1〜8 節はすべて規範（Normative）です。
 
 ---
 
@@ -168,4 +168,17 @@ flowchart TD
 - 整形要求（`textDocument/formatting`）には、第 5 節の正規形で文書全体を置き換える編集を 1 件返します。検証できない文書には編集を返しません。
 - 編集中の文書は、保存前の内容を入力として検証します。入力集合を使う検査（第 6 節の参照の検査）は、ワークスペース内の他のファイルを保存済みの内容で読みます。
 
-参照実装: 言語サーバーは `bun run lsp`（`src/tools/lsp.ts`）で起動し、標準入出力で LSP を話します。診断の通知（`span` 付き）と整形に加え、補完（`textDocument/completion`）・ホバー（`textDocument/hover`）・定義ジャンプ（`textDocument/definition`）・参照検索（`textDocument/references`）・クロスファイルのリネーム（`textDocument/prepareRename`・`textDocument/rename`）・アウトライン（`textDocument/documentSymbol`）に対応します。入力集合は、上位ディレクトリに編集中のファイルを明示含む `jiku.json`（`inputs` 配列による非再帰の明示列挙）があればその入力集合、なければ編集中のページと同じディレクトリの `.jiku` ファイル（第 4.1 節の 3）とし、保存されていないバッファ（`untitled:` など）はページ単独で検査します（[references.md 第 7 節](./references.jp.md#7-プロジェクトと解決規則) 規則 4）。編集は入力が 200 ミリ秒止まってから検査し、保存済みの他のページは変更があったときだけ読み直します。扱えないメッセージには JSON-RPC のエラー（通知なら `window/logMessage`）を返し、サーバーは止まりません。
+参照実装: 言語サーバーは `bun run lsp`（`src/tools/lsp.ts`）または純 Rust バイナリの `jiku lsp` で起動し、標準入出力で LSP を話します。診断の通知（`span` 付き）と整形に加え、CEGIS クイックフィックス（`textDocument/codeAction`）・補完（`textDocument/completion`）・ホバー（`textDocument/hover`）・定義ジャンプ（`textDocument/definition`）・参照検索（`textDocument/references`）・クロスファイルのリネーム（`textDocument/prepareRename`・`textDocument/rename`）・アウトライン（`textDocument/documentSymbol`）に対応します。入力集合は、上位ディレクトリに編集中のファイルを明示含む `jiku.json`（`inputs` 配列による非再帰の明示列挙）があればその入力集合、なければ編集中のページと同じディレクトリの `.jiku` ファイル（第 4.1 節の 3）とし、保存されていないバッファ（`untitled:` など）はページ単独で検査します（[references.md 第 7 節](./references.jp.md#7-プロジェクトと解決規則) 規則 4）。編集は入力が 200 ミリ秒止まってから検査し、保存済みの他のページは変更があったときだけ読み直します。扱えないメッセージには JSON-RPC のエラー（通知なら `window/logMessage`）を返し、サーバーは止まりません。
+
+## 8. 形式検証と検証証明書（verify）
+
+形式検証サブコマンド（`jiku verify`）は、入力集合に対して記号判定表分割・ROBDD/BFS 時相モデル検査・クロスブロック検証を実行し、[semantics.md 第 6 節](./semantics.jp.md#6-検証証明書と完全性契約) の検証証明書（SHA-256）を出力します。
+
+| 判定（`verdict`） | 意味 | 終了ステータス |
+| --- | --- | --- |
+| `"verified"` | 全ページの構文・スキーマ・記号判定表・時相不変条件・クロスブロック検査が完全かつ違反 0 件 | `0` |
+| `"failed"` | 構文/スキーマエラー、判定表衝突・未カバー・包含ルール、不変条件違反・デッドロック、またはクロスブロック違反が 1 件以上 | `1` |
+| `"incomplete"` | 違反は未検出だが、探索上限超過や比較不能により完全証明が未完了 | `1` |
+
+- **T-12** `verify` は、すべての対象ファイルが `"verified"` のときのみ終了ステータス `0` を返し、`"failed"`・`"incomplete"`・入力集合構築失敗時は `1`、コマンドラインの誤りは `2` を返さなければなりません（**MUST**）。
+- **T-13** `--certificate <path>` を指定した場合、決定論的な正規 JSON（`source_sha256` と `certificate_sha256` を含む）をファイルへ書き出さなければなりません（**MUST**）。複数ファイルを渡した場合はプロジェクト横断で `decision_ref`・`permission_matrix`・`data_model` を解決して検証します。

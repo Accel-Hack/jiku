@@ -13,7 +13,12 @@ import { exportSpecToOpenApi, exportSpecToSqlDdl } from "@jiku-lang/jiku/exporte
 import { highlightJikuAutoHtml } from "@jiku-lang/jiku/highlight";
 import { collectSpecLintWarnings } from "@jiku-lang/jiku/lint";
 import approved from "../../examples/review/approved/shipping.md" with { type: "text" };
-import { diffSpecBehavior, extractSpecTestOracle } from "@jiku-lang/jiku/logic";
+import {
+  diffSpecBehavior,
+  extractSpecTestOracle,
+  suggestSpecRepairs,
+  verifySpecCertificate,
+} from "@jiku-lang/jiku/logic";
 import { validateJikuInput } from "@jiku-lang/jiku/spec-blocks";
 import {
   renderDecisionTableSvg,
@@ -193,6 +198,28 @@ async function mountPlayground(): Promise<void> {
           .join("")}</ul></div>`
       : `<div class="pg-card pg-ok"><strong>${isJa ? "ルール検査" : "Rule checks"}</strong> — ${doc.blocks.length} ${isJa ? "ブロック、警告 0 件。" : "blocks, 0 warnings."}</div>`;
 
+    const cert = verifySpecCertificate(src, {
+      filename: isMd ? "playground.md" : "playground.jiku",
+      allowTbd: true,
+    });
+    const certTone = cert.verdict === "verified" ? "pg-cert-ok" : "pg-cert-warn";
+    const verdictLabel = cert.verdict.toUpperCase();
+    const certSummary = isJa
+      ? `判定表 ${cert.decision_tables.length} / 状態機械 ${cert.state_machines.length} / クロスブロック指摘 ${cert.cross_block_findings}`
+      : `${cert.decision_tables.length} table(s) · ${cert.state_machines.length} machine(s) · ${cert.cross_block_findings} cross-block finding(s)`;
+    const certHtml = `<div class="pg-card ${certTone}" data-verify-certificate="${esc(cert.verdict)}"><strong>${isJa ? "検証証明書" : "Verification Certificate"}</strong> · <code>${esc(verdictLabel)}</code> · <code>cert=${esc(cert.certificate_sha256.slice(0, 12))}</code> · <code>spec=${esc(cert.source_sha256.slice(0, 12))}</code><p class="pg-muted">${esc(certSummary)}</p></div>`;
+
+    const repairReport = suggestSpecRepairs(doc);
+    const repairsHtml = repairReport.repairs.length
+      ? `<div class="pg-card" data-cegis-repairs><h3>${isJa ? "CEGIS 修復ヒント" : "CEGIS Repair Hints"} (${repairReport.repairs.length})</h3><ul>${repairReport.repairs
+          .map((r) => {
+            const badge = r.verified ? "✓ " : "";
+            const text = isJa ? r.summaryJa : r.summary;
+            return `<li><strong>${badge}<code>${esc(r.action)}</code></strong> — ${esc(text)}<br/><code>${esc(r.snippet)}</code></li>`;
+          })
+          .join("")}</ul></div>`
+      : "";
+
     const visuals = doc.blocks
       .map((block) => {
         if (block.type === "state_transitions") {
@@ -205,7 +232,7 @@ async function mountPlayground(): Promise<void> {
       })
       .join("");
 
-    output.innerHTML = `${errorHtml}${impact}${warnHtml}${visuals}`;
+    output.innerHTML = `${errorHtml}${impact}${certHtml}${warnHtml}${repairsHtml}${visuals}`;
   };
 
   const loadPreset = (id: string) => {
