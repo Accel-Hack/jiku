@@ -66,6 +66,15 @@ if (!existsSync(wasmSrc)) {
 }
 copyFileSync(wasmSrc, resolve(distDir, "jiku_wasm.wasm"));
 
+const studioAsset = resolve(root, "assets", "studio", "studio.js");
+if (!existsSync(studioAsset)) {
+  console.error(`[jiku build] Missing ${studioAsset}. Run "bun run build:studio" first.`);
+  process.exit(1);
+}
+const studioDistDir = resolve(distDir, "studio");
+mkdirSync(studioDistDir, { recursive: true });
+copyFileSync(studioAsset, resolve(studioDistDir, "studio.js"));
+
 const grammarsDistDir = resolve(distDir, "grammars");
 mkdirSync(grammarsDistDir, { recursive: true });
 for (const [subpath, val] of Object.entries(pkg.exports)) {

@@ -22,6 +22,7 @@ All entry points have **zero React dependencies** and are **SSR-safe** (importin
 
 | Use case | Entry point | What you get |
 | --- | --- | --- |
+| Visually edit a local repository in 1 command | `jiku studio [dir]` (Pure Rust binary / npm CLI) | Loopback `127.0.0.1` server, CSRF token guard, workspace file tree, Git `HEAD` behavioral diff, and atomic save |
 | Edit a single block inline (ADeT X, wikis, admin panels) | `@jiku-lang/jiku/editor-elements` (`<jiku-block-editor>`) | Pass a `SpecBlock` JSON object or `.jiku` string; receive verified `SpecBlock` + canonical text via `jiku-save` |
 | Edit a full `.jiku` / `.md` spec document (Studio, Playground) | `@jiku-lang/jiku/editor-elements` (`<jiku-spec-editor>`) | Built-in block tabs, visual/split/code views, Markdown prose preservation, and behavioral diff vs `baselineSource` |
 | Build a 100% custom UI with your own component kit | `@jiku-lang/jiku/editor` | Pure immutable ops, stateful session, undo/redo, CEGIS repair execution, and SHA-256 certificates |

@@ -59,6 +59,7 @@ import { listJikuInputs, readUtf8File } from "./tools/inputs";
 import { lintSpecs } from "./tools/lint";
 import { runLanguageServer } from "./tools/lsp";
 import { runMcpServer } from "./tools/mcp";
+import { startStudioServer } from "./tools/studio";
 import {
   verifySpecCertificate,
   verifySpecProjectCertificates,
@@ -1115,6 +1116,73 @@ export async function runCli(
 
       case "mcp": {
         await runMcpServer({ version: packageJson.version });
+        return 0;
+      }
+
+      case "studio": {
+        let port = 4310;
+        let noOpen = false;
+        let targetDir: string | undefined;
+        for (let i = 0; i < rest.length; i += 1) {
+          const arg = rest[i]!;
+          if (arg === "--port" || arg === "-p") {
+            const val = rest[++i];
+            const parsed = val !== undefined ? Number(val) : Number.NaN;
+            if (!Number.isInteger(parsed) || parsed < 0 || parsed > 65535) {
+              io.stderr(
+                ja
+                  ? `不正な --port 値です: ${val ?? "(未指定)"}（0〜65535 の整数）\n`
+                  : `Invalid --port value: ${val ?? "(missing)"} (expected integer 0-65535)\n`,
+              );
+              return 2;
+            }
+            port = parsed;
+          } else if (arg.startsWith("--port=")) {
+            const val = arg.slice("--port=".length);
+            const parsed = Number(val);
+            if (!Number.isInteger(parsed) || parsed < 0 || parsed > 65535) {
+              io.stderr(
+                ja
+                  ? `不正な --port 値です: ${val}（0〜65535 の整数）\n`
+                  : `Invalid --port value: ${val} (expected integer 0-65535)\n`,
+              );
+              return 2;
+            }
+            port = parsed;
+          } else if (arg === "--no-open") {
+            noOpen = true;
+          } else if (arg.startsWith("-")) {
+            io.stderr(
+              ja ? `不明なオプションです: ${arg}\n` : `Unknown option: ${arg}\n`,
+            );
+            return 2;
+          } else if (!targetDir) {
+            targetDir = arg;
+          } else {
+            io.stderr(
+              ja
+                ? "jiku studio には 1 つのワークスペースディレクトリのみ指定できます。\n"
+                : "jiku studio accepts at most one workspace directory.\n",
+            );
+            return 2;
+          }
+        }
+        const rootDir = resolve(cwd, targetDir ?? ".");
+        const handle = await startStudioServer({ rootDir, port, locale, noOpen });
+        io.stdout(
+          ja
+            ? `Jiku Studio 起動中: ${handle.url}\n  ワークスペース: ${handle.rootDir} (${handle.filesCount} 件の仕様ファイル)\n  Ctrl+C で終了します。\n`
+            : `Jiku Studio running at ${handle.url}\n  Workspace: ${handle.rootDir} (${handle.filesCount} spec file(s))\n  Press Ctrl+C to stop.\n`,
+        );
+        await new Promise<void>((resolveWait) => {
+          const shutdown = () => {
+            process.off("SIGINT", shutdown);
+            process.off("SIGTERM", shutdown);
+            void handle.close().then(resolveWait);
+          };
+          process.on("SIGINT", shutdown);
+          process.on("SIGTERM", shutdown);
+        });
         return 0;
       }
 
