@@ -22,6 +22,33 @@ fn escape_xml(s: &str) -> String {
         .replace('\'', "&#39;")
 }
 
+fn estimate_text_px(s: &str, ascii_px: f64) -> usize {
+    let mut w = 0.0_f64;
+    for ch in s.chars() {
+        w += if (ch as u32) > 0x7f {
+            ascii_px * 1.75
+        } else {
+            ascii_px
+        };
+    }
+    w.ceil() as usize
+}
+
+fn format_transition_label(
+    event: &str,
+    decision_outcome: Option<&str>,
+    allowed_roles: &[String],
+) -> String {
+    let mut parts = vec![event.to_string()];
+    if let Some(outcome) = decision_outcome {
+        parts.push(format!("?{outcome}"));
+    }
+    if !allowed_roles.is_empty() {
+        parts.push(format!("@{}", allowed_roles.join(",")));
+    }
+    parts.join(" ")
+}
+
 pub fn render_state_machine_svg(block: &StateTransitionsBlock) -> String {
     let analysis = analyze_state_machine(block);
     let deadlocks: HashSet<&str> = analysis.deadlocks.iter().map(String::as_str).collect();
@@ -48,7 +75,7 @@ pub fn render_state_machine_svg(block: &StateTransitionsBlock) -> String {
 
     let mut nodes: Vec<String> = Vec::new();
     let mut seen: BTreeSet<String> = BTreeSet::new();
-    let mut edges: Vec<(String, String, String)> = Vec::new();
+    let mut edges: Vec<(String, String, String, String)> = Vec::new();
     let mut initial_set: HashSet<String> = HashSet::new();
     let mut terminal_set: HashSet<String> = HashSet::new();
 
@@ -73,7 +100,12 @@ pub fn render_state_machine_svg(block: &StateTransitionsBlock) -> String {
                 if seen.insert(t.clone()) {
                     nodes.push(t.clone());
                 }
-                edges.push((f, t, tr.event.clone()));
+                let label = format_transition_label(
+                    &tr.event,
+                    tr.decision_outcome.as_deref(),
+                    &tr.allowed_roles,
+                );
+                edges.push((f, t, tr.event.clone(), label));
             }
         }
     } else {
@@ -98,17 +130,33 @@ pub fn render_state_machine_svg(block: &StateTransitionsBlock) -> String {
             if seen.insert(tr.to.clone()) {
                 nodes.push(tr.to.clone());
             }
-            edges.push((tr.from.clone(), tr.to.clone(), tr.event.clone()));
+            let label = format_transition_label(
+                &tr.event,
+                tr.decision_outcome.as_deref(),
+                &tr.allowed_roles,
+            );
+            edges.push((tr.from.clone(), tr.to.clone(), tr.event.clone(), label));
         }
     }
 
-    let node_w = 150usize;
+    let max_node_px = nodes
+        .iter()
+        .map(|n| estimate_text_px(n, 7.6) + 28)
+        .max()
+        .unwrap_or(150);
+    let node_w = max_node_px.clamp(150, 240);
     let node_h = 44usize;
-    let gap_x = 80usize;
+    let gap_x = 92usize;
     let pad = 36usize;
     let cols = nodes.len().clamp(1, 4);
     let rows = nodes.len().div_ceil(cols).max(1);
-    let width = pad * 2 + cols * node_w + (cols.saturating_sub(1)) * gap_x;
+    let header_suffix = if analysis.invariant_violations.is_empty() {
+        String::new()
+    } else {
+        format!(" [{} violation(s)]", analysis.invariant_violations.len())
+    };
+    let header_px = estimate_text_px(&format!("{}{}", block.title, header_suffix), 8.6) + pad * 2;
+    let width = (pad * 2 + cols * node_w + (cols.saturating_sub(1)) * gap_x).max(header_px);
     let height = pad * 2 + rows * (node_h + 70) + 40;
 
     let mut pos: HashMap<String, (usize, usize)> = HashMap::new();
@@ -126,11 +174,6 @@ pub fn render_state_machine_svg(block: &StateTransitionsBlock) -> String {
         escape_xml(&block.title)
     ));
     svg.push_str("<defs><marker id=\"jiku-arrow\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto-start-reverse\"><path d=\"M 0 1 L 10 5 L 0 9 z\" fill=\"#475569\"/></marker><marker id=\"jiku-arrow-violation\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto-start-reverse\"><path d=\"M 0 1 L 10 5 L 0 9 z\" fill=\"#dc2626\"/></marker></defs>\n");
-    let header_suffix = if analysis.invariant_violations.is_empty() {
-        String::new()
-    } else {
-        format!(" [{} violation(s)]", analysis.invariant_violations.len())
-    };
     svg.push_str(&format!(
         "<rect width=\"100%\" height=\"100%\" fill=\"#ffffff\" rx=\"8\"/>\n<text x=\"{pad}\" y=\"26\" font-family=\"system-ui, sans-serif\" font-size=\"14\" font-weight=\"700\" fill=\"{}\">{}{}</text>\n",
         if analysis.invariant_violations.is_empty() { "#0f172a" } else { "#b91c1c" },
@@ -138,7 +181,7 @@ pub fn render_state_machine_svg(block: &StateTransitionsBlock) -> String {
         escape_xml(&header_suffix)
     ));
 
-    for (from, to, ev) in &edges {
+    for (from, to, ev, label) in &edges {
         if let (Some(&(fx, fy)), Some(&(tx, ty))) = (pos.get(from), pos.get(to)) {
             let x1 = fx + node_w / 2;
             let y1 = fy + node_h / 2;
@@ -153,7 +196,7 @@ pub fn render_state_machine_svg(block: &StateTransitionsBlock) -> String {
                 ));
                 svg.push_str(&format!(
                     "<text x=\"{mx}\" y=\"{my}\" text-anchor=\"middle\" font-family=\"system-ui, sans-serif\" font-size=\"11\" font-weight=\"700\" fill=\"#dc2626\">{}</text>\n",
-                    escape_xml(ev)
+                    escape_xml(label)
                 ));
             } else {
                 svg.push_str(&format!(
@@ -161,7 +204,7 @@ pub fn render_state_machine_svg(block: &StateTransitionsBlock) -> String {
                 ));
                 svg.push_str(&format!(
                     "<text x=\"{mx}\" y=\"{my}\" text-anchor=\"middle\" font-family=\"system-ui, sans-serif\" font-size=\"11\" fill=\"#334155\">{}</text>\n",
-                    escape_xml(ev)
+                    escape_xml(label)
                 ));
             }
         }
@@ -254,11 +297,60 @@ pub fn render_decision_table_svg(block: &DecisionTableBlock) -> String {
         block.outcome_columns.clone()
     };
 
-    let total_cols = (block.conditions.len() + out_cols.len()).max(1);
-    let col_w = 150usize;
-    let row_h = 34usize;
+    let cond_count = block.conditions.len();
+    let total_cols = (cond_count + out_cols.len()).max(1);
+    let mut col_widths = vec![120usize; total_cols];
+    for (i, h) in block.conditions.iter().enumerate() {
+        col_widths[i] = col_widths[i].max(estimate_text_px(h, 7.6) + 24);
+    }
+    for (i, h) in out_cols.iter().enumerate() {
+        let idx = cond_count + i;
+        if idx < col_widths.len() {
+            col_widths[idx] = col_widths[idx].max(estimate_text_px(h, 7.6) + 24);
+        }
+    }
+    for (r_idx, rule) in block.rules.iter().enumerate() {
+        let is_subsumed = subsumed_rows.contains(&r_idx);
+        let is_conflict = conflict_rows.contains(&r_idx);
+        for (c_idx, cell) in rule.values.iter().enumerate() {
+            if c_idx < col_widths.len() {
+                let txt = match cell {
+                    ConditionCell::Single(s) => s.clone(),
+                    ConditionCell::Multi(l) => l.join(", "),
+                };
+                col_widths[c_idx] = col_widths[c_idx].max(estimate_text_px(&txt, 7.4) + 24);
+            }
+        }
+        for (o_idx, val) in rule.outcomes.iter().enumerate() {
+            let idx = cond_count + o_idx;
+            if idx < col_widths.len() {
+                let suffix = if is_subsumed && o_idx + 1 == rule.outcomes.len() {
+                    " [subsumed]"
+                } else if is_conflict && o_idx + 1 == rule.outcomes.len() {
+                    " [conflict]"
+                } else {
+                    ""
+                };
+                let full = format!("{val}{suffix}");
+                col_widths[idx] = col_widths[idx].max(estimate_text_px(&full, 7.6) + 24);
+            }
+        }
+    }
+    for w in &mut col_widths {
+        *w = (*w).clamp(110, 320);
+    }
+    let mut col_x = Vec::with_capacity(col_widths.len());
     let pad = 20usize;
-    let width = pad * 2 + total_cols * col_w;
+    let mut cur_x = pad;
+    for &w in &col_widths {
+        col_x.push(cur_x);
+        cur_x += w;
+    }
+
+    let title_line = format!("{} ({})", block.title, block.hit_policy);
+    let table_w: usize = col_widths.iter().sum();
+    let row_h = 34usize;
+    let width = (pad * 2 + table_w).max(estimate_text_px(&title_line, 8.6) + pad * 2);
     let height = pad * 2 + 34 + (block.rules.len() + 1) * row_h;
 
     let mut svg = String::new();
@@ -267,26 +359,28 @@ pub fn render_decision_table_svg(block: &DecisionTableBlock) -> String {
         escape_xml(&block.title)
     ));
     svg.push_str(&format!(
-        "<rect width=\"100%\" height=\"100%\" fill=\"#ffffff\" rx=\"8\"/>\n<text x=\"{pad}\" y=\"30\" font-family=\"system-ui, sans-serif\" font-size=\"14\" font-weight=\"700\" fill=\"#0f172a\">{} ({})</text>\n",
-        escape_xml(&block.title),
-        escape_xml(&block.hit_policy)
+        "<rect width=\"100%\" height=\"100%\" fill=\"#ffffff\" rx=\"8\"/>\n<text x=\"{pad}\" y=\"30\" font-family=\"system-ui, sans-serif\" font-size=\"14\" font-weight=\"700\" fill=\"#0f172a\">{}</text>\n",
+        escape_xml(&title_line)
     ));
 
     let table_y = pad + 26;
     // Header row
     for (i, h) in block.conditions.iter().enumerate() {
-        let x = pad + i * col_w;
+        let x = col_x[i];
+        let w = col_widths[i];
         svg.push_str(&format!(
-            "<rect x=\"{x}\" y=\"{table_y}\" width=\"{col_w}\" height=\"{row_h}\" fill=\"#eff6ff\" stroke=\"#cbd5e1\"/>\n<text x=\"{}\" y=\"{}\" font-family=\"system-ui, sans-serif\" font-size=\"12\" font-weight=\"700\" fill=\"#1e3a8a\">{}</text>\n",
+            "<rect x=\"{x}\" y=\"{table_y}\" width=\"{w}\" height=\"{row_h}\" fill=\"#eff6ff\" stroke=\"#cbd5e1\"/>\n<text x=\"{}\" y=\"{}\" font-family=\"system-ui, sans-serif\" font-size=\"12\" font-weight=\"700\" fill=\"#1e3a8a\">{}</text>\n",
             x + 10,
             table_y + 22,
             escape_xml(h)
         ));
     }
     for (i, h) in out_cols.iter().enumerate() {
-        let x = pad + (block.conditions.len() + i) * col_w;
+        let idx = cond_count + i;
+        let x = col_x[idx];
+        let w = col_widths[idx];
         svg.push_str(&format!(
-            "<rect x=\"{x}\" y=\"{table_y}\" width=\"{col_w}\" height=\"{row_h}\" fill=\"#f0fdf4\" stroke=\"#cbd5e1\"/>\n<text x=\"{}\" y=\"{}\" font-family=\"system-ui, sans-serif\" font-size=\"12\" font-weight=\"700\" fill=\"#14532d\">{}</text>\n",
+            "<rect x=\"{x}\" y=\"{table_y}\" width=\"{w}\" height=\"{row_h}\" fill=\"#f0fdf4\" stroke=\"#cbd5e1\"/>\n<text x=\"{}\" y=\"{}\" font-family=\"system-ui, sans-serif\" font-size=\"12\" font-weight=\"700\" fill=\"#14532d\">{}</text>\n",
             x + 10,
             table_y + 22,
             escape_xml(h)
@@ -315,20 +409,23 @@ pub fn render_decision_table_svg(block: &DecisionTableBlock) -> String {
             ""
         };
         for (c_idx, cell) in rule.values.iter().enumerate() {
-            let x = pad + c_idx * col_w;
+            let x = col_x[c_idx];
+            let w = col_widths[c_idx];
             let txt = match cell {
                 ConditionCell::Single(s) => s.clone(),
                 ConditionCell::Multi(l) => l.join(", "),
             };
             svg.push_str(&format!(
-                "<rect x=\"{x}\" y=\"{y}\" width=\"{col_w}\" height=\"{row_h}\" fill=\"{bg}\" stroke=\"#e2e8f0\"/>\n<text x=\"{}\" y=\"{}\" font-family=\"ui-monospace, monospace\" font-size=\"12\" fill=\"{text_fill}\"{deco}>{}</text>\n",
+                "<rect x=\"{x}\" y=\"{y}\" width=\"{w}\" height=\"{row_h}\" fill=\"{bg}\" stroke=\"#e2e8f0\"/>\n<text x=\"{}\" y=\"{}\" font-family=\"ui-monospace, monospace\" font-size=\"12\" fill=\"{text_fill}\"{deco}>{}</text>\n",
                 x + 10,
                 y + 22,
                 escape_xml(&txt)
             ));
         }
         for (o_idx, val) in rule.outcomes.iter().enumerate() {
-            let x = pad + (block.conditions.len() + o_idx) * col_w;
+            let idx = cond_count + o_idx;
+            let x = col_x[idx];
+            let w = col_widths[idx];
             let suffix = if is_subsumed && o_idx + 1 == rule.outcomes.len() {
                 " [subsumed]"
             } else if is_conflict && o_idx + 1 == rule.outcomes.len() {
@@ -337,7 +434,7 @@ pub fn render_decision_table_svg(block: &DecisionTableBlock) -> String {
                 ""
             };
             svg.push_str(&format!(
-                "<rect x=\"{x}\" y=\"{y}\" width=\"{col_w}\" height=\"{row_h}\" fill=\"{bg}\" stroke=\"#e2e8f0\"/>\n<text x=\"{}\" y=\"{}\" font-family=\"system-ui, sans-serif\" font-size=\"12\" font-weight=\"600\" fill=\"{text_fill}\"{deco}>{}{}</text>\n",
+                "<rect x=\"{x}\" y=\"{y}\" width=\"{w}\" height=\"{row_h}\" fill=\"{bg}\" stroke=\"#e2e8f0\"/>\n<text x=\"{}\" y=\"{}\" font-family=\"system-ui, sans-serif\" font-size=\"12\" font-weight=\"600\" fill=\"{text_fill}\"{deco}>{}{}</text>\n",
                 x + 10,
                 y + 22,
                 escape_xml(val),

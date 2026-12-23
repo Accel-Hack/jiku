@@ -23,6 +23,9 @@ type StateMachineTransitionEdge = {
   requires?: TransitionRequires;
   setFlags?: Record<string, boolean>;
   sync?: string;
+  decisionRef?: string;
+  decisionOutcome?: string;
+  allowedRoles?: string[];
   ref?: string;
 };
 
