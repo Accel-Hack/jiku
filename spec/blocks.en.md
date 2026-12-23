@@ -57,7 +57,7 @@ The standard catalog focuses on **2 packs and 6 standard blocks** designed for d
 
 | Purpose | Block | Verification & diff capability |
 | --- | --- | --- |
-| Lifecycles, multi-axis states, invariants | `state_transitions` (`mode: single \| multi`) | BFS model checking for deadlocks, unreachable transitions, invariant violations, and counterexample traces |
+| Lifecycles, multi-axis states, temporal invariants | `state_transitions` (`mode: single \| multi`) | BFS + ROBDD symbolic model checking for deadlocks, unreachable transitions, `forbid`/`precedence`/`eventually`/`irreversible` invariant violations, and shortest counterexample traces |
 | Business rules, pricing, approval logic | `decision_table` | Conflict & completeness checks (including intervals), behavioral diff, and test-oracle generation |
 | Role × action access control | `permission_matrix` | Duplicate-role detection, role-by-action permission diffs, and permission check export |
 | Given-When-Then concrete cases | `acceptance_criteria` | Cross-execution against referenced `decision_table` blocks to catch intra-spec contradictions |
@@ -75,7 +75,7 @@ Spec links address pages, blocks, items (`spec://PAGE#block.item`), or physical 
 
 | Block | Required & primary fields |
 | --- | --- |
-| `state_transitions` | `mode` (`single` / `multi`). Single mode takes `transitions` (`from`, `event`, `to`, optional `guard`, `requires`, `set_flags`, `sync`, `ref`) and optional `initial`, `terminal`, `states`, `creation_transitions`. Multi mode takes 2–8 `axes` with unique IDs. Both modes accept 1–50 `flags` and 1–50 declared `invariants` (`[invariant #id]`). |
+| `state_transitions` | `mode` (`single` / `multi`). Single mode takes `transitions` (`from`, `event`, `to`, optional `guard`, `requires`, `set_flags`, `sync`, `ref`) and optional `initial`, `terminal`, `states`, `creation_transitions`. Multi mode takes 2–8 `axes` with unique IDs. Both modes accept 1–50 `flags` and 1–50 declared `invariants` (`[invariant #id]`, each declaring exactly one of `forbid`, `precedence`, `eventually`, or `irreversible`). |
 | `decision_table` | `conditions` and `rules` (`values`: string, `"*"`, or 2+ distinct strings without `"*"`; `outcomes`; optional `reason`), plus optional `outcome_columns`, `description`, `hit_policy` (`first`, `unique`, `any`, `collect`), and `condition_domains`. |
 | `permission_matrix` | 1–50 `roles` (unique `id`, `title`) and 1–200 `actions` (`action`, `permissions` covering all roles, optional `condition`, `ref`). |
 | `acceptance_criteria` | 1–200 `scenarios` (`title`, `given`, `when`, `then`, optional `ref`, `cases`). Each `case` has a block-unique `id` addressable as `#<block>.<case>`, 1–200 `inputs`, `expected`, and optional `requirement_ref`. |

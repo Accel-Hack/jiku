@@ -65,7 +65,7 @@ hit_policy = first
 
 | 用途 | 使うブロック | 機械検証・差分での強み |
 | --- | --- | --- |
-| ライフサイクル・多軸状態・不変条件 | `state_transitions`（`mode: single \| multi`） | BFS モデル検査でデッドロック・発火不能遷移・禁止状態不変条件違反・反例トレースを検出 |
+| ライフサイクル・多軸状態・時相不変条件 | `state_transitions`（`mode: single \| multi`） | BFS ＋ ROBDD 記号モデル検査でデッドロック・発火不能遷移・禁止／先行条件／到達可能性／不可逆不変条件違反・最短反例トレースを検出 |
 | 業務ルール・料金・承認条件 | `decision_table` | `hit_policy` 衝突・`condition_domains` 未カバー（区間述語含む）・行動差分・オラクル生成 |
 | ロール × 操作のアクセス制御 | `permission_matrix` | ロール重複検出・ロール別権限マトリクス差分・権限テストケース抽出 |
 | Given-When-Then と入出力例 | `acceptance_criteria` | 参照先 `decision_table` とのクロス実行で仕様内の矛盾を自動検出 |
@@ -88,7 +88,7 @@ hit_policy = first
 
 | `type` | 必須・主要フィールドと制約 |
 | --- | --- |
-| `state_transitions` | `mode`（`single` / `multi`）。`single` は `transitions`（`from`, `event`, `to`、任意 `guard`, `requires`, `set_flags`, `sync`, `ref`）と任意 `initial`, `terminal`, `states`, `creation_transitions`。`multi` は 2〜8 個の `axes`（一意な `id`・`title`）。両モードで任意 `flags`（1〜50 件）と `invariants`（`[invariant #id]`、1〜50 件）を指定可能 |
+| `state_transitions` | `mode`（`single` / `multi`）。`single` は `transitions`（`from`, `event`, `to`、任意 `guard`, `requires`, `set_flags`, `sync`, `ref`）と任意 `initial`, `terminal`, `states`, `creation_transitions`。`multi` は 2〜8 個の `axes`（一意な `id`・`title`）。両モードで任意 `flags`（1〜50 件）と `invariants`（`[invariant #id]`、1〜50 件：`forbid` / `precedence` / `eventually` / `irreversible` のいずれか 1 種）を指定可能 |
 | `decision_table` | 1 列以上の `conditions` と `rules`（`values`: 文字列・`"*"`・または 2 件以上の重複・`"*"` なし文字列リスト、`outcomes`、任意 `reason`）。任意 `outcome_columns`・`description`・`hit_policy`（`first` / `unique` / `any` / `collect`）・`condition_domains` |
 | `permission_matrix` | 1〜50 件の `roles`（一意 `id`・`title`）と 1〜200 件の `actions`（`action`, `permissions` マップ［全ロール網羅］、任意 `condition`・`ref`） |
 | `acceptance_criteria` | 1〜200 件の `scenarios`（`title`, `given`, `when`, `then`、任意 `ref`・`cases`）。各 `case` はブロック内一意の `id`（`#<block>.<case>` で参照可能）、1〜200 件の `inputs`、`expected`、任意 `requirement_ref` を持つ |

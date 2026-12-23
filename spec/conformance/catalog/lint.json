@@ -213,14 +213,33 @@
     },
     {
       "id": "state-space-truncated",
-      "description": "A multi-axis state_transitions block whose reachable state space exceeds 2,048 states reports state_space_truncated.",
-      "input": "[spec L-025] \"lint\"\nversion = 1\n\n[[state_transitions #huge]] \"大規模多軸\"\nmode = multi\n\n[axis #a1] \"A1\"\ninitial = s0\nterminal = [s3]\ns0 -> s1 : \"e1\"\ns1 -> s2 : \"e2\"\ns2 -> s3 : \"e3\"\n\n[axis #a2] \"A2\"\ninitial = s0\nterminal = [s3]\ns0 -> s1 : \"e1\"\ns1 -> s2 : \"e2\"\ns2 -> s3 : \"e3\"\n\n[axis #a3] \"A3\"\ninitial = s0\nterminal = [s3]\ns0 -> s1 : \"e1\"\ns1 -> s2 : \"e2\"\ns2 -> s3 : \"e3\"\n\n[axis #a4] \"A4\"\ninitial = s0\nterminal = [s3]\ns0 -> s1 : \"e1\"\ns1 -> s2 : \"e2\"\ns2 -> s3 : \"e3\"\n\n[axis #a5] \"A5\"\ninitial = s0\nterminal = [s3]\ns0 -> s1 : \"e1\"\ns1 -> s2 : \"e2\"\ns2 -> s3 : \"e3\"\n\n[axis #a6] \"A6\"\ninitial = s0\nterminal = [s3]\ns0 -> s1 : \"e1\"\ns1 -> s2 : \"e2\"\ns2 -> s3 : \"e3\"\n",
+      "description": "A multi-axis state_transitions block whose symbolic ROBDD exploration exceeds the 65,536-node / 256-step budget reports state_space_truncated.",
+      "input": "[spec L-025] \"lint\"\nversion = 1\n\n[[state_transitions #huge]] \"高結合フラグ\"\nmode = multi\n\n[flag #fa0] \"FA0\"\ndefault = false\n[flag #fa1] \"FA1\"\ndefault = false\n[flag #fa2] \"FA2\"\ndefault = false\n[flag #fa3] \"FA3\"\ndefault = false\n[flag #fa4] \"FA4\"\ndefault = false\n[flag #fa5] \"FA5\"\ndefault = false\n[flag #fa6] \"FA6\"\ndefault = false\n[flag #fa7] \"FA7\"\ndefault = false\n[flag #fa8] \"FA8\"\ndefault = false\n[flag #fa9] \"FA9\"\ndefault = false\n[flag #fa10] \"FA10\"\ndefault = false\n[flag #fa11] \"FA11\"\ndefault = false\n[flag #fa12] \"FA12\"\ndefault = false\n[flag #fa13] \"FA13\"\ndefault = false\n[flag #fa14] \"FA14\"\ndefault = false\n[flag #fa15] \"FA15\"\ndefault = false\n[flag #fa16] \"FA16\"\ndefault = false\n[flag #fb0] \"FB0\"\ndefault = false\n[flag #fb1] \"FB1\"\ndefault = false\n[flag #fb2] \"FB2\"\ndefault = false\n[flag #fb3] \"FB3\"\ndefault = false\n[flag #fb4] \"FB4\"\ndefault = false\n[flag #fb5] \"FB5\"\ndefault = false\n[flag #fb6] \"FB6\"\ndefault = false\n[flag #fb7] \"FB7\"\ndefault = false\n[flag #fb8] \"FB8\"\ndefault = false\n[flag #fb9] \"FB9\"\ndefault = false\n[flag #fb10] \"FB10\"\ndefault = false\n[flag #fb11] \"FB11\"\ndefault = false\n[flag #fb12] \"FB12\"\ndefault = false\n[flag #fb13] \"FB13\"\ndefault = false\n[flag #fb14] \"FB14\"\ndefault = false\n[flag #fb15] \"FB15\"\ndefault = false\n[flag #fb16] \"FB16\"\ndefault = false\n\n[axis #a] \"A\"\ninitial = s0\nterminal = [done]\ns0 -> s0 : \"sa0\" { set_flags.fa0 = true }\ns0 -> s0 : \"sa1\" { set_flags.fa1 = true }\ns0 -> s0 : \"sa2\" { set_flags.fa2 = true }\ns0 -> s0 : \"sa3\" { set_flags.fa3 = true }\ns0 -> s0 : \"sa4\" { set_flags.fa4 = true }\ns0 -> s0 : \"sa5\" { set_flags.fa5 = true }\ns0 -> s0 : \"sa6\" { set_flags.fa6 = true }\ns0 -> s0 : \"sa7\" { set_flags.fa7 = true }\ns0 -> s0 : \"sa8\" { set_flags.fa8 = true }\ns0 -> s0 : \"sa9\" { set_flags.fa9 = true }\ns0 -> s0 : \"sa10\" { set_flags.fa10 = true }\ns0 -> s0 : \"sa11\" { set_flags.fa11 = true }\ns0 -> s0 : \"sa12\" { set_flags.fa12 = true }\ns0 -> s0 : \"sa13\" { set_flags.fa13 = true }\ns0 -> s0 : \"sa14\" { set_flags.fa14 = true }\ns0 -> s0 : \"sa15\" { set_flags.fa15 = true }\ns0 -> s0 : \"sa16\" { set_flags.fa16 = true }\ns0 -> done : \"finish\"\n\n[axis #b] \"B\"\ninitial = s0\nterminal = [done]\ns0 -> s0 : \"sb0\" { requires.flags.fa0 = true, set_flags.fb0 = true }\ns0 -> s0 : \"sb1\" { requires.flags.fa1 = true, set_flags.fb1 = true }\ns0 -> s0 : \"sb2\" { requires.flags.fa2 = true, set_flags.fb2 = true }\ns0 -> s0 : \"sb3\" { requires.flags.fa3 = true, set_flags.fb3 = true }\ns0 -> s0 : \"sb4\" { requires.flags.fa4 = true, set_flags.fb4 = true }\ns0 -> s0 : \"sb5\" { requires.flags.fa5 = true, set_flags.fb5 = true }\ns0 -> s0 : \"sb6\" { requires.flags.fa6 = true, set_flags.fb6 = true }\ns0 -> s0 : \"sb7\" { requires.flags.fa7 = true, set_flags.fb7 = true }\ns0 -> s0 : \"sb8\" { requires.flags.fa8 = true, set_flags.fb8 = true }\ns0 -> s0 : \"sb9\" { requires.flags.fa9 = true, set_flags.fb9 = true }\ns0 -> s0 : \"sb10\" { requires.flags.fa10 = true, set_flags.fb10 = true }\ns0 -> s0 : \"sb11\" { requires.flags.fa11 = true, set_flags.fb11 = true }\ns0 -> s0 : \"sb12\" { requires.flags.fa12 = true, set_flags.fb12 = true }\ns0 -> s0 : \"sb13\" { requires.flags.fa13 = true, set_flags.fb13 = true }\ns0 -> s0 : \"sb14\" { requires.flags.fa14 = true, set_flags.fb14 = true }\ns0 -> s0 : \"sb15\" { requires.flags.fa15 = true, set_flags.fb15 = true }\ns0 -> s0 : \"sb16\" { requires.flags.fa16 = true, set_flags.fb16 = true }\ns0 -> done : \"finish\"\n",
       "expectedWarnings": [
         {
           "rule": "state_space_truncated",
           "blockId": "huge",
           "blockType": "state_transitions",
           "targetId": "truncated"
+        }
+      ]
+    },
+    {
+      "id": "state-space-symbolic-large",
+      "description": "A 6-axis state_transitions block with 4,096 reachable states (>2,048 explicit cap) is verified completely via ROBDD without truncation.",
+      "input": "[spec L-028] \"lint\"\nversion = 1\n\n[[state_transitions #huge]] \"大規模多軸\"\nmode = multi\n\n[axis #a1] \"A1\"\ninitial = s0\nterminal = [s3]\ns0 -> s1 : \"e1\"\ns1 -> s2 : \"e2\"\ns2 -> s3 : \"e3\"\n\n[axis #a2] \"A2\"\ninitial = s0\nterminal = [s3]\ns0 -> s1 : \"e1\"\ns1 -> s2 : \"e2\"\ns2 -> s3 : \"e3\"\n\n[axis #a3] \"A3\"\ninitial = s0\nterminal = [s3]\ns0 -> s1 : \"e1\"\ns1 -> s2 : \"e2\"\ns2 -> s3 : \"e3\"\n\n[axis #a4] \"A4\"\ninitial = s0\nterminal = [s3]\ns0 -> s1 : \"e1\"\ns1 -> s2 : \"e2\"\ns2 -> s3 : \"e3\"\n\n[axis #a5] \"A5\"\ninitial = s0\nterminal = [s3]\ns0 -> s1 : \"e1\"\ns1 -> s2 : \"e2\"\ns2 -> s3 : \"e3\"\n\n[axis #a6] \"A6\"\ninitial = s0\nterminal = [s3]\ns0 -> s1 : \"e1\"\ns1 -> s2 : \"e2\"\ns2 -> s3 : \"e3\"\n",
+      "expectedWarnings": []
+    },
+    {
+      "id": "state-temporal-invariant-violation",
+      "description": "A temporal precedence invariant violated by an execution path reports state_invariant_violation.",
+      "input": "[spec L-029] \"lint\"\nversion = 1\n\n[[state_transitions #st]] \"出荷と決済\"\nmode = multi\n\n[axis #order] \"注文\"\ninitial = draft\nterminal = [shipped]\ndraft -> shipped : \"ship\"\n\n[axis #payment] \"決済\"\ninitial = unpaid\nterminal = [paid]\nunpaid -> paid : \"pay\"\n\n[invariant #pay_before_ship] \"出荷前に決済完了が必要\"\nprecedence.target.axes.order = [shipped]\nprecedence.requires.axes.payment = [paid]\n",
+      "expectedWarnings": [
+        {
+          "rule": "state_invariant_violation",
+          "blockId": "st",
+          "blockType": "state_transitions",
+          "targetId": "pay_before_ship"
         }
       ]
     }

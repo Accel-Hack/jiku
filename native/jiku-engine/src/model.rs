@@ -232,6 +232,22 @@ pub struct StateAxis {
     pub transitions: Vec<StateTransition>,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+pub struct StateCondition {
+    #[serde(default)]
+    pub states: Vec<String>,
+    #[serde(default)]
+    pub axes: BTreeMap<String, Vec<String>>,
+    #[serde(default)]
+    pub flags: BTreeMap<String, bool>,
+}
+
+impl StateCondition {
+    pub fn is_empty(&self) -> bool {
+        self.states.is_empty() && self.axes.is_empty() && self.flags.is_empty()
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct StateInvariant {
     pub id: String,
@@ -242,6 +258,12 @@ pub struct StateInvariant {
     pub forbid_axes: BTreeMap<String, Vec<String>>,
     #[serde(default)]
     pub forbid_flags: BTreeMap<String, bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub precedence: Option<(StateCondition, StateCondition)>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub eventually: Option<(StateCondition, StateCondition)>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub irreversible: Option<(StateCondition, Option<StateCondition>)>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -937,32 +959,55 @@ fn lower_state_transitions(
                 }
             }
             "invariant" => {
-                let id = sec.id.clone().or_else(|| sec.key.clone()).unwrap_or_default();
-                let description = sec.title.clone().unwrap_or_else(|| id.clone());
-                let mut forbid_states = Vec::new();
-                let mut forbid_axes = BTreeMap::new();
-                let mut forbid_flags = BTreeMap::new();
-                if let Some(forbid) = sec_props.get("forbid").and_then(JsonValue::as_object) {
-                    forbid_states = json_str_list(forbid.get("states"));
-                    if let Some(fa) = forbid.get("axes").and_then(JsonValue::as_object) {
-                        for (ax, st) in fa {
-                            forbid_axes.insert(ax.clone(), json_str_list(Some(st)));
+                fn parse_state_condition(val: Option<&JsonValue>) -> StateCondition {
+                    let mut cond = StateCondition::default();
+                    let Some(obj) = val.and_then(JsonValue::as_object) else {
+                        return cond;
+                    };
+                    cond.states = json_str_list(obj.get("states"));
+                    if let Some(ax_map) = obj.get("axes").and_then(JsonValue::as_object) {
+                        for (ax, st) in ax_map {
+                            cond.axes.insert(ax.clone(), json_str_list(Some(st)));
                         }
                     }
-                    if let Some(ff) = forbid.get("flags").and_then(JsonValue::as_object) {
-                        for (fl, b) in ff {
+                    if let Some(fl_map) = obj.get("flags").and_then(JsonValue::as_object) {
+                        for (fl, b) in fl_map {
                             if let Some(bv) = b.as_bool() {
-                                forbid_flags.insert(fl.clone(), bv);
+                                cond.flags.insert(fl.clone(), bv);
                             }
                         }
                     }
+                    cond
                 }
+                let id = sec.id.clone().or_else(|| sec.key.clone()).unwrap_or_default();
+                let description = sec.title.clone().unwrap_or_else(|| id.clone());
+                let forbid_cond = parse_state_condition(sec_props.get("forbid"));
+                let precedence = sec_props.get("precedence").and_then(JsonValue::as_object).map(|p| {
+                    (
+                        parse_state_condition(p.get("target")),
+                        parse_state_condition(p.get("requires")),
+                    )
+                });
+                let eventually = sec_props.get("eventually").and_then(JsonValue::as_object).map(|e| {
+                    (
+                        parse_state_condition(e.get("from")),
+                        parse_state_condition(e.get("target")),
+                    )
+                });
+                let irreversible = sec_props.get("irreversible").and_then(JsonValue::as_object).map(|ir| {
+                    let when = parse_state_condition(ir.get("when"));
+                    let fa = parse_state_condition(ir.get("forbid_after"));
+                    (when, if fa.is_empty() { None } else { Some(fa) })
+                });
                 invariants.push(StateInvariant {
                     id,
                     description,
-                    forbid_states,
-                    forbid_axes,
-                    forbid_flags,
+                    forbid_states: forbid_cond.states,
+                    forbid_axes: forbid_cond.axes,
+                    forbid_flags: forbid_cond.flags,
+                    precedence,
+                    eventually,
+                    irreversible,
                 });
             }
             _ => {

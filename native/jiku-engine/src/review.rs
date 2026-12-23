@@ -47,10 +47,24 @@ fn normalize(block: &SpecBlock) -> Value {
             for axis in v["axes"].as_array_mut().unwrap() {
                 states(axis);
             }
+            fn cond_json(c: &crate::model::StateCondition) -> Value {
+                let mut out = json!({});
+                if !c.states.is_empty() {
+                    out["states"] = json!(c.states);
+                }
+                if !c.flags.is_empty() {
+                    out["flags"] = json!(c.flags);
+                }
+                if !c.axes.is_empty() {
+                    out["axes"] = json!(c.axes);
+                }
+                out
+            }
             v["invariants"] = Value::Array(
                 s.invariants
                     .iter()
                     .map(|inv| {
+                        let mut obj = json!({"id": inv.id});
                         let mut forbid = json!({});
                         if !inv.forbid_states.is_empty() {
                             forbid["states"] = json!(inv.forbid_states);
@@ -61,7 +75,29 @@ fn normalize(block: &SpecBlock) -> Value {
                         if !inv.forbid_axes.is_empty() {
                             forbid["axes"] = json!(inv.forbid_axes);
                         }
-                        json!({"id":inv.id,"forbid":forbid})
+                        if forbid.as_object().is_some_and(|m| !m.is_empty()) {
+                            obj["forbid"] = forbid;
+                        }
+                        if let Some((target, requires)) = &inv.precedence {
+                            obj["precedence"] = json!({
+                                "target": cond_json(target),
+                                "requires": cond_json(requires),
+                            });
+                        }
+                        if let Some((from, target)) = &inv.eventually {
+                            obj["eventually"] = json!({
+                                "from": cond_json(from),
+                                "target": cond_json(target),
+                            });
+                        }
+                        if let Some((when, forbid_after)) = &inv.irreversible {
+                            let mut ir = json!({ "when": cond_json(when) });
+                            if let Some(fa) = forbid_after {
+                                ir["forbid_after"] = cond_json(fa);
+                            }
+                            obj["irreversible"] = ir;
+                        }
+                        obj
                     })
                     .collect(),
             );
