@@ -205,6 +205,9 @@ function formatStateGraphStatements(
       };
       set_flags?: Record<string, boolean>;
       sync?: string;
+      decision_ref?: string;
+      decision_outcome?: string;
+      allowed_roles?: readonly string[];
       ref?: string;
     }[];
     transitions: readonly {
@@ -218,6 +221,9 @@ function formatStateGraphStatements(
       };
       set_flags?: Record<string, boolean>;
       sync?: string;
+      decision_ref?: string;
+      decision_outcome?: string;
+      allowed_roles?: readonly string[];
       ref?: string;
     }[];
   },
@@ -234,20 +240,52 @@ function formatStateGraphStatements(
       }),
     );
   }
+  const appendCommonEdgeAttrs = (
+    edge: {
+      guard?: string;
+      requires?: {
+        axes?: Record<string, readonly string[]>;
+        flags?: Record<string, boolean>;
+      };
+      set_flags?: Record<string, boolean>;
+      sync?: string;
+      decision_ref?: string;
+      decision_outcome?: string;
+      allowed_roles?: readonly string[];
+      ref?: string;
+    },
+    attrEntries: JikuPropertyEntry[],
+  ) => {
+    if (edge.guard !== undefined) {
+      attrEntries.push(entry("guard", encodeString(edge.guard)));
+    }
+    encodeRequiresEntries(edge.requires, attrEntries);
+    encodeSetFlagsEntries(edge.set_flags, attrEntries);
+    if (edge.sync !== undefined) {
+      attrEntries.push(entry("sync", encodeSymbolOrString(edge.sync)));
+    }
+    if (edge.decision_ref !== undefined) {
+      attrEntries.push(entry("decision_ref", encodeRefValue(edge.decision_ref)));
+    }
+    if (edge.decision_outcome !== undefined) {
+      attrEntries.push(entry("decision_outcome", encodeString(edge.decision_outcome)));
+    }
+    if (edge.allowed_roles !== undefined) {
+      attrEntries.push(
+        entry("allowed_roles", {
+          kind: "list",
+          items: edge.allowed_roles.map(encodeSymbolOrString),
+        }),
+      );
+    }
+    if (edge.ref !== undefined) {
+      attrEntries.push(entry("ref", encodeRefValue(edge.ref)));
+    }
+  };
   if (graph.creation_transitions) {
     for (const edge of graph.creation_transitions) {
       const attrEntries: JikuPropertyEntry[] = [];
-      if (edge.guard !== undefined) {
-        attrEntries.push(entry("guard", encodeString(edge.guard)));
-      }
-      encodeRequiresEntries(edge.requires, attrEntries);
-      encodeSetFlagsEntries(edge.set_flags, attrEntries);
-      if (edge.sync !== undefined) {
-        attrEntries.push(entry("sync", encodeSymbolOrString(edge.sync)));
-      }
-      if (edge.ref !== undefined) {
-        attrEntries.push(entry("ref", encodeRefValue(edge.ref)));
-      }
+      appendCommonEdgeAttrs(edge, attrEntries);
       const attrs = formatInlineObjectFromEntries(attrEntries);
       out.push({
         kind: "edge",
@@ -261,17 +299,7 @@ function formatStateGraphStatements(
   }
   for (const edge of graph.transitions) {
     const attrEntries: JikuPropertyEntry[] = [];
-    if (edge.guard !== undefined) {
-      attrEntries.push(entry("guard", encodeString(edge.guard)));
-    }
-    encodeRequiresEntries(edge.requires, attrEntries);
-    encodeSetFlagsEntries(edge.set_flags, attrEntries);
-    if (edge.sync !== undefined) {
-      attrEntries.push(entry("sync", encodeSymbolOrString(edge.sync)));
-    }
-    if (edge.ref !== undefined) {
-      attrEntries.push(entry("ref", encodeRefValue(edge.ref)));
-    }
+    appendCommonEdgeAttrs(edge, attrEntries);
     const attrs = formatInlineObjectFromEntries(attrEntries);
     out.push({
       kind: "edge",

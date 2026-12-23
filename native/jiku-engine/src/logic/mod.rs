@@ -5,6 +5,7 @@
 pub mod acceptance_oracle;
 pub mod bdd;
 pub mod contracts;
+pub mod cross_block;
 pub mod decision;
 pub mod state_machine;
 pub mod symbolic_decision;
@@ -127,6 +128,12 @@ pub struct InputCreationEdge {
     #[serde(default)]
     pub sync: Option<String>,
     #[serde(default)]
+    pub decision_ref: Option<String>,
+    #[serde(default)]
+    pub decision_outcome: Option<String>,
+    #[serde(default)]
+    pub allowed_roles: Option<Vec<String>>,
+    #[serde(default)]
     pub r#ref: Option<String>,
 }
 
@@ -143,6 +150,12 @@ pub struct InputTransitionEdge {
     pub set_flags: Option<OrderedMap<bool>>,
     #[serde(default)]
     pub sync: Option<String>,
+    #[serde(default)]
+    pub decision_ref: Option<String>,
+    #[serde(default)]
+    pub decision_outcome: Option<String>,
+    #[serde(default)]
+    pub allowed_roles: Option<Vec<String>>,
     #[serde(default)]
     pub r#ref: Option<String>,
 }
@@ -305,6 +318,8 @@ pub struct InputPermissionAction {
     pub permissions: OrderedMap<String>,
     #[serde(default)]
     pub condition: Option<String>,
+    #[serde(default)]
+    pub r#ref: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -317,6 +332,38 @@ pub struct InputPermissionMatrixBlock {
     pub roles: Vec<InputPermissionRole>,
     #[serde(default)]
     pub actions: Vec<InputPermissionAction>,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct InputDataModelColumn {
+    pub name: String,
+    #[serde(default)]
+    pub r#type: Option<String>,
+    #[serde(default)]
+    pub nullable: bool,
+    #[serde(rename = "enum", default)]
+    pub enum_values: Option<Vec<String>>,
+    #[serde(default)]
+    pub r#ref: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct InputDataModelTable {
+    pub name: String,
+    #[serde(default)]
+    pub columns: Vec<InputDataModelColumn>,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct InputDataModelBlock {
+    #[serde(default)]
+    pub id: String,
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub mode: String,
+    #[serde(default)]
+    pub tables: Option<Vec<InputDataModelTable>>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]

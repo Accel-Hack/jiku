@@ -201,6 +201,14 @@ pub struct StateTransition {
     pub set_flags: BTreeMap<String, bool>,
     #[serde(default)]
     pub sync: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decision_ref: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decision_outcome: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub allowed_roles: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub r#ref: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -215,6 +223,14 @@ pub struct CreationTransition {
     pub set_flags: BTreeMap<String, bool>,
     #[serde(default)]
     pub sync: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decision_ref: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decision_outcome: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub allowed_roles: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub r#ref: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -331,6 +347,8 @@ pub struct PermissionAction {
     pub permissions: BTreeMap<String, String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub condition: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub r#ref: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -406,6 +424,10 @@ pub struct DataModelColumnDef {
     pub default: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
+    #[serde(rename = "enum", default, skip_serializing_if = "Vec::is_empty")]
+    pub enum_values: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub r#ref: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -794,6 +816,13 @@ fn lower_edge_to_state(
     let requires = parse_requires(&attrs);
     let set_flags = parse_set_flags(&attrs);
     let sync = attrs.get("sync").and_then(JsonValue::as_str).map(str::to_string);
+    let decision_ref = attrs.get("decision_ref").and_then(JsonValue::as_str).map(str::to_string);
+    let decision_outcome = attrs
+        .get("decision_outcome")
+        .and_then(JsonValue::as_str)
+        .map(str::to_string);
+    let allowed_roles = json_str_list(attrs.get("allowed_roles"));
+    let r#ref = attrs.get("ref").and_then(JsonValue::as_str).map(str::to_string);
 
     match &edge.from {
         EdgeEndpoint::Wildcard => {
@@ -804,6 +833,10 @@ fn lower_edge_to_state(
                 requires,
                 set_flags,
                 sync,
+                decision_ref,
+                decision_outcome,
+                allowed_roles,
+                r#ref,
             });
         }
         EdgeEndpoint::Node(from) => {
@@ -815,6 +848,10 @@ fn lower_edge_to_state(
                 requires,
                 set_flags,
                 sync,
+                decision_ref,
+                decision_outcome,
+                allowed_roles,
+                r#ref,
             });
         }
         _ => {
@@ -1294,7 +1331,8 @@ fn lower_permission_matrix(
                     }
                 }
                 let resource = props.get("resource").and_then(JsonValue::as_str).map(str::to_owned);
-                actions.push(PermissionAction { action, permissions, condition, resource });
+                let r#ref = props.get("ref").and_then(JsonValue::as_str).map(str::to_owned);
+                actions.push(PermissionAction { action, permissions, condition, resource, r#ref });
             }
             _ => {
                 diags.push(EngineDiagnostic::error(
@@ -1605,20 +1643,41 @@ fn lower_data_model(
                                 .and_then(|i| vals.get(i))
                                 .map(|s| s.eq_ignore_ascii_case("true"))
                                 .unwrap_or(true);
+                            let row_attrs = collect_object_props(
+                                row.attrs.as_ref(),
+                                &[],
+                                &sec_path,
+                                allow_tbd,
+                                diags,
+                                tbds,
+                            );
                             let default = idx_of("default", 99)
                                 .and_then(|i| vals.get(i))
                                 .filter(|s| !s.is_empty() && s.as_str() != "null")
-                                .cloned();
+                                .cloned()
+                                .or_else(|| {
+                                    row_attrs
+                                        .get("default")
+                                        .and_then(JsonValue::as_str)
+                                        .map(str::to_string)
+                                });
                             let description = idx_of("description", 3)
                                 .and_then(|i| vals.get(i))
-                                .filter(|s| !s.is_empty())
+                                .filter(|s| !s.is_empty() && s.as_str() != "null")
                                 .cloned();
+                            let enum_values = json_str_list(row_attrs.get("enum"));
+                            let r#ref = row_attrs
+                                .get("ref")
+                                .and_then(JsonValue::as_str)
+                                .map(str::to_string);
                             column_defs.push(DataModelColumnDef {
                                 name: col_name,
                                 col_type,
                                 nullable,
                                 default,
                                 description,
+                                enum_values,
+                                r#ref,
                             });
                         }
                         _ => {}

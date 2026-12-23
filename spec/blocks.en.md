@@ -75,12 +75,12 @@ Spec links address pages, blocks, items (`spec://PAGE#block.item`), or physical 
 
 | Block | Required & primary fields |
 | --- | --- |
-| `state_transitions` | `mode` (`single` / `multi`). Single mode takes `transitions` (`from`, `event`, `to`, optional `guard`, `requires`, `set_flags`, `sync`, `ref`) and optional `initial`, `terminal`, `states`, `creation_transitions`. Multi mode takes 2–8 `axes` with unique IDs. Both modes accept 1–50 `flags` and 1–50 declared `invariants` (`[invariant #id]`, each declaring exactly one of `forbid`, `precedence`, `eventually`, or `irreversible`). |
+| `state_transitions` | `mode` (`single` / `multi`). Single mode takes `transitions` (`from`, `event`, `to`, optional `guard`, `requires`, `set_flags`, `sync`, `decision_ref`, `decision_outcome`, `allowed_roles`, `ref`) and optional `initial`, `terminal`, `states`, `creation_transitions`. Multi mode takes 2–8 `axes` with unique IDs. Both modes accept 1–50 `flags` and 1–50 declared `invariants` (`[invariant #id]`, each declaring exactly one of `forbid`, `precedence`, `eventually`, or `irreversible`). |
 | `decision_table` | `conditions` and `rules` (`values`: string, `"*"`, or 2+ distinct strings without `"*"`; `outcomes`; optional `reason`), plus optional `outcome_columns`, `description`, `hit_policy` (`first`, `unique`, `any`, `collect`), and `condition_domains`. |
 | `permission_matrix` | 1–50 `roles` (unique `id`, `title`) and 1–200 `actions` (`action`, `permissions` covering all roles, optional `condition`, `ref`). |
 | `acceptance_criteria` | 1–200 `scenarios` (`title`, `given`, `when`, `then`, optional `ref`, `cases`). Each `case` has a block-unique `id` addressable as `#<block>.<case>`, 1–200 `inputs`, `expected`, and optional `requirement_ref`. |
 | `api_operation` | `method`, slash-prefixed `path`, and 1+ `responses` (`100`–`599` or `default`, `description`, optional `error_ref`, `headers`, `content`), plus optional `description`, `authentication`, `common_response_refs`, `parameters` (path params match placeholders 1:1 and are required), and `request_body`. |
-| `data_model` | Physical mode: 1–200 `tables` (SQL `name`, 4-column `columns` pipe table, non-nullable `primary_key`, optional `indexes`, `foreign_keys`, `group`, `scope`) and optional 1–50 `groups`. Logical mode: 1–200 `entities` (`id`, `title`, optional `description`, `attributes`, `ref`) and `relations` (`from`, `to`, `title`, `from_count`, `to_count`). |
+| `data_model` | Physical mode: 1–200 `tables` (SQL `name`, 4-column `columns` pipe table with optional `{ default, check, enum, ref }`, non-nullable `primary_key`, optional `indexes`, `foreign_keys`, `group`, `scope`) and optional 1–50 `groups`. Logical mode: 1–200 `entities` (`id`, `title`, optional `description`, `attributes`, `ref`) and `relations` (`from`, `to`, `title`, `from_count`, `to_count`). |
 
 ## Validation and diagnostics
 

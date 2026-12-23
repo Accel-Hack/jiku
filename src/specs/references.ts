@@ -17,7 +17,7 @@ function blockLinks(
       if (block.mode === "logical") {
         return block.entities.map((e) => e.ref);
       }
-      return [];
+      return block.tables.flatMap((table) => table.columns.map((c) => c.ref));
     case "api_operation":
       return [
         ...(block.common_response_refs ?? []),
@@ -33,13 +33,19 @@ function blockLinks(
     case "state_transitions":
       if (block.mode === "multi") {
         return block.axes.flatMap((axis) => [
-          ...(axis.creation_transitions ?? []).map((edge) => edge.ref),
-          ...axis.transitions.map((edge) => edge.ref),
+          ...(axis.creation_transitions ?? []).flatMap((edge) => [
+            edge.ref,
+            edge.decision_ref,
+          ]),
+          ...axis.transitions.flatMap((edge) => [edge.ref, edge.decision_ref]),
         ]);
       }
       return [
-        ...(block.creation_transitions ?? []).map((edge) => edge.ref),
-        ...block.transitions.map((edge) => edge.ref),
+        ...(block.creation_transitions ?? []).flatMap((edge) => [
+          edge.ref,
+          edge.decision_ref,
+        ]),
+        ...block.transitions.flatMap((edge) => [edge.ref, edge.decision_ref]),
       ];
     case "decision_table":
       return [];

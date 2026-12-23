@@ -630,6 +630,23 @@ pub fn collect_lint_warnings_with_locale(
         }
     }
 
+    // Cross-block formal verification (state_transitions × decision_table / permission_matrix / data_model)
+    let cross_report = crate::logic::cross_block::verify_cross_block_native(doc);
+    let block_by_id: HashMap<&str, &SpecBlock> =
+        doc.blocks.iter().map(|b| (b.id(), b)).collect();
+    for finding in cross_report.findings {
+        if let Some(blk) = block_by_id.get(finding.block_id.as_str()) {
+            let msg = if ja { finding.detail_ja } else { finding.detail };
+            push_warn(
+                &mut out,
+                blk,
+                &finding.rule,
+                Some(finding.target_id),
+                msg,
+            );
+        }
+    }
+
     check_invisible_strings(all_strings, doc, locale, &mut out);
     out
 }

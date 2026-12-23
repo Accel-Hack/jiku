@@ -2,7 +2,7 @@ import { findInvisibleCharacters, formatInvisibleCharacterHit } from "../text";
 import { addDirectedEdge, stronglyConnectedComponents } from "./directed-graph";
 import type { Block, BlockOf, SpecBlock, SpecDocument } from "./document";
 import { validateJsonSchemaExample } from "./json-schema-check";
-import { analyzeDecisionTableSymbolic } from "./formal";
+import { analyzeDecisionTableSymbolic, verifyCrossBlock } from "./formal";
 import {
   type AcceptanceDecisionCheckResult,
   analyzeStateMachine,
@@ -29,6 +29,10 @@ export type SpecLintRule =
   | "decision_table_gap"
   | "decision_table_gap_truncated"
   | "decision_table_subsumed_rule"
+  | "cross_block_unsatisfiable_guard"
+  | "cross_block_permission_dead_transition"
+  | "cross_block_sod_violation"
+  | "cross_block_state_enum_mismatch"
   | "acceptance_case_mismatch"
   | "api_example_invalid"
   | "invisible_character";
@@ -491,6 +495,31 @@ export function collectSpecLintWarnings(
       );
     }
   }
+  const hasCrossBlockCandidates = doc.blocks.some(
+    (b) =>
+      b.type === "state_transitions" ||
+      (b.type === "data_model" && b.mode === "physical"),
+  );
+  if (hasCrossBlockCandidates) {
+    const blockById = new Map(doc.blocks.map((b) => [b.id, b]));
+    const cross = verifyCrossBlock(doc);
+    for (const finding of cross.findings) {
+      const block = blockById.get(finding.blockId);
+      if (
+        !block ||
+        (block.type !== "state_transitions" && block.type !== "data_model")
+      ) {
+        continue;
+      }
+      addWarning(
+        out,
+        block,
+        finding.rule,
+        isEn ? finding.detail : finding.detailJa,
+        finding.targetId,
+      );
+    }
+  }
   return out;
 }
 
@@ -564,13 +593,14 @@ export function collectCrossPageLintWarningsFromSummaries(
 
 /**
  * Convenience wrapper for running cross-page lint rules directly on full
- * `SpecDocument` objects.
+ * `SpecDocument` objects (including cross-page acceptance & cross-block checks).
  */
 export function collectProjectLintWarnings(
   pages: readonly Pick<SpecDocument, "spec_key" | "blocks">[],
   options?: SpecLintOptions,
 ): Map<string, SpecLintWarning[]> {
-  return collectCrossPageLintWarningsFromSummaries(
+  const isEn = (options?.locale ?? "ja") === "en";
+  const result = collectCrossPageLintWarningsFromSummaries(
     pages.map((page) => ({
       spec_key: page.spec_key,
       decisionTables: page.blocks.filter(
@@ -583,4 +613,29 @@ export function collectProjectLintWarnings(
     })),
     options,
   );
+  if (pages.length <= 1) return result;
+  for (const page of pages) {
+    const cross = verifyCrossBlock(page, pages);
+    const blockById = new Map(page.blocks.map((b) => [b.id, b]));
+    for (const finding of cross.findings) {
+      if (finding.relatedSpecKey === page.spec_key) continue;
+      const block = blockById.get(finding.blockId);
+      if (
+        !block ||
+        (block.type !== "state_transitions" && block.type !== "data_model")
+      ) {
+        continue;
+      }
+      const bucket = result.get(page.spec_key) ?? [];
+      addWarning(
+        bucket,
+        block,
+        finding.rule,
+        isEn ? finding.detail : finding.detailJa,
+        finding.targetId,
+      );
+      result.set(page.spec_key, bucket);
+    }
+  }
+  return result;
 }
