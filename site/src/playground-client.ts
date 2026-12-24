@@ -1,7 +1,7 @@
 /**
  * Zero-React interactive browser playground for Jiku v2.
  * Uses @jiku-lang/jiku/core, /highlight, /spec-blocks, /lint, /logic, /exporters,
- * and /visual directly on top of the Pure Rust + WASM engine.
+ * /editor, /editor-elements, and /visual directly on top of the Pure Rust + WASM engine.
  */
 import {
   extractEmbeddedJiku,
@@ -9,6 +9,7 @@ import {
   parseJikuCore,
   replaceMarkdownJikuFences,
 } from "@jiku-lang/jiku/core";
+import { applyCegisRepairToSource } from "@jiku-lang/jiku/editor";
 import {
   registerJikuEditorElements,
   type JikuSpecChangeDetail,
@@ -45,6 +46,13 @@ function isMarkdownSource(src: string): boolean {
   return /(?:^|\n)\s*(?:`{3,}|~{3,})\s*jiku\b/i.test(src);
 }
 
+const EDITABLE_BLOCK_TYPES = new Set([
+  "decision_table",
+  "state_transitions",
+  "permission_matrix",
+  "acceptance_criteria",
+]);
+
 async function mountPlayground(): Promise<void> {
   const root = document.getElementById("jiku-playground-root");
   if (!root) return;
@@ -57,7 +65,7 @@ async function mountPlayground(): Promise<void> {
     registerJikuEditorElements();
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    root.innerHTML = `<div class="pg-card pg-errors"><h3>WASM Initialization Error</h3><p>${esc(msg)}</p></div>`;
+    root.innerHTML = `<div class="pg-card pg-errors"><div class="pg-card-head"><h3>WASM Initialization Error</h3></div><p>${esc(msg)}</p></div>`;
     return;
   }
 
@@ -102,6 +110,11 @@ async function mountPlayground(): Promise<void> {
     </div>
   `;
 
+  const params = new URLSearchParams(window.location.search);
+  // Mount the comparison wrapper BEFORE rendering interactive Custom Elements so
+  // DOM reparenting never disturbs live sessions.
+  mountComparison(root, isJa, params.get("compare"), isMarkdownSource);
+
   const select = document.getElementById("pg-preset") as HTMLSelectElement;
   const editor = document.getElementById("pg-editor") as HTMLTextAreaElement;
   const highlightPre = document.getElementById("pg-highlight") as HTMLPreElement;
@@ -113,6 +126,16 @@ async function mountPlayground(): Promise<void> {
   const tabButtons = [...root.querySelectorAll<HTMLButtonElement>(".pg-tab")];
   let activeTab: "visual" | "edit" | "oracle" | "contracts" = "visual";
   let specEditorEl: JikuSpecEditorElement | null = null;
+  let pendingEditBlockId: string | null = null;
+
+  const setActiveTab = (nextTab: typeof activeTab) => {
+    activeTab = nextTab;
+    for (const b of tabButtons) {
+      const isActive = b.dataset.tab === activeTab;
+      b.classList.toggle("active", isActive);
+      b.setAttribute("aria-pressed", String(isActive));
+    }
+  };
 
   const syncScroll = () => {
     highlightPre.scrollTop = editor.scrollTop;
@@ -149,6 +172,7 @@ async function mountPlayground(): Promise<void> {
         specEditorEl.setAttribute("locale", locale);
         specEditorEl.setAttribute("file-path", nextPath);
         specEditorEl.setAttribute("hide-actions", "");
+        specEditorEl.setAttribute("hide-mode-switch", "");
         specEditorEl.addEventListener("jiku-change", (event: Event) => {
           const detail = (event as CustomEvent<JikuSpecChangeDetail>).detail;
           if (!detail || detail.source === editor.value) return;
@@ -162,6 +186,10 @@ async function mountPlayground(): Promise<void> {
       }
       specEditorEl.baselineSource = nextBaseline;
       specEditorEl.source = src;
+      if (pendingEditBlockId) {
+        specEditorEl.selectBlock(pendingEditBlockId);
+        pendingEditBlockId = null;
+      }
       return;
     }
 
@@ -173,9 +201,18 @@ async function mountPlayground(): Promise<void> {
     });
 
     const errorHtml = res.diagnostics.length
-      ? `<div class="pg-card pg-errors"><h3>${isJa ? "構文・スキーマ診断" : "Diagnostics"} (${res.diagnostics.length})</h3><ul>${res.diagnostics
-          .map((d) => `<li><code>${esc(d.code)}</code> ${esc(d.message)}</li>`)
-          .join("")}</ul></div>`
+      ? `<div class="pg-card pg-errors">
+          <div class="pg-card-head">
+            <div class="pg-card-title-row">
+              <span class="pg-status-dot is-error" aria-hidden="true"></span>
+              <h3>${isJa ? "構文・スキーマ診断" : "Diagnostics"}</h3>
+            </div>
+            <span class="pg-pill is-error">${res.diagnostics.length}</span>
+          </div>
+          <ul class="pg-finding-list">${res.diagnostics
+            .map((d) => `<li><code>${esc(d.code)}</code><span>${esc(d.message)}</span></li>`)
+            .join("")}</ul>
+        </div>`
       : "";
 
     if (!res.document) {
@@ -197,8 +234,8 @@ async function mountPlayground(): Promise<void> {
       const openapi = exportSpecToOpenApi(doc, { format: "yaml" }).text;
       const sql = exportSpecToSqlDdl(doc, { dialect: "postgres" }).sql;
       output.innerHTML = `${errorHtml}
-        <div class="pg-card"><h3>OpenAPI 3.1 (YAML)</h3><pre class="code-block"><code>${esc(openapi)}</code></pre></div>
-        <div class="pg-card"><h3>SQL DDL (PostgreSQL)</h3><pre class="code-block"><code>${esc(sql)}</code></pre></div>`;
+        <div class="pg-card"><div class="pg-card-head"><h3>OpenAPI 3.1 (YAML)</h3></div><pre class="code-block"><code>${esc(openapi)}</code></pre></div>
+        <div class="pg-card"><div class="pg-card-head"><h3>SQL DDL (PostgreSQL)</h3></div><pre class="code-block"><code>${esc(sql)}</code></pre></div>`;
       return;
     }
 
@@ -207,9 +244,13 @@ async function mountPlayground(): Promise<void> {
       const title = isJa ? "承認済みの $50 条件との差分" : "Compared with the approved $50 threshold";
       const next = doc.blocks.find((b) => b.id === "shipping" && b.type === "decision_table");
       const table = diffSpecBehavior(baseline, doc).decisionTables.find((t) => t.blockId === "shipping");
+      let statusTone: "ok" | "warn" | "error" = "ok";
+      let statusBadge = isJa ? "変更なし" : "No changes";
       let detail: string;
       if (!next || table?.comparable === false || res.diagnostics.length || res.tbdItems.length) {
-        detail = isJa ? "比較不能。#shipping の列、入力範囲、未決値を確認してください。" : "Cannot compare. Check #shipping, its columns, domains and unresolved values.";
+        statusTone = "error";
+        statusBadge = isJa ? "比較不能" : "Not comparable";
+        detail = `<p class="pg-diff-empty">${isJa ? "比較不能。#shipping の列、入力範囲、未決値を確認してください。" : "Cannot compare. Check #shipping, its columns, domains and unresolved values."}</p>`;
       } else if (table) {
         type Row = [string[], string[][], string[][]];
         const rows: Row[] = [
@@ -217,57 +258,165 @@ async function mountPlayground(): Promise<void> {
           ...table.newlyCovered.map((x): Row => [x.inputs, [], x.afterOutcomes]),
           ...table.newlyUncovered.map((x): Row => [x.inputs, x.beforeOutcomes, []]),
         ];
-        detail = rows.length
-          ? `<ul>${rows.slice(0, 8).map(([input, before, after]) =>
-              `<li><code>${esc(input.join(", "))}</code> · ${esc(before.join(", ") || "—")} → <strong>${esc(after.join(", ") || "—")}</strong></li>`,
-            ).join("")}</ul>`
-          : (isJa ? "ルールの衝突を確認してください。" : "Review the rule conflicts.");
+        if (rows.length > 0) {
+          statusTone = "warn";
+          statusBadge = isJa ? `${rows.length} 件の差分` : `${rows.length} diff(s)`;
+          detail = `<table class="pg-diff-table"><tbody>${rows
+            .slice(0, 8)
+            .map(([input, before, after]) => {
+              const inputChips = input.map((val) => `<code class="pg-chip-mono">${esc(val)}</code>`).join(" ");
+              const beforeVal = before.join(", ") || "—";
+              const afterVal = after.join(", ") || "—";
+              return `<tr class="pg-diff-row"><td class="pg-diff-inputs">${inputChips}</td><td class="pg-diff-change"><span class="pg-diff-before">${esc(beforeVal)}</span> <span class="pg-diff-arrow" aria-hidden="true">→</span> <strong class="pg-diff-after">${esc(afterVal)}</strong></td></tr>`;
+            })
+            .join("")}</tbody></table>`;
+        } else {
+          statusTone = "warn";
+          statusBadge = isJa ? "衝突あり" : "Conflicts";
+          detail = `<p class="pg-diff-empty">${isJa ? "ルールの衝突を確認してください。" : "Review the rule conflicts."}</p>`;
+        }
       } else {
-        detail = isJa ? "検査した入力に送料の変更はありません。" : "No fee changes found for the checked inputs.";
+        detail = `<p class="pg-diff-empty">${isJa ? "検査した入力に送料の変更はありません。" : "No fee changes found for the checked inputs."}</p>`;
       }
-      impact = `<div class="pg-card" data-review-impact><h3>${title}</h3>${detail}<p>${isJa ? "判定表の代表例のみ。本文と実装は未検査です。" : "Examples from the decision table only. Prose and code are unchecked."}</p></div>`;
+      impact = `<div class="pg-card pg-impact-card" data-review-impact>
+        <div class="pg-card-head">
+          <div class="pg-card-title-row">
+            <span class="pg-status-dot is-${statusTone}" aria-hidden="true"></span>
+            <h3>${title}</h3>
+          </div>
+          <span class="pg-pill is-${statusTone}">${esc(statusBadge)}</span>
+        </div>
+        ${detail}
+        <p class="pg-card-note">${isJa ? "判定表の代表例のみ。本文と実装は未検査です。" : "Examples from the decision table only. Prose and code are unchecked."}</p>
+      </div>`;
     }
+
     const warnHtml = warnings.length
-      ? `<div class="pg-card pg-warnings"><h3>${isJa ? "検査結果" : "Findings"} (${warnings.length})</h3><ul>${warnings
-          .map((w) => `<li><code>${esc(w.rule)}</code> <strong>#${esc(w.blockId)}</strong> — ${esc(w.message)}</li>`)
-          .join("")}</ul></div>`
-      : `<div class="pg-card pg-ok"><strong>${isJa ? "ルール検査" : "Rule checks"}</strong> — ${doc.blocks.length} ${isJa ? "ブロック、警告 0 件。" : "blocks, 0 warnings."}</div>`;
+      ? `<div class="pg-card pg-warnings">
+          <div class="pg-card-head">
+            <div class="pg-card-title-row">
+              <span class="pg-status-dot is-warn" aria-hidden="true"></span>
+              <h3>${isJa ? "検査結果" : "Findings"}</h3>
+            </div>
+            <span class="pg-pill is-warn">${warnings.length}</span>
+          </div>
+          <ul class="pg-finding-list">${warnings
+            .map(
+              (w) =>
+                `<li><code>${esc(w.rule)}</code><span class="pg-block-ref">#${esc(w.blockId)}</span><span>${esc(w.message)}</span></li>`,
+            )
+            .join("")}</ul>
+        </div>`
+      : `<div class="pg-card pg-ok">
+          <div class="pg-card-head pg-card-head-flush">
+            <div class="pg-card-title-row">
+              <span class="pg-status-dot is-ok" aria-hidden="true"></span>
+              <strong>${isJa ? "ルール検査" : "Rule checks"}</strong>
+              <span class="pg-muted">${doc.blocks.length} ${isJa ? "ブロック・警告 0 件" : "blocks · 0 warnings"}</span>
+            </div>
+            <span class="pg-pill is-ok">${isJa ? "OK" : "PASS"}</span>
+          </div>
+        </div>`;
 
     const cert = verifySpecCertificate(src, {
       filename: isMd ? "playground.md" : "playground.jiku",
       allowTbd: true,
     });
-    const certTone = cert.verdict === "verified" ? "pg-cert-ok" : "pg-cert-warn";
+    const certOk = cert.verdict === "verified";
+    const certTone = certOk ? "pg-cert-ok" : "pg-cert-warn";
+    const certPillTone = certOk ? "is-ok" : "is-warn";
     const verdictLabel = cert.verdict.toUpperCase();
     const certSummary = isJa
       ? `判定表 ${cert.decision_tables.length} / 状態機械 ${cert.state_machines.length} / クロスブロック指摘 ${cert.cross_block_findings}`
       : `${cert.decision_tables.length} table(s) · ${cert.state_machines.length} machine(s) · ${cert.cross_block_findings} cross-block finding(s)`;
-    const certHtml = `<div class="pg-card ${certTone}" data-verify-certificate="${esc(cert.verdict)}"><strong>${isJa ? "検証証明書" : "Verification Certificate"}</strong> · <code>${esc(verdictLabel)}</code> · <code>cert=${esc(cert.certificate_sha256.slice(0, 12))}</code> · <code>spec=${esc(cert.source_sha256.slice(0, 12))}</code><p class="pg-muted">${esc(certSummary)}</p></div>`;
+    const certHtml = `<div class="pg-card ${certTone}" data-verify-certificate="${esc(cert.verdict)}">
+      <div class="pg-card-head">
+        <div class="pg-card-title-row">
+          <span class="pg-status-dot ${certPillTone}" aria-hidden="true"></span>
+          <h3>${isJa ? "検証証明書" : "Verification Certificate"}</h3>
+        </div>
+        <span class="pg-pill ${certPillTone}">${esc(verdictLabel)}</span>
+      </div>
+      <div class="pg-cert-meta">
+        <code class="pg-chip-mono">cert=${esc(cert.certificate_sha256.slice(0, 12))}</code>
+        <code class="pg-chip-mono">spec=${esc(cert.source_sha256.slice(0, 12))}</code>
+        <span class="pg-muted">${esc(certSummary)}</span>
+      </div>
+    </div>`;
 
     const repairReport = suggestSpecRepairs(doc);
     const repairsHtml = repairReport.repairs.length
-      ? `<div class="pg-card" data-cegis-repairs><h3>${isJa ? "CEGIS 修復ヒント" : "CEGIS Repair Hints"} (${repairReport.repairs.length})</h3><ul>${repairReport.repairs
-          .map((r) => {
-            const badge = r.verified ? "✓ " : "";
-            const text = isJa ? r.summaryJa : r.summary;
-            return `<li><strong>${badge}<code>${esc(r.action)}</code></strong> — ${esc(text)}<br/><code>${esc(r.snippet)}</code></li>`;
-          })
-          .join("")}</ul></div>`
+      ? `<div class="pg-card" data-cegis-repairs>
+          <div class="pg-card-head">
+            <div class="pg-card-title-row">
+              <span class="pg-status-dot is-warn" aria-hidden="true"></span>
+              <h3>${isJa ? "CEGIS 修復ヒント" : "CEGIS Repair Hints"}</h3>
+            </div>
+            <span class="pg-pill is-warn">${repairReport.repairs.length}</span>
+          </div>
+          <ul class="pg-finding-list">${repairReport.repairs
+            .map((r) => {
+              const badge = r.verified ? "✓ " : "";
+              const text = isJa ? r.summaryJa : r.summary;
+              return `<li class="pg-repair-row">
+                <div class="pg-repair-copy">
+                  <div class="pg-repair-head">
+                    <code>${esc(badge + r.action)}</code>
+                    <span>${esc(text)}</span>
+                  </div>
+                  <code class="pg-repair-snippet">${esc(r.snippet)}</code>
+                </div>
+                <button type="button" class="pg-inline-btn" data-apply-repair="${esc(r.id)}">${isJa ? "適用" : "Apply"}</button>
+              </li>`;
+            })
+            .join("")}</ul>
+        </div>`
       : "";
 
     const visuals = doc.blocks
       .map((block) => {
+        const editBtn = EDITABLE_BLOCK_TYPES.has(block.type)
+          ? `<button type="button" class="pg-inline-btn" data-edit-block="${esc(block.id)}">${isJa ? "ビジュアル編集" : "Edit visually"}</button>`
+          : "";
+        const head = `<div class="pg-card-head">
+          <div class="pg-card-title-row">
+            <h3>${esc(block.title)}</h3>
+            <span class="pg-block-ref">#${esc(block.id)}</span>
+          </div>
+          ${editBtn}
+        </div>`;
         if (block.type === "state_transitions") {
-          return `<div class="pg-card">${renderStateMachineSvg(block, { highlightIssues: true })}</div>`;
+          return `<div class="pg-card">${head}${renderStateMachineSvg(block, { highlightIssues: true })}</div>`;
         }
         if (block.type === "decision_table") {
-          return `<div class="pg-card">${renderDecisionTableSvg(block)}</div>`;
+          return `<div class="pg-card">${head}${renderDecisionTableSvg(block)}</div>`;
         }
-        return `<div class="pg-card"><h3>${esc(block.title)} <small>#${esc(block.id)} (${esc(block.type)})</small></h3></div>`;
+        return `<div class="pg-card">${head}<p class="pg-muted" style="font-size:12.5px">${esc(block.type)}</p></div>`;
       })
       .join("");
 
     output.innerHTML = `${errorHtml}${impact}${certHtml}${warnHtml}${repairsHtml}${visuals}`;
+
+    for (const btn of output.querySelectorAll<HTMLButtonElement>("[data-edit-block]")) {
+      btn.addEventListener("click", () => {
+        pendingEditBlockId = btn.dataset.editBlock ?? null;
+        setActiveTab("edit");
+        render();
+      });
+    }
+    for (const btn of output.querySelectorAll<HTMLButtonElement>("[data-apply-repair]")) {
+      btn.addEventListener("click", () => {
+        const repair = repairReport.repairs.find((r) => r.id === btn.dataset.applyRepair);
+        if (!repair) return;
+        const patched = applyCegisRepairToSource(editor.value, repair, {
+          filePath: isMd ? "playground.md" : "playground.jiku",
+        });
+        if (patched && patched !== editor.value) {
+          editor.value = patched;
+          render();
+        }
+      });
+    }
   };
 
   const loadPreset = (id: string) => {
@@ -315,16 +464,11 @@ async function mountPlayground(): Promise<void> {
   editor.addEventListener("input", render);
   for (const btn of tabButtons) {
     btn.addEventListener("click", () => {
-      activeTab = (btn.dataset.tab as typeof activeTab) ?? "visual";
-      for (const b of tabButtons) {
-        b.classList.toggle("active", b === btn);
-        b.setAttribute("aria-pressed", String(b === btn));
-      }
+      setActiveTab((btn.dataset.tab as typeof activeTab) ?? "visual");
       render();
     });
   }
 
-  const params = new URLSearchParams(window.location.search);
   const requestedTab = params.get("tab");
   if (
     requestedTab === "visual" ||
@@ -332,12 +476,7 @@ async function mountPlayground(): Promise<void> {
     requestedTab === "oracle" ||
     requestedTab === "contracts"
   ) {
-    activeTab = requestedTab;
-    for (const b of tabButtons) {
-      const isActive = b.dataset.tab === activeTab;
-      b.classList.toggle("active", isActive);
-      b.setAttribute("aria-pressed", String(isActive));
-    }
+    setActiveTab(requestedTab);
   }
   const requestedPreset = params.get("preset");
   const initialPreset =
@@ -345,7 +484,6 @@ async function mountPlayground(): Promise<void> {
     PLAYGROUND_PRESETS[0]!.id;
   select.value = initialPreset;
   loadPreset(initialPreset);
-  mountComparison(root, isJa, params.get("compare"), isMarkdownSource);
 }
 
 if (typeof document !== "undefined") {

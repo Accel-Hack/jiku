@@ -343,6 +343,44 @@ forbid.axes.payment = [unpaid]
     expect(session.reset().dirty).toBe(false);
   });
 
+  test("createSpecEditorSession preserves draftDocument across temporary mid-typing empty cell and domain mismatches", () => {
+    const md = `# Shipping\n\n\`\`\`jiku\n[[decision_table #shipping]] "Shipping"\nhit_policy = unique\ncondition_domains.tier = ["pro", "free"]\ncondition_domains.total = ["< 60", ">= 60"]\n| "tier" | "total" => "fee" |\n| --- | --- => --- |\n| "pro" | "*" => "free" |\n| "free" | >= 60 => "free" |\n| "free" | < 60 => "$5" |\n\`\`\`\n`;
+    const session = createSpecEditorSession(md, { filePath: "shipping.md" });
+
+    // Clearing an outcome mid-typing temporarily fails schema validation, but keeps draftDocument editable
+    const emptyState = session.dispatchBlockOp("shipping", {
+      type: "dt_set_outcome",
+      rowIndex: 2,
+      colIndex: 0,
+      value: "",
+    });
+    expect(emptyState.valid).toBe(false);
+    expect(emptyState.draftDocument?.blocks[0]?.id).toBe("shipping");
+
+    // Completing the edit recovers cleanly to valid verified state
+    const recovered = session.dispatchBlockOp("shipping", {
+      type: "dt_set_outcome",
+      rowIndex: 2,
+      colIndex: 0,
+      value: "$9",
+    });
+    expect(recovered.valid).toBe(true);
+    expect(recovered.source).toContain('"$9"');
+
+    // Editing an enum cell outside condition_domains stays editable via draftDocument and recovers once domain matches
+    session.dispatchBlockOp("shipping", { type: "dt_set_cell", rowIndex: 0, colIndex: 0, value: "vip" });
+    expect(session.getState().valid).toBe(false);
+    expect(session.getState().draftDocument).toBeDefined();
+
+    const fixedDomain = session.dispatchBlockOp("shipping", {
+      type: "dt_set_condition_domain",
+      column: "tier",
+      values: ["vip", "pro", "free"],
+    });
+    expect(fixedDomain.valid).toBe(true);
+    expect(fixedDomain.source).toContain('"vip"');
+  });
+
   test("src/editor/ has zero React or DOM coupling in headless core", () => {
     for (const rel of ["src/editor/index.ts", "src/editor/ops.ts", "src/editor/source.ts"]) {
       const text = readFileSync(resolve(root, rel), "utf8");
