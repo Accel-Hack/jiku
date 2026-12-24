@@ -76,7 +76,9 @@ for (const locale of ["ja", "en"]) {
       await specEd.waitFor();
       await specEd.locator('input[data-op="dt-outcome"][data-row="2"][data-col="0"]').fill("$8");
       assert.match(await editor.inputValue(), /"\$8"/);
-      await specEd.locator('[data-action="dt-rm-rule"][data-row="1"]').click({ force: true });
+      const rmBtn = specEd.locator('[data-action="dt-rm-rule"][data-row="1"]');
+      await rmBtn.scrollIntoViewIfNeeded();
+      await rmBtn.click();
       assert.equal(await specEd.locator("tr[data-rule-row]").count(), 2);
       assert.doesNotMatch(await editor.inputValue(), /\| "free" \| >= 60/);
       await editor.fill(proposed);
