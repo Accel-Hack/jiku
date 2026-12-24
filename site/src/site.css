@@ -2252,13 +2252,13 @@ a.card:hover {
 }
 
 .pg-chip-mono {
-  display: inline-flex;
-  align-items: center;
+  display: inline-block;
   padding: 2px 7px;
   border-radius: 5px;
   font-family: var(--font-mono);
   font-size: 11.5px;
   font-weight: 500;
+  line-height: 1.45;
   background: var(--surface-alt);
   color: var(--ink-strong);
   border: 1px solid var(--border);
@@ -2295,48 +2295,44 @@ a.card:hover {
   color: var(--brand);
 }
 
-.pg-diff-list {
-  display: flex;
-  flex-direction: column;
+.pg-diff-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
   border: 1px solid var(--border);
   border-radius: 8px;
   overflow: hidden;
-  background: var(--surface-alt);
+  background: var(--surface);
 }
 
-.pg-diff-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 12px;
+.pg-diff-row td {
   padding: 8px 11px;
-  background: var(--surface);
   border-bottom: 1px solid var(--border);
+  vertical-align: middle;
   font-size: 12.5px;
 }
 
-.pg-diff-row:last-child {
+.pg-diff-row:last-child td {
   border-bottom: 0;
 }
 
 .pg-diff-inputs {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 5px;
-  min-width: 0;
+  text-align: left;
+}
+
+.pg-diff-inputs .pg-chip-mono {
+  margin: 1px 4px 1px 0;
 }
 
 .pg-diff-change {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+  text-align: right;
+  white-space: nowrap;
   font-family: var(--font-mono);
   font-size: 12px;
 }
 
 .pg-diff-before {
+  display: inline-block;
   padding: 2px 7px;
   border-radius: 5px;
   background: var(--surface-alt);
@@ -2345,11 +2341,14 @@ a.card:hover {
 }
 
 .pg-diff-arrow {
+  display: inline-block;
+  margin: 0 4px;
   color: var(--ink-muted);
   font-size: 11.5px;
 }
 
 .pg-diff-after {
+  display: inline-block;
   padding: 2px 8px;
   border-radius: 5px;
   background: var(--warn-bg);

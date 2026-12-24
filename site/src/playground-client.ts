@@ -261,22 +261,15 @@ async function mountPlayground(): Promise<void> {
         if (rows.length > 0) {
           statusTone = "warn";
           statusBadge = isJa ? `${rows.length} 件の差分` : `${rows.length} diff(s)`;
-          detail = `<div class="pg-diff-list">${rows
+          detail = `<table class="pg-diff-table"><tbody>${rows
             .slice(0, 8)
             .map(([input, before, after]) => {
-              const inputChips = input.map((val) => `<code class="pg-chip-mono">${esc(val)}</code>`).join("");
+              const inputChips = input.map((val) => `<code class="pg-chip-mono">${esc(val)}</code>`).join(" ");
               const beforeVal = before.join(", ") || "—";
               const afterVal = after.join(", ") || "—";
-              return `<div class="pg-diff-row">
-                <div class="pg-diff-inputs">${inputChips}</div>
-                <div class="pg-diff-change">
-                  <span class="pg-diff-before">${esc(beforeVal)}</span>
-                  <span class="pg-diff-arrow" aria-hidden="true">→</span>
-                  <strong class="pg-diff-after">${esc(afterVal)}</strong>
-                </div>
-              </div>`;
+              return `<tr class="pg-diff-row"><td class="pg-diff-inputs">${inputChips}</td><td class="pg-diff-change"><span class="pg-diff-before">${esc(beforeVal)}</span> <span class="pg-diff-arrow" aria-hidden="true">→</span> <strong class="pg-diff-after">${esc(afterVal)}</strong></td></tr>`;
             })
-            .join("")}</div>`;
+            .join("")}</tbody></table>`;
         } else {
           statusTone = "warn";
           statusBadge = isJa ? "衝突あり" : "Conflicts";
