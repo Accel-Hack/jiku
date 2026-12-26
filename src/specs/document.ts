@@ -40,6 +40,7 @@ export {
   type PageMetadataKey,
   pageMetadataFields,
   pageMetadataKeys,
+  sourceKeys,
   specDocumentVersion,
   specLangPattern,
   specTypeMaxLength,

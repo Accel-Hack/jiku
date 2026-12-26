@@ -1,5 +1,6 @@
-import type { JikuBlockNode, JikuSectionNode } from "../../../core/types";
+import type { JikuBlockNode, JikuSectionNode, JikuValue } from "../../../core/types";
 import type { ExtensionBlock } from "../../document";
+import { rememberKeyOrder, sourceKeys } from "../../protocol";
 import {
   addConvertError,
   applyEntriesAndProperties,
@@ -8,6 +9,35 @@ import {
   prop,
   recordSpan,
 } from "./shared";
+
+// Schema validation constructs fresh objects. Pair them with the original
+// property paths before any JS enumeration can reorder integer keys.
+export function preserveExtensionOrder(block: ExtensionBlock, node: JikuBlockNode) {
+  function record(props: object | undefined, part: JikuBlockNode | JikuSectionNode) {
+    if (!props) return;
+    const orders = new Map<object, string[]>();
+    function visit(obj: unknown, path: string[], value: JikuValue) {
+      for (const key of path) {
+        if (!obj || typeof obj !== "object" || !Object.hasOwn(obj, key)) return;
+        let keys = orders.get(obj);
+        if (!keys) {
+          keys = [];
+          orders.set(obj, keys);
+        }
+        keys.push(key);
+        obj = (obj as Record<string, unknown>)[key];
+      }
+      if (value.kind === "object") {
+        for (const e of value.entries) visit(obj, e.key, e.value);
+      }
+    }
+    for (const e of part.attrs?.entries ?? []) visit(props, e.key, e.value);
+    for (const s of part.statements) if (s.kind === "property") visit(props, s.key, s.value);
+    for (const [obj, keys] of orders) rememberKeyOrder(obj, keys);
+  }
+  record(block.properties, node);
+  block.sections?.forEach((s, i) => record(s.properties, node.sections[i]!));
+}
 
 /**
  * `x-` blocks keep their properties and sections without schema checks.
@@ -81,16 +111,16 @@ export function extensionBlockToJiku(block: ExtensionBlock): JikuBlockNode {
     ...(sec.id !== undefined ? { id: sec.id } : {}),
     ...(sec.key !== undefined ? { key: sec.key } : {}),
     ...(sec.title !== undefined ? { title: sec.title } : {}),
-    statements: Object.entries(sec.properties ?? {}).map(([key, value]) =>
-      prop([key], encodeJsonValue(value)),
+    statements: sourceKeys(sec.properties ?? {}).map(key =>
+      prop([key], encodeJsonValue(sec.properties![key])),
     ),
   }));
   return {
     type: block.type,
     id: block.id,
     title: block.title,
-    statements: Object.entries(block.properties ?? {}).map(([key, value]) =>
-      prop([key], encodeJsonValue(value)),
+    statements: sourceKeys(block.properties ?? {}).map(key =>
+      prop([key], encodeJsonValue(block.properties![key])),
     ),
     sections,
   };

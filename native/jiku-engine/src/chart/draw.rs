@@ -80,6 +80,8 @@ impl Canvas {
         for (i, (name, values)) in chart.rows.iter().enumerate() {
             let color = self.color(i);
             let fraction = values[0] / total;
+            // An almost full arc can round both endpoints to the same SVG
+            // coordinate. Draw two arcs so the large sector never disappears.
             if fraction == 1. {
                 write!(
                     self.xml,
@@ -90,8 +92,17 @@ impl Canvas {
                 let (sx, sy) = point(angle);
                 angle += fraction * TAU;
                 let (ex, ey) = point(angle);
-                let large = (fraction > 0.5) as u8;
-                write!(self.xml, r#"<path d="M{x} {cy} L{sx:.4} {sy:.4} A{radius} {radius} 0 {large} 1 {ex:.4} {ey:.4} Z" fill="{color}" stroke="{bg}" stroke-width="2"/>"#).unwrap();
+                let arc = format!("A{radius} {radius} 0 0 1");
+                write!(self.xml, r#"<path d="M{x} {cy} L{sx:.4} {sy:.4} "#).unwrap();
+                if fraction > 0.5 {
+                    let (mx, my) = point(angle - fraction * TAU / 2.);
+                    write!(self.xml, "{arc} {mx:.4} {my:.4} ").unwrap();
+                }
+                write!(
+                    self.xml,
+                    r#"{arc} {ex:.4} {ey:.4} Z" fill="{color}" stroke="{bg}" stroke-width="2"/>"#
+                )
+                .unwrap();
             }
             let y = legend_y + 34 * i;
             self.legend(365, y, i, name, 144);

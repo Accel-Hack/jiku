@@ -1,8 +1,10 @@
 import * as v from "valibot";
+import { invokeWasmJson } from "../../core/wasm-runtime";
 import {
   type Block,
   type SpecBlock,
   describeSpecDocumentValidationIssues,
+  isExtensionBlock,
   documentSchema,
   maxSpecJikuLength,
   type PageMetadataKey,
@@ -11,6 +13,7 @@ import {
   type SpecDocument,
   specDocumentVersion,
 } from "../document";
+import { preserveExtensionOrder } from "./blocks/extension";
 import { blockManifestByType } from "../block-manifest";
 import { specKeyPattern } from "../spec-uri";
 import { jikuBlockToJs, blockToJikuNode } from "./blocks/generic";
@@ -96,24 +99,7 @@ export type FormatSpecJikuOptions = {
 
 /** Derives a valid `spec_key` from a file path (e.g. `docs/shipping-rules.md` -> `shipping-rules`). */
 export function deriveSpecKeyFromPath(filePath?: string): string {
-  if (!filePath) return "SPEC-DOC";
-  const base = filePath.split(/[/\\]/).pop() ?? "";
-  const stem = base.replace(/\.(?:md|markdown|jiku)$/i, "");
-  const cleaned = stem
-    .replace(/[^A-Za-z0-9_-]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-  // Keep the established ASCII keys. Non-ASCII stems used to collapse to
-  // the same key. Hash only the stem so moving a file preserves its identity.
-  if (/[^\x00-\x7F]/.test(stem)) {
-    let hash = 0x811c9dc5;
-    for (const byte of new TextEncoder().encode(stem)) {
-      hash = Math.imul(hash ^ byte, 0x01000193);
-    }
-    return `DOC-${(hash >>> 0).toString(16).padStart(8, "0")}`;
-  }
-  if (!cleaned) return "SPEC-DOC";
-  const candidate = /^[A-Za-z]/.test(cleaned) ? cleaned : `S-${cleaned}`;
-  return specKeyPattern.test(candidate) ? candidate : "SPEC-DOC";
+  return invokeWasmJson<string>("engine.derive_spec_key", filePath ?? "");
 }
 
 function lookupNearestSpan(
@@ -301,6 +287,9 @@ export function validateSpecJiku(
       }
     }
 
+    schemaResult.output.blocks.forEach((block, index) => {
+      if (isExtensionBlock(block)) preserveExtensionOrder(block, parsed.ast.blocks[index]!);
+    });
     return {
       valid: true,
       document: schemaResult.output,
@@ -439,6 +428,7 @@ export function validateSpecJiku(
   const assembledBlocks: SpecBlock[] = [];
   for (let i = 0; i < rawBlocks.length; i += 1) {
     const blk = validatedByIndex.get(i);
+    if (blk && isExtensionBlock(blk)) preserveExtensionOrder(blk, parsed.ast.blocks[i]!);
     if (blk) assembledBlocks.push(blk);
   }
 

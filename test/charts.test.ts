@@ -195,3 +195,64 @@ test("Chrome PR uses full revisions and shows dependent charts without counting 
   const removed = diff(example.split("[[x-chart")[0]!);
   expect(removed.diagrams.share).toContain("38.8%");
 });
+
+test("show rendering-only PR changes without adding semantic edits", () => {
+  const before = source.replace("&DEMO#data", '"spec://DEMO#data"');
+  const compareFile = (a: string, b: string) =>
+    compare({ file: "report.jiku", before: a, after: b }, { theme: "light", locale: "ja" });
+  const broken = compareFile(before, before.replace("spec DEMO", "spec NEXT"));
+  expect(broken.messages.join(" ")).toContain("#plot");
+  expect(broken.document?.blocks.map(b => b.id)).toEqual(["plot"]);
+  expect(Object.keys(broken.report!.changes)).toEqual([]);
+  const fixed = compareFile(before.replace("spec DEMO", "spec NEXT"), before);
+  expect(fixed.diagrams.plot).toContain("Mar: Count 3");
+  const divisions = source.split("[[x-sample")[0]!.replace("bar", "line") +
+    '[[x-ah.divisions #data]] "Report"\n"列" = ["Count"]\nEast = [1]\nWest = [2]\n';
+  const swapped = compareFile(divisions, divisions.replace("East = [1]\nWest = [2]", "West = [2]\nEast = [1]"));
+  expect(swapped.diagrams.plot).toContain("West: Count 2. East: Count 1.");
+  expect(Object.keys(swapped.report!.changes)).toEqual([]);
+  expect(compareFile(divisions, divisions).document?.blocks).toEqual([]);
+});
+
+test("integer-like labels retain author order in reports, even after formatting", () => {
+  for (const [kind, rows] of [
+    ["divisions", '"10" = [4]\n"2" = [5]'],
+    ["engineers", '"担当別" = { "10" = [4], "2" = [5] }'],
+  ]) {
+    const text = source.split("[[x-sample")[0]! +
+      '[[x-ah.' + kind + ' #data]] "Report"\n"列" = ["Count"]\n' + rows + '\n"合計" = [9]\n';
+    expect(formatJikuInput(text)).toEqual(formatJikuWasm(text).formatted!);
+    for (const page of [text, formatJikuInput(text)]) {
+      const svg = plot(page).svg;
+      expect(svg).toContain("10: Count 4. 2: Count 5.");
+      expect(renderSvgWasm(page)[0]?.svg).toEqual(svg!);
+    }
+  }
+});
+
+test("pie arcs and SVG text remain drawable for extreme shares and XML controls", () => {
+  const huge = source.replace("bar", "pie").replace("3, -2.5", "100000000, -2.5").replace("0, 4", "1, 4");
+  expect(plot(huge).svg).toMatch(/<path [^>]+A117 117 [^>]+A117 117/);
+  for (const value of ["0001", "000c", "fffe", "ffff"]) {
+    const input = source.replace("Mar", "M\\u" + value + "ar");
+    const svg = plot(input).svg!;
+    expect(svg).toContain("M�ar");
+    expect(svg).not.toContain(String.fromCharCode(parseInt(value, 16)));
+  }
+});
+
+test("render caps and selection boundaries are inclusive", () => {
+  const table = (count: number) => source.replace('[["Mar", 3, -2.5], ["Apr", 0, 4]]',
+    JSON.stringify(Array.from({length: count}, (_, i) => ["row" + i, i, 1])));
+  expect(plot(table(100)).svg).toContain("row99: Count 99");
+  for (const count of [0, 101]) expect(plot(table(count)).error).toContain("1–100");
+  expect(plot(source.replace("Mar", "a".repeat(512))).svg).toBeTruthy();
+  expect(plot(source.replace("Mar", "a".repeat(513))).error).toBeTruthy();
+  for (const n of [8, 9]) {
+    const names = Array.from({length: n}, (_, index) => "c" + index);
+    const page = source.replace('["Count"]', JSON.stringify(names))
+      .replace('["Month", "Count", "Net"]', JSON.stringify(["Month", ...names]))
+      .replace('[["Mar", 3, -2.5], ["Apr", 0, 4]]', JSON.stringify([["Mar", ...names.map(() => 1)]]));
+    expect(Boolean(plot(page).svg)).toBe(n === 8);
+  }
+});

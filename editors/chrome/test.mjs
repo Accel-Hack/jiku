@@ -164,6 +164,40 @@ test("GitHub file preview uses the packaged Jiku engine and preserves native vie
     ["rates", "prices", "days", "share"]);
   assert.equal(await panel.locator("img").count(), 3);
   await panel.locator("img").evaluateAll(images => Promise.all(images.map(image => image.decode())));
+  await panel.locator("#share").evaluate(section => { section.open = false; });
+  await page.evaluate(() => { location.hash = "share"; });
+  await page.waitForFunction(() => {
+    const section = document.querySelector("#jiku-preview").shadowRoot.getElementById("share");
+    return section.open && section.getBoundingClientRect().top < innerHeight;
+  });
+  await code.click();
+  const numeric = `[spec SALES] "Data"
+version = 1
+
+[[x-ah.divisions #sales]] "Summary"
+"列" = ["Sales"]
+"10" = [100000000]
+"2" = [1]
+
+[[x-chart #share]] "Pie"
+type = pie
+source = &#sales
+series = ["Sales"]
+`;
+  await visit(page, "numeric.jiku", numeric);
+  await button.click();
+  await panel.locator("#share img").waitFor();
+  assert.deepEqual(await panel.locator("#sales tbody th").allTextContents(), ["10", "2"]);
+  const pixel = await panel.locator("#share img").evaluate(async image => {
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(image, 0, 0);
+    return Array.from(ctx.getImageData(240, 200, 1, 1).data);
+  });
+  assert.deepEqual(pixel, [37, 99, 235, 255]);
   await code.click();
   await visit(page, "broken.jiku", charts.replace("DELIVERY#rates", "DELIVERY#missing"));
   await button.click();

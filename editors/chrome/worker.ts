@@ -1,5 +1,5 @@
 import { validateJikuInput } from "@jiku-lang/jiku";
-import type { SpecDocument } from "@jiku-lang/jiku/document";
+import { sourceKeys, type SpecDocument } from "@jiku-lang/jiku/document";
 import { localizeDiagnosticMessage, type JikuLocale } from "@jiku-lang/jiku/i18n";
 import { renderCharts, renderStateMachineSvg, type VisualTheme } from "@jiku-lang/jiku/visual";
 import { initJikuWasm } from "@jiku-lang/jiku/wasm";
@@ -11,6 +11,7 @@ export type Preview = {
   document?: SpecDocument;
   report?: Report;
   messages: string[];
+  rowOrder?: Record<string, string[]>;
   diagrams: Record<string, string>;
 };
 
@@ -43,6 +44,15 @@ async function preview(request: PreviewRequest): Promise<Preview> {
 
 chrome.runtime.onMessage.addListener((request: PreviewRequest, _sender, reply) => {
   if (!request || !("source" in request || "comparison" in request)) return;
-  preview(request).then(reply, () => reply(null));
+  preview(request).then(result => {
+    // Source metadata does not survive Chrome's JSON message channel.
+    const order: Record<string, string[]> = Object.create(null);
+    for (const b of result.document?.blocks ?? []) {
+      if (b.type !== "x-ah.divisions" && b.type !== "x-ah.engineers") continue;
+      const rows = b.type === "x-ah.engineers" ? b.properties?.["担当別"] : b.properties;
+      if (rows && typeof rows === "object") order[b.id] = sourceKeys(rows);
+    }
+    reply({ ...result, rowOrder: order });
+  }, () => reply(null));
   return true;
 });

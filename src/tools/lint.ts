@@ -119,6 +119,10 @@ export function lintSources(
       if (isTarget) {
         errors.push(`${file}: ${page.message}`);
         for (const d of page.errors) errorDiagnostics.push({ file, ...d, severity: "error" });
+        for (const d of page.warnings ?? []) {
+          warnings.push(`${file}: ${d.message}`);
+          warningDiagnostics.push({ file, ...d, severity: "warning" });
+        }
       }
       continue;
     }

@@ -21,10 +21,10 @@ jobs:
       - run: bun scripts/spec-index.ts --check
       - run: bun run typecheck
       - run: bun run site:typecheck
-      - run: bun run build
+      # Builds dist and checks the actual Node distribution against native Rust.
+      - run: bun run test:parity
       - run: node dist/cli.js --help
       - run: node test/mcp-stdio.mjs
-      - run: bun run test:parity
       - run: bun run test:properties
       - name: Verify VS Code diagnostics and formatting
         # Install the official package so Electron can use its sandbox helper.

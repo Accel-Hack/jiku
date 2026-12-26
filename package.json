@@ -122,7 +122,7 @@
     "test": "bun test ./test",
     "test:e2e": "node --test site/e2e/*.test.mjs",
     "test:properties": "bun scripts/check-properties.ts",
-    "test:parity": "cargo build --locked --manifest-path native/Cargo.toml --bin jiku && bun scripts/parity.ts",
+    "test:parity": "cargo build --locked --manifest-path native/Cargo.toml --bin jiku && bun scripts/parity.ts && bun run build && node scripts/chart-parity.mjs",
     "typecheck": "tsc --noEmit",
     "test:mutation": "bun scripts/mutation.ts",
     "test:mutation:rust": "bun scripts/mutation.ts --rust",

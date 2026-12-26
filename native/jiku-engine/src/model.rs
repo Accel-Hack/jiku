@@ -478,8 +478,11 @@ pub struct ExtensionBlock {
     pub block_type: String,
     pub id: String,
     pub title: String,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "extension::empty_properties")]
     pub properties: JsonValue,
+    // Source positions for order-sensitive views. Not part of the document JSON.
+    #[serde(default, skip_serializing)]
+    pub(crate) property_order: Vec<(String, Vec<String>)>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sections: Vec<JsonValue>,
 }
@@ -611,6 +614,24 @@ fn value_to_json(
     }
 }
 
+/// Layer 2 literal resolution (references `2) for the native and WASM hosts.
+pub fn resolve_literal(raw: &str, as_asset: bool, page: Option<&str>) -> String {
+    if raw.starts_with('#') {
+        format!("spec://{}{raw}", page.unwrap_or_default())
+    } else if let Some(asset) = raw.strip_prefix("asset:") {
+        if as_asset { asset } else { raw }.to_owned()
+    } else if let Some(path) = raw.strip_prefix("code:") {
+        format!("code://{path}")
+    } else if raw.starts_with("spec://")
+        || raw.get(..7).is_some_and(|s| s.eq_ignore_ascii_case("http://"))
+        || raw.get(..8).is_some_and(|s| s.eq_ignore_ascii_case("https://"))
+    {
+        raw.to_owned()
+    } else {
+        format!("spec://{raw}")
+    }
+}
+
 fn resolve_ref_uri(raw: &str) -> String {
     let trimmed = raw.strip_prefix('&').unwrap_or(raw);
     if trimmed.contains("://") {
@@ -634,6 +655,10 @@ fn apply_property_entry(
     tbds: &mut Vec<TbdItem>,
 ) {
     if entry.key.is_empty() {
+        return;
+    }
+    if depth + entry.key.len() > 65 {
+        diags.push(EngineDiagnostic::error("JIKU_MAX_DEPTH", "Property path exceeds 64 levels.", Some(base_path.into()), entry.span));
         return;
     }
     let full_path = if base_path.is_empty() {
@@ -1083,6 +1108,29 @@ fn lower_state_transitions(
     }
 }
 
+// Visit headers and rule cells alike, including TBDs inside compound cells.
+// A missing element must never silently shift a column to its left.
+fn decision_cell(
+    cell: &Value,
+    path: &str,
+    allow_tbd: bool,
+    diags: &mut Vec<EngineDiagnostic>,
+    tbds: &mut Vec<TbdItem>,
+) -> Option<String> {
+    if let Some(text) = value_to_string_repr(cell) {
+        return Some(text);
+    }
+    let before = diags.len();
+    value_to_json(cell, path, allow_tbd, 0, diags, tbds);
+    if before == diags.len() {
+        diags.push(EngineDiagnostic::error(
+            "JIKU_SCHEMA_INVALID", "Expected a single decision table value.",
+            Some(path.into()), cell.span(),
+        ));
+    }
+    None
+}
+
 fn lower_decision_table(
     block: &BlockNode,
     allow_tbd: bool,
@@ -1199,17 +1247,27 @@ fn lower_decision_table(
                     hdr.span,
                 ));
             }
-            for cell in &hdr.cells {
-                if let Some(s) = value_to_string_repr(cell) {
-                    conditions.push(s);
+            if let Statement::PipeSep(sep) = &block.statements[s_idx] {
+                let n = hdr.outcomes.as_ref().map_or(0, Vec::len);
+                let right = sep.right_count.unwrap_or(0);
+                if sep.left_count != hdr.cells.len() || (n == 0 && right > 1) || (n > 0 && n != right) {
+                    diags.push(EngineDiagnostic::error(
+                        "JIKU_DECISION_SEP_MISMATCH", "Separator and header column counts differ.",
+                        Some(base.clone()), sep.span,
+                    ));
                 }
             }
+            let mut headings = |cells: &[Value], key: &str| {
+                cells.iter().enumerate().filter_map(|(i, cell)| {
+                    let path = format!("{base}.{key}[{i}]");
+                    let text = decision_cell(cell, &path, allow_tbd, diags, tbds)?;
+                    strings.push((block.id.clone(), "decision_table".into(), path, text.clone()));
+                    Some(text)
+                }).collect::<Vec<_>>()
+            };
+            conditions = headings(&hdr.cells, "conditions");
             if let Some(outs) = &hdr.outcomes {
-                for cell in outs {
-                    if let Some(s) = value_to_string_repr(cell) {
-                        outcome_columns.push(s);
-                    }
-                }
+                outcome_columns = headings(outs, "outcome_columns");
             } else {
                 diags.push(EngineDiagnostic::error(
                     "JIKU_DECISION_PIPE_ARROW",
@@ -1220,6 +1278,12 @@ fn lower_decision_table(
             }
         }
 
+        if data_rows.is_empty() {
+            diags.push(EngineDiagnostic::error(
+                "JIKU_SCHEMA_INVALID", "A decision table needs at least one rule.",
+                Some(format!("{base}.rules")), block.span,
+            ));
+        }
         for (r_idx, row) in data_rows.iter().enumerate() {
             let Some(outs) = &row.outcomes else {
                 diags.push(EngineDiagnostic::error(
@@ -1230,34 +1294,38 @@ fn lower_decision_table(
                 ));
                 continue;
             };
+            if let Some((_, header)) = rows.first() {
+                let expected = header.outcomes.as_ref().map_or(1, |cells| cells.len().max(1));
+                for (field, actual, count) in [
+                    ("values", row.cells.len(), header.cells.len()),
+                    ("outcomes", outs.len(), expected),
+                ] {
+                    if actual != count {
+                        diags.push(EngineDiagnostic::error(
+                            "JIKU_SCHEMA_INVALID", format!("Expected {count} {field}, found {actual}."),
+                            Some(format!("{base}.rules[{r_idx}].{field}")), row.span,
+                        ));
+                    }
+                }
+            }
             let mut values = Vec::with_capacity(row.cells.len());
             for (c_idx, cell) in row.cells.iter().enumerate() {
                 let cell_path = format!("{base}.rules[{r_idx}].values[{c_idx}]");
                 match cell {
                     Value::List { items, .. } => {
                         let mut list = Vec::new();
-                        for it in items {
-                            if let Value::Tbd { note, span } = it {
-                                tbds.push(TbdItem { path: cell_path.clone(), note: note.clone(), span: span.map(SpanJson::from) });
-                                if !allow_tbd {
-                                    diags.push(EngineDiagnostic::error("JIKU_UNRESOLVED_TBD", format!("Unresolved TBD at {cell_path}"), Some(cell_path.clone()), *span));
-                                }
-                            } else if let Some(s) = value_to_string_repr(it) {
-                                strings.push((block.id.clone(), "decision_table".to_string(), cell_path.clone(), s.clone()));
+                        for (index, it) in items.iter().enumerate() {
+                            let path = format!("{cell_path}[{index}]");
+                            if let Some(s) = decision_cell(it, &path, allow_tbd, diags, tbds) {
+                                strings.push((block.id.clone(), "decision_table".into(), path, s.clone()));
                                 list.push(s);
                             }
                         }
                         values.push(ConditionCell::Multi(list));
                     }
-                    Value::Tbd { note, span } => {
-                        tbds.push(TbdItem { path: cell_path.clone(), note: note.clone(), span: span.map(SpanJson::from) });
-                        if !allow_tbd {
-                            diags.push(EngineDiagnostic::error("JIKU_UNRESOLVED_TBD", format!("Unresolved TBD at {cell_path}"), Some(cell_path.clone()), *span));
-                        }
-                    }
                     other => {
-                        if let Some(s) = value_to_string_repr(other) {
-                            strings.push((block.id.clone(), "decision_table".to_string(), cell_path, s.clone()));
+                        if let Some(s) = decision_cell(other, &cell_path, allow_tbd, diags, tbds) {
+                            strings.push((block.id.clone(), "decision_table".into(), cell_path, s.clone()));
                             values.push(ConditionCell::Single(s));
                         }
                     }
@@ -1265,14 +1333,9 @@ fn lower_decision_table(
             }
             let mut outcomes = Vec::with_capacity(outs.len());
             for (o_idx, cell) in outs.iter().enumerate() {
-                let out_path = format!("{base}.rules[{r_idx}].outcomes[{o_idx}]");
-                if let Value::Tbd { note, span } = cell {
-                    tbds.push(TbdItem { path: out_path.clone(), note: note.clone(), span: span.map(SpanJson::from) });
-                    if !allow_tbd {
-                        diags.push(EngineDiagnostic::error("JIKU_UNRESOLVED_TBD", format!("Unresolved TBD at {out_path}"), Some(out_path), *span));
-                    }
-                } else if let Some(s) = value_to_string_repr(cell) {
-                    strings.push((block.id.clone(), "decision_table".to_string(), out_path, s.clone()));
+                let path = format!("{base}.rules[{r_idx}].outcomes[{o_idx}]");
+                if let Some(s) = decision_cell(cell, &path, allow_tbd, diags, tbds) {
+                    strings.push((block.id.clone(), "decision_table".into(), path, s.clone()));
                     outcomes.push(s);
                 }
             }
@@ -1906,9 +1969,16 @@ pub fn lower_ast(ast: &DocumentAst, allow_tbd: bool) -> LoweringOutput {
                         Some(format!("blocks.{}", blk.id)),
                         blk.span,
                     ));
-                    blocks.push(SpecBlock::Extension(extension::lower(
+                    let ext = extension::lower(
                         blk.clone(), &header.spec_key, allow_tbd, &mut diagnostics, &mut tbd_items,
-                    )));
+                    );
+                    // Text hygiene applies to all strings (lowering `6) without
+                    // interpreting any extension-specific semantics or references.
+                    collect_strings_from_json(&blk.id, other, "properties", &ext.properties, &mut all_strings);
+                    for (i, section) in ext.sections.iter().enumerate() {
+                        collect_strings_from_json(&blk.id, other, &format!("sections[{i}]"), section, &mut all_strings);
+                    }
+                    blocks.push(SpecBlock::Extension(ext));
                 }
             }
             other => {

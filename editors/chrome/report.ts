@@ -82,7 +82,11 @@ export function compare(input: Comparison, { locale, theme }: ViewOptions): Prev
     const edit = edits.get(id);
     const chart = (b ? afterCharts : beforeCharts)?.get(id);
     const contextOnly = a && b && !edit;
-    if (contextOnly && !(chart?.sourceId && edits.has(chart.sourceId))) continue;
+    // Page identity and source order can change the rendering without
+    // producing an AST edit on the table (properties compare as a multiset).
+    const prior = beforeCharts?.get(id);
+    if (contextOnly && (!chart || (chart.svg === prior?.svg && chart.error === prior?.error &&
+      chart.sourceId === prior?.sourceId && !(chart.sourceId && edits.has(chart.sourceId))))) continue;
     if (chart?.svg) diagrams[id] = chart.svg;
     if (chart?.error) messages.push(`#${id} · ${chart.error}`);
     blocks.push(block);

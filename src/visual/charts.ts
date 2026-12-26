@@ -1,4 +1,4 @@
-import { isExtensionBlock, type ExtensionBlock, type SpecDocument } from "@jiku-lang/jiku/document";
+import { isExtensionBlock, sourceKeys, type ExtensionBlock, type SpecDocument } from "@jiku-lang/jiku/document";
 import { invokeWasmJson } from "../core/wasm-runtime";
 import type { VisualTheme } from "./index";
 
@@ -7,27 +7,15 @@ export type ChartOutput = { sourceId?: string } & (
   | { error: string; svg?: never }
 );
 
-// The report extensions use ordered property names as row labels. Project
-// their summary only, before JSON object keys are sorted by the Rust engine.
-function tableProperties(block: ExtensionBlock) {
+// Send source positions separately. JSON object order is not portable;
+// all data projection and chart-specific interpretation live in Rust.
+function propertyOrder(block: ExtensionBlock): [string, string[]][] {
   const props = block.properties ?? {};
-  const people = block.type === "x-ah.engineers";
-  if (!people && block.type !== "x-ah.divisions") return props;
-  const columns = props["列"];
-  const data = people ? props["担当別"] : props;
-  if (!Array.isArray(columns) || !data || typeof data !== "object" || Array.isArray(data)) return {};
-  const rows: unknown[][] = [];
-  for (const [name, values] of Object.entries(data)) {
-    if (name === "合計") continue;
-    if (!people && (name === "列" || name === "対象期間" || name.endsWith("の列") || !Array.isArray(values))) continue;
-    if (!Array.isArray(values) || values.some(v => typeof v !== "number")) return {};
-    rows.push([name, ...values]);
-  }
-  return {
-    columns: [people ? "担当" : "事業部", ...columns],
-    rows,
-    unit: props["単位"],
-  };
+  return sourceKeys(props).map(key => {
+    const value = props[key];
+    const children = value && typeof value === "object" && !Array.isArray(value) ? sourceKeys(value) : [];
+    return [key, children];
+  });
 }
 
 /** Resolve preview-only charts on one page, without modifying the document or its reference graph. */
@@ -46,7 +34,7 @@ export function renderCharts(
     } else if (isExtensionBlock(b)) {
       blocks.push({
         type: "extension", block_type: b.type, id: b.id, title: b.title,
-        properties: tableProperties(b),
+        properties: b.properties ?? {}, property_order: propertyOrder(b),
         ...(b.type === "x-chart" && b.sections ? { sections: b.sections } : {}),
       });
     }

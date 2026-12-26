@@ -45,7 +45,9 @@ series = ["Standard", "Express"]
 | `x-ah.divisions` | `"列"` headings and numeric arrays per division. The first column is `事業部` |
 | `x-ah.engineers` | `"列"` headings and numeric arrays in `"担当別"`. The first column is `担当` |
 
-The last two report adapters run in Chrome, Playground and TypeScript previews. They omit `合計` to avoid double counting and display `単位` when supplied. Native and direct WASM SVG exports support the first two formats.
+All four formats use the Rust renderer in native tools and through WASM in npm, Playground and Chrome. Both report formats keep source order, skip `合計` to prevent double counting and display `単位` when supplied.
+
+A decision table may omit the result heading. Its named condition columns remain available. An unnamed result cannot be selected as a series.
 
 ## Preview and verification
 
@@ -61,4 +63,10 @@ cargo run --manifest-path native/Cargo.toml -- svg examples/charts.jiku -o .work
 - Previews retain the settings and explain invalid references, values, unsupported properties and sections. Resolve `?` placeholders before rendering.
 - `lint` reports extension warnings and exits with status 0 for warnings alone. Use the native `svg` command above to check rendering. It exits with status 1 before writing files if a chart fails.
 - Limits are 1–100 rows, 64 charts and 8 MiB of chart SVG per page. Each label, series name and unit allows 512 bytes. Values may be zero or have magnitudes from `1e-12` through `9007199254740991`.
-- `x-chart` uses the [extension contract](../spec/governance.en.md). Each block still raises one `JIKU_EXTENSION_BLOCK` warning. Standard reference checks, lint and impact analysis ignore these properties. Merges treat each extension as one block.
+- `x-chart` uses the [extension contract](../spec/governance.en.md). Each block still raises one `JIKU_EXTENSION_BLOCK` warning. Standard reference checks and impact analysis skip these values. Lint checks text for invisible characters without interpreting the chart settings. Merges treat each extension as one block.
+
+## Cross-runtime checks
+
+Run `bun run build:wasm` and `bun run test:parity`. The latter builds the Node package, then compares diagnostics, canonical text and chart SVG with the native CLI. CI runs the same checks.
+
+For Markdown without a header, the Rust engine derives the page key from the filename, preserving ASCII case. If an older file refers to an uppercase key, set `jiku_spec_key` in frontmatter to keep that identity.

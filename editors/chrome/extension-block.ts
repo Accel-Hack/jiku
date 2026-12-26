@@ -79,13 +79,17 @@ function amounts(values: Properties, count: number): Row[] {
   });
 }
 
-function report(body: HTMLElement, block: ExtensionBlock, columns: string[]) {
+function report(body: HTMLElement, block: ExtensionBlock, columns: string[], order?: string[]) {
   const props = { ...block.properties };
   const engineers = block.type === "x-ah.engineers";
   const byPerson = props["担当別"];
   const data = engineers ? byPerson : props;
   if (!data || typeof data !== "object" || Array.isArray(data)) return false;
   const rows = amounts(data as Properties, columns.length);
+  if (order) {
+    const index = new Map(order.map((name, i) => [name, i]));
+    rows.sort(([a], [b]) => (index.get(a) ?? Infinity) - (index.get(b) ?? Infinity));
+  }
   if (!rows.length || (engineers && rows.length !== Object.keys(data).length)) return false;
   if (engineers) {
     delete props["担当別"];
@@ -198,10 +202,10 @@ function report(body: HTMLElement, block: ExtensionBlock, columns: string[]) {
   return true;
 }
 
-export function renderExtension(body: HTMLElement, block: ExtensionBlock) {
+export function renderExtension(body: HTMLElement, block: ExtensionBlock, order?: string[]) {
   const columns = block.properties?.["列"];
   if ((block.type === "x-ah.divisions" || block.type === "x-ah.engineers") && headings(columns) &&
-    report(body, block, columns)) return;
+    report(body, block, columns, order)) return;
 
   for (const part of [block, ...(block.sections ?? [])]) {
     if ("kind" in part) body.append(element("h4", part.title ?? part.id ?? part.key ?? part.kind));

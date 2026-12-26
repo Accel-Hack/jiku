@@ -397,3 +397,65 @@ fn approval_survives_replacement_and_condition_edits() {
     let r = diff_jiku(roles, &roles.replace("申請者本人以外かつ", "")).review;
     assert_eq!(r.approvals, ["permission_condition_changed"]);
 }
+
+#[test]
+fn decision_tables_reject_shifted_cells_and_track_tbd_before_chart_export() {
+    let source = r#"[spec SAMPLE] "Weights"
+version = 1
+
+[[decision_table #t]] "Weights"
+| "Item" | "Weight" => |
+| --- | --- => |
+| "A" | "5" => "ok" |
+
+[[x-chart #c]] "Weight"
+type = bar
+source = &#t
+series = ["Weight"]
+"#;
+    let charts = render_svg(source);
+    assert_eq!(charts.len(), 2);
+    assert!(charts[1].svg.contains("A: Weight 5."));
+    assert!(format_jiku(source).unwrap().contains("| --- | --- => --- |"));
+    for (from, to, code) in [
+        ("| \"5\" =>", "=> \"5\" |", "JIKU_SCHEMA_INVALID"),
+        ("| --- | --- =>", "| --- =>", "JIKU_DECISION_SEP_MISMATCH"),
+        ("\"Weight\" => |", "\"Weight\" => ? |", "JIKU_UNRESOLVED_TBD"),
+        ("\"Item\"", "? \"name\"", "JIKU_UNRESOLVED_TBD"),
+        ("\"ok\"", "{ amount = ? }", "JIKU_UNRESOLVED_TBD"),
+        ("\"ok\"", "[?]", "JIKU_UNRESOLVED_TBD"),
+    ] {
+        let input = source.replace(from, to);
+        let checked = validate_jiku(&input, false);
+        assert!(!checked.valid, "{input}");
+        assert!(checked.diagnostics.iter().any(|d| d.code == code), "{input}");
+        if code == "JIKU_UNRESOLVED_TBD" {
+            assert_eq!(checked.tbd_items.len(), 1);
+            assert_eq!(validate_jiku(&input, true).tbd_items.len(), 1);
+        }
+        assert!(format_jiku(&input).is_err());
+        assert!(render_svg(&input).is_empty());
+    }
+}
+
+#[test]
+fn extension_json_and_markdown_keys_are_canonical() {
+    for (filename, key) in [
+        ("word.md", "word"),
+        ("docs/01_checkout.markdown", "S-01_checkout"),
+        ("docs/a..B.md", "a-B"),
+        (r"docs\Mixed-Case.MD", "Mixed-Case"),
+        ("仕様.md", "DOC-a808f5dc"),
+        ("---.md", "SPEC-DOC"),
+    ] {
+        assert_eq!(jiku_engine::derive_spec_key(Some(filename)), key);
+    }
+    let input = "[spec EX] \"Page\"\n\n[[x-note #n]] \"Note\"\nmeta.y = &#t\nmeta.x = 2\n\n[[x-note #t]] \"Empty\"\n";
+    let once = format_jiku(input).unwrap();
+    assert!(once.contains("version = 1"));
+    assert!(once.contains("meta = {\n  y = \"spec://EX#t\",\n  x = 2,\n}"));
+    assert_eq!(format_jiku(&once).unwrap(), once);
+    let doc = serde_json::to_value(validate_jiku(input, false).document.unwrap()).unwrap();
+    assert!(doc["blocks"][1].get("properties").is_none());
+    assert!(doc["blocks"][1].get("sections").is_none());
+}

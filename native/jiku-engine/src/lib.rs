@@ -61,30 +61,36 @@ pub struct ValidationResult {
     pub tbd_items: Vec<TbdItem>,
 }
 
-fn derive_spec_key(filename: Option<&str>) -> String {
-    let stem = filename
-        .and_then(|f| std::path::Path::new(f).file_stem())
-        .and_then(|s| s.to_str())
-        .unwrap_or("SPEC");
+/// Stable Markdown identity shared by native tools and TypeScript hosts.
+pub fn derive_spec_key(filename: Option<&str>) -> String {
+    let name = filename.unwrap_or("").rsplit(['/', '\\']).next().unwrap_or("");
+    let stem = match name.rsplit_once('.') {
+        Some((stem, ext)) if ["md", "markdown", "jiku"].iter().any(|e| e.eq_ignore_ascii_case(ext)) => stem,
+        _ => name,
+    };
     if !stem.is_ascii() {
         let hash = stem.bytes().fold(0x811c9dc5_u32, |hash, byte| {
             (hash ^ u32::from(byte)).wrapping_mul(0x01000193)
         });
         return format!("DOC-{hash:08x}");
     }
-    let mut out = String::new();
+    // Preserve case, underscores and literal hyphens. Collapse runs of other characters.
+    let mut result = String::new();
+    let mut separator = false;
     for ch in stem.chars() {
-        if ch.is_ascii_alphanumeric() || ch == '_' || ch == '-' {
-            out.push(ch);
+        if ch.is_ascii_alphanumeric() || matches!(ch, '_' | '-') {
+            if separator { result.push('-'); }
+            separator = false;
+            result.push(ch);
         } else {
-            out.push('-');
+            separator = true;
         }
     }
-    let trimmed = out.trim_matches('-');
-    if trimmed.is_empty() || !trimmed.chars().next().is_some_and(|c| c.is_ascii_alphabetic()) {
-        format!("DOC-{}", if trimmed.is_empty() { "1" } else { trimmed })
-    } else {
-        trimmed.to_uppercase()
+    let key = result.trim_matches('-');
+    match key.as_bytes().first() {
+        None => "SPEC-DOC".into(),
+        Some(first) if first.is_ascii_alphabetic() => key.to_string(),
+        _ => format!("S-{key}"),
     }
 }
 
@@ -256,13 +262,35 @@ fn format_fragment(source: &str, implicit_page: Option<&str>) -> Result<String, 
     }
 
     let mut canonical = parsed.ast.clone();
+    if let Some(header) = &mut canonical.header {
+        if let Some(attrs) = header.attrs.take() {
+            canonical.properties.splice(0..0, attrs.entries.into_iter().map(|e| jiku_core::PropertyStatement {
+                key: e.key, value: e.value, span: e.span, comments: None,
+            }));
+        }
+        if !canonical.properties.iter().any(|p| p.key == ["version"]) {
+            canonical.properties.insert(0, jiku_core::PropertyStatement {
+                key: vec!["version".into()], value: jiku_core::Value::Number { value: 1., span: None },
+                span: None, comments: None,
+            });
+        }
+    }
     let page = parsed.ast.header.as_ref().map(|h| h.spec_key.as_str()).or(implicit_page);
     for block in &mut canonical.blocks {
-        if block.block_type.starts_with("x-") {
+        if block.block_type == "decision_table" {
+            for stmt in &mut block.statements {
+                if let jiku_core::Statement::PipeSep(sep) = stmt {
+                    // Unnamed outcomes still occupy one column in canonical Jiku.
+                    if sep.right_count.unwrap_or(0) == 0 {
+                        sep.right_count = Some(1);
+                    }
+                }
+            }
+        } else if block.block_type.starts_with("x-") {
             model::extension::normalize(block, page, &mut errors);
-            // Reattach by canonical statement identity, including orphan comments.
-            for stmt in block.statements.iter_mut().chain(block.sections.iter_mut().flat_map(|s| &mut s.statements)) {
-                *stmt.comments_mut() = None;
+            model::extension::canonical_properties(&mut block.statements);
+            for section in &mut block.sections {
+                model::extension::canonical_properties(&mut section.statements);
             }
         }
     }

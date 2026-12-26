@@ -1,34 +1,27 @@
 //! Layer 2 extension rules (lowering section 4.3). Keep the core formatter schema-free.
 use super::{EngineDiagnostic, ExtensionBlock, TbdItem, collect_object_props};
-use jiku_core::{BlockNode, ObjectValue, PropertyStatement, Statement, Value};
+use jiku_core::{BlockNode, ObjectValue, PropertyEntry, PropertyStatement, Statement, Value};
 use serde_json::{Value as Json, json};
+use std::collections::HashMap;
+
+pub(super) fn empty_properties(v: &Json) -> bool {
+    v.is_null() || v.as_object().is_some_and(|m| m.is_empty())
+}
 
 // Expand literals before JSON lowering and canonical output. Local references
 // depend on the page identity, never on the renderer or the target's existence.
 fn normalize_value(v: &mut Value, key: Option<&str>, page: Option<&str>) {
     let text = match v {
         Value::Symbol { value, .. } => value.clone(),
-        Value::Ref { value, .. } => {
-            if value.starts_with('#') {
-                let Some(page) = page else { return };
-                format!("spec://{page}{value}")
-            } else if let Some(asset) = value.strip_prefix("asset:") {
-                if key == Some("asset") {
-                    asset.to_string()
-                } else {
-                    value.clone()
-                }
-            } else if let Some(path) = value.strip_prefix("code:") {
-                format!("code://{path}")
-            } else if value.starts_with("spec://")
-                || value.to_ascii_lowercase().starts_with("http://")
-                || value.to_ascii_lowercase().starts_with("https://")
-            {
-                value.clone()
-            } else {
-                format!("spec://{value}")
-            }
+        Value::Predicate { .. } | Value::Range { .. } => jiku_core::format_jiku_value(v, 0, true),
+        Value::String {
+            value, raw, lang, ..
+        } => {
+            *raw = value.contains('\n');
+            *lang = None;
+            return;
         }
+        Value::Ref { value, .. } => super::resolve_literal(value, key == Some("asset"), page),
         Value::List { items, .. } | Value::Tuple { items, .. } => {
             for item in items.iter_mut() {
                 normalize_value(item, key, page);
@@ -109,6 +102,71 @@ pub(crate) fn normalize(
     }
 }
 
+// Canonical extension output groups dotted properties into objects. Work
+// from the validated AST so we retain insertion order, including numeric keys.
+fn group_entries(entries: &mut Vec<PropertyEntry>) {
+    let mut positions = HashMap::<String, usize>::new();
+    for mut entry in std::mem::take(entries) {
+        if entry.key.len() < 2 {
+            if let Some(key) = entry.key.first() {
+                positions.insert(key.clone(), entries.len());
+            }
+            entries.push(entry);
+            continue;
+        }
+        let parent = entry.key.remove(0);
+        let index = *positions.entry(parent.clone()).or_insert_with(|| {
+            entries.push(PropertyEntry {
+                key: vec![parent],
+                value: Value::Object(ObjectValue {
+                    entries: vec![],
+                    span: None,
+                }),
+                span: None,
+            });
+            entries.len() - 1
+        });
+        // A scalar prefix here was already rejected by apply_property_entry.
+        if let Value::Object(object) = &mut entries[index].value {
+            object.entries.push(entry);
+        }
+    }
+    for entry in entries {
+        group_value(&mut entry.value);
+    }
+}
+
+fn group_value(value: &mut Value) {
+    match value {
+        Value::Object(obj) => group_entries(&mut obj.entries),
+        Value::List { items, .. } => items.iter_mut().for_each(group_value),
+        _ => {}
+    }
+}
+
+pub(crate) fn canonical_properties(stmts: &mut Vec<Statement>) {
+    let mut entries = std::mem::take(stmts)
+        .into_iter()
+        .filter_map(|s| match s {
+            Statement::Property(p) => Some(PropertyEntry {
+                key: p.key,
+                value: p.value,
+                span: p.span,
+            }),
+            _ => None, // Non-properties are rejected by normalize.
+        })
+        .collect();
+    group_entries(&mut entries);
+    stmts.extend(entries.into_iter().map(|e| {
+        Statement::Property(PropertyStatement {
+            key: e.key,
+            value: e.value,
+            span: e.span,
+            comments: None,
+        })
+    }));
+}
+
 pub(super) fn lower(
     mut block: BlockNode,
     page: &str,
@@ -151,7 +209,25 @@ pub(super) fn lower(
         }
         sections.push(item);
     }
+    // Store each parent once even when an object has many members.
+    let mut property_order = Vec::new();
+    for stmt in &block.statements {
+        if let Statement::Property(p) = stmt {
+            let Some(key) = p.key.first() else { continue };
+            let children = match (p.key.get(1), &p.value) {
+                (Some(child), _) => vec![child.clone()],
+                (_, Value::Object(obj)) => obj
+                    .entries
+                    .iter()
+                    .filter_map(|entry| entry.key.first().cloned())
+                    .collect(),
+                _ => Vec::new(),
+            };
+            property_order.push((key.clone(), children));
+        }
+    }
     ExtensionBlock {
+        property_order,
         block_type: block.block_type,
         id: block.id,
         title: block.title,

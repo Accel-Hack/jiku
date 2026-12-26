@@ -1,3 +1,5 @@
+import { invokeWasmJson } from "../../../core/wasm-runtime";
+import { sourceKeys } from "../../protocol";
 import { formatJikuValue } from "../../../core/formatter";
 import type {
   JikuBlockNode,
@@ -108,22 +110,7 @@ function resolveJikuRef(
   asAsset = false,
   currentSpecKey?: string,
 ): string {
-  if (raw.startsWith("#")) {
-    return currentSpecKey ? `spec://${currentSpecKey}${raw}` : `spec://${raw}`;
-  }
-  if (raw.startsWith("asset:")) {
-    return asAsset ? raw.slice("asset:".length) : raw;
-  }
-  if (raw.startsWith("code:")) {
-    return `code://${raw.slice("code:".length)}`;
-  }
-  if (/^https?:\/\//i.test(raw)) {
-    return raw;
-  }
-  if (raw.startsWith("spec://")) {
-    return raw;
-  }
-  return `spec://${raw}`;
+  return invokeWasmJson<string>("engine.resolve_literal", { raw, asAsset, page: currentSpecKey });
 }
 
 export function encodeRefValue(uri: string): JikuValue {
@@ -194,11 +181,9 @@ export function encodeJsonValue(value: unknown): JikuValue {
     return { kind: "list", items: value.map(encodeJsonValue) };
   }
   if (typeof value === "object") {
-    const entries: JikuPropertyEntry[] = Object.entries(
-      value as Record<string, unknown>,
-    ).map(([k, v]) => ({
+    const entries: JikuPropertyEntry[] = sourceKeys(value).map(k => ({
       key: [k],
-      value: encodeJsonValue(v),
+      value: encodeJsonValue((value as Record<string, unknown>)[k]),
     }));
     return { kind: "object", entries };
   }

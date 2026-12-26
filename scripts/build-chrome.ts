@@ -8,7 +8,7 @@ const chrome = join(root, "editors/chrome");
 const out = join(root, ".work/release/jiku-chrome");
 const { version: engineVersion } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 // Chrome's fourth version component identifies extension-only updates.
-const version = `${engineVersion}.4`;
+const version = `${engineVersion}.5`;
 const manifest = JSON.parse(readFileSync(join(chrome, "manifest.json"), "utf8"));
 
 const files = new Map([

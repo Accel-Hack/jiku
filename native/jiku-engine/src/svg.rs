@@ -15,7 +15,9 @@ pub struct SvgOutput {
 }
 
 pub(crate) fn escape_xml(s: &str) -> String {
-    s.replace('&', "&amp;")
+    // XML 1.0 forbids these characters even as numeric entities.
+    s.replace(|c: char| matches!(c, '\0'..='\u{8}' | '\u{b}' | '\u{c}' | '\u{e}'..='\u{1f}' | '\u{fffe}' | '\u{ffff}'), "�")
+        .replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('>', "&gt;")
         .replace('"', "&quot;")
@@ -409,7 +411,7 @@ pub fn render_decision_table_svg(block: &DecisionTableBlock) -> String {
             ""
         };
         for (c_idx, cell) in rule.values.iter().enumerate() {
-            let x = col_x[c_idx];
+            let Some(&x) = col_x.get(c_idx) else { continue };
             let w = col_widths[c_idx];
             let txt = match cell {
                 ConditionCell::Single(s) => s.clone(),
@@ -424,7 +426,7 @@ pub fn render_decision_table_svg(block: &DecisionTableBlock) -> String {
         }
         for (o_idx, val) in rule.outcomes.iter().enumerate() {
             let idx = cond_count + o_idx;
-            let x = col_x[idx];
+            let Some(&x) = col_x.get(idx) else { continue };
             let w = col_widths[idx];
             let suffix = if is_subsumed && o_idx + 1 == rule.outcomes.len() {
                 " [subsumed]"

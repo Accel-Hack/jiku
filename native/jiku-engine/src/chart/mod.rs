@@ -53,7 +53,11 @@ impl From<&DecisionTableBlock> for Table {
                     .iter()
                     .map(|v| serde_json::json!(v))
                     .collect::<Vec<_>>();
-                row.extend(rule.outcomes.iter().cloned().map(Value::String));
+                // A single unnamed outcome is valid but cannot be selected
+                // by name. Do not append it to the named column projection.
+                if !block.outcome_columns.is_empty() {
+                    row.extend(rule.outcomes.iter().cloned().map(Value::String));
+                }
                 row
             })
             .collect();
@@ -62,6 +66,78 @@ impl From<&DecisionTableBlock> for Table {
             rows,
             unit: String::new(),
         }
+    }
+}
+
+impl Table {
+    fn from_extension(block: &ExtensionBlock) -> Option<Self> {
+        let people = match block.block_type.as_str() {
+            "x-ah.divisions" => false,
+            "x-ah.engineers" => true,
+            "x-chart" => return None,
+            _ => return serde_json::from_value(block.properties.clone()).ok(),
+        };
+        let props = &block.properties;
+        let mut columns: Vec<String> = serde_json::from_value(props.get("列")?.clone()).ok()?;
+        columns.insert(
+            0,
+            if people {
+                "担当".into()
+            } else {
+                "事業部".into()
+            },
+        );
+        let data = if people {
+            props.get("担当別")?
+        } else {
+            props
+        }
+        .as_object()?;
+        let names = block.property_order.iter().flat_map(|(key, children)| {
+            let keys = if !people {
+                std::slice::from_ref(key)
+            } else if key == "担当別" {
+                children.as_slice()
+            } else {
+                &[]
+            };
+            keys.iter()
+        });
+        let mut seen = HashSet::new();
+        let mut rows = Vec::new();
+        // For constructed documents, include keys without source positions too.
+        for name in names.chain(data.keys()) {
+            if !seen.insert(name) || name == "合計" {
+                continue;
+            }
+            let Some(value) = data.get(name) else {
+                continue;
+            };
+            if !people
+                && (name == "列"
+                    || name == "対象期間"
+                    || name.ends_with("の列")
+                    || !value.is_array())
+            {
+                continue;
+            }
+            let values = value.as_array()?;
+            if !values.iter().all(Value::is_number) {
+                return None;
+            }
+            let mut row = vec![Value::String(name.clone())];
+            row.extend(values.iter().cloned());
+            rows.push(row);
+        }
+        let unit = match props.get("単位") {
+            None => String::new(),
+            Some(v) => v.as_str()?.to_owned(),
+        };
+        Some(Self {
+            columns,
+            rows,
+            unit,
+        })
     }
 }
 
@@ -272,9 +348,7 @@ pub fn render_charts(doc: &SpecDocument, opts: Options) -> HashMap<String, Chart
             }
             let table = tables.entry(id).or_insert_with(|| match blocks.get(id)? {
                 SpecBlock::DecisionTable(dt) => Some(Table::from(dt)),
-                SpecBlock::Extension(b) if b.block_type != "x-chart" => {
-                    serde_json::from_value(b.properties.clone()).ok()
-                }
+                SpecBlock::Extension(b) => Table::from_extension(b),
                 _ => None,
             });
             let Some(table) = table else {

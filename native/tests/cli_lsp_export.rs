@@ -133,7 +133,7 @@ condition_domains.tier = ["pro", "free"]
 fn charts_distinguish_extension_warnings_from_render_failures() {
     let dir = std::env::temp_dir().join(format!("jiku-native-charts-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let path = dir.join("REPORT.md");
+    let path = dir.join("Report.md");
     let source = r#"# Report
 
 ```jiku
@@ -156,18 +156,18 @@ series = ["Units"]
     assert!(run("fmt").status.success());
     let formatted = std::fs::read_to_string(&path).unwrap();
     assert!(formatted.contains("Keep this paragraph."));
-    assert!(formatted.contains("source = \"spec://REPORT#totals\""));
+    assert!(formatted.contains("source = \"spec://Report#totals\""));
     assert!(Command::new(BIN).args(["fmt", "--check"]).arg(&path).status().unwrap().success());
     let svg = run("svg");
     assert!(svg.status.success());
     assert!(String::from_utf8_lossy(&svg.stdout).contains("May: Units 12"));
 
-    std::fs::write(&path, formatted.replace("REPORT#totals", "REPORT#missing")).unwrap();
+    std::fs::write(&path, formatted.replace("Report#totals", "Report#missing")).unwrap();
     assert!(run("lint").status.success());
     let svg = run("svg");
     assert_eq!(svg.status.code(), Some(1));
     assert!(svg.stdout.is_empty());
-    assert!(String::from_utf8_lossy(&svg.stderr).contains("REPORT#missing"));
+    assert!(String::from_utf8_lossy(&svg.stderr).contains("Report#missing"));
 
     std::fs::write(&path, source.replace("type = bar", "type = bar\nlabel = ?")).unwrap();
     for command in ["preview", "svg", "fmt"] {

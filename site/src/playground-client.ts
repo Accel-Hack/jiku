@@ -3,6 +3,7 @@
  * Uses @jiku-lang/jiku/core, /highlight, /spec-blocks, /lint, /logic, /exporters,
  * /editor, /editor-elements, and /visual directly on top of the Pure Rust + WASM engine.
  */
+import { localizeDiagnosticMessage } from "@jiku-lang/jiku/i18n";
 import { applyCegisRepairToSource } from "@jiku-lang/jiku/editor";
 import {
   registerJikuEditorElements,
@@ -49,7 +50,7 @@ const EDITABLE_BLOCK_TYPES = new Set([
 ]);
 
 async function mountPlayground(): Promise<void> {
-  const root = document.getElementById("jiku-playground-root");
+  const root = document.getElementById("_jiku-playground-root");
   if (!root) return;
   const locale = root.dataset.locale === "en" ? "en" : "ja";
   const isJa = locale === "ja";
@@ -72,7 +73,7 @@ async function mountPlayground(): Promise<void> {
     <div class="pg-toolbar">
       <label class="pg-label">
         <span>${isJa ? "プリセット" : "Preset"}</span>
-        <select id="pg-preset">${presetOptions}</select>
+        <select id="_pg-preset">${presetOptions}</select>
       </label>
       <div class="pg-tabs" role="group" aria-label="${isJa ? "出力" : "Output"}">
         <button type="button" data-tab="visual" class="pg-tab active" aria-pressed="true">${isJa ? "ビジュアル & 検証" : "Visual & Lint"}</button>
@@ -86,22 +87,22 @@ async function mountPlayground(): Promise<void> {
         <div class="pg-editor-head">
           <div class="showcase-file-meta">
             <span class="window-dots" aria-hidden="true"><i></i><i></i><i></i></span>
-            <span id="pg-mode-label" class="showcase-filename">playground.jiku</span>
-            <span id="pg-mode-pill" class="pg-mode-pill">.jiku</span>
+            <span id="_pg-mode-label" class="showcase-filename">playground.jiku</span>
+            <span id="_pg-mode-pill" class="pg-mode-pill">.jiku</span>
           </div>
           <div class="pg-editor-actions">
-            <button type="button" id="pg-format-btn" class="copy-btn">${isJa ? "整形 (fmt)" : "Format"}</button>
+            <button type="button" id="_pg-format-btn" class="copy-btn">${isJa ? "整形 (fmt)" : "Format"}</button>
           </div>
         </div>
         <div class="pg-editor-body">
-          <div id="pg-gutter" class="pg-gutter" aria-hidden="true"></div>
+          <div id="_pg-gutter" class="pg-gutter" aria-hidden="true"></div>
           <div class="pg-editor-stage">
-            <pre id="pg-highlight" class="pg-highlight" aria-hidden="true"></pre>
-            <textarea id="pg-editor" class="pg-editor-input" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" aria-label="${isJa ? "Jiku ソースエディタ" : "Jiku source editor"}"></textarea>
+            <pre id="_pg-highlight" class="pg-highlight" aria-hidden="true"></pre>
+            <textarea id="_pg-editor" class="pg-editor-input" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" aria-label="${isJa ? "Jiku ソースエディタ" : "Jiku source editor"}"></textarea>
           </div>
         </div>
       </div>
-      <div id="pg-output" class="pg-output"></div>
+      <div id="_pg-output" class="pg-output"></div>
     </div>
   `;
 
@@ -110,14 +111,14 @@ async function mountPlayground(): Promise<void> {
   // DOM reparenting never disturbs live sessions.
   mountComparison(root, isJa, params.get("compare"), isMarkdownSource);
 
-  const select = document.getElementById("pg-preset") as HTMLSelectElement;
-  const editor = document.getElementById("pg-editor") as HTMLTextAreaElement;
-  const highlightPre = document.getElementById("pg-highlight") as HTMLPreElement;
-  const gutter = document.getElementById("pg-gutter") as HTMLDivElement;
-  const modeLabel = document.getElementById("pg-mode-label") as HTMLSpanElement;
-  const modePill = document.getElementById("pg-mode-pill") as HTMLSpanElement;
-  const formatBtn = document.getElementById("pg-format-btn") as HTMLButtonElement;
-  const output = document.getElementById("pg-output") as HTMLDivElement;
+  const select = document.getElementById("_pg-preset") as HTMLSelectElement;
+  const editor = document.getElementById("_pg-editor") as HTMLTextAreaElement;
+  const highlightPre = document.getElementById("_pg-highlight") as HTMLPreElement;
+  const gutter = document.getElementById("_pg-gutter") as HTMLDivElement;
+  const modeLabel = document.getElementById("_pg-mode-label") as HTMLSpanElement;
+  const modePill = document.getElementById("_pg-mode-pill") as HTMLSpanElement;
+  const formatBtn = document.getElementById("_pg-format-btn") as HTMLButtonElement;
+  const output = document.getElementById("_pg-output") as HTMLDivElement;
   const tabButtons = [...root.querySelectorAll<HTMLButtonElement>(".pg-tab")];
   let activeTab: "visual" | "edit" | "oracle" | "contracts" = "visual";
   let specEditorEl: JikuSpecEditorElement | null = null;
@@ -206,7 +207,7 @@ async function mountPlayground(): Promise<void> {
             <span class="pg-pill is-error">${errors.length}</span>
           </div>
           <ul class="pg-finding-list">${errors
-            .map((d) => `<li><code>${esc(d.code)}</code><span>${esc(d.message)}</span></li>`)
+            .map((d) => `<li><code>${esc(d.code)}</code><span>${esc(localizeDiagnosticMessage(d.code, d.message, locale))}</span></li>`)
             .join("")}</ul>
         </div>`
       : "";
@@ -220,7 +221,7 @@ async function mountPlayground(): Promise<void> {
     const doc = res.document;
     const warnings = [
       ...res.diagnostics.filter(d => d.severity === "warning").map(d => ({
-        rule: d.code, message: d.message, blockId: doc.blocks[Number(d.path?.split(".")[1])]?.id,
+        rule: d.code, message: localizeDiagnosticMessage(d.code, d.message, locale), blockId: doc.blocks[Number(d.path?.split(".")[1])]?.id,
       })),
       ...collectSpecLintWarnings(doc, { locale }),
     ];
@@ -375,6 +376,7 @@ async function mountPlayground(): Promise<void> {
       : "";
 
     const charts = renderCharts(doc, { locale });
+    const bodyLang = esc(doc.lang ?? locale);
     const visuals = doc.blocks
       .map((block) => {
         const editBtn = EDITABLE_BLOCK_TYPES.has(block.type)
@@ -382,13 +384,13 @@ async function mountPlayground(): Promise<void> {
           : "";
         const head = `<div class="pg-card-head">
           <div class="pg-card-title-row">
-            <h3>${esc(block.title)}</h3>
+            <h3 lang="${bodyLang}">${esc(block.title)}</h3>
             <span class="pg-block-ref">#${esc(block.id)}</span>
           </div>
           ${editBtn}
         </div>`;
         const card = (body: string) =>
-          `<div class="pg-card" id="${esc(block.id)}">${head}${body}</div>`;
+          `<div class="pg-card" id="${esc(block.id)}">${head}<div lang="${bodyLang}">${body}</div></div>`;
         if (block.type === "state_transitions") {
           return card(renderStateMachineSvg(block, { highlightIssues: true }));
         }
@@ -396,7 +398,7 @@ async function mountPlayground(): Promise<void> {
         const chart = charts.get(block.id);
         if (chart?.svg) return card(chart.svg);
         const message = chart?.error ?? (isJa ? "専用の表示に未対応です。" : "No dedicated preview available.");
-        return card(`<p class="${chart?.error ? "pg-errors" : "pg-muted"}">${esc(message)}</p><pre>${esc(JSON.stringify(block, null, 2))}</pre>`);
+        return card(`<p lang="${locale}" class="${chart?.error ? "pg-errors" : "pg-muted"}">${esc(message)}</p><pre>${esc(JSON.stringify(block, null, 2))}</pre>`);
       })
       .join("");
 

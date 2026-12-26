@@ -60,7 +60,7 @@ export type LintPageResult =
       crossPage: CrossPageLintPageInput;
       extensionBlocks?: LintPageExtensionBlock[];
     }
-  | { ok: false; errors: LintPageDiagnostic[]; message: string };
+  | { ok: false; errors: LintPageDiagnostic[]; warnings?: LintPageDiagnostic[]; message: string };
 
 /** `unused_group` → `JIKU_LINT_UNUSED_GROUP`. */
 function lintRuleCode(rule: string): string {
@@ -210,6 +210,7 @@ export function inspectLintPageDiagnostics(
     return {
       ok: false,
       errors,
+      warnings: validated.diagnostics.filter(d => d.severity === "warning"),
       message: shown.map(formatJikuDiagnostic).join("\n"),
     };
   }
