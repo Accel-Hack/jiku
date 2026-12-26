@@ -1,4 +1,4 @@
-//! Zero-dependency pure Rust SVG renderer for `state_transitions` and `decision_table` blocks.
+//! Pure Rust SVG renderer for state machines, decision tables and optional charts.
 
 use crate::lint::LintWarning;
 use crate::model::{ConditionCell, DecisionTableBlock, SpecBlock, SpecDocument, StateTransitionsBlock};
@@ -14,7 +14,7 @@ pub struct SvgOutput {
     pub svg: String,
 }
 
-fn escape_xml(s: &str) -> String {
+pub(crate) fn escape_xml(s: &str) -> String {
     s.replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('>', "&gt;")
@@ -22,7 +22,7 @@ fn escape_xml(s: &str) -> String {
         .replace('\'', "&#39;")
 }
 
-fn estimate_text_px(s: &str, ascii_px: f64) -> usize {
+pub(crate) fn estimate_text_px(s: &str, ascii_px: f64) -> usize {
     let mut w = 0.0_f64;
     for ch in s.chars() {
         w += if (ch as u32) > 0x7f {
@@ -449,6 +449,7 @@ pub fn render_decision_table_svg(block: &DecisionTableBlock) -> String {
 
 pub fn render_document_svgs(doc: &SpecDocument) -> Vec<SvgOutput> {
     let mut out = Vec::new();
+    let mut charts = crate::chart::render_charts(doc, Default::default());
     for blk in &doc.blocks {
         match blk {
             SpecBlock::StateTransitions(st) => out.push(SvgOutput {
@@ -463,6 +464,16 @@ pub fn render_document_svgs(doc: &SpecDocument) -> Vec<SvgOutput> {
                 title: dt.title.clone(),
                 svg: render_decision_table_svg(dt),
             }),
+            SpecBlock::Extension(b) if b.block_type == "x-chart" => {
+                if let Some(svg) = charts.remove(&b.id).and_then(|c| c.svg) {
+                    out.push(SvgOutput {
+                        block_id: b.id.clone(),
+                        block_type: b.block_type.clone(),
+                        title: b.title.clone(),
+                        svg,
+                    });
+                }
+            }
             _ => {}
         }
     }
@@ -496,6 +507,10 @@ pub fn render_preview_html(doc: &SpecDocument, warnings: &[LintWarning]) -> Stri
     };
 
     let mut blocks_html = String::new();
+    let mut charts = crate::chart::render_charts(doc, crate::chart::Options {
+        locale: crate::Locale::parse(doc.lang.as_deref().unwrap_or("ja")),
+        dark: false,
+    });
     for blk in &doc.blocks {
         match blk {
             SpecBlock::StateTransitions(st) => {
@@ -513,6 +528,19 @@ pub fn render_preview_html(doc: &SpecDocument, warnings: &[LintWarning]) -> Stri
                 ));
             }
             _ => {
+                if let Some(chart) = charts.remove(blk.id()) {
+                    if let Some(svg) = chart.svg {
+                        blocks_html.push_str(&format!(
+                            "<section class=\"card\" id=\"{}\">{svg}</section>\n", escape_xml(blk.id())
+                        ));
+                        continue;
+                    }
+                    if let Some(message) = chart.error {
+                        blocks_html.push_str(&format!(
+                            "<aside class=\"card warn\">#{} · {}</aside>", escape_xml(blk.id()), escape_xml(&message)
+                        ));
+                    }
+                }
                 let json_body = serde_json::to_string_pretty(blk).unwrap_or_default();
                 blocks_html.push_str(&format!(
                     "<section class=\"card\" id=\"{}\"><h2>{} <small>#{} ({})</small></h2><pre>{}</pre></section>\n",

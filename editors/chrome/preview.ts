@@ -43,15 +43,23 @@ function blockContent(block: SpecBlock, diagrams: Preview["diagrams"], ja: boole
         block.conditions.length,
       ));
       break;
-    case "state_transitions": {
+    case "state_transitions":
+    case "x-chart": {
+      if (block.type === "x-chart" && !Object.hasOwn(diagrams, block.id)) {
+        renderExtension(body, block);
+        break;
+      }
       // Render as an image, never insert SVG or file contents as page markup.
       const image = element("img");
-      image.alt = block.title;
+      if (block.type === "x-chart") image.className = "chart";
+      image.alt = block.type === "x-chart"
+        ? `${block.title} · ${block.properties?.source}` : block.title;
       image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(diagrams[block.id]!);
       const diagram = element("div");
       diagram.className = "scroll";
       diagram.append(image);
       body.append(diagram);
+      if (block.type !== "state_transitions") break;
       for (const invariant of block.invariants ?? []) {
         body.append(element("p", `#${invariant.id} · ${invariant.description ?? JSON.stringify(invariant)}`));
       }
@@ -191,10 +199,14 @@ export function renderPreview(root: ShadowRoot, preview: Preview, request: Previ
   for (const block of doc?.blocks ?? []) {
     const section = element("details");
     section.open = true;
+    section.id = block.id;
     const summary = element("summary");
     const kind = ja ? blockSearchTypeLabels[block.type as Block["type"]] ?? block.type : block.type.replaceAll("_", " ");
     const policy = block.type === "decision_table" && block.hit_policy ? " · " + block.hit_policy : "";
     const change = report?.changes[block.id];
+    if (report && !change && block.type === "x-chart") {
+      summary.append(element("b", ja ? "参照先の変更" : "Source changed"));
+    }
     if (change) {
       const tag = element("b", labels[change.action]);
       tag.className = change.action;

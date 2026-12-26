@@ -1,7 +1,7 @@
 import { validateJikuInput } from "@jiku-lang/jiku";
 import type { SpecDocument } from "@jiku-lang/jiku/document";
 import { localizeDiagnosticMessage, type JikuLocale } from "@jiku-lang/jiku/i18n";
-import { renderStateMachineSvg, type VisualTheme } from "@jiku-lang/jiku/visual";
+import { renderCharts, renderStateMachineSvg, type VisualTheme } from "@jiku-lang/jiku/visual";
 import { initJikuWasm } from "@jiku-lang/jiku/wasm";
 import { compare, type Comparison, type Report } from "./report";
 
@@ -30,6 +30,12 @@ async function preview(request: PreviewRequest): Promise<Preview> {
   for (const block of doc?.blocks ?? []) {
     if (block.type === "state_transitions") {
       diagrams[block.id] = renderStateMachineSvg(block, { theme });
+    }
+  }
+  if (doc) {
+    for (const [id, chart] of renderCharts(doc, { theme, locale })) {
+      if (chart.svg) diagrams[id] = chart.svg;
+      else messages.push(`#${id} · ${chart.error}`);
     }
   }
   return { document: doc, messages, diagrams };

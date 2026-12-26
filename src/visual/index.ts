@@ -19,6 +19,8 @@ import {
   type SpecProjectDiffResult,
 } from "../tools/diff";
 
+export { renderCharts, type ChartOutput } from "./charts";
+
 export type VisualTheme = "light" | "dark";
 
 export type StateMachineSvgOptions = {

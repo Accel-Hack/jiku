@@ -1,0 +1,28 @@
+[spec DELIVERY] "配送エリア別の料金と日数"
+version = 1
+lang = "ja"
+
+[[decision_table #rates]] "エリア別料金表"
+hit_policy = unique
+condition_domains."エリア" = ["近距離", "中距離", "遠距離", "離島"]
+| "エリア" => "通常便（円）" | "速達便（円）" | "日数" |
+| --- => --- | --- | --- |
+| "近距離" => "480" | "720" | "1" |
+| "中距離" => "650" | "940" | "2" |
+| "遠距離" => "890" | "1250" | "3" |
+| "離島" => "1280" | "1750" | "5" |
+
+[[x-chart #prices]] "通常便と速達便の料金"
+type = bar
+source = &DELIVERY#rates
+series = ["通常便（円）", "速達便（円）"]
+
+[[x-chart #days]] "距離と配達日数"
+type = line
+source = &DELIVERY#rates
+series = ["日数"]
+
+[[x-chart #share]] "各エリアに1件ずつ送る場合の通常便料金の内訳"
+type = pie
+source = &DELIVERY#rates
+series = ["通常便（円）"]

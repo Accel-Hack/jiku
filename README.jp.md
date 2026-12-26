@@ -77,6 +77,8 @@ bun src/cli.ts diff examples/review/approved/shipping.md examples/review/propose
 | **`contracts`**（契約 2 種） | `api_operation`, `data_model` | パス変数整合、JSON Schema `example` 検証、PK/FK/索引整合、OpenAPI / SQL DDL の双方向変換＆ドリフト検知 |
 | **拡張機構** | `x-<org>.<name>` / `JikuBlockPack` | コアを肥大化させずに `@jiku-lang/jiku/plugin` で製品固有ブロック群を外部パック化 |
 
+[既存の表を `x-chart` でグラフにする](docs/charts.jp.md) · [1つの表から3種類のグラフを描く例](examples/charts.jiku)
+
 ## 1 コマンドで試す
 
 `git clone` 不要で、手元の環境に合わせて 1 コマンドから試せます。

@@ -3,6 +3,7 @@
 //! Built directly on top of `jiku-core` with zero QuickJS or JavaScript runtime dependencies.
 
 pub mod certificate;
+pub mod chart;
 pub mod diff;
 pub mod exporters;
 pub mod intervals;

@@ -1,6 +1,6 @@
 import { diffSpecJiku, validateJikuInput, type JikuBlockDiff } from "@jiku-lang/jiku";
 import type { SpecBlock } from "@jiku-lang/jiku/document";
-import { renderStateMachineDiffSvg, renderStateMachineSvg } from "@jiku-lang/jiku/visual";
+import { renderCharts, renderStateMachineDiffSvg, renderStateMachineSvg } from "@jiku-lang/jiku/visual";
 import { localizeDiagnosticMessage } from "@jiku-lang/jiku/i18n";
 import { diffSpecSources } from "../../src/tools/source-diff";
 import { reviewReason } from "../../src/tools/review-labels";
@@ -71,18 +71,27 @@ export function compare(input: Comparison, { locale, theme }: ViewOptions): Prev
   const previous = new Map(old?.document?.blocks.map(block => [block.id, block]));
   const current = new Map(next?.document?.blocks.map(block => [block.id, block]));
   const edits = new Map(semantic?.blockChanges.map(change => [change.id, change]));
+  // A removed chart needs the old page. An unchanged chart may have a
+  // changed source, but remains outside the semantic diff and its counts.
+  const beforeCharts = old?.document && renderCharts(old.document, { locale, theme });
+  const afterCharts = next?.document && renderCharts(next.document, { locale, theme });
   for (const id of new Set([...current.keys(), ...previous.keys()])) {
     const a = previous.get(id);
     const b = current.get(id);
     const block = (b ?? a)!;
     const edit = edits.get(id);
-    if (a && b && !edit) continue;
+    const chart = (b ? afterCharts : beforeCharts)?.get(id);
+    const contextOnly = a && b && !edit;
+    if (contextOnly && !(chart?.sourceId && edits.has(chart.sourceId))) continue;
+    if (chart?.svg) diagrams[id] = chart.svg;
+    if (chart?.error) messages.push(`#${id} · ${chart.error}`);
+    blocks.push(block);
+    if (contextOnly) continue;
     const action = !a ? "added" : !b ? "removed" : "modified";
     const findings = review.findings.filter(f => f.blockId === id &&
       !["block_added", "block_removed", "definition_changed"].includes(f.reason))
       .map(f => reviewReason(f.reason, ja) + " · " + f.example);
     changes[id] = { action, lines: edit ? changedLines(edit) : [], findings };
-    blocks.push(block);
     if (a?.type === "state_transitions" && b?.type === "state_transitions") {
       diagrams[id] = renderStateMachineDiffSvg(a, b, page?.behavior?.stateMachines.find(s => s.blockId === id), { theme });
     } else if (block.type === "state_transitions") {

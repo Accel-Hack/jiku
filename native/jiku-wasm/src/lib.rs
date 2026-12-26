@@ -227,6 +227,17 @@ pub fn invoke_json(op: &str, payload: &str) -> String {
                 Err(e) => err_json(e),
             }
         }
+        "visual.charts" => {
+            #[derive(serde::Deserialize)]
+            struct Req {
+                document: jiku_engine::SpecDocument,
+                options: jiku_engine::chart::Options,
+            }
+            match serde_json::from_str::<Req>(payload) {
+                Ok(req) => to_json(&jiku_engine::chart::render_charts(&req.document, req.options)),
+                Err(e) => err_json(e),
+            }
+        }
         "engine.validate" => {
             #[derive(serde::Deserialize)]
             struct Req {

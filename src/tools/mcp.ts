@@ -173,7 +173,7 @@ export const MCP_TOOL_DEFINITIONS: readonly McpToolDefinition[] = [
   {
     name: "jiku_render_svg",
     description:
-      "Render standalone zero-React inline SVG diagrams for state_transitions and decision_table blocks in a .jiku or Markdown specification.",
+      "Render standalone zero-React inline SVG diagrams for state_transitions, decision_table and supported x-chart blocks in a .jiku or Markdown specification.",
     inputSchema: {
       type: "object",
       properties: {

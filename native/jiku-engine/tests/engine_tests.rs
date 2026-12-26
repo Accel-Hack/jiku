@@ -154,6 +154,26 @@ forbid.flags.fraud_checked = false
 }
 
 #[test]
+fn charts_follow_their_table_in_native_svg_and_preview() {
+    let src = fs::read_to_string(repo_root().join("examples/charts.jiku")).unwrap();
+    let svgs = render_svg(&src);
+    let ids: Vec<_> = svgs.iter().map(|s| s.block_id.as_str()).collect();
+    assert_eq!(ids, ["rates", "prices", "days", "share"]);
+    assert!(svgs[1].svg.contains("1,750"));
+    assert!(svgs[2].svg.contains("<polyline"));
+    assert!(svgs[3].svg.contains("38.8%"));
+
+    let broken = src.replacen("&DELIVERY#rates", "&DELIVERY#missing", 1);
+    let validation = validate_jiku(&broken, false);
+    assert!(validation.valid);
+    let html = jiku_engine::render_preview_html(&validation.document.unwrap(), &validation.warnings);
+    assert!(html.contains("表 spec://DELIVERY#missing"));
+    assert!(html.contains("id=\"prices\""));
+    assert!(html.contains("&quot;series&quot;"));
+    assert!(html.contains("38.8%"));
+}
+
+#[test]
 fn behavior_diff_svg_format_and_tbd_work_end_to_end() {
     let before = r#"[spec DIFF-1] "Order"
 version = 1

@@ -6,7 +6,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { collectSpecLintWarnings } from "../specs/lint";
 import { parseJikuInput } from "../specs/jiku/document";
-import { renderDecisionTableSvg, renderStateMachineSvg } from "./index";
+import { renderCharts, renderDecisionTableSvg, renderStateMachineSvg } from "./index";
 
 function escapeHtml(s: string): string {
   return s
@@ -33,6 +33,7 @@ function renderSpecPreviewHtml(
           .join("")}</ul></section>`
       : `<section class="card ok"><strong>0-Token Verified</strong> — ${doc.blocks.length} blocks, 0 warnings.</section>`;
 
+  const charts = renderCharts(doc);
   const blocksHtml = doc.blocks
     .map((block) => {
       if (block.type === "state_transitions") {
@@ -41,7 +42,10 @@ function renderSpecPreviewHtml(
       if (block.type === "decision_table") {
         return `<section class="card" id="${escapeHtml(block.id)}">${renderDecisionTableSvg(block)}</section>`;
       }
-      return `<section class="card" id="${escapeHtml(block.id)}"><h2>${escapeHtml(block.title)} <small>#${escapeHtml(block.id)} (${escapeHtml(block.type)})</small></h2><pre>${escapeHtml(JSON.stringify(block, null, 2))}</pre></section>`;
+      const chart = charts.get(block.id);
+      if (chart?.svg) return `<section class="card" id="${escapeHtml(block.id)}">${chart.svg}</section>`;
+      const warning = chart?.error ? `<p class="warn">${escapeHtml(chart.error)}</p>` : "";
+      return `<section class="card" id="${escapeHtml(block.id)}"><h2>${escapeHtml(block.title)} <small>#${escapeHtml(block.id)} (${escapeHtml(block.type)})</small></h2>${warning}<pre>${escapeHtml(JSON.stringify(block, null, 2))}</pre></section>`;
     })
     .join("\n");
 

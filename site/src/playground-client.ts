@@ -27,6 +27,7 @@ import {
 } from "@jiku-lang/jiku/logic";
 import { validateJikuInput } from "@jiku-lang/jiku/spec-blocks";
 import {
+  renderCharts,
   renderDecisionTableSvg,
   renderStateMachineSvg,
 } from "@jiku-lang/jiku/visual";
@@ -373,6 +374,7 @@ async function mountPlayground(): Promise<void> {
         </div>`
       : "";
 
+    const charts = renderCharts(doc, { locale });
     const visuals = doc.blocks
       .map((block) => {
         const editBtn = EDITABLE_BLOCK_TYPES.has(block.type)
@@ -390,6 +392,12 @@ async function mountPlayground(): Promise<void> {
         }
         if (block.type === "decision_table") {
           return `<div class="pg-card">${head}${renderDecisionTableSvg(block)}</div>`;
+        }
+        const chart = charts.get(block.id);
+        if (chart?.svg) return `<div class="pg-card">${head}${chart.svg}</div>`;
+        if (block.type.startsWith("x-")) {
+          const warning = chart?.error ? `<p class="pg-errors">${esc(chart.error)}</p>` : "";
+          return `<div class="pg-card">${head}${warning}<pre>${esc(JSON.stringify(block, null, 2))}</pre></div>`;
         }
         return `<div class="pg-card">${head}<p class="pg-muted" style="font-size:12.5px">${esc(block.type)}</p></div>`;
       })
