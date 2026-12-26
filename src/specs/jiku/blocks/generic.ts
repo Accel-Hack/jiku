@@ -235,7 +235,9 @@ export function jikuBlockToJs(
     }
   }
   if (isExtensionBlockType(node.type)) {
-    return jikuToExtensionBlock(node, ctx, basePath);
+    // Resolve literals for the JSON value, but keep extension references
+    // out of the page index (lowering section 4.3). Spans, TBDs and diagnostics stay shared.
+    return jikuToExtensionBlock(node, { ...ctx, references: [] }, basePath);
   }
   switch (node.type) {
     case "state_transitions":

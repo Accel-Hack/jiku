@@ -15,6 +15,7 @@
     "types": ["bun"],
     "paths": {
       "@jiku-lang/jiku/core": ["../src/core/index.ts"],
+      "@jiku-lang/jiku/i18n": ["../src/i18n.ts"],
       "@jiku-lang/jiku/document": ["../src/specs/document.ts"],
       "@jiku-lang/jiku/spec-link": ["../src/specs/spec-link.ts"],
       "@jiku-lang/jiku/spec-blocks": ["../src/specs/jiku/index.ts"],

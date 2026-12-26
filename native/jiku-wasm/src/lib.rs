@@ -227,6 +227,30 @@ pub fn invoke_json(op: &str, payload: &str) -> String {
                 Err(e) => err_json(e),
             }
         }
+        "visual.charts" => {
+            #[derive(serde::Deserialize)]
+            struct Req {
+                document: jiku_engine::SpecDocument,
+                options: jiku_engine::chart::Options,
+            }
+            match serde_json::from_str::<Req>(payload) {
+                Ok(req) => to_json(&jiku_engine::chart::render_charts(&req.document, req.options)),
+                Err(e) => err_json(e),
+            }
+        }
+        "engine.resolve_literal" => {
+            #[derive(serde::Deserialize)]
+            #[serde(rename_all = "camelCase")]
+            struct Req { raw: String, as_asset: bool, page: Option<String> }
+            match serde_json::from_str::<Req>(payload) {
+                Ok(req) => to_json(&jiku_engine::model::resolve_literal(&req.raw, req.as_asset, req.page.as_deref())),
+                Err(e) => err_json(e),
+            }
+        }
+        "engine.derive_spec_key" => match serde_json::from_str::<String>(payload) {
+            Ok(filename) => to_json(&jiku_engine::derive_spec_key(Some(&filename))),
+            Err(e) => err_json(e),
+        },
         "engine.validate" => {
             #[derive(serde::Deserialize)]
             struct Req {

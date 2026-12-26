@@ -1,3 +1,4 @@
+import charts from "../../examples/charts.jiku" with { type: "text" };
 import proposed from "../../examples/review/proposed/shipping.md" with { type: "text" };
 
 export type PlaygroundPreset = {
@@ -16,6 +17,15 @@ export const PLAYGROUND_PRESETS: readonly PlaygroundPreset[] = [
       en: "Raise the threshold for free members from $50 to $60.",
     },
     source: { ja: proposed, en: proposed },
+  },
+  {
+    id: "charts",
+    label: { ja: "表からグラフを描く", en: "Charts from a table" },
+    summary: {
+      ja: "料金表の数値を編集すると、棒・折れ線・円グラフに反映されます。",
+      en: "Edit the delivery table to update the bar, line and pie charts.",
+    },
+    source: { ja: charts, en: charts },
   },
   {
     id: "lint-demo",

@@ -12,7 +12,7 @@
 use jiku_core::extract_embedded_jiku;
 use jiku_engine::{
     diff_jiku_inputs, export_openapi_json, export_openapi_yaml, export_sql_ddl,
-    export_test_oracle_json, format_jiku, format_markdown_jiku, render_document_svgs,
+    export_test_oracle_json, format_jiku, format_markdown_jiku_with_filename,
     validate_jiku_with_locale, validate_markdown_jiku_with_locale, Locale, ValidationResult,
 };
 use serde_json::{json, Value};
@@ -225,7 +225,7 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "jiku_render_svg",
-            "description": "Render standalone zero-React inline SVG diagrams for state_transitions and decision_table blocks in a .jiku or Markdown specification.",
+            "description": "Render standalone zero-React inline SVG diagrams for state_transitions, decision_table and supported x-chart blocks in a .jiku or Markdown specification.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -402,7 +402,7 @@ fn call_tool(name: &str, args: &Value) -> Value {
                 Err(e) => return tool_err(e),
             };
             let result = if is_markdown_hint(filename.as_deref(), &source) {
-                format_markdown_jiku(&source)
+                format_markdown_jiku_with_filename(&source, filename.as_deref())
             } else {
                 format_jiku(&source)
             };
@@ -462,14 +462,17 @@ fn call_tool(name: &str, args: &Value) -> Value {
                 Ok(v) => v,
                 Err(e) => return tool_err(e),
             };
-            let res = validate_any(&source, filename.as_deref(), true, Locale::En);
+            let res = validate_any(&source, filename.as_deref(), false, Locale::En);
             let Some(doc) = res.document else {
                 return tool_err(
                     serde_json::to_string_pretty(&json!({ "diagnostics": res.diagnostics }))
                         .unwrap_or_else(|_| "Specification failed validation.".to_string()),
                 );
             };
-            let svgs = render_document_svgs(&doc);
+            let (svgs, issues) = jiku_engine::svg::render_document_svgs_with_issues(&doc);
+            if !issues.is_empty() {
+                return tool_err(issues.join("\n"));
+            }
             tool_ok(serde_json::to_string_pretty(&svgs).unwrap_or_default())
         }
         other => tool_err(format!("Unknown Jiku MCP tool: {other}")),

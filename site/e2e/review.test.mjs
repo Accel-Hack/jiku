@@ -55,13 +55,13 @@ for (const locale of ["ja", "en"]) {
       await page.locator(".pg-errors").waitFor();
       assert.equal(await impact.count(), 0);
       await editor.fill(proposed);
-      await page.locator("#pg-format-btn").click();
+      await page.locator("#_pg-format-btn").click();
       assert.match(await impact.innerText(), /55.*\$5/);
       assert.ok((await editor.inputValue()).startsWith("# Shipping policy"));
 
       await page.locator('[data-tab="edit"]').click();
       assert.equal(await page.locator('[data-tab="edit"]').getAttribute("aria-pressed"), "true");
-      const specEd = page.locator("#pg-output jiku-spec-editor");
+      const specEd = page.locator("#_pg-output jiku-spec-editor");
       await specEd.waitFor();
       await fitsViewport(page);
       const outcomeInput = specEd.locator('input[data-op="dt-outcome"][data-row="2"][data-col="0"]');
@@ -86,15 +86,15 @@ for (const locale of ["ja", "en"]) {
       await page.locator('[data-tab="oracle"]').click();
       assert.equal(await page.locator('[data-tab="oracle"]').getAttribute("aria-pressed"), "true");
       assert.equal(await page.locator('[data-tab="visual"]').getAttribute("aria-pressed"), "false");
-      const oracle = JSON.parse(await page.locator("#pg-output code").innerText());
+      const oracle = JSON.parse(await page.locator("#_pg-output code").innerText());
       assert.ok(oracle.decisionTables.length);
-      await page.locator("#pg-preset").selectOption("api-and-db");
+      await page.locator("#_pg-preset").selectOption("api-and-db");
       await page.locator('[data-tab="contracts"]').click();
-      const contracts = await page.locator("#pg-output").innerText();
+      const contracts = await page.locator("#_pg-output").innerText();
       assert.match(contracts, /openapi: .*3\.1/i);
       assert.match(contracts, /CREATE TABLE/i);
       await page.locator('[data-tab="visual"]').click();
-      await page.locator("#pg-preset").selectOption("lint-demo");
+      await page.locator("#_pg-preset").selectOption("lint-demo");
       await page.locator(".pg-warnings").waitFor();
       assert.equal(await impact.count(), 0);
     });

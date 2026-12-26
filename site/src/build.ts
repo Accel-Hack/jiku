@@ -860,7 +860,7 @@ function renderPlaygroundPage(
             : "Run the Pure Rust + WASM engine directly in your browser for real-time rule checks, pure SVG rendering, test oracles, and OpenAPI/SQL export."
         }</p>
       </div>
-      <div id="jiku-playground-root" data-locale="${locale}" data-wasm="${escapeHtml(wasmPath)}"></div>
+      <div id="_jiku-playground-root" data-locale="${locale}" data-wasm="${escapeHtml(wasmPath)}"></div>
     </div></section>`,
   });
 }

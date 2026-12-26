@@ -387,6 +387,7 @@ function indexDocument(entry: WorkspaceSourceEntry): IndexedDocument {
     });
   }
 
+  const extensionLines = new Set<number>();
   const astRefs: { body: string; span: JikuSpan }[] = [];
   for (const attr of ast.header?.attrs?.entries ?? []) {
     collectAstRefValues(attr.value, astRefs);
@@ -426,6 +427,19 @@ function indexDocument(entry: WorkspaceSourceEntry): IndexedDocument {
       });
     }
 
+    if (block.type.startsWith("x-")) {
+      // Keep the block anchor, but exclude both literal and formatted URI values.
+      const exclude = (span?: JikuSpan) => {
+        if (span) for (let line = span.start.line; line <= span.end.line; line++) extensionLines.add(line);
+      };
+      exclude(block.span);
+      for (const stmt of block.statements) exclude(stmt.span);
+      for (const section of block.sections) {
+        exclude(section.span);
+        for (const stmt of section.statements) exclude(stmt.span);
+      }
+      continue;
+    }
     for (const attr of block.attrs?.entries ?? []) {
       collectAstRefValues(attr.value, astRefs);
     }
@@ -564,6 +578,7 @@ function indexDocument(entry: WorkspaceSourceEntry): IndexedDocument {
     const targetKeyPart = match[1]!;
     const anchorPart = match[2];
     const range = offsetsToRange(lineStarts, startOff, startOff + fullLen, bomInText);
+    if (extensionLines.has(range.start.line + 1)) continue;
     const keyStart = startOff + "spec://".length;
     const specKeyRange = offsetsToRange(
       lineStarts,

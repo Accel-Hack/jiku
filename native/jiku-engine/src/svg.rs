@@ -1,4 +1,4 @@
-//! Zero-dependency pure Rust SVG renderer for `state_transitions` and `decision_table` blocks.
+//! Pure Rust SVG renderer for state machines, decision tables and optional charts.
 
 use crate::lint::LintWarning;
 use crate::model::{ConditionCell, DecisionTableBlock, SpecBlock, SpecDocument, StateTransitionsBlock};
@@ -14,15 +14,17 @@ pub struct SvgOutput {
     pub svg: String,
 }
 
-fn escape_xml(s: &str) -> String {
-    s.replace('&', "&amp;")
+pub(crate) fn escape_xml(s: &str) -> String {
+    // XML 1.0 forbids these characters even as numeric entities.
+    s.replace(|c: char| matches!(c, '\0'..='\u{8}' | '\u{b}' | '\u{c}' | '\u{e}'..='\u{1f}' | '\u{fffe}' | '\u{ffff}'), "�")
+        .replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('>', "&gt;")
         .replace('"', "&quot;")
         .replace('\'', "&#39;")
 }
 
-fn estimate_text_px(s: &str, ascii_px: f64) -> usize {
+pub(crate) fn estimate_text_px(s: &str, ascii_px: f64) -> usize {
     let mut w = 0.0_f64;
     for ch in s.chars() {
         w += if (ch as u32) > 0x7f {
@@ -409,7 +411,7 @@ pub fn render_decision_table_svg(block: &DecisionTableBlock) -> String {
             ""
         };
         for (c_idx, cell) in rule.values.iter().enumerate() {
-            let x = col_x[c_idx];
+            let Some(&x) = col_x.get(c_idx) else { continue };
             let w = col_widths[c_idx];
             let txt = match cell {
                 ConditionCell::Single(s) => s.clone(),
@@ -424,7 +426,7 @@ pub fn render_decision_table_svg(block: &DecisionTableBlock) -> String {
         }
         for (o_idx, val) in rule.outcomes.iter().enumerate() {
             let idx = cond_count + o_idx;
-            let x = col_x[idx];
+            let Some(&x) = col_x.get(idx) else { continue };
             let w = col_widths[idx];
             let suffix = if is_subsumed && o_idx + 1 == rule.outcomes.len() {
                 " [subsumed]"
@@ -448,7 +450,14 @@ pub fn render_decision_table_svg(block: &DecisionTableBlock) -> String {
 }
 
 pub fn render_document_svgs(doc: &SpecDocument) -> Vec<SvgOutput> {
+    render_document_svgs_with_issues(doc).0
+}
+
+/// Export commands must be able to distinguish missing charts from an empty document.
+pub fn render_document_svgs_with_issues(doc: &SpecDocument) -> (Vec<SvgOutput>, Vec<String>) {
     let mut out = Vec::new();
+    let mut issues = Vec::new();
+    let mut charts = crate::chart::render_charts(doc, Default::default());
     for blk in &doc.blocks {
         match blk {
             SpecBlock::StateTransitions(st) => out.push(SvgOutput {
@@ -463,16 +472,35 @@ pub fn render_document_svgs(doc: &SpecDocument) -> Vec<SvgOutput> {
                 title: dt.title.clone(),
                 svg: render_decision_table_svg(dt),
             }),
+            SpecBlock::Extension(b) if b.block_type == "x-chart" => {
+                let Some(chart) = charts.remove(&b.id) else { continue };
+                if let Some(message) = chart.error {
+                    issues.push(format!("#{} · {message}", b.id));
+                }
+                if let Some(svg) = chart.svg {
+                    out.push(SvgOutput {
+                        block_id: b.id.clone(),
+                        block_type: b.block_type.clone(),
+                        title: b.title.clone(),
+                        svg,
+                    });
+                }
+            }
             _ => {}
         }
     }
-    out
+    (out, issues)
 }
 
 /// Renders a zero-React, CSP-hardened standalone HTML preview for editor Webviews
 /// (e.g. VS Code `Jiku: Open Live Preview` backed directly by the Pure Rust binary).
 pub fn render_preview_html(doc: &SpecDocument, warnings: &[LintWarning]) -> String {
-    let warn_html = if warnings.is_empty() {
+    let ja = crate::Locale::parse(doc.lang.as_deref().unwrap_or("ja")).is_ja();
+    let has_extensions = doc.blocks.iter().any(|b| matches!(b, SpecBlock::Extension(_)));
+    let warn_html = if warnings.is_empty() && has_extensions {
+        let message = if ja { "拡張ブロックの内容は標準の検証対象外です。" } else { "Standard checks exclude extension contents." };
+        format!("<section class=\"card\">{message}</section>")
+    } else if warnings.is_empty() {
         format!(
             "<section class=\"card ok\"><strong>0-Token Verified</strong> — {} block(s), 0 warnings.</section>",
             doc.blocks.len()
@@ -496,6 +524,10 @@ pub fn render_preview_html(doc: &SpecDocument, warnings: &[LintWarning]) -> Stri
     };
 
     let mut blocks_html = String::new();
+    let mut charts = crate::chart::render_charts(doc, crate::chart::Options {
+        locale: crate::Locale::parse(doc.lang.as_deref().unwrap_or("ja")),
+        dark: false,
+    });
     for blk in &doc.blocks {
         match blk {
             SpecBlock::StateTransitions(st) => {
@@ -513,9 +545,24 @@ pub fn render_preview_html(doc: &SpecDocument, warnings: &[LintWarning]) -> Stri
                 ));
             }
             _ => {
+                let mut notice = String::new();
+                if let Some(chart) = charts.remove(blk.id()) {
+                    if let Some(svg) = chart.svg {
+                        blocks_html.push_str(&format!(
+                            "<section class=\"card\" id=\"{}\">{svg}</section>\n", escape_xml(blk.id())
+                        ));
+                        continue;
+                    }
+                    if let Some(message) = chart.error {
+                        notice = format!("<p class=\"warn\">{}</p>", escape_xml(&message));
+                    }
+                } else {
+                    let message = if ja { "専用の表示に未対応です。" } else { "No dedicated preview available." };
+                    notice = format!("<p>{message}</p>");
+                }
                 let json_body = serde_json::to_string_pretty(blk).unwrap_or_default();
                 blocks_html.push_str(&format!(
-                    "<section class=\"card\" id=\"{}\"><h2>{} <small>#{} ({})</small></h2><pre>{}</pre></section>\n",
+                    "<section class=\"card\" id=\"{}\"><h2>{} <small>#{} ({})</small></h2>{notice}<pre>{}</pre></section>\n",
                     escape_xml(blk.id()),
                     escape_xml(blk.title()),
                     escape_xml(blk.id()),

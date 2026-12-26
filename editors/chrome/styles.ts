@@ -50,6 +50,7 @@ details details, pre { background: var(--subtle); border-radius: 6px; }
 pre, .scroll { max-width: 100%; overflow: auto; }
 pre { padding: 12px; }
 img { display: block; max-width: 100%; height: auto; margin: auto; }
+img.chart { max-width: none; }
 @media (max-width: 800px) { img { max-width: none; } }
 table { border-spacing: 0; width: 100%; text-align: left; font-size: 13px; }
 th, td { padding: 9px 12px; min-width: 5em; border-bottom: 1px solid var(--border); }

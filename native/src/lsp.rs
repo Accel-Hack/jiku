@@ -14,7 +14,7 @@ use jiku_core::{
     EdgeEndpoint, SectionNode, Span, Statement, Value,
 };
 use jiku_engine::{
-    format_jiku, format_markdown_jiku,
+    format_jiku, format_markdown_jiku_with_filename,
     logic::cross_block::spec_document_to_lite,
     logic::repair::{suggest_spec_repairs, RepairHint},
     validate_jiku_with_locale, validate_markdown_jiku, validate_markdown_jiku_with_locale, Locale,
@@ -604,6 +604,7 @@ fn derive_doc_spec_key_and_title(uri: &str, doc: &OpenDoc, ast: &DocumentAst) ->
 fn index_document(uri: &str, doc: &OpenDoc) -> IndexedDoc {
     let mut definitions = Vec::new();
     let mut references = Vec::new();
+    let mut extension_lines = HashSet::new();
 
     if let Some(ast) = parse_ast_for_doc(uri, doc) {
         let (spec_key_opt, title_opt) = derive_doc_spec_key_and_title(uri, doc, &ast);
@@ -677,6 +678,21 @@ fn index_document(uri: &str, doc: &OpenDoc) -> IndexedDoc {
                 }
             }
 
+            if block.block_type.starts_with("x-") {
+                // Extension values are opaque even when a literal was formatted as a URI.
+                let mut exclude = |span: Option<Span>| {
+                    if let Some(span) = span {
+                        extension_lines.extend(span.start.line..=span.end.line);
+                    }
+                };
+                exclude(block.span);
+                for stmt in &block.statements { exclude(stmt.span()); }
+                for section in &block.sections {
+                    exclude(section.span);
+                    for stmt in &section.statements { exclude(stmt.span()); }
+                }
+                continue;
+            }
             if let Some(attrs) = &block.attrs {
                 for entry in &attrs.entries {
                     collect_ast_ref_values(&entry.value, &mut ast_refs);
@@ -755,6 +771,7 @@ fn index_document(uri: &str, doc: &OpenDoc) -> IndexedDoc {
     }
 
     scan_spec_uri_refs(uri, &doc.text, &mut references);
+    references.retain(|r| !extension_lines.contains(&(r.range.start.line + 1)));
 
     IndexedDoc {
         definitions,
@@ -2216,7 +2233,7 @@ pub fn run_lsp() -> ExitCode {
                         .and_then(|uri| docs.get(uri).map(|doc| (uri, doc)))
                         .and_then(|(uri, doc)| {
                             let formatted = if is_markdown_doc(uri, &doc.language_id) {
-                                format_markdown_jiku(&doc.text).ok()?
+                                format_markdown_jiku_with_filename(&doc.text, Some(uri_to_filename(uri))).ok()?
                             } else {
                                 format_jiku(&doc.text).ok()?
                             };

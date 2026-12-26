@@ -7,7 +7,7 @@ mod studio;
 
 use jiku_engine::{
     diff_jiku_inputs, export_openapi_json, export_openapi_yaml, export_sql_ddl, export_test_oracle_json,
-    format_jiku, format_markdown_jiku, list_tbd, render_preview_html, render_svg,
+    format_jiku, format_markdown_jiku_with_filename, list_tbd, render_preview_html,
     validate_jiku_with_locale, validate_markdown_jiku_with_locale, verify_certificate_auto,
     verify_certificates_project, Locale, ValidationResult, VerificationCertificate,
 };
@@ -309,7 +309,7 @@ fn cmd_fmt(args: &[String]) -> ExitCode {
             }
         };
         let fmt_result = if is_markdown(&path) {
-            format_markdown_jiku(&src)
+            format_markdown_jiku_with_filename(&src, path.to_str())
         } else {
             format_jiku(&src)
         };
@@ -470,11 +470,26 @@ fn cmd_svg(args: &[String]) -> ExitCode {
     if args.len() >= 3 && args[1] == "-o" {
         out_dir = Some(&args[2]);
     }
-    let Ok(src) = fs::read_to_string(file) else {
-        eprintln!("Failed to read {file}");
+    let result = match validate_path(Path::new(file), false) {
+        Ok(r) => r,
+        Err(e) => {
+            eprintln!("{e}");
+            return ExitCode::from(1);
+        }
+    };
+    let Some(doc) = result.document else {
+        for d in result.diagnostics {
+            eprintln!("{file}: [{}] {}", d.code, d.message);
+        }
         return ExitCode::from(1);
     };
-    let svgs = render_svg(&src);
+    let (svgs, issues) = jiku_engine::svg::render_document_svgs_with_issues(&doc);
+    if !issues.is_empty() {
+        for issue in issues {
+            eprintln!("{file}: {issue}");
+        }
+        return ExitCode::from(1);
+    }
     if let Some(dir) = out_dir {
         if let Err(e) = fs::create_dir_all(dir) {
             eprintln!("Failed to create {dir}: {e}");
@@ -590,7 +605,7 @@ fn cmd_preview(args: &[String]) -> ExitCode {
     let input_path = PathBuf::from(&args[0]);
     let out_path = args.get(1).map(String::as_str);
 
-    let res = match validate_path(&input_path, true) {
+    let res = match validate_path(&input_path, false) {
         Ok(r) => r,
         Err(e) => {
             eprintln!("{e}");

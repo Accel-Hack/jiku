@@ -3,6 +3,7 @@
 //! Built directly on top of `jiku-core` with zero QuickJS or JavaScript runtime dependencies.
 
 pub mod certificate;
+pub mod chart;
 pub mod diff;
 pub mod exporters;
 pub mod intervals;
@@ -60,30 +61,36 @@ pub struct ValidationResult {
     pub tbd_items: Vec<TbdItem>,
 }
 
-fn derive_spec_key(filename: Option<&str>) -> String {
-    let stem = filename
-        .and_then(|f| std::path::Path::new(f).file_stem())
-        .and_then(|s| s.to_str())
-        .unwrap_or("SPEC");
+/// Stable Markdown identity shared by native tools and TypeScript hosts.
+pub fn derive_spec_key(filename: Option<&str>) -> String {
+    let name = filename.unwrap_or("").rsplit(['/', '\\']).next().unwrap_or("");
+    let stem = match name.rsplit_once('.') {
+        Some((stem, ext)) if ["md", "markdown", "jiku"].iter().any(|e| e.eq_ignore_ascii_case(ext)) => stem,
+        _ => name,
+    };
     if !stem.is_ascii() {
         let hash = stem.bytes().fold(0x811c9dc5_u32, |hash, byte| {
             (hash ^ u32::from(byte)).wrapping_mul(0x01000193)
         });
         return format!("DOC-{hash:08x}");
     }
-    let mut out = String::new();
+    // Preserve case, underscores and literal hyphens. Collapse runs of other characters.
+    let mut result = String::new();
+    let mut separator = false;
     for ch in stem.chars() {
-        if ch.is_ascii_alphanumeric() || ch == '_' || ch == '-' {
-            out.push(ch);
+        if ch.is_ascii_alphanumeric() || matches!(ch, '_' | '-') {
+            if separator { result.push('-'); }
+            separator = false;
+            result.push(ch);
         } else {
-            out.push('-');
+            separator = true;
         }
     }
-    let trimmed = out.trim_matches('-');
-    if trimmed.is_empty() || !trimmed.chars().next().is_some_and(|c| c.is_ascii_alphabetic()) {
-        format!("DOC-{}", if trimmed.is_empty() { "1" } else { trimmed })
-    } else {
-        trimmed.to_uppercase()
+    let key = result.trim_matches('-');
+    match key.as_bytes().first() {
+        None => "SPEC-DOC".into(),
+        Some(first) if first.is_ascii_alphabetic() => key.to_string(),
+        _ => format!("S-{key}"),
     }
 }
 
@@ -231,29 +238,91 @@ fn validate_extracted_markdown(
 }
 
 pub fn format_jiku(source: &str) -> Result<String, Vec<EngineDiagnostic>> {
+    format_fragment(source, None)
+}
+
+// A Markdown fence may refer to the implicit page or to a header in another fence.
+fn format_fragment(source: &str, implicit_page: Option<&str>) -> Result<String, Vec<EngineDiagnostic>> {
     let parsed = parse_jiku_core(source);
-    let errors: Vec<EngineDiagnostic> = parsed
-        .diagnostics
-        .iter()
+    let mut errors: Vec<EngineDiagnostic> = parsed.diagnostics.iter()
         .filter(|d| d.severity == jiku_core::DiagnosticSeverity::Error)
         .map(EngineDiagnostic::from_core)
         .collect();
     if !errors.is_empty() {
         return Err(errors);
     }
-    Ok(format_jiku_core(&parsed.ast))
+    if !parsed.ast.blocks.iter().any(|b| b.block_type.starts_with("x-")) {
+        return Ok(format_jiku_core(&parsed.ast));
+    }
+    if implicit_page.is_none() {
+        let validated = lower_ast(&parsed.ast, false);
+        if validated.document.is_none() {
+            return Err(validated.diagnostics);
+        }
+    }
+
+    let mut canonical = parsed.ast.clone();
+    if let Some(header) = &mut canonical.header {
+        if let Some(attrs) = header.attrs.take() {
+            canonical.properties.splice(0..0, attrs.entries.into_iter().map(|e| jiku_core::PropertyStatement {
+                key: e.key, value: e.value, span: e.span, comments: None,
+            }));
+        }
+        if !canonical.properties.iter().any(|p| p.key == ["version"]) {
+            canonical.properties.insert(0, jiku_core::PropertyStatement {
+                key: vec!["version".into()], value: jiku_core::Value::Number { value: 1., span: None },
+                span: None, comments: None,
+            });
+        }
+    }
+    let page = parsed.ast.header.as_ref().map(|h| h.spec_key.as_str()).or(implicit_page);
+    for block in &mut canonical.blocks {
+        if block.block_type == "decision_table" {
+            for stmt in &mut block.statements {
+                if let jiku_core::Statement::PipeSep(sep) = stmt {
+                    // Unnamed outcomes still occupy one column in canonical Jiku.
+                    if sep.right_count.unwrap_or(0) == 0 {
+                        sep.right_count = Some(1);
+                    }
+                }
+            }
+        } else if block.block_type.starts_with("x-") {
+            model::extension::normalize(block, page, &mut errors);
+            model::extension::canonical_properties(&mut block.statements);
+            for section in &mut block.sections {
+                model::extension::canonical_properties(&mut section.statements);
+            }
+        }
+    }
+    if !errors.is_empty() {
+        return Err(errors);
+    }
+    canonical.trailing_comments.clear();
+    jiku_core::transfer_jiku_comments(&parsed.ast, &mut canonical);
+    let output = format_jiku_core(&canonical);
+    if output.encode_utf16().count() > MAX_INPUT_UTF16_LEN {
+        return Err(vec![EngineDiagnostic::error("JIKU_MAX_LENGTH", "Formatted document exceeds the size limit.", None, None)]);
+    }
+    Ok(output)
 }
 
-/// Formats each embedded ```jiku fence inside a Markdown file in-place while
-/// preserving surrounding Markdown prose, line endings, and BOM byte-for-byte.
+/// Formats each embedded ```jiku fence while preserving the surrounding Markdown.
 pub fn format_markdown_jiku(markdown: &str) -> Result<String, Vec<EngineDiagnostic>> {
+    format_markdown_jiku_with_filename(markdown, None)
+}
+
+pub fn format_markdown_jiku_with_filename(
+    markdown: &str, filename: Option<&str>,
+) -> Result<String, Vec<EngineDiagnostic>> {
     let extracted = extract_embedded_jiku(markdown);
     if !extracted.has_jiku {
         return Ok(markdown.to_string());
     }
+    let validation = validate_extracted_markdown(&extracted, filename, false, Locale::En);
+    let Some(doc) = validation.document else { return Err(validation.diagnostics) };
     let mut replacements = Vec::with_capacity(extracted.fences.len());
     for fence in &extracted.fences {
-        let formatted = format_jiku(&fence.raw_body)?;
+        let formatted = format_fragment(&fence.raw_body, Some(&doc.spec_key))?;
         replacements.push(formatted.trim_end_matches('\n').to_string());
     }
     Ok(replace_markdown_jiku_fences(
@@ -311,7 +380,7 @@ pub fn diff_jiku(before: &str, after: &str) -> BehaviorDiffResult {
 }
 
 pub fn render_svg(source: &str) -> Vec<SvgOutput> {
-    match validate_jiku(source, true).document {
+    match validate_jiku(source, false).document {
         Some(doc) => render_document_svgs(&doc),
         None => Vec::new(),
     }

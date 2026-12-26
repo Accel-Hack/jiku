@@ -3,6 +3,22 @@ import { base, id, jsonValue, text } from "./block-fields";
 import { specGroupKeySchema } from "./group-key";
 import { docStatuses, sourceCommitSchema } from "./spec-metadata";
 
+// Integer-like keys are enumerated numerically by JS, losing the original
+// row order. Keep lexical order off the wire and out of semantic comparisons.
+const sourceOrder = Symbol.for("@jiku-lang/jiku/source-order");
+export function rememberKeyOrder(value: object, keys: readonly string[]) {
+  if (keys.some(k => /^\d+$/.test(k))) {
+    Object.defineProperty(value, sourceOrder, { value: [...new Set(keys)], configurable: true });
+  }
+}
+export function sourceKeys(value: object): string[] {
+  const order = (value as { [sourceOrder]?: string[] })[sourceOrder];
+  const keys = Object.keys(value);
+  if (!order) return keys;
+  const rest = new Set(keys);
+  return [...order.filter(k => rest.delete(k)), ...rest];
+}
+
 export const specTypeMaxLength = 100;
 export const defaultSpecType = "spec";
 /** The `version` every document carries (governance.md 2.1). */

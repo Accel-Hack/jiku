@@ -156,6 +156,57 @@ test("GitHub file preview uses the packaged Jiku engine and preserves native vie
   await panel.locator("img").evaluate(image => image.decode());
   await code.click();
 
+  const charts = await readFile("examples/charts.jiku", "utf8");
+  await visit(page, "charts.jiku", charts);
+  await button.click();
+  await panel.locator("#share img").waitFor();
+  assert.deepEqual(await panel.locator("article > details").evaluateAll(nodes => nodes.map(n => n.id)),
+    ["rates", "prices", "days", "share"]);
+  assert.equal(await panel.locator("img").count(), 3);
+  await panel.locator("img").evaluateAll(images => Promise.all(images.map(image => image.decode())));
+  await panel.locator("#share").evaluate(section => { section.open = false; });
+  await page.evaluate(() => { location.hash = "share"; });
+  await page.waitForFunction(() => {
+    const section = document.querySelector("#jiku-preview").shadowRoot.getElementById("share");
+    return section.open && section.getBoundingClientRect().top < innerHeight;
+  });
+  await code.click();
+  const numeric = `[spec SALES] "Data"
+version = 1
+
+[[x-ah.divisions #sales]] "Summary"
+"列" = ["Sales"]
+"10" = [100000000]
+"2" = [1]
+
+[[x-chart #share]] "Pie"
+type = pie
+source = &#sales
+series = ["Sales"]
+`;
+  await visit(page, "numeric.jiku", numeric);
+  await button.click();
+  await panel.locator("#share img").waitFor();
+  assert.deepEqual(await panel.locator("#sales tbody th").allTextContents(), ["10", "2"]);
+  const pixel = await panel.locator("#share img").evaluate(async image => {
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(image, 0, 0);
+    return Array.from(ctx.getImageData(240, 200, 1, 1).data);
+  });
+  assert.deepEqual(pixel, [37, 99, 235, 255]);
+  await code.click();
+  await visit(page, "broken.jiku", charts.replace("DELIVERY#rates", "DELIVERY#missing"));
+  await button.click();
+  await panel.locator("aside").waitFor();
+  assert.match(await panel.locator("aside").textContent(), /#missing/);
+  assert.match(await panel.locator("#prices").textContent(), /spec:\/\/DELIVERY#missing/);
+  assert.equal(await panel.locator("img").count(), 2);
+  await code.click();
+
   await visit(page, "showcase.jiku", await readFile("examples/jiku-showcase.jiku", "utf8"), true);
   await button.click();
   await panel.locator("h2").waitFor();
@@ -189,7 +240,12 @@ type = report
 "合計" = [12000, 12000]
 "担当別の棒グラフ" = "甲 ■■■■"
 "明細の列" = ["担当", "売上"]
-"明細" = [["甲", 12000]]`;
+"明細" = [["甲", 12000]]
+
+[[x-chart #bar]] "売上と費用"
+type = bar
+source = &SAMPLE#totals
+series = ["売上", "費用"]`;
   await visit(page, "test.jiku", report);
   await page.evaluate(() => {
     history.pushState({}, "", location.pathname.replace("/blob/", "/blame/"));
@@ -203,6 +259,7 @@ type = report
   await button.click();
   assert.equal(await blame.getAttribute("aria-pressed"), "false");
   await panel.locator(".ledger").first().waitFor();
+  await panel.locator("#bar img").evaluate(image => image.decode());
   const totals = panel.getByRole("table", { name: "収支" });
   const sections = panel.locator("article > details");
   const order = section => section.locator(":scope > div > .properties, :scope > div > .scroll")

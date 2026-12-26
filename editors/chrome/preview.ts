@@ -29,7 +29,7 @@ function table(headings: string[], rows: string[][], outcomeStart = Infinity) {
   return wrapper;
 }
 
-function blockContent(block: SpecBlock, diagrams: Preview["diagrams"], ja: boolean) {
+function blockContent(block: SpecBlock, diagrams: Preview["diagrams"], ja: boolean, order?: string[]) {
   const body = element("div");
   if ("description" in block && block.description) body.append(element("p", block.description));
   switch (block.type) {
@@ -43,15 +43,23 @@ function blockContent(block: SpecBlock, diagrams: Preview["diagrams"], ja: boole
         block.conditions.length,
       ));
       break;
-    case "state_transitions": {
+    case "state_transitions":
+    case "x-chart": {
+      if (block.type === "x-chart" && !Object.hasOwn(diagrams, block.id)) {
+        renderExtension(body, block);
+        break;
+      }
       // Render as an image, never insert SVG or file contents as page markup.
       const image = element("img");
-      image.alt = block.title;
+      if (block.type === "x-chart") image.className = "chart";
+      image.alt = block.type === "x-chart"
+        ? `${block.title} · ${block.properties?.source}` : block.title;
       image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(diagrams[block.id]!);
       const diagram = element("div");
       diagram.className = "scroll";
       diagram.append(image);
       body.append(diagram);
+      if (block.type !== "state_transitions") break;
       for (const invariant of block.invariants ?? []) {
         body.append(element("p", `#${invariant.id} · ${invariant.description ?? JSON.stringify(invariant)}`));
       }
@@ -132,7 +140,7 @@ function blockContent(block: SpecBlock, diagrams: Preview["diagrams"], ja: boole
       }
       break;
     default:
-      renderExtension(body, block);
+      renderExtension(body, block, order);
   }
   return body;
 }
@@ -151,9 +159,14 @@ export function renderPreview(root: ShadowRoot, preview: Preview, request: Previ
   content.lang = request.locale;
   if (doc) {
     const header = element("header");
+    header.lang = doc.lang ?? request.locale;
     header.append(element("h2", doc.title), element("code", doc.spec_key));
     content.append(header);
-    if (doc.description) content.append(element("p", doc.description));
+    if (doc.description) {
+      const description = element("p", doc.description);
+      description.lang = header.lang;
+      content.append(description);
+    }
   }
   const labels = ja
     ? { added: "追加", modified: "変更", removed: "削除" }
@@ -176,7 +189,7 @@ export function renderPreview(root: ShadowRoot, preview: Preview, request: Previ
     }
     if (report.impact === "breaking") overview.append(element("strong", ja ? "破壊的変更" : "Breaking change"));
     if (!report.complete) overview.append(element("strong", ja ? "比較未完了" : "Incomplete comparison"));
-    if (!changes.length && !report.notes.length && report.complete) {
+    if (!changes.length && !report.notes.length && !doc?.blocks.length && report.complete) {
       overview.append(element("span", ja ? "仕様上の変更なし" : "No semantic changes"));
     }
     content.append(overview);
@@ -191,17 +204,24 @@ export function renderPreview(root: ShadowRoot, preview: Preview, request: Previ
   for (const block of doc?.blocks ?? []) {
     const section = element("details");
     section.open = true;
+    section.id = block.id;
     const summary = element("summary");
     const kind = ja ? blockSearchTypeLabels[block.type as Block["type"]] ?? block.type : block.type.replaceAll("_", " ");
     const policy = block.type === "decision_table" && block.hit_policy ? " · " + block.hit_policy : "";
     const change = report?.changes[block.id];
+    if (report && !change && block.type === "x-chart") {
+      summary.append(element("b", ja ? "参照先の変更" : "Source changed"));
+    }
     if (change) {
       const tag = element("b", labels[change.action]);
       tag.className = change.action;
       summary.append(tag);
     }
-    summary.append(element("strong", block.title), element("code", "#" + block.id), element("small", kind + policy));
-    const body = blockContent(block, diagrams, ja);
+    const heading = element("strong", block.title);
+    heading.lang = doc?.lang ?? request.locale;
+    summary.append(heading, element("code", "#" + block.id), element("small", kind + policy));
+    const body = blockContent(block, diagrams, ja, preview.rowOrder?.[block.id]);
+    body.lang = heading.lang;
     if (change) {
       const delta = element("div");
       for (const finding of change.findings) delta.append(element("p", finding));

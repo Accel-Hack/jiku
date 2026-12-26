@@ -77,6 +77,8 @@ Check `review.complete` independently because a break and an incomplete check ca
 | **`contracts`** (2 contract blocks) | `api_operation`, `data_model` | Path placeholder parity, JSON Schema example checks, PK/FK/index integrity, OpenAPI & SQL DDL bidirectional sync + drift detection |
 | **Extensions** | `x-<org>.<name>` / `JikuBlockPack` | Domain-specific custom blocks & packs registered via `@jiku-lang/jiku/plugin` without bloating core |
 
+[Chart a table with `x-chart`](docs/charts.en.md) · [One table, three charts](examples/charts.jiku)
+
 ## Try in 1 Command
 
 Pick the runtime you already have—no `git clone` required.

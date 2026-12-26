@@ -73,6 +73,17 @@ function mount(code: HTMLButtonElement, section: HTMLElement) {
   const shadow = panel.attachShadow({ mode: "open" });
   section.prepend(panel);
 
+  function followFragment() {
+    if (panel.hidden || !location.hash) return;
+    let id: string;
+    try { id = decodeURIComponent(location.hash.slice(1)); } catch { return; }
+    const target = shadow.getElementById(id);
+    if (target instanceof HTMLDetailsElement) {
+      target.open = true;
+      target.scrollIntoView({ block: "start" });
+    }
+  }
+  window.addEventListener("hashchange", followFragment);
   let revision = 0;
   async function render() {
     const current = ++revision;
@@ -88,6 +99,7 @@ function mount(code: HTMLButtonElement, section: HTMLElement) {
       if (current !== revision || !panel.isConnected) return;
       if (!preview) throw new Error("Preview unavailable");
       renderPreview(shadow, preview, request);
+      followFragment();
     } catch {
       if (current !== revision) return;
       showStatus(shadow, locale === "ja" ? "プレビューを作成できませんでした。ページを再読み込みしてください。" : "Preview unavailable. Reload the page to try again.");
@@ -142,6 +154,7 @@ function mount(code: HTMLButtonElement, section: HTMLElement) {
     remove() {
       select(false);
       colors.disconnect();
+      window.removeEventListener("hashchange", followFragment);
       darkMode.removeEventListener("change", refreshTheme);
       group.removeEventListener("click", onClick, true);
       item.remove();
