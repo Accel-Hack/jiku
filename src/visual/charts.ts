@@ -47,6 +47,7 @@ export function renderCharts(
       blocks.push({
         type: "extension", block_type: b.type, id: b.id, title: b.title,
         properties: tableProperties(b),
+        ...(b.type === "x-chart" && b.sections ? { sections: b.sections } : {}),
       });
     }
   }

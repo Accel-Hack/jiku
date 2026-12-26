@@ -232,29 +232,69 @@ fn validate_extracted_markdown(
 }
 
 pub fn format_jiku(source: &str) -> Result<String, Vec<EngineDiagnostic>> {
+    format_fragment(source, None)
+}
+
+// A Markdown fence may refer to the implicit page or to a header in another fence.
+fn format_fragment(source: &str, implicit_page: Option<&str>) -> Result<String, Vec<EngineDiagnostic>> {
     let parsed = parse_jiku_core(source);
-    let errors: Vec<EngineDiagnostic> = parsed
-        .diagnostics
-        .iter()
+    let mut errors: Vec<EngineDiagnostic> = parsed.diagnostics.iter()
         .filter(|d| d.severity == jiku_core::DiagnosticSeverity::Error)
         .map(EngineDiagnostic::from_core)
         .collect();
     if !errors.is_empty() {
         return Err(errors);
     }
-    Ok(format_jiku_core(&parsed.ast))
+    if !parsed.ast.blocks.iter().any(|b| b.block_type.starts_with("x-")) {
+        return Ok(format_jiku_core(&parsed.ast));
+    }
+    if implicit_page.is_none() {
+        let validated = lower_ast(&parsed.ast, false);
+        if validated.document.is_none() {
+            return Err(validated.diagnostics);
+        }
+    }
+
+    let mut canonical = parsed.ast.clone();
+    let page = parsed.ast.header.as_ref().map(|h| h.spec_key.as_str()).or(implicit_page);
+    for block in &mut canonical.blocks {
+        if block.block_type.starts_with("x-") {
+            model::extension::normalize(block, page, &mut errors);
+            // Reattach by canonical statement identity, including orphan comments.
+            for stmt in block.statements.iter_mut().chain(block.sections.iter_mut().flat_map(|s| &mut s.statements)) {
+                *stmt.comments_mut() = None;
+            }
+        }
+    }
+    if !errors.is_empty() {
+        return Err(errors);
+    }
+    canonical.trailing_comments.clear();
+    jiku_core::transfer_jiku_comments(&parsed.ast, &mut canonical);
+    let output = format_jiku_core(&canonical);
+    if output.encode_utf16().count() > MAX_INPUT_UTF16_LEN {
+        return Err(vec![EngineDiagnostic::error("JIKU_MAX_LENGTH", "Formatted document exceeds the size limit.", None, None)]);
+    }
+    Ok(output)
 }
 
-/// Formats each embedded ```jiku fence inside a Markdown file in-place while
-/// preserving surrounding Markdown prose, line endings, and BOM byte-for-byte.
+/// Formats each embedded ```jiku fence while preserving the surrounding Markdown.
 pub fn format_markdown_jiku(markdown: &str) -> Result<String, Vec<EngineDiagnostic>> {
+    format_markdown_jiku_with_filename(markdown, None)
+}
+
+pub fn format_markdown_jiku_with_filename(
+    markdown: &str, filename: Option<&str>,
+) -> Result<String, Vec<EngineDiagnostic>> {
     let extracted = extract_embedded_jiku(markdown);
     if !extracted.has_jiku {
         return Ok(markdown.to_string());
     }
+    let validation = validate_extracted_markdown(&extracted, filename, false, Locale::En);
+    let Some(doc) = validation.document else { return Err(validation.diagnostics) };
     let mut replacements = Vec::with_capacity(extracted.fences.len());
     for fence in &extracted.fences {
-        let formatted = format_jiku(&fence.raw_body)?;
+        let formatted = format_fragment(&fence.raw_body, Some(&doc.spec_key))?;
         replacements.push(formatted.trim_end_matches('\n').to_string());
     }
     Ok(replace_markdown_jiku_fences(
@@ -312,7 +352,7 @@ pub fn diff_jiku(before: &str, after: &str) -> BehaviorDiffResult {
 }
 
 pub fn render_svg(source: &str) -> Vec<SvgOutput> {
-    match validate_jiku(source, true).document {
+    match validate_jiku(source, false).document {
         Some(doc) => render_document_svgs(&doc),
         None => Vec::new(),
     }

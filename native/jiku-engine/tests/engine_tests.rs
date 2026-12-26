@@ -163,7 +163,7 @@ fn charts_follow_their_table_in_native_svg_and_preview() {
     assert!(svgs[2].svg.contains("<polyline"));
     assert!(svgs[3].svg.contains("38.8%"));
 
-    let broken = src.replacen("&DELIVERY#rates", "&DELIVERY#missing", 1);
+    let broken = src.replacen("DELIVERY#rates", "DELIVERY#missing", 1);
     let validation = validate_jiku(&broken, false);
     assert!(validation.valid);
     let html = jiku_engine::render_preview_html(&validation.document.unwrap(), &validation.warnings);

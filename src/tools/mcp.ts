@@ -435,7 +435,7 @@ export class JikuMcpServer {
         const resolved = resolveInput(args, "source", "path", "filename");
         if ("error" in resolved) return toolErr(resolved.error);
         const filePath = effectiveFilePath(resolved.filename, resolved.source);
-        const res = validateJikuInput(resolved.source, { allowTbd: true, filePath });
+        const res = validateJikuInput(resolved.source, { allowTbd: false, filePath });
         if (!res.document) {
           return toolErr(JSON.stringify({ diagnostics: res.diagnostics }, null, 2));
         }
@@ -443,6 +443,9 @@ export class JikuMcpServer {
           ? formatSpecJiku(res.document)
           : resolved.source;
         const svgs = this.renderSvg(jikuSource);
+        const rendered = new Set(svgs.map(svg => svg.block_id));
+        const missing = res.document.blocks.filter(b => b.type === "x-chart" && !rendered.has(b.id));
+        if (missing.length) return toolErr("Could not render " + missing.map(b => "#" + b.id).join(", "));
         return toolOk(JSON.stringify(svgs, null, 2));
       }
       default:

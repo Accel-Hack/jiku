@@ -165,7 +165,7 @@ test("GitHub file preview uses the packaged Jiku engine and preserves native vie
   assert.equal(await panel.locator("img").count(), 3);
   await panel.locator("img").evaluateAll(images => Promise.all(images.map(image => image.decode())));
   await code.click();
-  await visit(page, "broken.jiku", charts.replace("&DELIVERY#rates", "&DELIVERY#missing"));
+  await visit(page, "broken.jiku", charts.replace("DELIVERY#rates", "DELIVERY#missing"));
   await button.click();
   await panel.locator("aside").waitFor();
   assert.match(await panel.locator("aside").textContent(), /#missing/);

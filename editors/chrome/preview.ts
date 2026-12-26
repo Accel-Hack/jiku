@@ -156,7 +156,7 @@ export function renderPreview(root: ShadowRoot, preview: Preview, request: Previ
   const ja = request.locale === "ja";
   root.host.setAttribute("data-theme", request.theme);
   const content = element("article");
-  content.lang = request.locale;
+  content.lang = doc?.lang ?? request.locale;
   if (doc) {
     const header = element("header");
     header.append(element("h2", doc.title), element("code", doc.spec_key));

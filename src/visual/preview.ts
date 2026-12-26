@@ -23,6 +23,7 @@ function renderSpecPreviewHtml(
   const doc = parseJikuInput(source, filePath ? { filePath } : undefined);
   const warnings = collectSpecLintWarnings(doc);
 
+  const hasExtensions = doc.blocks.some(block => block.type.startsWith("x-"));
   const warnSection =
     warnings.length > 0
       ? `<section class="card warn"><h2>0-Token Findings (${warnings.length})</h2><ul>${warnings
@@ -31,6 +32,8 @@ function renderSpecPreviewHtml(
               `<li><code>${escapeHtml(w.rule)}</code> <strong>#${escapeHtml(w.blockId)}</strong>: ${escapeHtml(w.message)}</li>`,
           )
           .join("")}</ul></section>`
+      : hasExtensions
+      ? `<section class="card">${doc.lang?.startsWith("ja") ? "拡張ブロックの内容は標準の検証対象外です。" : "Standard checks exclude extension contents."}</section>`
       : `<section class="card ok"><strong>0-Token Verified</strong> — ${doc.blocks.length} blocks, 0 warnings.</section>`;
 
   const charts = renderCharts(doc);
@@ -44,7 +47,8 @@ function renderSpecPreviewHtml(
       }
       const chart = charts.get(block.id);
       if (chart?.svg) return `<section class="card" id="${escapeHtml(block.id)}">${chart.svg}</section>`;
-      const warning = chart?.error ? `<p class="warn">${escapeHtml(chart.error)}</p>` : "";
+      const warning = chart?.error ? `<p class="warn">${escapeHtml(chart.error)}</p>`
+        : `<p>${doc.lang?.startsWith("ja") ? "専用の表示に未対応です。" : "No dedicated preview available."}</p>`;
       return `<section class="card" id="${escapeHtml(block.id)}"><h2>${escapeHtml(block.title)} <small>#${escapeHtml(block.id)} (${escapeHtml(block.type)})</small></h2>${warning}<pre>${escapeHtml(JSON.stringify(block, null, 2))}</pre></section>`;
     })
     .join("\n");

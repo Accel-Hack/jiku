@@ -448,7 +448,13 @@ pub fn render_decision_table_svg(block: &DecisionTableBlock) -> String {
 }
 
 pub fn render_document_svgs(doc: &SpecDocument) -> Vec<SvgOutput> {
+    render_document_svgs_with_issues(doc).0
+}
+
+/// Export commands must be able to distinguish missing charts from an empty document.
+pub fn render_document_svgs_with_issues(doc: &SpecDocument) -> (Vec<SvgOutput>, Vec<String>) {
     let mut out = Vec::new();
+    let mut issues = Vec::new();
     let mut charts = crate::chart::render_charts(doc, Default::default());
     for blk in &doc.blocks {
         match blk {
@@ -465,7 +471,11 @@ pub fn render_document_svgs(doc: &SpecDocument) -> Vec<SvgOutput> {
                 svg: render_decision_table_svg(dt),
             }),
             SpecBlock::Extension(b) if b.block_type == "x-chart" => {
-                if let Some(svg) = charts.remove(&b.id).and_then(|c| c.svg) {
+                let Some(chart) = charts.remove(&b.id) else { continue };
+                if let Some(message) = chart.error {
+                    issues.push(format!("#{} · {message}", b.id));
+                }
+                if let Some(svg) = chart.svg {
                     out.push(SvgOutput {
                         block_id: b.id.clone(),
                         block_type: b.block_type.clone(),
@@ -477,13 +487,18 @@ pub fn render_document_svgs(doc: &SpecDocument) -> Vec<SvgOutput> {
             _ => {}
         }
     }
-    out
+    (out, issues)
 }
 
 /// Renders a zero-React, CSP-hardened standalone HTML preview for editor Webviews
 /// (e.g. VS Code `Jiku: Open Live Preview` backed directly by the Pure Rust binary).
 pub fn render_preview_html(doc: &SpecDocument, warnings: &[LintWarning]) -> String {
-    let warn_html = if warnings.is_empty() {
+    let ja = crate::Locale::parse(doc.lang.as_deref().unwrap_or("ja")).is_ja();
+    let has_extensions = doc.blocks.iter().any(|b| matches!(b, SpecBlock::Extension(_)));
+    let warn_html = if warnings.is_empty() && has_extensions {
+        let message = if ja { "拡張ブロックの内容は標準の検証対象外です。" } else { "Standard checks exclude extension contents." };
+        format!("<section class=\"card\">{message}</section>")
+    } else if warnings.is_empty() {
         format!(
             "<section class=\"card ok\"><strong>0-Token Verified</strong> — {} block(s), 0 warnings.</section>",
             doc.blocks.len()
@@ -528,6 +543,7 @@ pub fn render_preview_html(doc: &SpecDocument, warnings: &[LintWarning]) -> Stri
                 ));
             }
             _ => {
+                let mut notice = String::new();
                 if let Some(chart) = charts.remove(blk.id()) {
                     if let Some(svg) = chart.svg {
                         blocks_html.push_str(&format!(
@@ -536,14 +552,15 @@ pub fn render_preview_html(doc: &SpecDocument, warnings: &[LintWarning]) -> Stri
                         continue;
                     }
                     if let Some(message) = chart.error {
-                        blocks_html.push_str(&format!(
-                            "<aside class=\"card warn\">#{} · {}</aside>", escape_xml(blk.id()), escape_xml(&message)
-                        ));
+                        notice = format!("<p class=\"warn\">{}</p>", escape_xml(&message));
                     }
+                } else {
+                    let message = if ja { "専用の表示に未対応です。" } else { "No dedicated preview available." };
+                    notice = format!("<p>{message}</p>");
                 }
                 let json_body = serde_json::to_string_pretty(blk).unwrap_or_default();
                 blocks_html.push_str(&format!(
-                    "<section class=\"card\" id=\"{}\"><h2>{} <small>#{} ({})</small></h2><pre>{}</pre></section>\n",
+                    "<section class=\"card\" id=\"{}\"><h2>{} <small>#{} ({})</small></h2>{notice}<pre>{}</pre></section>\n",
                     escape_xml(blk.id()),
                     escape_xml(blk.title()),
                     escape_xml(blk.id()),

@@ -31,7 +31,7 @@ series = ["Standard", "Express"]
 
 | Setting | Meaning |
 | --- | --- |
-| `source` | Same-page `&KEY#block`. Forward references work. No external requests |
+| `source` | Same-page `&KEY#block` or `&#block`. Forward references work. No external requests |
 | `series` | Distinct numeric column names in display order. Empty cells, currency strings and predicates are invalid |
 | `label` | Defaults to the first column. Select another by name, e.g. `label = "Zone"`. Use one value per row |
 | Position | Charts appear where their `[[x-chart]]` block occurs. The source table stays in place |
@@ -50,11 +50,15 @@ The last two report adapters run in Chrome, Playground and TypeScript previews. 
 ## Preview and verification
 
 ```sh
+bun src/cli.ts fmt --check examples/charts.jiku
+bun src/cli.ts lint examples/charts.jiku
 bun src/visual/preview.ts examples/charts.jiku charts.html
 cargo run --manifest-path native/Cargo.toml -- svg examples/charts.jiku -o .work/charts
 ```
 
 - Select **Jiku** on GitHub file and Blame pages. In pull requests, the diff view marks unchanged charts linked to an edited table as **Source changed**.
-- Preview errors retain the settings and explain the problem. Standalone SVG export includes only renderable diagrams.
+- `fmt` writes `type = bar` as `type = "bar"` and `source = &#rates` as `source = "spec://DELIVERY#rates"`. Both inputs produce the same chart.
+- Previews retain the settings and explain invalid references, values, unsupported properties and sections. Resolve `?` placeholders before rendering.
+- `lint` reports extension warnings and exits with status 0 for warnings alone. Use the native `svg` command above to check rendering. It exits with status 1 before writing files if a chart fails.
 - Limits are 1–100 rows, 64 charts and 8 MiB of chart SVG per page. Each label, series name and unit allows 512 bytes. Values may be zero or have magnitudes from `1e-12` through `9007199254740991`.
 - `x-chart` uses the [extension contract](../spec/governance.en.md). Each block still raises one `JIKU_EXTENSION_BLOCK` warning. Standard reference checks, lint and impact analysis ignore these properties. Merges treat each extension as one block.

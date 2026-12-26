@@ -111,6 +111,17 @@ fn resolve<'a>(
     opts: Options,
 ) -> Result<Chart<'a>, String> {
     let props = &block.properties;
+    if !block.sections.is_empty()
+        || props.as_object().is_some_and(|p| {
+            p.keys()
+                .any(|key| !matches!(key.as_str(), "type" | "source" | "series" | "label"))
+        })
+    {
+        return Err(opts.text(
+            "Unsupported chart settings. Use only type, source, series and label.",
+            "未対応の設定があります。グラフには type、source、series、label のみ指定できます。",
+        ));
+    }
     let kind = match props["type"].as_str() {
         Some("bar") => Kind::Bar,
         Some("line") => Kind::Line,

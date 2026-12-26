@@ -3,9 +3,12 @@ import { readFileSync } from "node:fs";
 import { collectSpecReferences } from "@jiku-lang/jiku/references";
 import { collectSpecLintWarnings } from "@jiku-lang/jiku/lint";
 import { mergeSpecDocuments } from "@jiku-lang/jiku/merge";
-import { formatSpecJiku, parseSpecJiku, validateSpecJiku } from "@jiku-lang/jiku/spec-blocks";
+import { formatJikuInput, formatSpecJiku, parseSpecJiku, validateSpecJiku } from "@jiku-lang/jiku/spec-blocks";
 import { renderCharts } from "@jiku-lang/jiku/visual";
-import { renderSvgWasm } from "@jiku-lang/jiku/wasm";
+import { formatJikuWasm, renderSvgWasm, validateJikuWasm } from "@jiku-lang/jiku/wasm";
+import { lintSources } from "@jiku-lang/jiku/tools/lint";
+import { buildWorkspaceIndex } from "../src/tools/lsp-intelligence";
+import { JikuMcpServer } from "../src/tools/mcp";
 import { compare } from "../editors/chrome/report";
 
 const example = readFileSync(new URL("../examples/charts.jiku", import.meta.url), "utf8");
@@ -32,12 +35,75 @@ test("x-chart stays an opaque extension in the language, references, lint, forma
   expect(result.valid).toBe(true);
   expect(result.diagnostics.map(d => d.code)).toEqual(["JIKU_EXTENSION_BLOCK", "JIKU_EXTENSION_BLOCK"]);
   const doc = result.document!;
+  expect(result.references).toEqual([]);
   expect(collectSpecReferences(doc)).toEqual([]);
   expect(collectSpecLintWarnings(doc)).toEqual([]);
   expect(parseSpecJiku(formatSpecJiku(doc))).toEqual(doc);
   expect(renderCharts(doc).get("plot")?.error).toContain("this page");
   const resultMerge = mergeSpecDocuments(parseSpecJiku(source), doc, parseSpecJiku(source.replace("bar", "pie")));
   expect(resultMerge.conflicts).toEqual([{ kind: "block", blockId: "plot" }]);
+});
+
+test("formatters agree on canonical extension strings, comments and local references", () => {
+  expect(formatJikuInput(example)).toBe(example);
+  const literal = example.replaceAll('"spec://DELIVERY#rates"', "&#rates").replace('"bar"', "bar");
+  expect(formatJikuInput(literal)).toBe(example);
+  expect(formatJikuWasm(literal).formatted).toBe(example);
+  expect(renderSvgWasm(literal)).toEqual(renderSvgWasm(example));
+  expect(renderCharts(parseSpecJiku(literal))).toEqual(renderCharts(parseSpecJiku(example)));
+  const annotated = literal.replace("type = bar", "type = bar // keep this note");
+  const once = formatJikuInput(annotated);
+  expect(once.match(/keep this note/g)).toHaveLength(1);
+  expect(formatJikuWasm(annotated).formatted).toBe(once);
+  expect(formatJikuInput(once)).toBe(once);
+  const md = ["# Notes", "", "```jiku", literal.trimEnd(), "```", "After", ""].join("\n");
+  const formatted = formatJikuInput(md, { filePath: "charges.md" });
+  expect(formatted).toBe(md.replace(literal, example));
+  expect(formatJikuInput(formatted, { filePath: "charges.md" })).toBe(formatted);
+});
+
+test("lint and editor references ignore extension values before and after fmt", () => {
+  const raw = source.replace("&DEMO#data", "&DEMO#absent") +
+    '\n[note #item] "Note"\ntarget = { refs = [&OTHER#absent] }\n';
+  for (const text of [raw, formatJikuInput(raw)]) {
+    const page = validateSpecJiku(text);
+    expect(page.references).toEqual([]);
+    const lint = lintSources([{ file: "demo.jiku", source: text }]);
+    expect(lint.errors).toEqual([]);
+    expect(lint.diagnostics.map(d => [d.severity, d.code, d.span?.start.line])).toEqual([
+      ["warning", "JIKU_EXTENSION_BLOCK", 4], ["warning", "JIKU_EXTENSION_BLOCK", 9],
+    ]);
+    const workspace = buildWorkspaceIndex([{ uri: "file:///demo.jiku", path: "demo.jiku", text }]);
+    expect(workspace.allReferences).toEqual([]);
+    expect(plot(text).error).toContain("absent");
+  }
+});
+
+test("preserve unknown settings and typed sections instead of silently dropping them", () => {
+  for (const extra of ['colour = "purple"', '[note #n] "Note"\ntext = "show me"']) {
+    const text = source.replace('series = ["Count"]', 'series = ["Count"]\n' + extra);
+    expect(validateSpecJiku(text).valid).toBe(true);
+    expect(validateJikuWasm(text).valid).toBe(true);
+    expect(plot(text).error).toContain("Unsupported chart settings");
+    expect(renderSvgWasm(text)).toEqual([]);
+  }
+  const invalid = source.replace("type = bar", "type = bar\n| 1 |");
+  expect(validateSpecJiku(invalid).valid).toBe(false);
+  expect(validateJikuWasm(invalid).diagnostics.some(d => d.code === "JIKU_UNEXPECTED_STATEMENT")).toBe(true);
+  expect(formatJikuWasm(invalid).ok).toBe(false);
+});
+
+test("unresolved labels and missing charts never produce a successful partial MCP export", () => {
+  const server = new JikuMcpServer();
+  for (const text of [example.replace('type = "bar"', 'type = "bar"\nlabel = ? "pick one"'),
+    example.replace("DELIVERY#rates", "DELIVERY#absent")]) {
+    const reply = server.handleMessage({
+      jsonrpc: "2.0", id: 4, method: "tools/call",
+      params: { name: "jiku_render_svg", arguments: { source: text } },
+    }) as { result: { isError: boolean } };
+    expect(reply.result.isError).toBe(true);
+    expect(renderSvgWasm(text).some(s => s.block_id === "prices")).toBe(false);
+  }
 });
 
 test("one decision table drives three charts in the visual API and direct Rust/WASM SVG export", () => {
@@ -124,7 +190,7 @@ test("Chrome PR uses full revisions and shows dependent charts without counting 
   const data = diff(example.replace('"480"', '"440"'));
   expect(Object.keys(data.report!.changes)).toEqual(["rates"]);
   expect(data.diagrams.prices).toContain("440");
-  const onlyChart = diff(example.replace("type = bar", "type = line"));
+  const onlyChart = diff(example.replace('type = "bar"', 'type = "line"'));
   expect(onlyChart.diagrams.prices).toContain("<polyline");
   const removed = diff(example.split("[[x-chart")[0]!);
   expect(removed.diagrams.share).toContain("38.8%");

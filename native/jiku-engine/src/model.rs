@@ -1,5 +1,7 @@
 //! Layer 2/3 data model and AST lowering for the 6 standard Jiku v2 blocks + `x-` extensions.
 
+pub(crate) mod extension;
+
 use jiku_core::ast::{
     BlockNode, DiagnosticSeverity, DocumentAst, EdgeEndpoint, EdgeOperator, EdgeStatement,
     ObjectValue, PipeRowStatement, PropertyEntry, Span, Statement, Value,
@@ -476,7 +478,10 @@ pub struct ExtensionBlock {
     pub block_type: String,
     pub id: String,
     pub title: String,
+    #[serde(default)]
     pub properties: JsonValue,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sections: Vec<JsonValue>,
 }
 
 pub struct LoweringOutput {
@@ -1901,20 +1906,9 @@ pub fn lower_ast(ast: &DocumentAst, allow_tbd: bool) -> LoweringOutput {
                         Some(format!("blocks.{}", blk.id)),
                         blk.span,
                     ));
-                    let props = collect_object_props(
-                        blk.attrs.as_ref(),
-                        &blk.statements,
-                        &format!("blocks.{}", blk.id),
-                        allow_tbd,
-                        &mut diagnostics,
-                        &mut tbd_items,
-                    );
-                    blocks.push(SpecBlock::Extension(ExtensionBlock {
-                        block_type: other.to_string(),
-                        id: blk.id.clone(),
-                        title: blk.title.clone(),
-                        properties: JsonValue::Object(props),
-                    }));
+                    blocks.push(SpecBlock::Extension(extension::lower(
+                        blk.clone(), &header.spec_key, allow_tbd, &mut diagnostics, &mut tbd_items,
+                    )));
                 }
             }
             other => {

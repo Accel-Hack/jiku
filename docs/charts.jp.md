@@ -31,7 +31,7 @@ series = ["通常便", "速達便"]
 
 | 設定 | 指定方法 |
 | --- | --- |
-| `source` | 同じページの `&ページキー#ブロックID`。表を後ろに書くことも可能。別ファイルへの通信なし |
+| `source` | 同じページの `&ページキー#ブロックID` または短縮形 `&#ブロックID`。表を後ろに書くことも可能。別ファイルへの通信なし |
 | `series` | 数値列の名前を表示順に指定。重複、空欄、通貨記号付きの値や条件式は不可 |
 | `label` | 省略時は先頭列。別の列を使う場合は `label = "エリア"` のように指定。1 行につき値は 1 つ |
 | 表示位置 | グラフは `[[x-chart]]` を書いた位置。元表は元の位置に残る |
@@ -50,11 +50,15 @@ series = ["通常便", "速達便"]
 ## プレビューと検証
 
 ```sh
+bun src/cli.ts fmt --check examples/charts.jiku
+bun src/cli.ts lint examples/charts.jiku
 bun src/visual/preview.ts examples/charts.jiku charts.html
 cargo run --manifest-path native/Cargo.toml -- svg examples/charts.jiku -o .work/charts
 ```
 
 - GitHub のファイルと Blame では「Jiku」、PR では「Jiku で表示」を選択します。「Jiku 差分」では元表だけが変わった図に「参照先の変更」が付きます。
-- 参照先や値に問題がある場合、プレビューに理由と設定を残します。SVG 書き出しの対象は描画できた図だけです。
+- `fmt` は `type = bar` を `type = "bar"` に、`source = &#rates` を `source = "spec://DELIVERY#rates"` に整形します。どちらの原稿からも同じ図が生成されます。
+- 参照先や値に問題がある場合、プレビューに理由と設定を残します。未対応の設定や子セクションも同様です。未決値 `?` を含む原稿は描画を保留します。
+- `lint` は拡張の存在を警告し、警告だけなら終了コードは 0 です。描画の確認には上記のネイティブ版 `svg` を使います。描画に失敗するとファイルを書き出す前に終了コード 1 を返します。
 - 表は 1〜100 行。1 ページのグラフは 64 件、合計 8 MiB まで。ラベル・系列名・単位は各 512 バイトまで。数値は 0 または絶対値が `1e-12` 以上 `9007199254740991` 以下です。
 - `x-chart` は [拡張ブロック](../spec/governance.jp.md) の表示機能です。`JIKU_EXTENSION_BLOCK` は従来どおり 1 件ずつ出ます。標準の参照検証・lint・影響分析には参加せず、マージはブロック単位です。

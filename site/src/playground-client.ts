@@ -3,12 +3,6 @@
  * Uses @jiku-lang/jiku/core, /highlight, /spec-blocks, /lint, /logic, /exporters,
  * /editor, /editor-elements, and /visual directly on top of the Pure Rust + WASM engine.
  */
-import {
-  extractEmbeddedJiku,
-  formatJikuCore,
-  parseJikuCore,
-  replaceMarkdownJikuFences,
-} from "@jiku-lang/jiku/core";
 import { applyCegisRepairToSource } from "@jiku-lang/jiku/editor";
 import {
   registerJikuEditorElements,
@@ -25,7 +19,7 @@ import {
   suggestSpecRepairs,
   verifySpecCertificate,
 } from "@jiku-lang/jiku/logic";
-import { validateJikuInput } from "@jiku-lang/jiku/spec-blocks";
+import { formatJikuInput, JikuSpecError, validateJikuInput } from "@jiku-lang/jiku/spec-blocks";
 import {
   renderCharts,
   renderDecisionTableSvg,
@@ -197,20 +191,21 @@ async function mountPlayground(): Promise<void> {
     specEditorEl = null;
 
     const res = validateJikuInput(src, {
-      allowTbd: true,
+      allowTbd: activeTab !== "visual",
       filePath: isMd ? "playground.md" : "playground.jiku",
     });
 
-    const errorHtml = res.diagnostics.length
+    const errors = res.diagnostics.filter(d => d.severity !== "warning");
+    const errorHtml = errors.length
       ? `<div class="pg-card pg-errors">
           <div class="pg-card-head">
             <div class="pg-card-title-row">
               <span class="pg-status-dot is-error" aria-hidden="true"></span>
               <h3>${isJa ? "構文・スキーマ診断" : "Diagnostics"}</h3>
             </div>
-            <span class="pg-pill is-error">${res.diagnostics.length}</span>
+            <span class="pg-pill is-error">${errors.length}</span>
           </div>
-          <ul class="pg-finding-list">${res.diagnostics
+          <ul class="pg-finding-list">${errors
             .map((d) => `<li><code>${esc(d.code)}</code><span>${esc(d.message)}</span></li>`)
             .join("")}</ul>
         </div>`
@@ -223,7 +218,12 @@ async function mountPlayground(): Promise<void> {
     }
 
     const doc = res.document;
-    const warnings = collectSpecLintWarnings(doc, { locale });
+    const warnings = [
+      ...res.diagnostics.filter(d => d.severity === "warning").map(d => ({
+        rule: d.code, message: d.message, blockId: doc.blocks[Number(d.path?.split(".")[1])]?.id,
+      })),
+      ...collectSpecLintWarnings(doc, { locale }),
+    ];
 
     if (activeTab === "oracle") {
       const oracle = extractSpecTestOracle(doc);
@@ -304,7 +304,7 @@ async function mountPlayground(): Promise<void> {
           <ul class="pg-finding-list">${warnings
             .map(
               (w) =>
-                `<li><code>${esc(w.rule)}</code><span class="pg-block-ref">#${esc(w.blockId)}</span><span>${esc(w.message)}</span></li>`,
+                `<li><code>${esc(w.rule)}</code>${w.blockId ? `<span class="pg-block-ref">#${esc(w.blockId)}</span>` : ""}<span>${esc(w.message)}</span></li>`,
             )
             .join("")}</ul>
         </div>`
@@ -387,19 +387,16 @@ async function mountPlayground(): Promise<void> {
           </div>
           ${editBtn}
         </div>`;
+        const card = (body: string) =>
+          `<div class="pg-card" id="${esc(block.id)}">${head}${body}</div>`;
         if (block.type === "state_transitions") {
-          return `<div class="pg-card">${head}${renderStateMachineSvg(block, { highlightIssues: true })}</div>`;
+          return card(renderStateMachineSvg(block, { highlightIssues: true }));
         }
-        if (block.type === "decision_table") {
-          return `<div class="pg-card">${head}${renderDecisionTableSvg(block)}</div>`;
-        }
+        if (block.type === "decision_table") return card(renderDecisionTableSvg(block));
         const chart = charts.get(block.id);
-        if (chart?.svg) return `<div class="pg-card">${head}${chart.svg}</div>`;
-        if (block.type.startsWith("x-")) {
-          const warning = chart?.error ? `<p class="pg-errors">${esc(chart.error)}</p>` : "";
-          return `<div class="pg-card">${head}${warning}<pre>${esc(JSON.stringify(block, null, 2))}</pre></div>`;
-        }
-        return `<div class="pg-card">${head}<p class="pg-muted" style="font-size:12.5px">${esc(block.type)}</p></div>`;
+        if (chart?.svg) return card(chart.svg);
+        const message = chart?.error ?? (isJa ? "専用の表示に未対応です。" : "No dedicated preview available.");
+        return card(`<p class="${chart?.error ? "pg-errors" : "pg-muted"}">${esc(message)}</p><pre>${esc(JSON.stringify(block, null, 2))}</pre>`);
       })
       .join("");
 
@@ -437,21 +434,11 @@ async function mountPlayground(): Promise<void> {
 
   formatBtn.addEventListener("click", () => {
     const src = editor.value;
-    if (isMarkdownSource(src)) {
-      const extracted = extractEmbeddedJiku(src);
-      if (extracted.fences.length > 0) {
-        const replacements = extracted.fences.map((fence) => {
-          const parsed = parseJikuCore(fence.rawBody);
-          if (parsed.diagnostics.some((d) => d.severity === "error")) return fence.rawBody;
-          return formatJikuCore(parsed.ast).replace(/\n$/, "");
-        });
-        editor.value = replaceMarkdownJikuFences(src, extracted.fences, replacements);
-      }
-    } else {
-      const parsed = parseJikuCore(src);
-      if (!parsed.diagnostics.some((d) => d.severity === "error")) {
-        editor.value = formatJikuCore(parsed.ast);
-      }
+    try {
+      editor.value = formatJikuInput(src, { filePath: isMarkdownSource(src) ? "playground.md" : "playground.jiku" });
+    } catch (error) {
+      // Keep invalid input intact. The existing diagnostic panel explains why.
+      if (!(error instanceof JikuSpecError)) throw error;
     }
     render();
   });
