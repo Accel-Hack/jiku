@@ -13,13 +13,15 @@
     "skipLibCheck": true,
     "noEmit": true,
     "types": [
-      "bun"
+      "bun",
+      "chrome"
     ]
   },
   "include": [
     "src",
     "test",
     "native/test",
-    "scripts"
+    "scripts",
+    "editors/chrome"
   ]
 }

@@ -48,6 +48,8 @@ jobs:
       - run: bun run test
       - run: bun test ./site/test
       - run: bun run site:build
+      - name: Test the GitHub extension in Chrome
+        run: bun run test:chrome
       - name: Exercise the built site in Chrome
         run: bun run test:e2e
       - name: Install Firefox and WebKit

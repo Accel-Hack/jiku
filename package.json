@@ -114,6 +114,8 @@
     "build:studio": "bun scripts/build-studio.ts",
     "build": "bun scripts/build-npm.ts",
     "pack:npm": "bun scripts/pack-npm.ts",
+    "pack:chrome": "bun scripts/build-chrome.ts",
+    "test:chrome": "bun run pack:chrome && node --test editors/chrome/test.mjs",
     "pack:vsix": "bun scripts/build-vsix.ts",
     "prepublishOnly": "bun run build",
     "jiku": "bun src/cli.ts",
@@ -132,6 +134,7 @@
   },
   "devDependencies": {
     "@types/bun": "1.4.5",
+    "@types/chrome": "0.3.10",
     "playwright-core": "1.65.1",
     "typescript": "7.0.2"
   },

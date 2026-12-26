@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "Jiku for GitHub",
+  "description": "Preview .jiku specifications on GitHub and compare changes in pull requests.",
+  "icons": { "128": "icon.png" },
+  "content_scripts": [
+    {
+      "matches": ["https://github.com/*"],
+      "js": ["content.js"],
+      "css": ["github.css"]
+    }
+  ],
+  "background": { "service_worker": "worker.js", "type": "module" },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; connect-src 'self'"
+  }
+}

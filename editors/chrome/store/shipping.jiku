@@ -1,0 +1,19 @@
+[spec ORDERS] "Shipping and delivery"
+version = 1
+
+[[decision_table #shipping]] "Shipping fees"
+hit_policy = unique
+condition_domains.Membership = ["Plus", "Standard"]
+condition_domains."Order total" = [">= $50", "< $50"]
+| "Membership" | "Order total" => "Shipping fee" |
+| --- | --- => --- |
+| "Plus" | "*" => "Free" |
+| "Standard" | ">= $50" => "Free" |
+| "Standard" | "< $50" => "$5" |
+
+[[state_transitions #delivery]] "Delivery status"
+mode = single
+initial = packed
+terminal = [delivered]
+packed -> shipped : "Dispatch"
+shipped -> delivered : "Deliver"

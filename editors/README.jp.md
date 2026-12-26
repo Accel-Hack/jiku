@@ -9,6 +9,23 @@ VS Code・Neovim・Tree-sitter のいずれでも、単体 `.jiku` ファイル�
 | **VS Code** (`editors/vscode`) | TextMate (`source.jiku`) | Injection Grammar (`text.html.markdown`) | 自動検出（`dist/tools/lsp.js` / `src/tools/lsp.ts` / ネイティブ `jiku lsp`） | ✅ `.jiku` / `.md` 対応 |
 | **Neovim** (`editors/neovim`) | Vim syntax + Tree-sitter | `queries/markdown/injections.scm` | 組み込み LSP（`.jiku` & ` ```jiku ` を含む `.md`） | — |
 | **Zed / Helix 等** (`editors/tree-sitter-jiku`) | Layer 1 Tree-sitter | `queries/markdown-injections.scm` | `jiku lsp` / `bun src/tools/lsp.ts` | — |
+| **Chrome** (`editors/chrome`) | GitHub の Code / Blame | — | — | Jiku タブ、PR のプレビューと差分 |
+
+## Chrome · Jiku for GitHub
+
+| 手順 | 操作 |
+| --- | --- |
+| ビルド | リポジトリ直下で `bun install --frozen-lockfile` → `bun run pack:chrome` |
+| 導入 | `chrome://extensions` で「デベロッパー モード」を有効化し、「パッケージ化されていない拡張機能を読み込む」で `.work/release/jiku-chrome` または `jiku-chrome.zip` の展開先を選択 |
+| ファイル | [GitHub の .jiku ファイル](https://github.com/Accel-Hack/jiku/blob/v2/examples/verify-quickstart.jiku)を開き、**Jiku** でプレビュー、**Code** または **Blame** で元の表示に切り替え |
+| PR | **Changes** または **Files changed** で、`.jiku` ファイル横の **Jiku で表示** で全文、**Jiku 差分** で変更点を確認。Esc で閉じる |
+| 収支表 | `列` を持つ `x-ah.divisions` と `x-ah.engineers` は表形式で表示。事業部名や **売上明細** を選ぶと内訳を展開 |
+| テスト | `bun run test:chrome` で Chrome 上の拡張機能のメッセージ通信を模擬して動作確認。Chromium は `CHROME_PATH` で指定 |
+| ストア申請 | [初回申請・更新手順、掲載素材、プライバシー申告と審査用の説明](chrome/store/README.jp.md) |
+
+解析はブラウザ内の Jiku エンジンで行います。ファイル表示では今開いているページを読み取ります。PR で新規追加または削除されたファイルの全行が差分にそろっている場合は、表示中の差分をそのまま使います。
+
+全行がそろわない場合は、ボタンを押したときに現在の閲覧権限で github.com から全文を取得します。新しいタブは開きません。比較範囲が不明な場合は PR の base と head を使うため、一部の変更だけをレビューするときは表示されたコミット ID を確認してください。
 
 ## VS Code
 
