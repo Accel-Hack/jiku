@@ -9,6 +9,22 @@ VS Code, Neovim, and Tree-sitter integrations support both standalone `.jiku` fi
 | **VS Code** (`editors/vscode`) | TextMate (`source.jiku`) | Injection Grammar (`text.html.markdown`) | Auto-detect (`dist/tools/lsp.js` / `src/tools/lsp.ts` / native `jiku lsp`) | ✅ `.jiku` & `.md` |
 | **Neovim** (`editors/neovim`) | Vim syntax + Tree-sitter | `queries/markdown/injections.scm` | Built-in LSP (`.jiku` & `.md` with ` ```jiku `) | — |
 | **Zed / Helix / etc.** (`editors/tree-sitter-jiku`) | Layer 1 Tree-sitter | `queries/markdown-injections.scm` | `jiku lsp` / `bun src/tools/lsp.ts` | — |
+| **Chrome** (`editors/chrome`) | GitHub Code / Blame | — | — | Jiku tab, PR preview and diff |
+
+## Chrome · Jiku for GitHub
+
+| Step | Action |
+| --- | --- |
+| Build from the repository root | `bun install --frozen-lockfile` then `bun run pack:chrome` |
+| Install | In `chrome://extensions`, enable **Developer mode**, select **Load unpacked**, and choose `.work/release/jiku-chrome` or the extracted `jiku-chrome.zip` folder. |
+| View a file | Open [a .jiku file on GitHub](https://github.com/Accel-Hack/jiku/blob/v2/examples/verify-quickstart.en.jiku). Choose **Jiku** to preview, then **Code** or **Blame** to return. |
+| Review a PR | In **Changes** or **Files changed**, choose **Jiku preview** by a `.jiku` file to read the full revision, or **Jiku diff** to compare. Press Escape to close. |
+| Read a report | For `x-ah.divisions` and `x-ah.engineers` with a `列` field, select a division or expand the sales details below the table. |
+| Test | `bun run test:chrome` uses headless Chrome (or Chromium via `CHROME_PATH`) and simulates the extension message channel. |
+
+The bundled Jiku engine runs locally. The extension reads the open file on github.com. For a new or deleted file, it can also use a complete, single-sided diff directly from the PR.
+
+If the diff omits lines, clicking a PR button fetches full revisions from github.com using your existing access. No tab opens. Check the displayed commit IDs when reviewing a subset of changes, as the comparison can fall back to the PR base and head.
 
 ## VS Code
 

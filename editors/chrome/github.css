@@ -1,0 +1,55 @@
+/* Keep GitHub's section and sticky toolbar geometry, including line anchors. */
+[data-jiku-preview-open] > :not(#jiku-preview) {
+  display: none !important;
+}
+#jiku-preview-tab {
+  flex-shrink: 0;
+}
+#jiku-preview-tab button {
+  cursor: pointer;
+  color: var(--fgColor-accent, #0969da);
+}
+.jiku-file-actions {
+  display: inline-flex;
+  flex: none;
+  gap: 4px;
+  margin-inline: 8px;
+}
+.jiku-file-actions .jiku-preview-button {
+  color: var(--fgColor-accent, #0969da);
+  white-space: nowrap;
+}
+#jiku-diff {
+  width: min(1040px, 94vw);
+  max-height: 90vh;
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--borderColor-default, #d1d9e0);
+  border-radius: 12px;
+  background: var(--bgColor-default, white);
+  color: var(--fgColor-default, #1f2328);
+  overscroll-behavior: contain;
+  overflow: auto;
+}
+#jiku-diff::backdrop { background: rgb(1 4 9 / 55%); }
+#jiku-diff > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: space-between;
+  padding: 12px 20px;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--bgColor-muted, #f6f8fa);
+  border-bottom: 1px solid var(--borderColor-default, #d1d9e0);
+}
+#jiku-diff strong { overflow-wrap: anywhere; }
+#jiku-diff strong code {
+  margin-inline-start: 12px;
+  color: var(--fgColor-muted, #59636e);
+  font-size: 12px;
+  font-weight: normal;
+  white-space: nowrap;
+}
+#jiku-diff button { flex-shrink: 0; }
