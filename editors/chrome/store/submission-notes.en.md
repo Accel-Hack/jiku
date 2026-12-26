@@ -13,11 +13,11 @@ Suggested answers for the publisher. Check them against the release ZIP and the 
 
 1. Open https://github.com/Accel-Hack/jiku/blob/main/examples/verify-quickstart.en.jiku in Chrome. No separate extension account or API key is needed.
 2. Select **Jiku** next to **Code** and **Blame**. Check the shipping fee table and the order and payment diagram. Select **Code** to see the original text again.
-3. In the example pull request, open **Changes** or **Files changed** and find `editors/chrome/store/shipping.jiku`. Expand the file if it is collapsed.
+3. Open https://github.com/Accel-Hack/jiku/pull/222/changes and find `editors/chrome/store/shipping.jiku`. Expand the file if it is collapsed.
 4. Select **Jiku preview**. A standard order under $50 has a $5 fee. Press Esc, select **Jiku diff** and check that the two new sections are marked as added. Press Esc again to return to GitHub.
 
 ## Before sending
 
-- Include the URL of the public pull request introducing [shipping.jiku](shipping.jiku). Check access while signed out.
+- Check both public links while signed out. If GitHub hides the diff, expand [shipping.jiku](shipping.jiku) under **Changes** or **Files changed**.
 - Use the published policy URL once it is publicly accessible. Review data-use categories and certifications separately.
 - Use sample data only. Do not include a private repository URL or credentials.

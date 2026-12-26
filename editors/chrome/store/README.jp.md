@@ -65,7 +65,7 @@ unzip -p .work/release/jiku-chrome.zip manifest.json
 ## 5. 動作確認から公開まで
 
 1. [公開サンプル](https://github.com/Accel-Hack/jiku/blob/main/examples/verify-quickstart.en.jiku)で **Jiku** を選び、表と状態遷移図を確認する。**Code** と **Blame** に戻れることを確認する。
-2. [shipping.jiku](shipping.jiku) を追加した公開 PR の **Changes** または **Files changed** を開く。**Jiku preview** で送料表、**Jiku diff** で追加ブロック、Esc で元の差分を確認する。審査用には対象 PR の URL を添える。
+2. [公開 PR #222 の変更ファイル](https://github.com/Accel-Hack/jiku/pull/222/changes)で [shipping.jiku](shipping.jiku) を展開する。**Jiku preview** で送料表、**Jiku diff** で追加ブロック、Esc で元の差分を確認する。審査用には対象 PR の URL を添える。
 3. **Distribution** で料金区分、公開範囲、対象地域を確認する。未入力項目を解消し、承認後の自動公開か手動公開かを選んで **Submit for review** を確定する。
 4. アイテム ID、提出バージョン、コミット、提出日、公開設定、審査結果をリリース記録に残す。手動公開は承認後に **Publish** を実行する。
 5. 差し戻し時は指摘された項目を修正して同じアイテムから再提出する。公開後はストアからインストールし、再度ファイルと PR を確認する。

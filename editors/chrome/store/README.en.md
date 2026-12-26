@@ -65,7 +65,7 @@ Check **Privacy practices** against the build being submitted. [Submission notes
 ## 5. Test, submit and publish
 
 1. Open the [public example](https://github.com/Accel-Hack/jiku/blob/main/examples/verify-quickstart.en.jiku). Choose **Jiku**, check the table and state diagram, then switch back to **Code** and **Blame**.
-2. Find [shipping.jiku](shipping.jiku) in the public PR that added it. Under **Changes** or **Files changed**, check **Jiku preview** for shipping fees and **Jiku diff** for added blocks. Press Esc to return. Include the PR URL in the reviewer instructions.
+2. Expand [shipping.jiku](shipping.jiku) in [public PR #222](https://github.com/Accel-Hack/jiku/pull/222/changes). Check **Jiku preview** for shipping fees and **Jiku diff** for added blocks. Press Esc to return. Include the PR URL in the reviewer instructions.
 3. Check pricing, visibility and regions in **Distribution**. Resolve dashboard warnings, choose automatic or deferred publication and confirm **Submit for review**.
 4. Record the item ID, version, commit, submission date, publication setting and review result in the release log. For deferred publication, select **Publish** after approval.
 5. If rejected, address the review findings and resubmit the same item. After publication, install from the store and repeat the file and PR checks.
