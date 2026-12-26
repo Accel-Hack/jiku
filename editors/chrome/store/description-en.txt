@@ -1,0 +1,15 @@
+Jiku for GitHub turns .jiku files into readable tables and diagrams on github.com. Follow a workflow, check which rule applies, or see how a pull request changes a specification without leaving the page.
+
+Read a specification
+• Open a .jiku file and select the Jiku tab next to Code and Blame.
+• Explore decision tables, state transitions, permissions, and acceptance criteria.
+• Expand individual sections or switch back to the source and line history.
+• Use GitHub’s light or dark theme.
+
+Review a pull request
+• In Changes or Files changed, select Jiku preview to read the updated file. For a deleted file, you’ll see the previous version.
+• Select Jiku diff to compare revisions and see which sections were added, changed, or removed.
+• Press Esc to return to the GitHub diff and continue your review.
+
+File access and privacy
+Jiku renders specifications in your browser. It reads the open page and uses your existing GitHub access to fetch full file revisions when needed. No separate account or personal access token is required.

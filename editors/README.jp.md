@@ -21,6 +21,7 @@ VS Code・Neovim・Tree-sitter のいずれでも、単体 `.jiku` ファイル�
 | PR | **Changes** または **Files changed** で、`.jiku` ファイル横の **Jiku で表示** で全文、**Jiku 差分** で変更点を確認。Esc で閉じる |
 | 収支表 | `列` を持つ `x-ah.divisions` と `x-ah.engineers` は表形式で表示。事業部名や **売上明細** を選ぶと内訳を展開 |
 | テスト | `bun run test:chrome` で Chrome 上の拡張機能のメッセージ通信を模擬して動作確認。Chromium は `CHROME_PATH` で指定 |
+| ストア申請 | [初回申請・更新手順、掲載素材、プライバシー申告と審査用の説明](chrome/store/README.jp.md) |
 
 解析はブラウザ内の Jiku エンジンで行います。ファイル表示では今開いているページを読み取ります。PR で新規追加または削除されたファイルの全行が差分にそろっている場合は、表示中の差分をそのまま使います。
 

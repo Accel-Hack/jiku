@@ -21,6 +21,7 @@ VS Code, Neovim, and Tree-sitter integrations support both standalone `.jiku` fi
 | Review a PR | In **Changes** or **Files changed**, choose **Jiku preview** by a `.jiku` file to read the full revision, or **Jiku diff** to compare. Press Escape to close. |
 | Read a report | For `x-ah.divisions` and `x-ah.engineers` with a `列` field, select a division or expand the sales details below the table. |
 | Test | `bun run test:chrome` uses headless Chrome (or Chromium via `CHROME_PATH`) and simulates the extension message channel. |
+| Publish | [Chrome Web Store submissions, updates, listing assets, disclosures and reviewer notes](chrome/store/README.en.md) |
 
 The bundled Jiku engine runs locally. The extension reads the open file on github.com. For a new or deleted file, it can also use a complete, single-sided diff directly from the PR.
 

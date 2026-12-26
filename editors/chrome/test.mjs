@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { chromium } from "playwright-core";
@@ -7,6 +7,35 @@ import { chromium } from "playwright-core";
 const dist = resolve(".work/release/jiku-chrome");
 const manifest = JSON.parse(await readFile(join(dist, "manifest.json"), "utf8"));
 const [content] = manifest.content_scripts;
+const store = resolve("editors/chrome/store");
+
+test("Chrome Web Store listing files match the upload fields", async () => {
+  async function png(name, width, height, transparent = false) {
+    const bytes = await readFile(name);
+    assert.equal(bytes.toString("hex", 0, 8), "89504e470d0a1a0a", name);
+    assert.equal(bytes.toString("ascii", 12, 16), "IHDR", name);
+    assert.equal(bytes.readUInt32BE(16), width, name);
+    assert.equal(bytes.readUInt32BE(20), height, name);
+    if (transparent) return;
+    // The listing uses truecolor PNGs at 8 bits per RGB channel.
+    assert.equal(bytes[24], 8, name);
+    assert.equal(bytes[25], 2, name);
+    for (let i = 8; i < bytes.length; i += 12 + bytes.readUInt32BE(i)) {
+      assert.notEqual(bytes.toString("ascii", i + 4, i + 8), "tRNS", name);
+    }
+  }
+  await png(join(dist, manifest.icons["128"]), 128, 128, true);
+  await png(join(store, "promo-440x280.png"), 440, 280);
+  const screenshots = await readdir(join(store, "screenshots"));
+  assert.ok(screenshots.length >= 1 && screenshots.length <= 5);
+  for (const name of screenshots) await png(join(store, "screenshots", name), 1280, 800);
+  for (const lang of ["en", "ja"]) {
+    const text = await readFile(join(store, "description-" + lang + ".txt"), "utf8");
+    assert.ok(text.trim().length > 0 && text.length <= 16000);
+  }
+  assert.equal(await readFile(join(store, "README.md"), "utf8"), await readFile(join(store, "README.en.md"), "utf8"));
+});
+
 const viewer = `
   <div id="repos-sticky-header">
     <ul aria-label="File view" data-component="SegmentedControl">
@@ -118,6 +147,14 @@ test("GitHub file preview uses the packaged Jiku engine and preserves native vie
   assert.ok(await source.isVisible());
   assert.ok(await panel.isHidden());
   assert.equal(await code.getAttribute("aria-pressed"), "true");
+
+  await visit(page, "shipping.jiku", await readFile(join(store, "shipping.jiku"), "utf8"));
+  await button.click();
+  await panel.locator("h2").waitFor();
+  assert.equal(await panel.locator("article > details").count(), 2);
+  assert.equal(await panel.locator("td.outcome").last().textContent(), "$5");
+  await panel.locator("img").evaluate(image => image.decode());
+  await code.click();
 
   await visit(page, "showcase.jiku", await readFile("examples/jiku-showcase.jiku", "utf8"), true);
   await button.click();
