@@ -3,6 +3,7 @@ import { blockManifest, blockManifestByType } from "@jiku-lang/jiku/block-manife
 import type { SpecDocument } from "@jiku-lang/jiku/document";
 import { type RepairHint, suggestSpecRepairs } from "@jiku-lang/jiku/logic";
 import { isMarkdownFilePath, validateJikuInput } from "@jiku-lang/jiku/spec-blocks";
+import { parseSpecReference } from "@jiku-lang/jiku/spec-uri";
 import { parseJikuCore } from "../core";
 import type {
   JikuBlockNode,
@@ -75,6 +76,9 @@ type RefOccurrence = {
   sourceSpecKey?: string;
   targetSpecKey: string;
   targetAnchor?: string;
+  tbd?: boolean;
+  tbdNote?: string;
+  tbdQueryRange?: LspRange;
   kind: "amp" | "uri" | "local_block_ref";
   /** Range of the whole reference token / URI. */
   range: LspRange;
@@ -528,15 +532,22 @@ function indexDocument(entry: WorkspaceSourceEntry): IndexedDocument {
     }
   }
 
-  // Record &KEY and &KEY#anchor occurrences from AST spans.
+  // Record &KEY, &KEY?tbd[=note], and &KEY[?tbd[=note]]#anchor occurrences from AST spans.
   for (const ref of astRefs) {
     const body = ref.body;
-    // Skip scheme-prefixed refs like &code:..., &asset:..., &ref:...
-    if (body.includes(":")) continue;
     const hashIdx = body.indexOf("#");
-    const rawKey = hashIdx >= 0 ? body.slice(0, hashIdx) : body;
+    const beforeHash = hashIdx >= 0 ? body.slice(0, hashIdx) : body;
+    const qIdx = beforeHash.indexOf("?");
+    const rawKey = qIdx >= 0 ? beforeHash.slice(0, qIdx) : beforeHash;
+    // Skip scheme-prefixed refs like &code:..., &asset:..., &ref:... (allow `:` inside `?tbd=ISS:123` notes).
+    if (rawKey.includes(":")) continue;
     const anchor = hashIdx >= 0 ? body.slice(hashIdx + 1) : undefined;
+    const rawQuery = qIdx >= 0 ? beforeHash.slice(qIdx) : undefined;
     if (!rawKey) continue;
+    const parsedRef = parseSpecReference(`spec://${body}`);
+    // Reject malformed `?query` refs (e.g. `&ORDER?foo`, `&ORDER?tbd=`, `&ORDER?tbd=%00`).
+    if (rawQuery !== undefined && !parsedRef?.tbd) continue;
+    const isTbd = Boolean(parsedRef?.tbd);
     // Locate exact `&body` inside ref.span (handles both value spans and edge spans).
     const slice = normalized.slice(ref.span.start.offset, ref.span.end.offset);
     const localIdx = slice.indexOf(`&${body}`);
@@ -549,12 +560,21 @@ function indexDocument(entry: WorkspaceSourceEntry): IndexedDocument {
       startOff + 1 + rawKey.length,
       bomInText,
     );
+    const tbdQueryRange =
+      isTbd && rawQuery
+        ? offsetsToRange(
+            lineStarts,
+            startOff + 1 + rawKey.length,
+            startOff + 1 + rawKey.length + rawQuery.length,
+            bomInText,
+          )
+        : undefined;
     const anchorRange =
       anchor !== undefined && anchor.length > 0
         ? offsetsToRange(
             lineStarts,
-            startOff + 1 + rawKey.length + 1,
-            startOff + 1 + rawKey.length + 1 + anchor.length,
+            startOff + 1 + beforeHash.length + 1,
+            startOff + 1 + beforeHash.length + 1 + anchor.length,
             bomInText,
           )
         : undefined;
@@ -563,6 +583,9 @@ function indexDocument(entry: WorkspaceSourceEntry): IndexedDocument {
       sourceSpecKey: specKey,
       targetSpecKey: rawKey,
       ...(anchor ? { targetAnchor: anchor } : {}),
+      ...(isTbd ? { tbd: true } : {}),
+      ...(parsedRef?.tbdNote ? { tbdNote: parsedRef.tbdNote } : {}),
+      ...(tbdQueryRange ? { tbdQueryRange } : {}),
       kind: "amp",
       range,
       specKeyRange,
@@ -570,27 +593,51 @@ function indexDocument(entry: WorkspaceSourceEntry): IndexedDocument {
     });
   }
 
-  // Also scan raw `spec://KEY` and `spec://KEY#anchor` URIs (e.g. inside Markdown links or strings).
-  const specUriRe = /spec:\/\/([A-Za-z][A-Za-z0-9_-]{0,63})(?:#([A-Za-z0-9_.-]+))?/g;
-  for (const match of normalized.matchAll(specUriRe)) {
+  // Also scan raw `spec://KEY[?tbd[=note]][#anchor]` and `spec://?tbd[=note]` URIs (e.g. inside Markdown links or strings).
+  // Capture the full token up to a URI delimiter and validate the entire token via `parseSpecReference`
+  // so invalid URIs like `spec://ORDER?tbd=`, `spec://ORDER?tbdx`, or `spec://?tbd#retry` never prefix-match.
+  const specUriTokenRe = /spec:\/\/[^\s)\]"'<>\\]+/g;
+  for (const match of normalized.matchAll(specUriTokenRe)) {
+    let token = match[0];
+    let parsedUri = parseSpecReference(token);
+    while (!parsedUri && token.endsWith(",")) {
+      token = token.slice(0, -1);
+      parsedUri = parseSpecReference(token);
+    }
+    if (!parsedUri) continue;
     const startOff = match.index ?? 0;
-    const fullLen = match[0].length;
-    const targetKeyPart = match[1]!;
-    const anchorPart = match[2];
-    const range = offsetsToRange(lineStarts, startOff, startOff + fullLen, bomInText);
+    const range = offsetsToRange(lineStarts, startOff, startOff + token.length, bomInText);
     if (extensionLines.has(range.start.line + 1)) continue;
     const keyStart = startOff + "spec://".length;
-    const specKeyRange = offsetsToRange(
-      lineStarts,
-      keyStart,
-      keyStart + targetKeyPart.length,
-      bomInText,
-    );
+    const body = token.slice("spec://".length);
+    const hashIdx = body.indexOf("#");
+    const beforeHash = hashIdx >= 0 ? body.slice(0, hashIdx) : body;
+    const qIdx = beforeHash.indexOf("?");
+    const queryPart = qIdx >= 0 ? beforeHash.slice(qIdx) : undefined;
+    const targetKeyPart = parsedUri.key;
+    const anchorPart = parsedUri.anchor;
+    const specKeyRange = targetKeyPart
+      ? offsetsToRange(
+          lineStarts,
+          keyStart,
+          keyStart + targetKeyPart.length,
+          bomInText,
+        )
+      : undefined;
+    const tbdQueryRange =
+      parsedUri.tbd && queryPart
+        ? offsetsToRange(
+            lineStarts,
+            keyStart + targetKeyPart.length,
+            keyStart + targetKeyPart.length + queryPart.length,
+            bomInText,
+          )
+        : undefined;
     const anchorRange = anchorPart
       ? offsetsToRange(
           lineStarts,
-          keyStart + targetKeyPart.length + 1,
-          keyStart + targetKeyPart.length + 1 + anchorPart.length,
+          keyStart + beforeHash.length + 1,
+          keyStart + beforeHash.length + 1 + anchorPart.length,
           bomInText,
         )
       : undefined;
@@ -599,9 +646,12 @@ function indexDocument(entry: WorkspaceSourceEntry): IndexedDocument {
       sourceSpecKey: specKey,
       targetSpecKey: targetKeyPart,
       ...(anchorPart ? { targetAnchor: anchorPart } : {}),
+      ...(parsedUri.tbd ? { tbd: true } : {}),
+      ...(parsedUri.tbdNote ? { tbdNote: parsedUri.tbdNote } : {}),
+      ...(tbdQueryRange ? { tbdQueryRange } : {}),
       kind: "uri",
       range,
-      specKeyRange,
+      ...(specKeyRange ? { specKeyRange } : {}),
       ...(anchorRange ? { anchorRange } : {}),
     });
   }
@@ -843,12 +893,14 @@ export function lspHover(
   const doc = index.byUri.get(uri);
   if (!doc) return null;
 
-  // 1. Hover on a reference (&KEY#anchor / spec://KEY#anchor / local block ref)
+  // 1. Hover on a reference (&KEY#anchor / spec://KEY#anchor / local block ref / ?tbd)
   const ref = findReferenceAt(doc, pos);
   if (ref) {
-    const def = index.definitionsByTarget.get(
-      targetKey(ref.targetSpecKey, ref.targetAnchor),
-    );
+    const def = ref.targetSpecKey
+      ? index.definitionsByTarget.get(
+          targetKey(ref.targetSpecKey, ref.targetAnchor),
+        )
+      : undefined;
     if (def) {
       const targetUri = def.anchor
         ? `spec://${def.specKey}#${def.anchor}`
@@ -856,10 +908,29 @@ export function lspHover(
       const lines = [
         `**${def.title}**`,
         `\`${targetUri}\``,
+        ...(ref.tbd
+          ? [
+              "",
+              `未定リンク（\`?tbd\`）の参照先は既に存在します。\`?tbd\` を外して \`${targetUri}\` に更新できます。`,
+            ]
+          : []),
         ...(def.detail ? ["", def.detail] : []),
       ];
       return {
         contents: { kind: "markdown", value: lines.join("\n") },
+        range: ref.range,
+      };
+    }
+    if (ref.tbd) {
+      const targetLabel = ref.targetSpecKey
+        ? `\`spec://${targetKey(ref.targetSpecKey, ref.targetAnchor)}\``
+        : "（キー未定）";
+      const noteLine = ref.tbdNote ? `\n\nメモ: ${ref.tbdNote}` : "";
+      return {
+        contents: {
+          kind: "markdown",
+          value: `**未定リンク（TBD）** ${targetLabel}${noteLine}`,
+        },
         range: ref.range,
       };
     }
@@ -1542,7 +1613,39 @@ export function lspCodeActions(
     return [];
   }
   const doc = index.byUri.get(uri);
-  if (!doc || !doc.document) return [];
+  if (!doc) return [];
+
+  const actions: LspCodeAction[] = [];
+
+  // 0. Quick fix: strip `?tbd[=note]` when the referenced target already exists.
+  for (const ref of doc.references) {
+    if (!ref.tbd || !ref.tbdQueryRange || !ref.targetSpecKey) continue;
+    if (
+      range &&
+      (range.end.line < ref.range.start.line || range.start.line > ref.range.end.line)
+    ) {
+      continue;
+    }
+    const def = index.definitionsByTarget.get(
+      targetKey(ref.targetSpecKey, ref.targetAnchor),
+    );
+    if (!def) continue;
+    const canonical = def.anchor
+      ? `spec://${def.specKey}#${def.anchor}`
+      : `spec://${def.specKey}`;
+    actions.push({
+      title: `?tbd を外して確定リンクにする (${canonical})`,
+      kind: "quickfix",
+      isPreferred: true,
+      edit: {
+        changes: {
+          [uri]: [{ range: ref.tbdQueryRange, newText: "" }],
+        },
+      },
+    });
+  }
+
+  if (!doc.document) return actions;
 
   const relatedDocs: SpecDocument[] = [];
   for (const [otherUri, other] of index.byUri.entries()) {
@@ -1553,14 +1656,13 @@ export function lspCodeActions(
   try {
     report = suggestSpecRepairs(doc.document, relatedDocs);
   } catch {
-    return [];
+    return actions;
   }
-  if (report.repairs.length === 0) return [];
+  if (report.repairs.length === 0) return actions;
 
   const isMarkdown = isMarkdownFilePath(doc.path);
   const lines = doc.text.split("\n");
   const rawBlocks = findRawBlockRanges(doc.text, isMarkdown);
-  const actions: LspCodeAction[] = [];
 
   for (const hint of report.repairs) {
     const block = rawBlocks.find((b) => b.blockType === hint.blockType && b.blockId === hint.blockId);

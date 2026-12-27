@@ -94,7 +94,7 @@ fn parse_spec_ref(uri: &str) -> Option<(String, String, Option<String>)> {
         .strip_prefix("spec://")
         .or_else(|| uri.strip_prefix('&'))?;
     let (page, frag) = rest.split_once('#')?;
-    if page.is_empty() || frag.is_empty() {
+    if page.is_empty() || page.contains('?') || frag.is_empty() {
         return None;
     }
     if let Some((block_id, sub)) = frag.split_once('.') {

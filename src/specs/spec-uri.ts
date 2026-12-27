@@ -7,24 +7,109 @@ export const specKeyPattern = new RegExp(`^${specKeyPatternSource}$`);
 export const specUriScheme = "spec://";
 export const refUriScheme = "ref://";
 export const codeUriScheme = "code://";
-export const specReferenceSource = `${specUriScheme}${specKeyPatternSource}(?:#${specKeyPatternSource}(?:\\.${specKeyPatternSource}){0,2})?`;
+export const maxSpecReferenceLength = 500;
+export const specTbdNotePatternSource = "[^\\u0000-\\u0020\\u007F#)\\]\"'<>\\\\]+";
+export const specTbdQuerySource = `\\?tbd(?:=${specTbdNotePatternSource})?`;
+export const specAnchorPatternSource = `${specKeyPatternSource}(?:\\.${specKeyPatternSource}){0,2}`;
+export const specReferenceSource = `${specUriScheme}(?:${specKeyPatternSource}(?:${specTbdQuerySource})?(?:#${specAnchorPatternSource})?|${specTbdQuerySource})`;
 export const specReference = new RegExp(`^${specReferenceSource}$`);
 
-export type SpecReference = { href: string; key: string; anchor?: string };
+export type SpecReference = {
+  href: string;
+  key: string;
+  anchor?: string;
+  tbd?: true;
+  tbdNote?: string;
+};
 
-export function formatSpecReference(key: string, anchor?: string): string {
-  return anchor ? `${specUriScheme}${key}#${anchor}` : `${specUriScheme}${key}`;
+const specTbdNoteEncodePattern = /[\u0000-\u0020\u007F#)\]"'<>\\\%]/g;
+const encodedControlCharPattern = /%(?:[01][0-9a-f]|7f)/i;
+
+function encodeSpecTbdNote(note: string): string {
+  return note.replace(
+    specTbdNoteEncodePattern,
+    (ch) => `%${ch.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")}`,
+  );
+}
+
+function decodeSpecTbdNote(raw: string): string | undefined {
+  if (encodedControlCharPattern.test(raw)) return undefined;
+  let decoded = raw;
+  if (raw.includes("%")) {
+    try {
+      decoded = decodeURIComponent(raw);
+    } catch {
+      decoded = raw;
+    }
+  }
+  return noControlChars(decoded) ? decoded : undefined;
+}
+
+export function formatSpecReference(
+  key: string,
+  anchor?: string,
+  options?: { tbd?: boolean; tbdNote?: string },
+): string {
+  const note = options?.tbdNote
+    ?.replace(/[\u0000-\u001F\u007F]+/g, " ")
+    .trim();
+  const isTbd = Boolean(options?.tbd || note);
+  const query = isTbd
+    ? note
+      ? `?tbd=${encodeSpecTbdNote(note)}`
+      : "?tbd"
+    : "";
+  const fragment = key && anchor ? `#${anchor}` : "";
+  return `${specUriScheme}${key}${query}${fragment}`;
+}
+
+export function stripSpecReferenceTbd(
+  ref: Pick<SpecReference, "key" | "anchor">,
+): string | undefined {
+  return ref.key ? formatSpecReference(ref.key, ref.anchor) : undefined;
+}
+
+export function isTbdSpecReference(hrefOrRef: string | SpecReference): boolean {
+  return typeof hrefOrRef === "string"
+    ? Boolean(parseSpecReference(hrefOrRef)?.tbd)
+    : Boolean(hrefOrRef.tbd);
 }
 
 export function parseSpecReference(href: string): SpecReference | undefined {
-  if (!specReference.test(href)) return undefined;
+  if (
+    href.length > maxSpecReferenceLength ||
+    !noControlChars(href) ||
+    !specReference.test(href)
+  ) {
+    return undefined;
+  }
   const target = href.slice(specUriScheme.length);
   const fragment = target.indexOf("#");
-  if (fragment === -1) return { href, key: target };
+  const beforeAnchor = fragment === -1 ? target : target.slice(0, fragment);
+  const anchor = fragment === -1 ? undefined : target.slice(fragment + 1);
+  const query = beforeAnchor.indexOf("?");
+  const key = query === -1 ? beforeAnchor : beforeAnchor.slice(0, query);
+  if (query === -1) {
+    return anchor !== undefined ? { href, key, anchor } : { href, key };
+  }
+  const queryBody = beforeAnchor.slice(query + 1);
+  const eq = queryBody.indexOf("=");
+  if (eq === -1) {
+    return {
+      href,
+      key,
+      ...(anchor !== undefined ? { anchor } : {}),
+      tbd: true,
+    };
+  }
+  const tbdNote = decodeSpecTbdNote(queryBody.slice(eq + 1));
+  if (tbdNote === undefined) return undefined;
   return {
     href,
-    key: target.slice(0, fragment),
-    anchor: target.slice(fragment + 1),
+    key,
+    ...(anchor !== undefined ? { anchor } : {}),
+    tbd: true,
+    tbdNote,
   };
 }
 
@@ -140,7 +225,7 @@ export function isHttpReference(href: string): boolean {
 
 export function isExtendedReference(href: string): boolean {
   return (
-    specReference.test(href) ||
+    parseSpecReference(href) !== undefined ||
     parseExternalReference(href) !== undefined ||
     isHttpReference(href) ||
     parseCodeReference(href) !== undefined

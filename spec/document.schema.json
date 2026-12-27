@@ -327,7 +327,7 @@
                           "requirement_ref": {
                             "type": "string",
                             "minLength": 1,
-                            "description": "spec://ページキー[#ブロック[.項目]]、ref://資料キー[/サブキー][#アンカー]、http(s)://URL、または code://相対パス[#L開始[-L終了]] の参照。"
+                            "description": "spec://[ページキー][?tbd[=メモ]][#ブロック[.項目]]、ref://資料キー[/サブキー][#アンカー]、http(s)://URL、または code://相対パス[#L開始[-L終了]] の参照。"
                           }
                         },
                         "required": [
@@ -355,7 +355,7 @@
                     "ref": {
                       "type": "string",
                       "minLength": 1,
-                      "description": "spec://ページキー[#ブロック[.項目]]、ref://資料キー[/サブキー][#アンカー]、http(s)://URL、または code://相対パス[#L開始[-L終了]] の参照。"
+                      "description": "spec://[ページキー][?tbd[=メモ]][#ブロック[.項目]]、ref://資料キー[/サブキー][#アンカー]、http(s)://URL、または code://相対パス[#L開始[-L終了]] の参照。"
                     }
                   },
                   "required": [
@@ -531,7 +531,7 @@
                         "decision_ref": {
                           "type": "string",
                           "minLength": 1,
-                          "description": "spec://ページキー[#ブロック[.項目]]、ref://資料キー[/サブキー][#アンカー]、http(s)://URL、または code://相対パス[#L開始[-L終了]] の参照。"
+                          "description": "spec://[ページキー][?tbd[=メモ]][#ブロック[.項目]]、ref://資料キー[/サブキー][#アンカー]、http(s)://URL、または code://相対パス[#L開始[-L終了]] の参照。"
                         },
                         "decision_outcome": {
                           "type": "string",
@@ -551,7 +551,7 @@
                         "ref": {
                           "type": "string",
                           "minLength": 1,
-                          "description": "spec://ページキー[#ブロック[.項目]]、ref://資料キー[/サブキー][#アンカー]、http(s)://URL、または code://相対パス[#L開始[-L終了]] の参照。"
+                          "description": "spec://[ページキー][?tbd[=メモ]][#ブロック[.項目]]、ref://資料キー[/サブキー][#アンカー]、http(s)://URL、または code://相対パス[#L開始[-L終了]] の参照。"
                         }
                       },
                       "required": [
@@ -633,7 +633,7 @@
                         "decision_ref": {
                           "type": "string",
                           "minLength": 1,
-                          "description": "spec://ページキー[#ブロック[.項目]]、ref://資料キー[/サブキー][#アンカー]、http(s)://URL、または code://相対パス[#L開始[-L終了]] の参照。"
+                          "description": "spec://[ページキー][?tbd[=メモ]][#ブロック[.項目]]、ref://資料キー[/サブキー][#アンカー]、http(s)://URL、または code://相対パス[#L開始[-L終了]] の参照。"
                         },
                         "decision_outcome": {
                           "type": "string",
@@ -653,7 +653,7 @@
                         "ref": {
                           "type": "string",
                           "minLength": 1,
-                          "description": "spec://ページキー[#ブロック[.項目]]、ref://資料キー[/サブキー][#アンカー]、http(s)://URL、または code://相対パス[#L開始[-L終了]] の参照。"
+                          "description": "spec://[ページキー][?tbd[=メモ]][#ブロック[.項目]]、ref://資料キー[/サブキー][#アンカー]、http(s)://URL、または code://相対パス[#L開始[-L終了]] の参照。"
                         }
                       },
                       "required": [
@@ -1320,7 +1320,7 @@
                               "decision_ref": {
                                 "type": "string",
                                 "minLength": 1,
-                                "description": "spec://ページキー[#ブロック[.項目]]、ref://資料キー[/サブキー][#アンカー]、http(s)://URL、または code://相対パス[#L開始[-L終了]] の参照。"
+                                "description": "spec://[ページキー][?tbd[=メモ]][#ブロック[.項目]]、ref://資料キー[/サブキー][#アンカー]、http(s)://URL、または code://相対パス[#L開始[-L終了]] の参照。"
                               },
                               "decision_outcome": {
                                 "type": "string",
@@ -1340,7 +1340,7 @@
                               "ref": {
                                 "type": "string",
                                 "minLength": 1,
-                                "description": "spec://ページキー[#ブロック[.項目]]、ref://資料キー[/サブキー][#アンカー]、http(s)://URL、または code://相対パス[#L開始[-L終了]] の参照。"
+                                "description": "spec://[ページキー][?tbd[=メモ]][#ブロック[.項目]]、ref://資料キー[/サブキー][#アンカー]、http(s)://URL、または code://相対パス[#L開始[-L終了]] の参照。"
                               }
                             },
                             "required": [
@@ -1460,7 +1460,7 @@
                               "decision_ref": {
                                 "type": "string",
                                 "minLength": 1,
-                                "description": "spec://ページキー[#ブロック[.項目]]、ref://資料キー[/サブキー][#アンカー]、http(s)://URL、または code://相対パス[#L開始[-L終了]] の参照。"
+                                "description": "spec://[ページキー][?tbd[=メモ]][#ブロック[.項目]]、ref://資料キー[/サブキー][#アンカー]、http(s)://URL、または code://相対パス[#L開始[-L終了]] の参照。"
                               },
                               "decision_outcome": {
                                 "type": "string",
@@ -1480,7 +1480,7 @@
                               "ref": {
                                 "type": "string",
                                 "minLength": 1,
-                                "description": "spec://ページキー[#ブロック[.項目]]、ref://資料キー[/サブキー][#アンカー]、http(s)://URL、または code://相対パス[#L開始[-L終了]] の参照。"
+                                "description": "spec://[ページキー][?tbd[=メモ]][#ブロック[.項目]]、ref://資料キー[/サブキー][#アンカー]、http(s)://URL、または code://相対パス[#L開始[-L終了]] の参照。"
                               }
                             },
                             "required": [
@@ -2169,7 +2169,7 @@
                     "ref": {
                       "type": "string",
                       "minLength": 1,
-                      "description": "spec://ページキー[#ブロック[.項目]]、ref://資料キー[/サブキー][#アンカー]、http(s)://URL、または code://相対パス[#L開始[-L終了]] の参照。"
+                      "description": "spec://[ページキー][?tbd[=メモ]][#ブロック[.項目]]、ref://資料キー[/サブキー][#アンカー]、http(s)://URL、または code://相対パス[#L開始[-L終了]] の参照。"
                     }
                   },
                   "required": [
@@ -2288,7 +2288,7 @@
                 "items": {
                   "type": "string",
                   "minLength": 1,
-                  "description": "spec://ページキー[#ブロック[.項目]]、ref://資料キー[/サブキー][#アンカー]、http(s)://URL、または code://相対パス[#L開始[-L終了]] の参照。"
+                  "description": "spec://[ページキー][?tbd[=メモ]][#ブロック[.項目]]、ref://資料キー[/サブキー][#アンカー]、http(s)://URL、または code://相対パス[#L開始[-L終了]] の参照。"
                 },
                 "minItems": 1,
                 "maxItems": 200,
@@ -2460,7 +2460,7 @@
                     "error_ref": {
                       "type": "string",
                       "minLength": 1,
-                      "description": "spec://ページキー[#ブロック[.項目]]、ref://資料キー[/サブキー][#アンカー]、http(s)://URL、または code://相対パス[#L開始[-L終了]] の参照。"
+                      "description": "spec://[ページキー][?tbd[=メモ]][#ブロック[.項目]]、ref://資料キー[/サブキー][#アンカー]、http(s)://URL、または code://相対パス[#L開始[-L終了]] の参照。"
                     }
                   },
                   "required": [
@@ -2627,7 +2627,7 @@
                               "ref": {
                                 "type": "string",
                                 "minLength": 1,
-                                "description": "spec://ページキー[#ブロック[.項目]]、ref://資料キー[/サブキー][#アンカー]、http(s)://URL、または code://相対パス[#L開始[-L終了]] の参照。"
+                                "description": "spec://[ページキー][?tbd[=メモ]][#ブロック[.項目]]、ref://資料キー[/サブキー][#アンカー]、http(s)://URL、または code://相対パス[#L開始[-L終了]] の参照。"
                               },
                               "description": {
                                 "type": "string",
@@ -2849,7 +2849,7 @@
                         "ref": {
                           "type": "string",
                           "minLength": 1,
-                          "description": "spec://ページキー[#ブロック[.項目]]、ref://資料キー[/サブキー][#アンカー]、http(s)://URL、または code://相対パス[#L開始[-L終了]] の参照。"
+                          "description": "spec://[ページキー][?tbd[=メモ]][#ブロック[.項目]]、ref://資料キー[/サブキー][#アンカー]、http(s)://URL、または code://相対パス[#L開始[-L終了]] の参照。"
                         }
                       },
                       "required": [

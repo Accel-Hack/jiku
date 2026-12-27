@@ -8,7 +8,7 @@ This specification defines how a specification page refers to other places: the 
 
 | Kind | Canonical form | Target | Existence checked |
 | --- | --- | --- | --- |
-| Page reference | `spec://<KEY>[#<anchor>]` | A page in the same project, or one of its blocks, elements, or columns | Yes ([section 7](#7-projects-and-resolution-rules)) |
+| Page reference | `spec://[<KEY>][?tbd[=<note>]][#<anchor>]` | A page in the same project, or one of its blocks, elements, or columns (`?tbd` marks an unresolved TBD link) | Yes ([section 7](#7-projects-and-resolution-rules)) |
 | External material reference | `ref://<KEY>[/<subkey>][#<anchor>]` | An informational reference link to an external material (file, URL, etc.) registered in the project | No (resolved by the host tool) |
 | Code reference | `code://<path>[#L<start>[-L<end>]]` | A path relative to the repository root, with an optional line range | No |
 | External reference | `http://...` / `https://...` | A resource on the web | No |
@@ -44,7 +44,7 @@ Layer 2 validation records one `{ path, raw, resolved, span? }` entry in `refere
 
 **Canonical output** (`SpecDocument` → `.jiku`) writes a literal only under the conditions below. Otherwise it writes a JSON string.
 
-- `spec://...`: the body lexes as a `RefLiteral` body (starts with `[A-Za-z_]` and continues with `RefBodyChar`) and does not start with `asset:`, `code:`, `http(s)://`, or `spec://`.
+- `spec://...`: the body lexes as a `RefLiteral` body (starts with `[A-Za-z_]` and continues with `RefBodyChar`) and does not start with `asset:`, `code:`, `http(s)://`, or `spec://`. Keyless TBD links (`spec://?tbd...`) begin with `?` and are therefore emitted as JSON strings.
 - `code://...`: `code:<body>` lexes as a `RefLiteral` body.
 - Asset: `asset:<filename>` lexes as a `RefLiteral` body.
 - `http(s)://` and `ref://` are always written as JSON strings.
@@ -52,11 +52,19 @@ Layer 2 validation records one `{ path, raw, resolved, span? }` entry in `refere
 ## 3. `spec://` URIs
 
 ```text
-SpecUri  = "spec://" Key [ "#" Anchor ]
+SpecUri  = "spec://" ( Key [ TbdQuery ] [ "#" Anchor ] / TbdQuery )
 Key      = Segment
+TbdQuery = "?tbd" [ "=" TbdNote ]
+TbdNote  = 1*( any character except control chars, whitespace, "#", ")", "]", '"', "'", "<", ">", and "\" )
 Anchor   = Segment *2( "." Segment )      ; at most 3 levels
 Segment  = ALPHA *( ALPHA / DIGIT / "_" / "-" )
 ```
+
+- The URI MUST be at most 500 characters and MUST NOT contain control characters. Percent-decoding `TbdNote` MUST NOT yield control characters.
+- **TBD links (`?tbd`):** Used when the target page or anchor is not yet finalized. Following RFC 3986, the `?tbd` query precedes `#Anchor`.
+  - Tentative key: `spec://payment-error?tbd`, `spec://payment-error?tbd=after-checkout`, or `spec://payment-error?tbd=retry-pending#retry` (structured fields also allow `&payment-error?tbd=after-checkout`).
+  - Key undecided: `spec://?tbd` or `spec://?tbd=payment-error-screen` (JSON string `"spec://?tbd=payment-error-screen"` in structured fields; `[Payment error](spec://?tbd=payment-error-screen)` in Markdown).
+  - An empty note (`?tbd=`) and a keyless anchor (`spec://?tbd#anchor`) MUST NOT be accepted.
 
 The number of anchor levels decides what a reference can target. A target ID is the `id` a block gives to an element (table and column names in a physical model).
 
@@ -118,7 +126,8 @@ Segment  = ALPHA *( ALPHA / DIGIT / "_" / "-" )
 A **project** is the set of specification pages validated together (the input set). [Tooling section 4.1](tooling.en.md#41-input-set) defines how a tool builds the input set from its arguments. The language specification defines only the rules that apply once the input set is given.
 
 1. **Unique `spec_key`.** Within the input set each page MUST have a distinct `spec_key`. On a duplicate, the second and subsequent pages are errors, and their warnings and reference checks are not reported.
-2. **References within a page.** A reference to the page's own `spec_key` whose anchor is not a [section 3](#3-spec-uris) target is an error (MUST).
-3. **References between pages.** A reference to another `spec_key` whose page is not in the input set, or whose anchor does not exist, is a warning (MUST). It is not an error because someone else may be editing the target page at the same time.
-4. **Partial input.** When a tool states that the input set is only part of the project (`partial: true` in the reference implementation), references to pages outside the input set are not reported. Missing anchors on pages inside the input set still follow rules 2 and 3.
-5. **Single-page validation.** When the Layer 2 Spec Validator checks a single page, it skips rules 2–4 and validates only the reference forms of sections 3–5.
+2. **References within a page.** A non-TBD reference to the page's own `spec_key` whose anchor is not a [section 3](#3-spec-uris) target is an error (MUST).
+3. **References between pages.** A non-TBD reference to another `spec_key` whose page is not in the input set, or whose anchor does not exist, is a warning (MUST). It is not an error because someone else may be editing the target page at the same time.
+4. **Partial input.** When a tool states that the input set is only part of the project (`partial: true` in the reference implementation), non-TBD references to pages outside the input set are not reported. Missing anchors on pages inside the input set still follow rules 2 and 3.
+5. **Single-page validation.** When the Layer 2 Spec Validator checks a single page, it skips rules 2–4 and 6 and validates only the reference forms of sections 3–5.
+6. **TBD links (`?tbd`).** A `spec://` reference with `?tbd` MUST NOT report `JIKU_REF_NOT_FOUND`. Instead, tools MUST report `JIKU_REF_TBD` (warning) when the target page or anchor is not present in the input set (or when the key is omitted), and `JIKU_REF_TBD_RESOLVED` (warning) when the target already exists in the input set so the author can remove `?tbd`.

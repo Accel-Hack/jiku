@@ -64,11 +64,11 @@ pub struct AcceptanceDecisionReport {
 fn parse_spec_ref(href: &str) -> Option<(&str, Option<&str>)> {
     let rest = href.strip_prefix("spec://")?;
     if let Some((key, anchor)) = rest.split_once('#') {
-        if key.is_empty() {
+        if key.is_empty() || key.contains('?') {
             return None;
         }
         Some((key, if anchor.is_empty() { None } else { Some(anchor) }))
-    } else if rest.is_empty() {
+    } else if rest.is_empty() || rest.contains('?') {
         None
     } else {
         Some((rest, None))
