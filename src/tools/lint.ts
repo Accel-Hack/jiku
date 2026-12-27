@@ -1,3 +1,4 @@
+import { stripSpecReferenceTbd } from "@jiku-lang/jiku/spec-uri";
 import type { JikuPackRegistry } from "../specs/jiku/pack-registry";
 import type { JikuToolDiagnostic } from "./diagnostics";
 import type { ExtensionBlockValidator } from "./extension-validators";
@@ -8,6 +9,10 @@ import {
   type InspectLintPageOptions,
   type LintPageResult,
 } from "./lint-page";
+
+function formatResolvedSpecHref(ref: { key: string; anchor?: string }): string {
+  return stripSpecReferenceTbd(ref) ?? `spec://${ref.key}`;
+}
 
 type LintedPage = Extract<LintPageResult, { ok: true }> & {
   file: string;
@@ -170,6 +175,45 @@ export function lintSources(
       warningDiagnostics.push({ file, ...warning, severity: "warning" });
     }
     for (const ref of page.references) {
+      if (ref.tbd) {
+        const target = ref.key ? documents.get(ref.key) : undefined;
+        const resolved = Boolean(
+          target && (!ref.anchor || target.anchorSet.has(ref.anchor)),
+        );
+        const tbdSpan = ref.span ? { span: ref.span } : {};
+        if (resolved) {
+          const canonical = formatResolvedSpecHref(ref);
+          const message = isEn
+            ? `TBD reference target already exists (${ref.href}). Remove ?tbd and update to ${canonical}.`
+            : `未定リンクの参照先が既に存在します（${ref.href}）。?tbd を外して ${canonical} へ更新してください。`;
+          warnings.push(`${file}: ${message}`);
+          warningDiagnostics.push({
+            file,
+            code: "JIKU_REF_TBD_RESOLVED",
+            severity: "warning",
+            message,
+            ...tbdSpan,
+          });
+        } else {
+          const noteSuffix = ref.tbdNote
+            ? isEn
+              ? ` (${ref.tbdNote})`
+              : `（メモ: ${ref.tbdNote}）`
+            : "";
+          const message = isEn
+            ? `Unresolved TBD reference (${ref.href})${noteSuffix}.`
+            : `未定リンクが未確定のままです（${ref.href}）${noteSuffix}。`;
+          warnings.push(`${file}: ${message}`);
+          warningDiagnostics.push({
+            file,
+            code: "JIKU_REF_TBD",
+            severity: "warning",
+            message,
+            ...tbdSpan,
+          });
+        }
+        continue;
+      }
       const target = documents.get(ref.key);
       if (!target && options.partial) continue;
       if (!target || (ref.anchor && !target.anchorSet.has(ref.anchor))) {

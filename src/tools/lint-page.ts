@@ -17,7 +17,7 @@ import {
   type SpecLintWarning,
 } from "@jiku-lang/jiku/lint";
 import { collectSpecSoftWarnings } from "@jiku-lang/jiku/soft-warnings";
-import { blockAnchors } from "@jiku-lang/jiku/spec-link";
+import { blockAnchors, parseSpecReference } from "@jiku-lang/jiku/spec-link";
 import { collectSpecReferences } from "@jiku-lang/jiku/references";
 import type { JikuPackRegistry } from "../specs/jiku/pack-registry";
 import type { JikuDiagnostic, JikuSpan } from "../core/types";
@@ -288,6 +288,45 @@ export function inspectLintPageDiagnostics(
   const lineStarts = computeLineStarts(normalizedSource);
   const searchCursorByHref = new Map<string, number>();
 
+  const isUriBoundary = (ch: string | undefined): boolean =>
+    ch === undefined ||
+    ch <= " " ||
+    ch === "\u007f" ||
+    ch === '"' ||
+    ch === "'" ||
+    ch === ")" ||
+    ch === "]" ||
+    ch === "}" ||
+    ch === ">" ||
+    ch === "<" ||
+    ch === "\\";
+
+  const findExactHrefOffset = (href: string, startAt: number): number => {
+    let cursor = startAt;
+    while (cursor <= normalizedSource.length) {
+      const idx = normalizedSource.indexOf(href, cursor);
+      if (idx < 0) return -1;
+      const before = idx > 0 ? normalizedSource[idx - 1] : undefined;
+      const after = normalizedSource[idx + href.length];
+      const beforeOk =
+        before === undefined ||
+        before <= " " ||
+        before === '"' ||
+        before === "'" ||
+        before === "(" ||
+        before === "[" ||
+        before === "{" ||
+        before === "<" ||
+        before === "," ||
+        before === "=";
+      if (beforeOk && isUriBoundary(after)) {
+        return idx;
+      }
+      cursor = idx + 1;
+    }
+    return -1;
+  };
+
   const references: LintPageReference[] = collectSpecReferences(builtInPage).map(
     (ref) => {
       const queued = literalSpansByHref.get(ref.href);
@@ -295,8 +334,8 @@ export function inspectLintPageDiagnostics(
         return { ...ref, span: queued.shift() };
       }
       const from = searchCursorByHref.get(ref.href) ?? 0;
-      let idx = normalizedSource.indexOf(ref.href, from);
-      if (idx < 0 && from > 0) idx = normalizedSource.indexOf(ref.href, 0);
+      let idx = findExactHrefOffset(ref.href, from);
+      if (idx < 0 && from > 0) idx = findExactHrefOffset(ref.href, 0);
       if (idx >= 0) {
         searchCursorByHref.set(ref.href, idx + ref.href.length);
         const span: JikuSpan = {
@@ -346,9 +385,14 @@ export function inspectLintPageDiagnostics(
             (queued && queued.length > 0 ? queued.shift() : undefined) ??
             bSpan ??
             headerSpan;
+          const parsedExtra = parseSpecReference(extraRef.href);
           references.push({
-            key: extraRef.key,
-            ...(extraRef.anchor ? { anchor: extraRef.anchor } : {}),
+            key: parsedExtra?.key ?? extraRef.key,
+            ...(parsedExtra?.anchor ?? extraRef.anchor
+              ? { anchor: parsedExtra?.anchor ?? extraRef.anchor }
+              : {}),
+            ...(parsedExtra?.tbd ? { tbd: true as const } : {}),
+            ...(parsedExtra?.tbdNote ? { tbdNote: parsedExtra.tbdNote } : {}),
             href: extraRef.href,
             ...(span ? { span } : {}),
           });

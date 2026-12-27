@@ -149,6 +149,8 @@ const ENGLISH_CODE_SUMMARIES: Record<string, string> = {
   JIKU_ORPHAN_FK: "[fk] declared before any [table].",
   JIKU_MARKDOWN_NO_JIKU: "Markdown file contains no fenced ```jiku blocks.",
   JIKU_REF_NOT_FOUND: "Referenced spec:// target or anchor was not found.",
+  JIKU_REF_TBD: "Referenced spec:// target is marked as TBD (?tbd).",
+  JIKU_REF_TBD_RESOLVED: "TBD spec:// target already exists; remove ?tbd.",
   JIKU_DUPLICATE_SPEC_KEY: "Duplicate spec_key across input files.",
   JIKU_LINT_STATE_DEADLOCK: "Reachable non-terminal state has no outgoing transitions.",
   JIKU_LINT_STATE_CYCLE_WITHOUT_TERMINAL: "State cycle cannot reach any terminal state.",
@@ -180,6 +182,16 @@ export function localizeDiagnosticMessage(
   locale: JikuLocale,
 ): string {
   if (locale === "ja") return originalMessage;
+  if (
+    /^[A-Za-z]/.test(originalMessage) &&
+    !/[\u3040-\u30ff\u4e00-\u9faf]/.test(
+      originalMessage
+        .replace(/spec:\/\/[^\s)\]"'<>\\,]+/g, "")
+        .replace(/\([^()]*\)/g, ""),
+    )
+  ) {
+    return originalMessage;
+  }
   const hasJapanese = /[\u3040-\u30ff\u4e00-\u9faf]/.test(originalMessage);
   if (!hasJapanese) return originalMessage;
   const summary = ENGLISH_CODE_SUMMARIES[code];

@@ -1,5 +1,11 @@
 import * as v from "valibot";
-import { isExtendedReference, specKeyPattern, specReference } from "./spec-uri";
+import {
+  isExtendedReference,
+  maxSpecReferenceLength,
+  parseSpecReference,
+  specKeyPattern,
+  specReference,
+} from "./spec-uri";
 
 const maxBlockEntries = 200;
 
@@ -17,17 +23,25 @@ export const id = v.pipe(
 export const specRef = v.pipe(
   text,
   v.description(
-    "同一プロジェクト内の spec://ページキー[#ブロック[.項目]] 参照。",
+    "同一プロジェクト内の spec://[ページキー][?tbd[=メモ]][#ブロック[.項目]] 参照。",
+  ),
+  v.maxLength(
+    maxSpecReferenceLength,
+    `spec:// 参照は ${maxSpecReferenceLength} 文字以内で指定してください。`,
   ),
   v.regex(
     specReference,
-    "spec://ページキー またはブロック・項目を含む spec:// 参照 を指定してください。",
+    "spec://ページキー[#ブロック[.項目]] または未定リンク spec://[ページキー]?tbd[=メモ][#ブロック[.項目]] を指定してください。",
+  ),
+  v.check(
+    (s) => parseSpecReference(s) !== undefined,
+    "spec:// 参照の形式が不正です（制御文字や不正な文字は使用できません）。",
   ),
 );
 export const extendedRef = v.pipe(
   text,
   v.description(
-    "spec://ページキー[#ブロック[.項目]]、ref://資料キー[/サブキー][#アンカー]、http(s)://URL、または code://相対パス[#L開始[-L終了]] の参照。",
+    "spec://[ページキー][?tbd[=メモ]][#ブロック[.項目]]、ref://資料キー[/サブキー][#アンカー]、http(s)://URL、または code://相対パス[#L開始[-L終了]] の参照。",
   ),
   v.check(
     isExtendedReference,

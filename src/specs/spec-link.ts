@@ -10,14 +10,20 @@ import {
   formatSpecReference,
   isExtendedReference,
   isHttpReference,
+  isTbdSpecReference,
+  maxSpecReferenceLength,
   parseCodeReference,
   parseExternalReference,
   parseSpecReference,
   refUriScheme,
+  specAnchorPatternSource,
   type SpecReference,
   specKeyPattern,
   specKeyPatternSource,
+  specTbdNotePatternSource,
+  specTbdQuerySource,
   specUriScheme,
+  stripSpecReferenceTbd,
 } from "./spec-uri";
 
 export {
@@ -28,16 +34,22 @@ export {
   formatSpecReference,
   isExtendedReference,
   isHttpReference,
+  isTbdSpecReference,
+  maxSpecReferenceLength,
   parseCodeReference,
   parseExternalReference,
   parseSpecReference,
   refUriScheme,
+  specAnchorPatternSource,
   specKeyPattern,
   specKeyPatternSource,
+  specTbdNotePatternSource,
+  specTbdQuerySource,
   type CodeReference,
   type ExternalReference,
   type SpecReference,
   specUriScheme,
+  stripSpecReferenceTbd,
 };
 
 function storedItems<T>(items: readonly T[] | undefined) {
@@ -155,6 +167,7 @@ export function hasReferenceTarget(
   page: SpecDocument | undefined,
 ) {
   return (
+    ref.key.length > 0 &&
     page?.spec_key === ref.key &&
     (!ref.anchor || referenceTitle(page, ref.anchor) !== undefined)
   );

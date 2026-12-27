@@ -98,6 +98,9 @@ struct RefOcc {
     uri: String,
     target_spec_key: String,
     target_anchor: Option<String>,
+    tbd: bool,
+    tbd_note: Option<String>,
+    tbd_query_range: Option<LspRange>,
     range: LspRange,
     spec_key_range: Option<LspRange>,
     anchor_range: Option<LspRange>,
@@ -207,7 +210,10 @@ fn line_at(text: &str, line_idx: usize) -> Option<&str> {
 }
 
 fn byte_to_utf16_col(line: &str, byte_idx: usize) -> usize {
-    let clamped = byte_idx.min(line.len());
+    let mut clamped = byte_idx.min(line.len());
+    while clamped > 0 && !line.is_char_boundary(clamped) {
+        clamped -= 1;
+    }
     line[..clamped].chars().map(char::len_utf16).sum()
 }
 
@@ -345,13 +351,157 @@ fn find_token_range_in_span(
     core_span_to_lsp_range_struct(Some(sp))
 }
 
+const MAX_SPEC_URI_UTF16_LEN: usize = 500;
+
+fn has_control_char(s: &str) -> bool {
+    s.chars().any(|c| c < ' ' || c == '\u{007F}')
+}
+
+fn has_encoded_control_char(raw: &str) -> bool {
+    let bytes = raw.as_bytes();
+    let mut i = 0;
+    while i + 2 < bytes.len() {
+        if bytes[i] == b'%' {
+            if let (Some(h1), Some(h2)) = (
+                (bytes[i + 1] as char).to_digit(16),
+                (bytes[i + 2] as char).to_digit(16),
+            ) {
+                let v = ((h1 << 4) | h2) as u8;
+                if v < 0x20 || v == 0x7f {
+                    return true;
+                }
+                i += 3;
+                continue;
+            }
+        }
+        i += 1;
+    }
+    false
+}
+
+fn is_valid_spec_segment(s: &str) -> bool {
+    let bytes = s.as_bytes();
+    if bytes.is_empty() || !bytes[0].is_ascii_alphabetic() {
+        return false;
+    }
+    bytes[1..]
+        .iter()
+        .all(|b| b.is_ascii_alphanumeric() || *b == b'_' || *b == b'-')
+}
+
+fn is_valid_spec_anchor(anchor: &str) -> bool {
+    let mut count = 0usize;
+    for seg in anchor.split('.') {
+        count += 1;
+        if count > 3 || !is_valid_spec_segment(seg) {
+            return false;
+        }
+    }
+    count >= 1
+}
+
+fn is_tbd_note_char(c: char) -> bool {
+    !(c <= ' '
+        || c == '\u{007F}'
+        || matches!(c, '#' | ')' | ']' | '"' | '\'' | '<' | '>' | '\\'))
+}
+
+fn parse_tbd_query(query: &str) -> Option<Option<String>> {
+    let rest = query.strip_prefix("?tbd")?;
+    if rest.is_empty() {
+        return Some(None);
+    }
+    let raw_note = rest.strip_prefix('=')?;
+    if raw_note.is_empty()
+        || !raw_note.chars().all(is_tbd_note_char)
+        || has_encoded_control_char(raw_note)
+    {
+        return None;
+    }
+    let decoded = if raw_note.contains('%') {
+        percent_decode(raw_note)
+    } else {
+        raw_note.to_string()
+    };
+    if has_control_char(&decoded) {
+        return None;
+    }
+    Some(Some(decoded))
+}
+
+struct ParsedSpecUri<'a> {
+    key: &'a str,
+    tbd: bool,
+    tbd_query: Option<&'a str>,
+    tbd_note: Option<String>,
+    anchor: Option<&'a str>,
+}
+
+fn parse_spec_uri_token(token: &str) -> Option<ParsedSpecUri<'_>> {
+    if token.encode_utf16().count() > MAX_SPEC_URI_UTF16_LEN || has_control_char(token) {
+        return None;
+    }
+    let rest = token.strip_prefix("spec://")?;
+    let (before_hash, anchor) = match rest.split_once('#') {
+        Some((b, a)) => {
+            if !is_valid_spec_anchor(a) {
+                return None;
+            }
+            (b, Some(a))
+        }
+        None => (rest, None),
+    };
+    let (key, query_opt) = match before_hash.find('?') {
+        Some(idx) => (&before_hash[..idx], Some(&before_hash[idx..])),
+        None => (before_hash, None),
+    };
+    if key.is_empty() {
+        // Keyless TBD link: `spec://?tbd[=note]`, anchor disallowed.
+        if anchor.is_some() {
+            return None;
+        }
+        let q = query_opt?;
+        let note = parse_tbd_query(q)?;
+        return Some(ParsedSpecUri {
+            key: "",
+            tbd: true,
+            tbd_query: Some(q),
+            tbd_note: note,
+            anchor: None,
+        });
+    }
+    if !is_valid_spec_segment(key) {
+        return None;
+    }
+    if let Some(q) = query_opt {
+        let note = parse_tbd_query(q)?;
+        Some(ParsedSpecUri {
+            key,
+            tbd: true,
+            tbd_query: Some(q),
+            tbd_note: note,
+            anchor,
+        })
+    } else {
+        Some(ParsedSpecUri {
+            key,
+            tbd: false,
+            tbd_query: None,
+            tbd_note: None,
+            anchor,
+        })
+    }
+}
+
 fn find_amp_ref_ranges(
     text: &str,
     span: Option<Span>,
     body: &str,
     raw_key: &str,
+    before_hash_len: usize,
+    tbd_query: Option<&str>,
     anchor: Option<&str>,
-) -> Option<(LspRange, Option<LspRange>, Option<LspRange>)> {
+) -> Option<(LspRange, Option<LspRange>, Option<LspRange>, Option<LspRange>)> {
     let sp = span?;
     let needle = format!("&{body}");
     let start_line = sp.start.line.saturating_sub(1);
@@ -398,8 +548,22 @@ fn find_amp_ref_ranges(
             } else {
                 None
             };
+            let tbd_query_range = tbd_query.filter(|q| !q.is_empty()).map(|q| {
+                let q_start = byte_to_utf16_col(line, byte_pos + 1 + raw_key.len());
+                let q_end = byte_to_utf16_col(line, byte_pos + 1 + raw_key.len() + q.len());
+                LspRange {
+                    start: LspPos {
+                        line: line_idx,
+                        character: q_start,
+                    },
+                    end: LspPos {
+                        line: line_idx,
+                        character: q_end,
+                    },
+                }
+            });
             let anchor_range = anchor.filter(|a| !a.is_empty()).map(|a| {
-                let hash_offset = 1 + raw_key.len() + 1;
+                let hash_offset = 1 + before_hash_len + 1;
                 let a_start = byte_to_utf16_col(line, byte_pos + hash_offset);
                 let a_end = byte_to_utf16_col(line, byte_pos + hash_offset + a.len());
                 LspRange {
@@ -413,7 +577,7 @@ fn find_amp_ref_ranges(
                     },
                 }
             });
-            return Some((range, spec_key_range, anchor_range));
+            return Some((range, spec_key_range, tbd_query_range, anchor_range));
         }
     }
     None
@@ -488,57 +652,41 @@ fn collect_stmt_refs(stmts: &[Statement], out: &mut Vec<(String, Span)>) {
     }
 }
 
+fn is_spec_uri_delimiter(c: char) -> bool {
+    c <= ' '
+        || c == '\u{007F}'
+        || matches!(c, ')' | ']' | '"' | '\'' | '<' | '>' | '\\')
+}
+
 fn scan_spec_uri_refs(uri: &str, text: &str, out: &mut Vec<RefOcc>) {
     const PREFIX: &str = "spec://";
     for (line_idx, raw_line) in text.split('\n').enumerate() {
         let line = raw_line.strip_suffix('\r').unwrap_or(raw_line);
-        let bytes = line.as_bytes();
         let mut cursor = 0usize;
         while let Some(rel) = line[cursor..].find(PREFIX) {
             let start_byte = cursor + rel;
-            let key_start = start_byte + PREFIX.len();
-            if key_start >= bytes.len() || !bytes[key_start].is_ascii_alphabetic() {
-                cursor = key_start;
+            let after_prefix = start_byte + PREFIX.len();
+            let mut full_end = after_prefix;
+            for (off, ch) in line[after_prefix..].char_indices() {
+                if is_spec_uri_delimiter(ch) {
+                    break;
+                }
+                full_end = after_prefix + off + ch.len_utf8();
+            }
+            let raw_end = full_end;
+            let mut token = &line[start_byte..full_end];
+            cursor = raw_end.max(after_prefix);
+            let mut parsed = parse_spec_uri_token(token);
+            while parsed.is_none() && token.ends_with(',') {
+                full_end -= 1;
+                token = &line[start_byte..full_end];
+                parsed = parse_spec_uri_token(token);
+            }
+            let Some(parsed) = parsed else {
                 continue;
-            }
-            let mut key_end = key_start + 1;
-            while key_end < bytes.len()
-                && key_end - key_start < 64
-                && (bytes[key_end].is_ascii_alphanumeric()
-                    || bytes[key_end] == b'_'
-                    || bytes[key_end] == b'-')
-            {
-                key_end += 1;
-            }
-            let key_str = &line[key_start..key_end];
-            let mut full_end = key_end;
-            let mut target_anchor = None;
-            let mut anchor_range = None;
-            if key_end < bytes.len() && bytes[key_end] == b'#' {
-                let a_start = key_end + 1;
-                let mut a_end = a_start;
-                while a_end < bytes.len()
-                    && (bytes[a_end].is_ascii_alphanumeric()
-                        || matches!(bytes[a_end], b'_' | b'.' | b'-'))
-                {
-                    a_end += 1;
-                }
-                if a_end > a_start {
-                    let a_str = &line[a_start..a_end];
-                    target_anchor = Some(a_str.to_string());
-                    anchor_range = Some(LspRange {
-                        start: LspPos {
-                            line: line_idx,
-                            character: byte_to_utf16_col(line, a_start),
-                        },
-                        end: LspPos {
-                            line: line_idx,
-                            character: byte_to_utf16_col(line, a_end),
-                        },
-                    });
-                    full_end = a_end;
-                }
-            }
+            };
+            let key_start = after_prefix;
+            let key_end = key_start + parsed.key.len();
             let range = LspRange {
                 start: LspPos {
                     line: line_idx,
@@ -549,25 +697,55 @@ fn scan_spec_uri_refs(uri: &str, text: &str, out: &mut Vec<RefOcc>) {
                     character: byte_to_utf16_col(line, full_end),
                 },
             };
-            let spec_key_range = Some(LspRange {
+            let spec_key_range = if !parsed.key.is_empty() {
+                Some(LspRange {
+                    start: LspPos {
+                        line: line_idx,
+                        character: byte_to_utf16_col(line, key_start),
+                    },
+                    end: LspPos {
+                        line: line_idx,
+                        character: byte_to_utf16_col(line, key_end),
+                    },
+                })
+            } else {
+                None
+            };
+            let tbd_query_range = parsed.tbd_query.map(|q| LspRange {
                 start: LspPos {
-                    line: line_idx,
-                    character: byte_to_utf16_col(line, key_start),
-                },
-                end: LspPos {
                     line: line_idx,
                     character: byte_to_utf16_col(line, key_end),
                 },
+                end: LspPos {
+                    line: line_idx,
+                    character: byte_to_utf16_col(line, key_end + q.len()),
+                },
+            });
+            let anchor_range = parsed.anchor.map(|a| {
+                let q_len = parsed.tbd_query.map(str::len).unwrap_or(0);
+                let a_start = key_end + q_len + 1;
+                LspRange {
+                    start: LspPos {
+                        line: line_idx,
+                        character: byte_to_utf16_col(line, a_start),
+                    },
+                    end: LspPos {
+                        line: line_idx,
+                        character: byte_to_utf16_col(line, a_start + a.len()),
+                    },
+                }
             });
             out.push(RefOcc {
                 uri: uri.to_string(),
-                target_spec_key: key_str.to_string(),
-                target_anchor,
+                target_spec_key: parsed.key.to_string(),
+                target_anchor: parsed.anchor.map(str::to_string),
+                tbd: parsed.tbd,
+                tbd_note: parsed.tbd_note,
+                tbd_query_range,
                 range,
                 spec_key_range,
                 anchor_range,
             });
-            cursor = full_end;
         }
     }
 }
@@ -741,12 +919,30 @@ fn index_document(uri: &str, doc: &OpenDoc) -> IndexedDoc {
         }
 
         for (body, sp) in ast_refs {
-            if body.contains(':') {
-                continue;
-            }
-            let (raw_key, anchor_opt) = match body.split_once('#') {
+            let (before_hash, anchor_opt) = match body.split_once('#') {
                 Some((k, a)) => (k, Some(a)),
                 None => (body.as_str(), None),
+            };
+            let (raw_key, tbd_query_opt) = match before_hash.find('?') {
+                Some(idx) => (&before_hash[..idx], Some(&before_hash[idx..])),
+                None => (before_hash, None),
+            };
+            // Skip scheme-prefixed literals (`&code:...`, `&asset:...`, `&ref:...`) while allowing `:` inside `?tbd=ISS:123` notes.
+            if raw_key.contains(':') {
+                continue;
+            }
+            let (is_tbd, tbd_note, valid_tbd_query) = if let Some(q) = tbd_query_opt {
+                // Reject malformed `?query` literals (e.g. `&A?あ#x`, `&A?foo`, `&A?tbd=`, `&A?tbd=%00`) so they never crash or produce false refs.
+                let candidate = format!("spec://{body}");
+                let Some(parsed) = parse_spec_uri_token(&candidate) else {
+                    continue;
+                };
+                if !parsed.tbd {
+                    continue;
+                }
+                (true, parsed.tbd_note, Some(q))
+            } else {
+                (false, None, None)
             };
             let target_spec = if !raw_key.is_empty() {
                 raw_key.to_string()
@@ -755,13 +951,24 @@ fn index_document(uri: &str, doc: &OpenDoc) -> IndexedDoc {
             } else {
                 continue;
             };
-            if let Some((range, spec_key_range, anchor_range)) =
-                find_amp_ref_ranges(&doc.text, Some(sp), &body, raw_key, anchor_opt)
+            if let Some((range, spec_key_range, tbd_query_range, anchor_range)) =
+                find_amp_ref_ranges(
+                    &doc.text,
+                    Some(sp),
+                    &body,
+                    raw_key,
+                    before_hash.len(),
+                    valid_tbd_query,
+                    anchor_opt,
+                )
             {
                 references.push(RefOcc {
                     uri: uri.to_string(),
                     target_spec_key: target_spec,
                     target_anchor: anchor_opt.filter(|a| !a.is_empty()).map(str::to_string),
+                    tbd: is_tbd,
+                    tbd_note,
+                    tbd_query_range,
                     range,
                     spec_key_range,
                     anchor_range,
@@ -916,7 +1123,7 @@ fn build_workspace_index(
 }
 
 fn reference_matches_def(ref_occ: &RefOcc, def: &AnchorDef) -> bool {
-    if ref_occ.target_spec_key != def.spec_key {
+    if ref_occ.target_spec_key.is_empty() || ref_occ.target_spec_key != def.spec_key {
         return false;
     }
     match (&def.anchor, &def.child_id, &def.block_id) {
@@ -957,6 +1164,9 @@ fn resolve_target_def_at<'a>(
 ) -> Option<&'a AnchorDef> {
     let doc = index.by_uri.get(uri)?;
     if let Some(ref_occ) = find_reference_at(doc, pos) {
+        if ref_occ.target_spec_key.is_empty() {
+            return None;
+        }
         if let Some(kr) = ref_occ.spec_key_range {
             if kr.contains(pos) && ref_occ.target_anchor.is_none() {
                 return index.definitions_by_target.get(&ref_occ.target_spec_key);
@@ -983,6 +1193,9 @@ fn compute_definition(index: &WorkspaceIndex, uri: &str, pos: LspPos) -> JsonVal
     let Some(ref_occ) = find_reference_at(doc, pos) else {
         return JsonValue::Null;
     };
+    if ref_occ.target_spec_key.is_empty() {
+        return JsonValue::Null;
+    }
     let key = target_key(&ref_occ.target_spec_key, ref_occ.target_anchor.as_deref());
     let def = index
         .definitions_by_target
@@ -1029,6 +1242,9 @@ fn compute_prepare_rename(index: &WorkspaceIndex, uri: &str, pos: LspPos) -> Jso
         return JsonValue::Null;
     };
     if let Some(ref_occ) = find_reference_at(doc, pos) {
+        if ref_occ.target_spec_key.is_empty() {
+            return JsonValue::Null;
+        }
         if let Some(kr) = ref_occ.spec_key_range {
             if kr.contains(pos) {
                 if let Some(spec_def) = index.definitions_by_target.get(&ref_occ.target_spec_key) {
@@ -1093,7 +1309,9 @@ fn compute_rename(
 
     // Determine exact target definition (if cursor is on spec_key part of &KEY#anchor, rename KEY).
     let target_def = if let Some(ref_occ) = find_reference_at(doc, pos) {
-        if let Some(kr) = ref_occ.spec_key_range {
+        if ref_occ.target_spec_key.is_empty() {
+            None
+        } else if let Some(kr) = ref_occ.spec_key_range {
             if kr.contains(pos) {
                 index.definitions_by_target.get(&ref_occ.target_spec_key)
             } else {
@@ -1266,10 +1484,57 @@ fn compute_diagnostics(
         }));
     }
 
-    // Cross-file reference check (`JIKU_REF_NOT_FOUND`).
+    // Cross-file reference check (`JIKU_REF_NOT_FOUND`, `JIKU_REF_TBD`, `JIKU_REF_TBD_RESOLVED`).
     let index = build_workspace_index(uri, open_docs, root_dirs);
     if let Some(indexed) = index.by_uri.get(uri) {
         for ref_occ in &indexed.references {
+            if ref_occ.tbd {
+                let key = target_key(&ref_occ.target_spec_key, ref_occ.target_anchor.as_deref());
+                let resolved =
+                    !ref_occ.target_spec_key.is_empty() && index.definitions_by_target.contains_key(&key);
+                if resolved {
+                    let message = if locale.is_ja() {
+                        format!(
+                            "未定リンクの参照先 `spec://{key}` が既に存在します。`?tbd` を外して確定リンクにしてください。"
+                        )
+                    } else {
+                        format!(
+                            "TBD reference target `spec://{key}` already exists. Remove `?tbd`."
+                        )
+                    };
+                    out.push(json!({
+                        "range": ref_occ.range.to_json(),
+                        "severity": 2,
+                        "code": "JIKU_REF_TBD_RESOLVED",
+                        "source": "jiku",
+                        "message": message,
+                    }));
+                } else {
+                    let note_suffix = match (&ref_occ.tbd_note, locale.is_ja()) {
+                        (Some(note), true) => format!("（メモ: {note}）"),
+                        (Some(note), false) => format!(" ({note})"),
+                        (None, _) => String::new(),
+                    };
+                    let target_desc = if ref_occ.target_spec_key.is_empty() {
+                        "spec://?tbd".to_string()
+                    } else {
+                        format!("spec://{key}")
+                    };
+                    let message = if locale.is_ja() {
+                        format!("未定リンクが未確定のままです（`{target_desc}`）{note_suffix}。")
+                    } else {
+                        format!("Unresolved TBD reference `{target_desc}`{note_suffix}.")
+                    };
+                    out.push(json!({
+                        "range": ref_occ.range.to_json(),
+                        "severity": 2,
+                        "code": "JIKU_REF_TBD",
+                        "source": "jiku",
+                        "message": message,
+                    }));
+                }
+                continue;
+            }
             let key = target_key(&ref_occ.target_spec_key, ref_occ.target_anchor.as_deref());
             if !index.definitions_by_target.contains_key(&key) {
                 let message = if locale.is_ja() {
@@ -1391,11 +1656,33 @@ fn compute_hover(
     if let Some(indexed) = index.by_uri.get(uri) {
         if let Some(ref_occ) = find_reference_at(indexed, pos) {
             let key = target_key(&ref_occ.target_spec_key, ref_occ.target_anchor.as_deref());
-            if let Some(def) = index.definitions_by_target.get(&key) {
-                let mut md = format!("**`&{key}`** — {}", def.title);
-                if let Some(ref detail) = def.detail {
-                    md.push_str("\n\n");
-                    md.push_str(detail);
+            if !ref_occ.target_spec_key.is_empty() {
+                if let Some(def) = index.definitions_by_target.get(&key) {
+                    let mut md = format!("**`&{key}`** — {}", def.title);
+                    if ref_occ.tbd {
+                        md.push_str(&format!(
+                            "\n\n未定リンク（`?tbd`）の参照先は既に存在します。`?tbd` を外して `spec://{key}` に更新できます。"
+                        ));
+                    }
+                    if let Some(ref detail) = def.detail {
+                        md.push_str("\n\n");
+                        md.push_str(detail);
+                    }
+                    return json!({
+                        "contents": { "kind": "markdown", "value": md },
+                        "range": ref_occ.range.to_json(),
+                    });
+                }
+            }
+            if ref_occ.tbd {
+                let target_label = if ref_occ.target_spec_key.is_empty() {
+                    "（キー未定）".to_string()
+                } else {
+                    format!("`spec://{key}`")
+                };
+                let mut md = format!("**未定リンク（TBD）** {target_label}");
+                if let Some(ref note) = ref_occ.tbd_note {
+                    md.push_str(&format!("\n\nメモ: {note}"));
                 }
                 return json!({
                     "contents": { "kind": "markdown", "value": md },
@@ -1914,6 +2201,7 @@ fn compute_code_actions(
     uri: &str,
     doc: &OpenDoc,
     open_docs: &HashMap<String, OpenDoc>,
+    root_dirs: &[PathBuf],
     range: Option<(usize, usize)>,
     only: Option<&[String]>,
     locale: Locale,
@@ -1928,9 +2216,51 @@ fn compute_code_actions(
         }
     }
 
+    let mut actions = Vec::new();
+
+    // Quick fix: strip `?tbd[=note]` when the referenced target already exists.
+    let index = build_workspace_index(uri, open_docs, root_dirs);
+    if let Some(indexed) = index.by_uri.get(uri) {
+        for ref_occ in &indexed.references {
+            if !ref_occ.tbd || ref_occ.target_spec_key.is_empty() {
+                continue;
+            }
+            let Some(ref q_range) = ref_occ.tbd_query_range else {
+                continue;
+            };
+            if let Some((req_start, req_end)) = range {
+                if req_end < ref_occ.range.start.line || req_start > ref_occ.range.end.line {
+                    continue;
+                }
+            }
+            let key = target_key(&ref_occ.target_spec_key, ref_occ.target_anchor.as_deref());
+            if !index.definitions_by_target.contains_key(&key) {
+                continue;
+            }
+            let title = if locale.is_ja() {
+                format!("?tbd を外して確定リンクにする (spec://{key})")
+            } else {
+                format!("Remove ?tbd to finalize link (spec://{key})")
+            };
+            actions.push(json!({
+                "title": title,
+                "kind": "quickfix",
+                "isPreferred": true,
+                "edit": {
+                    "changes": {
+                        uri: [{
+                            "range": q_range.to_json(),
+                            "newText": "",
+                        }]
+                    }
+                }
+            }));
+        }
+    }
+
     let is_md = is_markdown_doc(uri, &doc.language_id);
     if is_md && !extract_embedded_jiku(&doc.text).has_jiku {
-        return Vec::new();
+        return actions;
     }
 
     let res = if is_md {
@@ -1939,7 +2269,7 @@ fn compute_code_actions(
         validate_jiku_with_locale(&doc.text, true, locale)
     };
     let Some(spec_doc) = res.document else {
-        return Vec::new();
+        return actions;
     };
     let lite = spec_document_to_lite(&spec_doc);
 
@@ -1961,12 +2291,11 @@ fn compute_code_actions(
 
     let report = suggest_spec_repairs(&lite, &related_lites);
     if report.repairs.is_empty() {
-        return Vec::new();
+        return actions;
     }
 
     let lines: Vec<&str> = doc.text.split('\n').collect();
     let raw_blocks = find_raw_block_ranges(&doc.text, is_md);
-    let mut actions = Vec::new();
 
     for hint in &report.repairs {
         if let Some((req_start, req_end)) = range {
@@ -2279,6 +2608,7 @@ pub fn run_lsp() -> ExitCode {
                                 uri,
                                 doc,
                                 &docs,
+                                &root_dirs,
                                 req_range,
                                 only.as_deref(),
                                 locale,

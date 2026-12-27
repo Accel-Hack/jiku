@@ -869,4 +869,226 @@ precedence.requires.axes.payment = [captured]
     assert!(status.success());
 }
 
+#[test]
+fn lsp_tbd_spec_links_diagnostics_hover_and_quickfix() {
+    let dir = std::env::temp_dir().join(format!(
+        "jiku-lsp-tbd-test-{}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+
+    let payment_path = dir.join("payment.jiku");
+    std::fs::write(
+        &payment_path,
+        r#"[spec PAYMENT] "Payment"
+version = 1
+
+[[decision_table #rules]] "Payment Rules"
+| "tier" => "fee" |
+| --- => --- |
+| "pro" => "0" |
+"#,
+    )
+    .unwrap();
+
+    let order_path = dir.join("order.jiku");
+    let order_text = r#"[spec ORDER] "Order"
+version = 1
+
+[[acceptance_criteria #ac]] "Checkout AC"
+[scenario] "TBD checks"
+given = "spec://PAYMENT?tbd= spec://PAYMENT?tbdx spec://?tbd#retry spec://PAYMENT?foo"
+when = "Pay"
+then = "Result"
+ref = &PAYMENT?tbd=担当:田中🚀#rules
+
+[case #c1]
+input.k = "v"
+expected = "ok"
+requirement_ref = &FUTURE?tbd=pending_spec
+
+[case #c2]
+input.k = "v2"
+expected = "ok"
+requirement_ref = "spec://?tbd=payment%20error"
+
+[case #c3]
+input.k = "v3"
+expected = "ok"
+requirement_ref = &PAYMENT?あ#rules
+
+[case #c4]
+input.k = "v4"
+expected = "ok"
+requirement_ref = "spec://PAYMENT?tbd=a,b#rules"
+"#;
+    std::fs::write(&order_path, order_text).unwrap();
+
+    let root_uri = format!("file://{}", dir.to_string_lossy().replace('\\', "/"));
+    let order_uri = format!("file://{}", order_path.to_string_lossy().replace('\\', "/"));
+
+    let mut child = Command::new(BIN)
+        .arg("lsp")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::inherit())
+        .spawn()
+        .expect("failed to spawn jiku lsp");
+
+    let mut stdin = child.stdin.take().unwrap();
+    let mut stdout = BufReader::new(child.stdout.take().unwrap());
+
+    send_lsp(
+        &mut stdin,
+        &json!({
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": { "processId": null, "rootUri": root_uri, "capabilities": {} }
+        }),
+    );
+    let _ = read_lsp(&mut stdout);
+    send_lsp(&mut stdin, &json!({ "jsonrpc": "2.0", "method": "initialized", "params": {} }));
+
+    send_lsp(
+        &mut stdin,
+        &json!({
+            "jsonrpc": "2.0",
+            "method": "textDocument/didOpen",
+            "params": {
+                "textDocument": {
+                    "uri": order_uri,
+                    "languageId": "jiku",
+                    "version": 1,
+                    "text": order_text,
+                }
+            }
+        }),
+    );
+    let diag_msg = read_lsp(&mut stdout);
+    let diags = diag_msg["params"]["diagnostics"].as_array().unwrap();
+    assert!(
+        !diags.iter().any(|d| d["code"] == "JIKU_REF_NOT_FOUND"),
+        "expected no JIKU_REF_NOT_FOUND for ?tbd or malformed query links, got: {diags:?}"
+    );
+    let resolved: Vec<&Value> = diags
+        .iter()
+        .filter(|d| d["code"] == "JIKU_REF_TBD_RESOLVED" && d["severity"] == 2)
+        .collect();
+    let pending: Vec<&Value> = diags
+        .iter()
+        .filter(|d| d["code"] == "JIKU_REF_TBD" && d["severity"] == 2)
+        .collect();
+    assert_eq!(resolved.len(), 2, "expected 2 resolved TBD diags, got: {diags:?}");
+    assert_eq!(pending.len(), 2, "expected 2 pending TBD diags, got: {diags:?}");
+    assert!(
+        pending
+            .iter()
+            .any(|d| d["message"].as_str().unwrap_or("").contains("payment error")),
+        "expected percent-decoded TBD note in diagnostic, got: {pending:?}"
+    );
+
+    // Request quickfix on line 8 (`ref = &PAYMENT?tbd=担当:田中🚀#rules`) — tests Japanese + colon + surrogate-pair UTF-16 range!
+    send_lsp(
+        &mut stdin,
+        &json!({
+            "jsonrpc": "2.0",
+            "id": 2,
+            "method": "textDocument/codeAction",
+            "params": {
+                "textDocument": { "uri": order_uri },
+                "range": {
+                    "start": { "line": 8, "character": 0 },
+                    "end": { "line": 8, "character": 40 }
+                },
+                "context": { "diagnostics": [], "only": ["quickfix"] }
+            }
+        }),
+    );
+    let action_resp = read_lsp(&mut stdout);
+    let actions = action_resp["result"].as_array().unwrap();
+    let fix = actions
+        .iter()
+        .find(|a| a["title"].as_str().unwrap_or("").contains("spec://PAYMENT#rules"))
+        .expect("expected quickfix to remove ?tbd for resolved link");
+    let edit = &fix["edit"]["changes"][&order_uri][0];
+    assert_eq!(edit["newText"], "");
+    let line8 = order_text.lines().nth(8).unwrap();
+    let line8_utf16: Vec<u16> = line8.encode_utf16().collect();
+    let start_c = edit["range"]["start"]["character"].as_u64().unwrap() as usize;
+    let end_c = edit["range"]["end"]["character"].as_u64().unwrap() as usize;
+    let mut patched = Vec::new();
+    patched.extend_from_slice(&line8_utf16[..start_c]);
+    patched.extend_from_slice(&line8_utf16[end_c..]);
+    assert_eq!(String::from_utf16(&patched).unwrap(), "ref = &PAYMENT#rules");
+
+    // Hover on percent-encoded keyless link (`requirement_ref = "spec://?tbd=payment%20error"`, line 18)
+    send_lsp(
+        &mut stdin,
+        &json!({
+            "jsonrpc": "2.0",
+            "id": 3,
+            "method": "textDocument/hover",
+            "params": {
+                "textDocument": { "uri": order_uri },
+                "position": { "line": 18, "character": 24 }
+            }
+        }),
+    );
+    let hover_resp = read_lsp(&mut stdout);
+    assert!(
+        hover_resp["result"]["contents"]["value"]
+            .as_str()
+            .unwrap_or("")
+            .contains("payment error"),
+        "expected percent-decoded note in hover, got: {hover_resp:?}"
+    );
+
+    // QuickFix on comma-in-TbdNote URI (`requirement_ref = "spec://PAYMENT?tbd=a,b#rules"`, line 28)
+    send_lsp(
+        &mut stdin,
+        &json!({
+            "jsonrpc": "2.0",
+            "id": 4,
+            "method": "textDocument/codeAction",
+            "params": {
+                "textDocument": { "uri": order_uri },
+                "range": {
+                    "start": { "line": 28, "character": 0 },
+                    "end": { "line": 28, "character": 55 }
+                },
+                "context": { "diagnostics": [], "only": ["quickfix"] }
+            }
+        }),
+    );
+    let comma_action_resp = read_lsp(&mut stdout);
+    let comma_actions = comma_action_resp["result"].as_array().unwrap();
+    let comma_fix = comma_actions
+        .iter()
+        .find(|a| a["title"].as_str().unwrap_or("").contains("spec://PAYMENT#rules"))
+        .expect("expected quickfix for comma-in-TbdNote resolved link");
+    let comma_edit = &comma_fix["edit"]["changes"][&order_uri][0];
+    let line28 = order_text.lines().nth(28).unwrap();
+    let cs = comma_edit["range"]["start"]["character"].as_u64().unwrap() as usize;
+    let ce = comma_edit["range"]["end"]["character"].as_u64().unwrap() as usize;
+    let line28_patched = format!("{}{}", &line28[..cs], &line28[ce..]);
+    assert_eq!(line28_patched, r#"requirement_ref = "spec://PAYMENT#rules""#);
+
+    send_lsp(
+        &mut stdin,
+        &json!({ "jsonrpc": "2.0", "id": 5, "method": "shutdown", "params": null }),
+    );
+    let _ = read_lsp(&mut stdout);
+    send_lsp(
+        &mut stdin,
+        &json!({ "jsonrpc": "2.0", "method": "exit", "params": null }),
+    );
+    drop(stdin);
+    let status = child.wait().unwrap();
+    assert!(status.success());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+
 

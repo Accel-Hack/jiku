@@ -150,7 +150,7 @@ fn resolve_same_page_decision_table<'a>(
 ) -> Option<&'a DecisionTableBlock> {
     let rest = uri.strip_prefix("spec://")?;
     let (page, frag) = rest.split_once('#')?;
-    if page != doc.spec_key {
+    if page.contains('?') || page != doc.spec_key {
         return None;
     }
     let block_id = frag.split('.').next()?;

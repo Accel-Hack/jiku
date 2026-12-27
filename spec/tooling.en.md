@@ -95,7 +95,9 @@ The `code` of a tool diagnostic is either a language diagnostic code ([grammar s
 | --- | --- | --- |
 | `JIKU_INPUT_READ` | error | A file cannot be read or cannot be decoded as strict UTF-8 (section 4.2) |
 | `JIKU_DUPLICATE_SPEC_KEY` | error | A page with the same `spec_key` is already in the input set ([references section 7](references.en.md#7-projects-and-resolution-rules) rule 1) |
-| `JIKU_REF_NOT_FOUND` | error / warning | A `spec://` target is not in the input set or its anchor does not exist. An error within the same page, a warning across pages (rules 2 and 3) |
+| `JIKU_REF_NOT_FOUND` | error / warning | A non-TBD `spec://` target is not in the input set or its anchor does not exist. An error within the same page, a warning across pages (rules 2 and 3) |
+| `JIKU_REF_TBD` | warning | A TBD `spec://` link (`?tbd`) is still unresolved (key omitted, or target page/anchor not in the input set) (rule 6) |
+| `JIKU_REF_TBD_RESOLVED` | warning | A TBD `spec://` link (`?tbd`) points to a target that already exists in the input set and can have `?tbd` removed (rule 6) |
 | `JIKU_LINT_<RULE>` | warning | A design lint warning. `<RULE>` is the rule name of [lowering section 6](lowering.en.md#6-design-lint-rules) in upper case (for example `unused_group` → `JIKU_LINT_UNUSED_GROUP`) |
 | `JIKU_FMT_UNFORMATTED` | error | With `--check`, a file does not match the canonical form (section 5) |
 | `JIKU_FMT_NOT_REGULAR_FILE` | error | A formatting target is not a regular file (section 5) |
@@ -140,9 +142,9 @@ When a page cannot be validated as Layer 2, report every validation diagnostic w
 
 ## 6. Checking (lint)
 
-- A checking tool validates each page of the input set as Layer 2 and reports warnings for recommended fields, design lint, and image counts. It then checks rules 1–3 of [references section 7](references.en.md#7-projects-and-resolution-rules) across the whole input set.
+- A checking tool validates each page of the input set as Layer 2 and reports warnings for recommended fields, design lint, and image counts. It then checks rules 1–3 and 6 of [references section 7](references.en.md#7-projects-and-resolution-rules) across the whole input set.
 - For the second and subsequent pages with a duplicate `spec_key`, warnings and reference checks are not reported.
-- A tool that offers an option stating that the input is part of a project (`partial` in the reference implementation) does not report references to pages outside the input set, following rule 4.
+- A tool that offers an option stating that the input is part of a project (`partial` in the reference implementation) does not report non-TBD references to pages outside the input set, following rule 4; TBD links (`?tbd`) still follow rule 6.
 - With warnings only, the exit status is `0`.
 - **T-9** A tool MAY cache diagnostic results. It MUST report the same diagnostics for the same input whether or not the cache is used. A corrupt cache is treated as absent.
 
